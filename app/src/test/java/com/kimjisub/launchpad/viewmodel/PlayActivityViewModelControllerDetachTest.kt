@@ -126,7 +126,7 @@ class PlayActivityViewModelControllerDetachTest {
 		vm.controllerPadTouch(2, 3, true)
 		vm.toggleOptionWindow(true)
 
-		verify(exactly = 1) { sound.soundOff(2, 3) }
+		verify(exactly = 1) { sound.soundOff(2, 3, owner = any()) }
 		assertNull(pressedLight(2, 3))
 		vm.controllerPadTouch(2, 3, false)
 
@@ -151,10 +151,10 @@ class PlayActivityViewModelControllerDetachTest {
 		vm.toggleOptionWindow(true)
 		vm.toggleOptionWindow(false)
 		vm.controllerPadTouch(2, 3, true)
-		verify(exactly = 1) { sound.soundOn(2, 3) }
+		verify(exactly = 1) { sound.soundOn(2, 3, owner = any()) }
 		vm.controllerPadTouch(2, 3, false)
 		vm.controllerPadTouch(2, 3, true)
-		verify(exactly = 2) { sound.soundOn(2, 3) }
+		verify(exactly = 2) { sound.soundOn(2, 3, owner = any()) }
 	}
 
 }

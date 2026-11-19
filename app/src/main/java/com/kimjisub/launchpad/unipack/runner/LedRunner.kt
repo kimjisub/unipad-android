@@ -258,7 +258,7 @@ class LedRunner(
 		}
 	}
 
-	/** Clears only this input's animations and last written lights, between whole deliveries. */
+	/** Stops this input between deliveries, also clearing finished files on the same pad and chain. */
 	fun clearOwner(owner: Any) = deliveryLock.withLock {
 		val changes = mutableListOf<LedChange>()
 		synchronized(this) {
@@ -383,7 +383,7 @@ class LedRunner(
 
 						if (x != -1) {
 							// Pack files on the same pad and chain can deliberately share an on/off pair.
-							// Input cleanup below still targets the exact animation that wrote the light.
+							// Shutdown below also preserves another animation that is still playing.
 							if (btnLed[x][y]?.equal(buttonX, buttonY, chainAtCreation) == true) {
 								changes.add(LedChange.PadOff(x, y))
 								btnLed[x][y] = null
@@ -426,18 +426,24 @@ class LedRunner(
 			if (animation.loop != 0 && animation.loop <= loopProgress) isPlaying = false
 		}
 
-		/** Turns off only the lights this animation wrote last. */
+		/** A release also clears finished files on this pad and chain, preserving other running inputs. */
+		private fun canClearOnShutdown(state: LedAnimationState?): Boolean {
+			if (state == null) return false
+			return state === this || (!state.isPlaying && state.equal(buttonX, buttonY, chainAtCreation))
+		}
+
+		/** Stops this animation without erasing a light another running input last wrote. */
 		internal fun shutDown(changes: MutableList<LedChange>) {
 			for (x in 0 until unipack.buttonX) {
 				for (y in 0 until unipack.buttonY) {
-					if (btnLed[x][y] === this) {
+					if (canClearOnShutdown(btnLed[x][y])) {
 						changes.add(LedChange.PadOff(x, y))
 						btnLed[x][y] = null
 					}
 				}
 			}
 			for (y in cirLed.indices) {
-				if (cirLed[y] === this) {
+				if (canClearOnShutdown(cirLed[y])) {
 					changes.add(LedChange.ChainLedOff(y))
 					cirLed[y] = null
 				}

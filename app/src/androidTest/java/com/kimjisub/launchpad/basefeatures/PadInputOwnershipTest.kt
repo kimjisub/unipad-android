@@ -32,15 +32,6 @@ class PadInputOwnershipTest : PlaybackScreenTest() {
         fun light() = screen.onMain {
             screen.vm().channelManager.get(1, 1)?.takeIf { it.channel == Channel.LED }?.code
         }
-        fun captureLight(name: String) {
-            val drawn = CountDownLatch(1)
-            screen.onMain {
-                val decor = screen.resumed().window.decorView
-                decor.postOnAnimation { decor.postOnAnimation { drawn.countDown() } }
-            }
-            assertTrue("The light state must reach a rendered frame", drawn.await(10, TimeUnit.SECONDS))
-            screen.capture(name)
-        }
         pressPad(0)
         screen.await("The first file must leave its light on") { light() == 7 }
         captureLight("successive-file-off-before")
@@ -51,6 +42,46 @@ class PadInputOwnershipTest : PlaybackScreenTest() {
             captureLight("successive-file-off-after")
         }
         assertEquals(null, light())
+    }
+
+    private fun captureLight(name: String) {
+        val drawn = CountDownLatch(1)
+        screen.onMain {
+            val decor = screen.resumed().window.decorView
+            decor.postOnAnimation { decor.postOnAnimation { drawn.countDown() } }
+        }
+        assertTrue("The light state must reach a rendered frame", drawn.await(10, TimeUnit.SECONDS))
+        screen.capture(name)
+    }
+
+    @Test fun releasingTheLaterLoopClearsTheFinishedFilesLight() {
+        val pack = screen.pack()
+        File(pack, "keyLED").listFiles().orEmpty().forEach { it.delete() }
+        File(pack, "keyLED/1 1 1").writeText("o 2 2 a 7\n")
+        File(pack, "keyLED/1 1 1 0").writeText("o 3 3 a 9\nd 100000\n")
+        screen.openPlay()
+        fun light(x: Int, y: Int) = screen.onMain {
+            screen.vm().channelManager.get(x, y)?.takeIf { it.channel == Channel.LED }?.code
+        }
+        pressPad(0)
+        screen.await("The finished file must leave its light on") { light(1, 1) == 7 }
+        val fingers = Fingers(screen)
+        try {
+            val finger = fingers.down(pad())
+            screen.await("The later file must start its held loop") { light(2, 2) == 9 }
+            assertEquals("The earlier file stays lit until release", 7, light(1, 1))
+            captureLight("release-earlier-file-before")
+            fingers.up(finger)
+            try {
+                screen.await("Release must clear the loop and the earlier file") {
+                    light(1, 1) == null && light(2, 2) == null
+                }
+            } finally {
+                captureLight("release-earlier-file-after")
+            }
+        } finally { fingers.cancelRemaining() }
+        assertEquals(null, light(1, 1))
+        assertEquals(null, light(2, 2))
     }
 
     private fun pad() = screen.padBounds()[0].let { Point(it.centerX(), it.centerY()) }
