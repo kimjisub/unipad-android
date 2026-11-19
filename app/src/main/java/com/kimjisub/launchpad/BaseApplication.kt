@@ -5,10 +5,10 @@ import android.content.Context
 import android.os.Build
 import android.os.StrictMode
 import com.google.android.gms.oss.licenses.v2.OssLicensesMenuActivity
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.di.appModule
 import com.kimjisub.launchpad.diagnostics.BackgroundScreenRecorder
+import com.kimjisub.launchpad.diagnostics.ForegroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.InstallSource
 import com.kimjisub.launchpad.diagnostics.SystemExitReporter
 import com.kimjisub.launchpad.manager.FileManager
@@ -55,7 +55,9 @@ class BaseApplication : Application() {
 		registerActivityLifecycleCallbacks(ScreenCrashTrail(FirebaseCrashContext))
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			registerActivityLifecycleCallbacks(BackgroundScreenRecorder(this, PlayActivity::class.java))
-			ioScope.launch {
+			val foreground = ForegroundScreenRecorder(this, PlayActivity::class.java)
+			registerActivityLifecycleCallbacks(foreground)
+			foreground.start(ioScope) {
 				try {
 					SystemExitReporter.collect(this@BaseApplication)
 				} catch (e: Exception) {
@@ -120,7 +122,7 @@ class BaseApplication : Application() {
 		val names = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) applicationInfo.splitNames
 		else applicationInfo.splitSourceDirs?.map { File(it).name }?.toTypedArray()
 		val splits = names?.joinToString(",") ?: "none"
-		FirebaseCrashlytics.getInstance().setCustomKey(CRASH_KEY_INSTALL_SPLITS, splits)
+		FirebaseCrashContext.setKey(CRASH_KEY_INSTALL_SPLITS, splits)
 		Log.log("Install splits: $splits")
 	}
 
@@ -135,11 +137,7 @@ class BaseApplication : Application() {
 				packageManager.getInstallerPackageName(packageName)
 			}
 		}
-		try {
-			FirebaseCrashlytics.getInstance().setCustomKey(CRASH_KEY_INSTALL_SOURCE, source)
-		} catch (_: Exception) {
-			// Optional diagnostics must not prevent launch or expose install information in logs.
-		}
+		FirebaseCrashContext.setKey(CRASH_KEY_INSTALL_SOURCE, source)
 	}
 
 	// Debug builds log file access on the main thread (`adb logcat -s StrictMode`), where a slow

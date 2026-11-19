@@ -366,7 +366,7 @@ Release builds use multiple ProGuard configs:
 - **Koin 4.2.2**: Dependency injection
 - **Firebase BOM 34.18.0**: Firestore, Realtime Database, Messaging, Analytics, Crashlytics, Performance, Remote Config
 - **Compose BOM 2026.08.00**: Material3, UI, Runtime
-- **Retrofit 3.0.0** + OkHttp 5.5.0: API networking (logging interceptor stays at HEADERS, see BaseApiService)
+- **Retrofit 3.0.0** + OkHttp 5.5.1: API networking (logging interceptor stays at HEADERS, see BaseApiService)
 - **Material 1.14.0**: Material Design components
 - **Splitties 3.0.0**: Android utilities
 - **zip4j 2.11.6**: UniPack archive handling
@@ -390,3 +390,11 @@ UniPacks are ZIP archives containing:
 - `sound/`: Audio files organized by chain/position
 - `led/`: LED animation definitions
 - `autoplay/`: Autoplay sequence data
+
+### Theme ZIP Format
+The public theme guide is <https://unipad.io/docs/theme> (English and Korean), kept in the
+[unipad.io repository](https://github.com/kimjisub/unipad.io) under `content/docs/{en,ko}/theme.mdx`;
+the in-app "create theme" button opens it. When a change alters which files a theme ZIP may
+contain or how the app reads them (`ZipThemeImporter`, `ZipThemeResources`, `ThemeAdapter`, the
+play screen's use of theme images), update both language versions of that page in the same week.
+`docs/THEME_CREATION_GUIDE.md` only points to it.

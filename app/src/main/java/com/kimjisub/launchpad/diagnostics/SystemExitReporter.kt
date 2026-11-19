@@ -9,8 +9,8 @@ import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
 import com.google.firebase.crashlytics.CustomKeysAndValues
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.kimjisub.launchpad.BuildConfig
+import com.kimjisub.launchpad.tool.FirebaseServices
 
 @RequiresApi(Build.VERSION_CODES.R)
 internal object SystemExitReporter {
@@ -20,6 +20,8 @@ internal object SystemExitReporter {
 
 	/** Must run on an IO dispatcher: the system history, native crash records and checkpoint use disk. */
 	fun collect(context: Context, sdkInt: Int = Build.VERSION.SDK_INT) {
+		// Without Firebase the checkpoint stays put, so a later launch reports these exits.
+		val crashlytics = FirebaseServices.crashlytics() ?: return
 		val now = System.currentTimeMillis()
 		val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 		val lastProcessed = if (preferences.contains(CHECKPOINT))
@@ -32,11 +34,13 @@ internal object SystemExitReporter {
 		}
 		val batch = SystemExitPolicy.select(history, lastProcessed, now, lmkSupported)
 		val background = BackgroundScreenRecorder.read(preferences)
+		val foreground = ForegroundScreenRecorder.read(preferences)
 		for (exit in batch.reports) {
 			val nativeTrace = if (exit.reason == SystemExitPolicy.CRASH_NATIVE)
 				nativeTrace(records[history.indexOfFirst { it === exit }], sdkInt) else null
-			val keys = keysFor(exit, lmkSupported, SystemExitPolicy.backgroundScreenAt(exit, background), nativeTrace)
-			FirebaseCrashlytics.getInstance().recordException(exceptionFor(exit), keys)
+			val keys = keysFor(exit, lmkSupported, SystemExitPolicy.backgroundScreenAt(exit, background),
+				SystemExitPolicy.foregroundScreenAt(exit, foreground), nativeTrace)
+			crashlytics.recordException(exceptionFor(exit), keys)
 			Log.d(TAG, "Recorded system exit reason=${exit.reason} timestamp=${exit.timestamp}" +
 				(nativeTrace?.let { " native=$it" } ?: ""))
 		}
@@ -59,6 +63,7 @@ internal object SystemExitReporter {
 		exit: SystemExit,
 		lmkSupported: Boolean,
 		background: BackgroundScreen?,
+		foreground: ForegroundScreen?,
 		nativeTrace: NativeCrashTrace?,
 	) = CustomKeysAndValues.Builder()
 		.putInt("exit_reason", exit.reason)
@@ -76,6 +81,12 @@ internal object SystemExitReporter {
 				putString("exit_last_screen", it.screen)
 				putBoolean("exit_pack_open", it.packOpen)
 				putLong("exit_background_ms", exit.timestamp - it.since)
+			}
+			foreground?.let {
+				putString("exit_foreground_screen", it.screen)
+				putBoolean("exit_foreground_pack_open", it.packOpen)
+				putLong("exit_foreground_ms", exit.timestamp - it.since)
+				putLong("exit_process_ms", exit.timestamp - it.processStartedAt)
 			}
 			nativeTrace?.let {
 				putString("native_trace", it.status)
