@@ -47,7 +47,9 @@ private const val SIDE_BY_SIDE_MAX_LINES = 2
  * The play screen's mode choice. The options sit side by side while every name fits its third
  * of the width in at most two lines without breaking a word; otherwise (a long word, or larger
  * text) they are stacked so each name keeps the full width and is shown whole.
- * Screen readers hear the options as one group of radio buttons, with the chosen mode selected.
+ * Screen readers hear the options as one group of buttons with the chosen mode selected. They are
+ * buttons, not radio buttons, because pressing the chosen mode again turns it off, and Android
+ * screen readers are given no press action on a selected radio button.
  */
 @Composable
 fun PlayModeSelector(options: List<PlayModeOption>, textColor: Color, fillColor: Color, modifier: Modifier = Modifier) {
@@ -84,7 +86,7 @@ private fun Option(option: PlayModeOption, textColor: Color, modifier: Modifier,
 		modifier = modifier
 			.background(if (option.selected) option.color else Color.Transparent, RoundedCornerShape(8.dp))
 			.focusRing()
-			.selectable(selected = option.selected, role = Role.RadioButton, onClick = option.onSelect)
+			.selectable(selected = option.selected, role = Role.Button, onClick = option.onSelect)
 			.padding(vertical = 10.dp),
 		contentAlignment = Alignment.Center,
 	) {

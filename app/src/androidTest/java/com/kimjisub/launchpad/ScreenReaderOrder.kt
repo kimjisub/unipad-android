@@ -38,7 +38,10 @@ object ScreenReaderOrder {
         }
     }
 
-    private fun activeRoot(automation: UiAutomation, timeoutMs: Long): AccessibilityNodeInfo {
+    fun activeRoot(
+        automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
+        timeoutMs: Long = 5000L,
+    ): AccessibilityNodeInfo {
         val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (true) {
             automation.rootInActiveWindow?.let { return it }

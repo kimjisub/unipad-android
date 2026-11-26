@@ -1,5 +1,8 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.os.Build
+import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -19,10 +22,12 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ScreenReaderOrder
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.ui.compose.PlayModeSelectorTags
 import com.kimjisub.launchpad.viewmodel.PlayMode
@@ -39,8 +44,10 @@ import java.io.File
  * must be drawn whole, never cut short or broken inside a word, on a small landscape phone with
  * double-sized text as well as on a default phone, and each mode must still be selectable.
  * Accessibility exposes the full text even when it is cut, so the drawn lines are read.
- * Screen readers must hear the modes as one radio group with the current mode, and only it,
- * selected; free play (no mode chosen) has none selected.
+ * Screen readers must hear the modes as one group of buttons with the current mode, and only it,
+ * selected; free play (no mode chosen) has none selected. Every mode, the selected one included,
+ * must offer Android screen readers a press action, as pressing the current mode again returns to
+ * free play; that return is made through the accessibility press, as a screen reader makes it.
  */
 @RunWith(AndroidJUnit4::class)
 class PlayModeLabelsTest : PlaybackScreenTest() {
@@ -55,6 +62,30 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
     @Test fun englishDefault() = check("en", DEFAULT, 1f)
     @Test fun koreanDefault() = check("ko", DEFAULT, 1f)
 
+    @Test fun selectedModesCanBeTurnedOffWithScreenReader() {
+        launchLoadedPlay()
+        openOptions()
+        MODES.forEach { (mode, label) ->
+            compose.onNode(hasText(screen.text(label)) and hasAnyAncestor(hasTestTag(PlayModeSelectorTags.SELECTOR)))
+                .performScrollTo().performClick()
+            compose.waitUntil(timeoutMillis = 10000) {
+                screen.onMain { screen.vm().playMode == mode && !screen.vm().isOptionWindowVisible }
+            }
+            openOptions()
+            screen.capture("screen-reader-$mode-selected")
+            // Inspect Android's exported actions before invoking one: Compose performClick bypasses them.
+            assertScreenReaderState(mode)
+            assertTrue("The screen reader press on the selected '${screen.text(label)}' was refused",
+                screenReaderNode(screen.text(label)).performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            compose.waitUntil(timeoutMillis = 10000) {
+                screen.onMain { screen.vm().playMode == PlayMode.None && !screen.vm().isOptionWindowVisible }
+            }
+            openOptions()
+            assertSelectionAnnounced()
+            screen.capture("screen-reader-$mode-free-play")
+        }
+    }
+
     private fun check(language: String, display: Pair<Pair<Int, Int>, Int>, scale: Float) {
         val oldLanguage = AppLanguage.get()
         val oldScale = screen.device.executeShellCommand("settings get system font_scale").trim()
@@ -65,10 +96,7 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
                 // Step practice needs a future note after timed guidance has passed the first one.
                 File(screen.pack(), "autoPlay").writeText("delay 500\ntouch 1 1\ndelay 60000\ntouch 1 1\ndelay 60000\n")
                 // Async loading and layout need Compose frames, which the sleeping screen helper cannot advance.
-                screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-                compose.waitUntil(timeoutMillis = 10000) {
-                    screen.onMain { !screen.vm().unipackLoading && !screen.vm().soundLoadingActive && screen.vm().uiLoaded }
-                }
+                launchLoadedPlay()
                 assertEquals(scale, screen.resumed().resources.configuration.fontScale, 0.01f)
                 openOptions()
                 val captureName = "play-mode-$language-${display.first.first}x${display.first.second}-${display.second}-$scale"
@@ -93,6 +121,13 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
                 if (oldScale == "null") "settings delete system font_scale" else "settings put system font_scale $oldScale"
             )
             AppLanguage.set(oldLanguage)
+        }
+    }
+
+    private fun launchLoadedPlay() {
+        screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
+        compose.waitUntil(timeoutMillis = 10000) {
+            screen.onMain { !screen.vm().unipackLoading && !screen.vm().soundLoadingActive && screen.vm().uiLoaded }
         }
     }
 
@@ -125,16 +160,76 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
 
     private fun assertSelectionAnnounced() {
         val current = screen.onMain { screen.vm().playMode }
+        assertScreenReaderState(current)
         val inSelector = hasAnyAncestor(hasTestTag(PlayModeSelectorTags.SELECTOR))
         compose.onNode(hasTestTag(PlayModeSelectorTags.SELECTOR))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
         MODES.forEach { (mode, resource) ->
             val option = compose.onNode(hasText(screen.text(resource)) and inSelector)
-                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             if (mode == current) option.assertIsSelected() else option.assertIsNotSelected()
         }
         val expected = if (MODES.any { (mode, _) -> mode == current }) 1 else 0
         compose.onAllNodes(isSelected() and inSelector).assertCountEquals(expected)
+    }
+
+    /**
+     * What Android hands a screen reader for each mode: its selected state and a press action.
+     * Compose passes a selected button's state as checked, with "Selected" or "Not selected" as
+     * its spoken state.
+     */
+    private fun assertScreenReaderState(current: PlayMode) {
+        MODES.forEach { (mode, resource) ->
+            val label = screen.text(resource)
+            val deadline = SystemClock.uptimeMillis() + 5000
+            while (true) {
+                val node = AccessibilityNodeInfoCompat.wrap(screenReaderNode(label, deadline))
+                val actions = node.actionList.map { it.id }
+                val pressable = node.isClickable && AccessibilityNodeInfo.ACTION_CLICK in actions
+                val state = node.stateDescription?.toString()
+                val checked = node.checked == AccessibilityNodeInfoCompat.CHECKED_STATE_TRUE
+                if (node.isCheckable && checked == (mode == current) && !state.isNullOrBlank() && pressable) {
+                    println("Screen reader '$label': checked=$checked, state=$state, clickable=${node.isClickable}, actions=$actions")
+                    break
+                }
+                check(SystemClock.uptimeMillis() < deadline) {
+                    "'$label' (current mode $current) gives screen readers checkable=${node.isCheckable}, " +
+                        "checked=$checked, state=$state, clickable=${node.isClickable}, actions=$actions; " +
+                        "expected checked=${mode == current} with a spoken state and a press action"
+                }
+                SystemClock.sleep(100)
+            }
+        }
+    }
+
+    /**
+     * The node a screen reader focuses for [label], scrolled into view: the visible node showing it,
+     * or its nearest screen-reader-focusable ancestor. The tree is walked, as Compose answers no text search.
+     */
+    private fun screenReaderNode(
+        label: String,
+        deadline: Long = SystemClock.uptimeMillis() + 5000,
+    ): AccessibilityNodeInfo {
+        compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag(PlayModeSelectorTags.SELECTOR))).performScrollTo()
+        val automation = screen.instrumentation.uiAutomation
+        while (true) {
+            compose.waitForIdle()
+            // A Compose scroll can settle before Android updates its cached accessibility tree.
+            if (Build.VERSION.SDK_INT >= 34) automation.clearCache()
+            val found = mutableListOf<Pair<AccessibilityNodeInfo, AccessibilityNodeInfo?>>()
+            fun visit(node: AccessibilityNodeInfo, focusable: AccessibilityNodeInfo?) {
+                if (!node.isVisibleToUser) return
+                val speaker = if (AccessibilityNodeInfoCompat.wrap(node).isScreenReaderFocusable) node else focusable
+                if (node.text?.toString() == label) found += node to speaker
+                for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it, speaker) }
+            }
+            val root = ScreenReaderOrder.activeRoot(automation, (deadline - SystemClock.uptimeMillis()).coerceAtLeast(1L))
+            if (root.refresh()) visit(root, null)
+            check(found.size <= 1) { "'$label' is shown by ${found.size} visible nodes" }
+            found.singleOrNull()?.let { (text, speaker) -> return speaker ?: text }
+            check(SystemClock.uptimeMillis() < deadline) { "'$label' is not visible in Android's accessibility tree after scrolling" }
+            SystemClock.sleep(100)
+        }
     }
 
     private fun assertDrawnWhole(label: String) {
