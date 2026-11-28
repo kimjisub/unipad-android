@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.unipack
 
 import com.kimjisub.launchpad.manager.FileManager
+import com.kimjisub.launchpad.manager.PackFileNames
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.packWebsiteAddress
 import com.kimjisub.launchpad.manager.LaunchpadColor.ARGB
@@ -62,9 +63,9 @@ private fun bomAwareReader(input: InputStream): Reader {
  * keyLed files in the order their LEDs queue on a pad: by name in NFC, lower-cased, compared by UTF-16
  * code units. A name stored decomposed (n + U+0303, or Hangul as separate jamo, as Android keeps it from
  * an archive or a download) queues where its composed spelling does, as on iOS and web. Files whose
- * keys are equal keep the listing order, and every file keeps its stored name.
+ * keys are equal keep the listing order; sorting preserves each original name and stored file.
  */
-internal fun inKeyLedOrder(files: Array<out File>): List<File> =
+internal fun inKeyLedOrder(files: List<PackFileNames.Entry>): List<PackFileNames.Entry> =
 	files.sortedBy { Normalizer.normalize(it.name, Normalizer.Form.NFC).lowercase() }
 
 class UniPackFolder(val rootFolder: File) : UniPack() {
@@ -173,8 +174,12 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	override fun checkFile() {
 		folderModified = rootFolder.lastModified()
 		soundsDirs.clear()
-		rootFolder.listFiles()?.forEach {
-			when (it.name.lowercase()) {
+		PackFileNames.children(rootFolder).sortedByDescending { it.name }.sortedBy {
+			// The conventional spelling wins when root control files differ only in case.
+			it.name in setOf("info", "keySound", "autoPlay", "keyLED")
+		}.forEach { entry ->
+			val it = entry.file
+			when (entry.name.lowercase()) {
 				"info" -> infoFile = if (it.isFile) it else null
 				"sounds" -> if (it.isDirectory) soundsDirs.add(it)
 				"keysound" -> keySoundFile = if (it.isFile) it else null
@@ -343,7 +348,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 							addErr("keySound : [$s] sound was not found")
 							continue
 						}
-						val sound = Sound(soundFile, loop, wormhole)
+						val sound = Sound(soundFile, loop, wormhole, originalName = soundFiles.originalName(soundFile))
 						if (table[c][x][y] == null)
 							table[c][x][y] = ArrayDeque()
 						sound.num = table[c][x][y]?.size ?: 0
@@ -369,10 +374,10 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		ledAnimationTable = table
 		ledTableCount = 0
 		run {
-			val fileList = inKeyLedOrder(keyLedDir.listFiles() ?: return)
-			for (file in fileList) {
+			val fileList = inKeyLedOrder(PackFileNames.children(keyLedDir))
+			for ((originalName, file) in fileList) {
 				if (file.isFile) {
-					val fileName: String = file.name.trim()
+					val fileName: String = originalName.trim()
 					val split1 = fileName.trim().split(TOKEN_SPLIT).toTypedArray()
 					var c: Int
 					var x: Int
