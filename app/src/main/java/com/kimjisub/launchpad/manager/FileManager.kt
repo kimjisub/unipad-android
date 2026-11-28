@@ -147,9 +147,10 @@ object FileManager {
 	}
 
 	/**
-	 * Copies [sourceDir] into [targetDir] and deletes it. A file that cannot be copied throws
-	 * [IOException] and [sourceDir] is kept; the copy used to be skipped and the source deleted, so
-	 * the file was lost while the import reported success.
+	 * Copies [sourceDir] into [targetDir] and deletes it, storing sibling names as
+	 * [PackFileNames.allocate] does. A file that cannot be copied throws [IOException] and
+	 * [sourceDir] is kept; the copy used to be skipped and the source deleted, so the file was lost
+	 * while the import reported success.
 	 */
 	fun moveDirectory(sourceDir: File, targetDir: File) {
 		if (isSymbolicLink(sourceDir)) {
@@ -161,9 +162,11 @@ object FileManager {
 		val targetEntries = targetDir.listFiles()?.associateBy { it.name }
 			?: throw IOException("Could not list ${targetDir.path}")
 		val sourceList = sourceDir.listFiles() ?: throw IOException("Could not list ${sourceDir.path}")
-		for (source in sourceList) {
-			if (isSymbolicLink(source)) continue
-			val target = File(targetDir, source.name)
+		val children = PackFileNames.children(sourceDir, sourceList).filter { !isSymbolicLink(it.file) }
+		val allocation = PackFileNames.allocate(children.map { it.name }, targetEntries.keys)
+		for ((child, stored) in children.zip(allocation.stored)) {
+			val source = child.file
+			val target = File(targetDir, stored)
 			if (isLinkedDestination(target, targetEntries)) {
 				throw IOException("Cannot move onto a symbolic link: ${target.path}")
 			}
@@ -187,6 +190,7 @@ object FileManager {
 			}
 			target.setLastModified(source.lastModified())
 		}
+		allocation.manifest?.let { PackFileNames.write(targetDir, it) }
 		targetDir.setLastModified(sourceDir.lastModified())
 		deleteDirectory(sourceDir)
 	}
@@ -259,12 +263,17 @@ object FileManager {
 		for (child in listEntries(dir)) if (child.isDirectory) requireReadableTree(child)
 	}
 
+	/**
+	 * Copies [source] to [target], storing sibling names as [PackFileNames.allocate] does: a folder
+	 * on case-sensitive internal storage may hold "a.wav" and "A.wav", which shared storage merges.
+	 */
 	fun copyDirectory(source: File, target: File) {
 		if (source.isDirectory) {
 			if (!target.isDirectory && !target.mkdirs()) throw IOException("Could not create ${target.path}")
-			listEntries(source).forEach { child ->
-				copyDirectory(child, File(target, child.name))
-			}
+			val children = PackFileNames.children(source, listEntries(source))
+			val allocation = PackFileNames.allocate(children.map { it.name })
+			for ((child, stored) in children.zip(allocation.stored)) copyDirectory(child.file, File(target, stored))
+			allocation.manifest?.let { PackFileNames.write(target, it) }
 		} else {
 			source.inputStream().use { input ->
 				FileOutputStream(target).use { output ->

@@ -79,6 +79,41 @@ class PackStorageObservationDeviceTest {
         } finally { roots.forEach { it.deleteRecursively() } }
     }
 
+    /**
+     * A pack installed on case-sensitive internal storage before names were allocated holds every
+     * original name as its own file. Moving it to the default external storage, where such names
+     * share one file, and back again keeps each pad's sound, animation and autoPlay.
+     */
+    @Test fun internalPackWithOriginalCollidingNamesMovesToExternalStorageAndBack() {
+        val internal = File(context.filesDir, "pack-storage-original-names").apply { deleteRecursively(); check(mkdirs()) }
+        val external = File(requireNotNull(context.getExternalFilesDir(null)), "pack-storage-original-names")
+            .apply { deleteRecursively(); check(mkdirs()) }
+        try {
+            val installed = File(internal, "Pack").apply { check(mkdirs()) }
+            for ((path, text) in LIFECYCLE_PACK) File(installed, path).apply { parentFile!!.mkdirs(); writeText(text) }
+            val stored = installed.walkTopDown().filter { it.isFile }.map { it.relativeTo(installed).path }.toSet()
+            assertEquals("Internal storage keeps every original name apart", LIFECYCLE_PACK.keys, stored)
+            val helper = SafMigrationHelper(context)
+            for ((from, to) in listOf(internal to external, external to internal)) {
+                val moved = runBlocking {
+                    helper.transferFileToFile(listOf(File(from, "Pack")), to, deleteSource = true) { _, _, _ -> }
+                }
+                assertEquals(moved.errors.toString(), 1, moved.transferred)
+                assertTrue(!File(from, "Pack").exists())
+                checkedLifecyclePack(File(to, "Pack"))
+            }
+            val plain = File(internal, "Plain").apply { check(mkdirs()) }
+            for ((path, text) in PLAIN_PACK) File(plain, path).apply { parentFile!!.mkdirs(); writeText(text) }
+            val copied = runBlocking {
+                helper.transferFileToFile(listOf(plain), external, deleteSource = false) { _, _, _ -> }
+            }
+            assertEquals(copied.errors.toString(), 1, copied.transferred)
+            val copiedPlain = File(external, "Plain")
+            assertEquals("A pack without such names keeps its exact names and shape", PLAIN_PACK,
+                copiedPlain.walkTopDown().filter { it.isFile }.associate { it.relativeTo(copiedPlain).path to it.readText() })
+        } finally { listOf(internal, external).forEach { it.deleteRecursively() } }
+    }
+
     private fun checkedLifecyclePack(root: File): UniPackFolder {
         val pack = UniPackFolder(root)
         pack.load().loadDetail()
@@ -158,6 +193,17 @@ class PackStorageObservationDeviceTest {
     }
 
     companion object {
+        private val LIFECYCLE_PACK = linkedMapOf(
+            "info" to "title=Storage\nproducerName=Test\nbuttonX=8\nbuttonY=8\nchain=1\n",
+            "keySound" to "1 1 1 end.wav\n1 1 2 END.wav\n1 1 3 café.wav\n1 1 4 cafe\u0301.wav\n",
+            "sounds/end.wav" to "lower", "sounds/END.wav" to "upper",
+            "sounds/café.wav" to "composed", "sounds/cafe\u0301.wav" to "decomposed",
+            "keyLED/1 1 1 1 café" to "on 1 1 auto 5\n", "keyLED/1 1 1 1 cafe\u0301" to "on 1 1 auto 6\n",
+            "autoPlay" to "delay 10\n", "AUTOPLAY" to "delay 20\n")
+        private val PLAIN_PACK = linkedMapOf(
+            "info" to "title=Plain\nproducerName=Test\nbuttonX=8\nbuttonY=8\nchain=1\n",
+            "keySound" to "1 1 1 Kick.wav\n", "sounds/Kick.wav" to "kick", "sounds/.hidden" to "hidden",
+            "keyLED/1 1 1 1" to "on 1 1 auto 5\n")
         private val IDS = ((601..604) + (617..625)).map { "KS-G$it" }.toSet()
     }
 }

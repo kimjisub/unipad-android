@@ -13,7 +13,11 @@ import java.text.Normalizer
 internal object PackFileNames {
 	const val MANIFEST = ".unipad-filenames.json"
 	const val ALIAS_PREFIX = ".unipad-entry-"
+	private val ALIAS_EXTENSION = Regex("[A-Za-z0-9]{1,16}")
 	data class Entry(val name: String, val file: File)
+
+	/** Where each sibling is stored, in the order given, and the mapping their folder needs, if any. */
+	class Allocation(val stored: List<String>, val manifest: Map<String, String>?)
 
 	fun folded(name: String): String = Normalizer.normalize(name, Normalizer.Form.NFC).uppercase().lowercase()
 
@@ -42,9 +46,39 @@ internal object PackFileNames {
 		)).toString())
 	}
 
-	fun children(dir: File): List<Entry> {
+	/**
+	 * Stores siblings under their original [names] unless shared storage would merge two of them; then
+	 * every later spelling gets a portable alias and the folder a mapping back to the originals. Names
+	 * already [taken] in the folder are never given as aliases. Without a collision every name is kept
+	 * and no mapping is written, so such a folder looks exactly as it did before.
+	 */
+	fun allocate(names: List<String>, taken: Collection<String> = emptyList()): Allocation {
+		val collisionKeys = names.groupingBy(::folded).eachCount().filterValues { it > 1 }.keys
+		val collisions = collisionKeys.isNotEmpty()
+		val manifestName = folded(MANIFEST)
+		val reserved = (names + taken).map(::folded).toMutableSet()
+		if (collisions) reserved += manifestName
+		val allocated = mutableSetOf<String>()
+		val manifest = linkedMapOf<String, String>()
+		var nextAlias = 0
+		val stored = names.map { name ->
+			val key = folded(name)
+			val storedName = if (!allocated.add(key) || collisions && key == manifestName) {
+				val extension = name.substringAfterLast('.', "").takeIf { ALIAS_EXTENSION.matches(it) }
+					?.let { ".$it" }.orEmpty()
+				var alias: String
+				do { alias = "$ALIAS_PREFIX${++nextAlias}$extension" } while (!reserved.add(folded(alias)))
+				alias
+			} else name
+			if (key in collisionKeys || storedName != name) manifest[storedName] = name
+			storedName
+		}
+		return Allocation(stored, manifest.takeIf { collisions })
+	}
+
+	fun children(dir: File, listed: Array<out File> = dir.listFiles().orEmpty()): List<Entry> {
 		val names = names(dir)
-		val children = dir.listFiles().orEmpty()
+		val children = listed
 		if (names.isEmpty()) return children.map { Entry(it.name, it) }
 		val byStoredName = children.associateBy { folded(it.name) }
 		val restored = names.mapNotNull { (stored, original) ->

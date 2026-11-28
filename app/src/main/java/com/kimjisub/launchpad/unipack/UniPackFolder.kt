@@ -175,16 +175,17 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		folderModified = rootFolder.lastModified()
 		soundsDirs.clear()
 		PackFileNames.children(rootFolder).sortedByDescending { it.name }.sortedBy {
-			// The conventional spelling wins when root control files differ only in case.
+			// The conventional spelling wins when root control files differ only in case; an entry of
+			// the wrong kind (a keyLED file beside a keyled folder) is no candidate at all.
 			it.name in setOf("info", "keySound", "autoPlay", "keyLED")
 		}.forEach { entry ->
 			val it = entry.file
 			when (entry.name.lowercase()) {
-				"info" -> infoFile = if (it.isFile) it else null
+				"info" -> if (it.isFile) infoFile = it
 				"sounds" -> if (it.isDirectory) soundsDirs.add(it)
-				"keysound" -> keySoundFile = if (it.isFile) it else null
-				"keyled" -> keyLedDir = if (it.isDirectory) it else null
-				"autoplay" -> autoPlayFile = if (it.isFile) it else null
+				"keysound" -> if (it.isFile) keySoundFile = it
+				"keyled" -> if (it.isDirectory) keyLedDir = it
+				"autoplay" -> if (it.isFile) autoPlayFile = it
 			}
 		}
 
