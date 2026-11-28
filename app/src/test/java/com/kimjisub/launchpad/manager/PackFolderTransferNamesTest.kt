@@ -19,14 +19,21 @@ class PackFolderTransferNamesTest {
 
 	/**
 	 * Shows [file] under [shown] and its children under the names [names] gives their stored names,
-	 * so a folder that only a case-sensitive file system can hold is read on any host.
+	 * so a folder that only a case-sensitive file system can hold is read on any host. Children are
+	 * listed by stored name, [descending] or not: the host's own listing order differs between
+	 * machines, and keyLED files with equal sort keys queue in listing order.
 	 */
-	private class CaseSensitiveView(file: File, private val shown: String, private val names: Map<String, String>) :
-		File(file.path) {
+	private class CaseSensitiveView(
+		file: File,
+		private val shown: String,
+		private val names: Map<String, String>,
+		private val descending: Boolean,
+	) : File(file.path) {
 		override fun getName(): String = shown
-		override fun listFiles(): Array<File>? = super.listFiles()?.map {
-			CaseSensitiveView(it, names[it.name] ?: it.name, names)
-		}?.toTypedArray()
+		override fun listFiles(): Array<File>? = super.listFiles()
+			?.sortedBy { it.name }?.let { if (descending) it.asReversed() else it }
+			?.map { CaseSensitiveView(it, names[it.name] ?: it.name, names, descending) }
+			?.toTypedArray()
 	}
 
 	private val stored = mapOf(
@@ -36,7 +43,7 @@ class PackFolderTransferNamesTest {
 		"autoPlay" to "autoPlay", "autoplay-upper" to "AUTOPLAY",
 	)
 
-	private fun installedBeforeNameAllocation(): File {
+	private fun installedBeforeNameAllocation(descending: Boolean = false): File {
 		val root = tmp.newFolder("installed")
 		File(root, "info").writeText("title=Pack\nproducerName=Tester\nbuttonX=8\nbuttonY=8\nchain=1\n")
 		File(root, "keySound").writeText("1 1 1 end.wav\n1 1 2 END.wav\n1 1 3 café.wav\n1 1 4 café.wav\n")
@@ -49,10 +56,11 @@ class PackFolderTransferNamesTest {
 		File(root, "keyLED/led-decomposed").writeText("on 1 1 auto 6\n")
 		File(root, "autoPlay").writeText("delay 10\n")
 		File(root, "autoplay-upper").writeText("delay 20\n")
-		return CaseSensitiveView(root, root.name, stored)
+		return CaseSensitiveView(root, root.name, stored, descending)
 	}
 
-	private fun assertEveryOriginalSurvives(dir: File) {
+	/** [ledVelocities] is the queue of the two keyLED files as the source pack listed them. */
+	private fun assertEveryOriginalSurvives(dir: File, ledVelocities: List<Int> = listOf(5, 6)) {
 		dir.walkTopDown().filter { it.isDirectory }.forEach { folder ->
 			val folded = folder.listFiles()!!.map { PackFileNames.folded(it.name) }
 			assertEquals("Shared storage merges names in $folder: $folded", folded.distinct(), folded)
@@ -64,7 +72,7 @@ class PackFolderTransferNamesTest {
 			(0..3).map { pack.soundTable!![0][0][it]!!.first().file.readText() })
 		assertEquals(listOf("end.wav", "END.wav", "café.wav", "café.wav"),
 			(0..3).map { pack.soundTable!![0][0][it]!!.first().originalName })
-		assertEquals(listOf(5, 6), pack.ledAnimationTable!![0][0][0]!!.map {
+		assertEquals(ledVelocities, pack.ledAnimationTable!![0][0][0]!!.map {
 			(it.ledEvents.first() as LedAnimation.LedEvent.On).velocity
 		})
 		assertEquals("delay 10\n", pack.autoPlayFile!!.readText())
@@ -83,6 +91,13 @@ class PackFolderTransferNamesTest {
 		FileManager.moveDirectory(source, target)
 		assertEveryOriginalSurvives(target)
 		assertFalse(File(source.path).exists())
+	}
+
+	@Test fun moveKeepsTheSourceQueueOfLedFilesWithEqualSortKeys() {
+		val source = installedBeforeNameAllocation(descending = true)
+		val target = File(tmp.newFolder(), "moved")
+		FileManager.moveDirectory(source, target)
+		assertEveryOriginalSurvives(target, ledVelocities = listOf(6, 5))
 	}
 
 	@Test fun aPackMovedAgainKeepsTheSameStoredNames() {
