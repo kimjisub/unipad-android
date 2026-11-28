@@ -67,34 +67,15 @@ object PackArchive {
 			val (current, folder) = pending.removeLast()
 			if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Could not create $folder")
 			val children = current.children.values
-			val collisionKeys = children.groupingBy { PackFileNames.folded(it.name) }.eachCount()
-				.filterValues { it > 1 }.keys
-			val collisions = collisionKeys.isNotEmpty()
-			val reserved = children.map { PackFileNames.folded(it.name) }.toMutableSet()
-			val manifestName = PackFileNames.folded(PackFileNames.MANIFEST)
-			if (collisions) reserved += manifestName
-			val allocated = mutableSetOf<String>()
-			val names = linkedMapOf<String, String>()
-			var nextAlias = 0
-			for (child in children) {
-				val folded = PackFileNames.folded(child.name)
-				val stored = if (!allocated.add(folded) || collisions && folded == manifestName) {
-					val extension = child.name.substringAfterLast('.', "").takeIf {
-						Regex("[A-Za-z0-9]{1,16}").matches(it)
-					}?.let { ".$it" }.orEmpty()
-					var alias: String
-					do { alias = "${PackFileNames.ALIAS_PREFIX}${++nextAlias}$extension" } while (!reserved.add(PackFileNames.folded(alias)))
-					alias
-				} else child.name
-				if (folded in collisionKeys || stored != child.name) names[stored] = child.name
+			val allocation = PackFileNames.allocate(children.map { it.name })
+			for ((child, stored) in children.zip(allocation.stored)) {
 				val target = File(folder, stored).canonicalFile
 				if (!target.startsWith(root)) throw IOException("Entry outside the destination: ${child.name}")
 				val header = child.header
 				if (header == null || header.isDirectory) pending.addLast(child to target)
 				else zip.extractFile(header, root.path, File(folder, stored).relativeTo(root).invariantSeparatorsPath, parameters)
 			}
-			// Only directories with colliding sibling names need a name mapping.
-			if (collisions) PackFileNames.write(folder, names)
+			allocation.manifest?.let { PackFileNames.write(folder, it) }
 		}
 	}
 
