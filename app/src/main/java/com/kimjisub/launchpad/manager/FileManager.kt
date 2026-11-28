@@ -29,13 +29,13 @@ object FileManager {
 		// A readme or cover image beside the pack folder is not part of the pack and is dropped,
 		// as long as only one folder holds an info; two packs in one archive are left unopened.
 		repeat(MAX_UNWRAP_DEPTH) {
-			val children = rootFolder.listFiles() ?: return
-			val content = PackFileNames.children(rootFolder).filter { !isHiddenEntry(it.name) }.map { it.file }
+			val children = PackFileNames.children(rootFolder)
+			val content = children.filter { !isHiddenEntry(it.name) }.map { it.file }
 			val packFolder = content.singleOrNull()?.takeIf { isDirectoryWithoutLinks(it) }
 				?: soleFolderHoldingInfo(rootFolder, content)
 				?: return
-			children.filter { it.name == MACOSX_FOLDER || (it in content && it != packFolder) }
-				.forEach { deleteDirectory(it) }
+			children.filter { it.name == MACOSX_FOLDER || (it.file in content && it.file != packFolder) }
+				.forEach { deleteDirectory(it.file) }
 			PackFileNames.clear(rootFolder)
 			moveDirectory(renameAside(packFolder), rootFolder)
 		}

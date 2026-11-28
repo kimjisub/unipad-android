@@ -34,8 +34,8 @@ object PackArchive {
 				val rawName = header.fileName.toByteArray(Charsets.ISO_8859_1)
 				val name = unicodePath(header, rawName) ?: LegacyText.decode(rawName)
 				val path = name.replace('\\', '/')
-				if (path.startsWith('/') || Regex("^[A-Za-z]:").containsMatchIn(path))
-					throw IOException("Entry outside the destination: $name")
+				// Legacy archives prefix even their wrapping folder with separators. Empty
+				// components are relative to the extraction root; traversal is still refused.
 				val parts = path.split('/').filter { it.isNotEmpty() && it != "." }
 				if (parts.isEmpty() && header.isDirectory) continue
 				if (parts.isEmpty() || parts.any { !PackFileNames.validName(it) })
@@ -93,7 +93,7 @@ object PackArchive {
 				if (header == null || header.isDirectory) pending.addLast(child to target)
 				else zip.extractFile(header, root.path, File(folder, stored).relativeTo(root).invariantSeparatorsPath, parameters)
 			}
-			// Ordinary packs have exactly the same names and folder layout as before.
+			// Only directories with colliding sibling names need a name mapping.
 			if (collisions) PackFileNames.write(folder, names)
 		}
 	}

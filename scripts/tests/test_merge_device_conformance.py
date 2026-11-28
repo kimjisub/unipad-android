@@ -131,6 +131,13 @@ class MergeDeviceConformanceTest(unittest.TestCase):
         self.assertNotIn("observedOn", report["cases"][2])
         self.assertIn("host observed", report["cases"][2]["deviceRefused"])
 
+    def test_an_external_record_without_extraction_cannot_replace_a_host_pass(self):
+        self.host["cases"][0].update(actual=EXPECTED, status="pass")
+        self.records["S"].update(storageLocation="external", archiveExtracted=False)
+        report = self.merged()
+        self.assertNotIn("observedOn", report["cases"][0])
+        self.assertIn("host observed", report["cases"][0]["deviceRefused"])
+
     def test_default_storage_failure_replaces_even_a_passing_host_observation(self):
         self.host["cases"][0].update(actual=EXPECTED, status="pass")
         self.records["S"].update(storageLocation="external", archiveExtracted=True,

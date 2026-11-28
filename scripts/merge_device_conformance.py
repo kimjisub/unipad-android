@@ -52,7 +52,8 @@ def refusal(case, host, record, corpus_hash, kind, evidence):
         return "the device record ran another corpus"
     if record.get("fingerprint") != case["fingerprint"]:
         return "the device record ran other input"
-    if host.get("actual") is not None and record.get("storageLocation") != "external":
+    default_archive = record.get("storageLocation") == "external" and record.get("archiveExtracted") is True
+    if host.get("actual") is not None and not default_archive:
         return "the host observed this case itself"
     if not device_source_matches(kind, record.get("source")):
         return f"{record.get('source')} does not observe this kind of case"

@@ -63,9 +63,9 @@ private fun bomAwareReader(input: InputStream): Reader {
  * keyLed files in the order their LEDs queue on a pad: by name in NFC, lower-cased, compared by UTF-16
  * code units. A name stored decomposed (n + U+0303, or Hangul as separate jamo, as Android keeps it from
  * an archive or a download) queues where its composed spelling does, as on iOS and web. Files whose
- * keys are equal keep the listing order, and every file keeps its stored name.
+ * keys are equal keep the listing order; sorting preserves each original name and stored file.
  */
-internal fun inKeyLedOrder(files: Array<out File>): List<File> =
+internal fun inKeyLedOrder(files: List<PackFileNames.Entry>): List<PackFileNames.Entry> =
 	files.sortedBy { Normalizer.normalize(it.name, Normalizer.Form.NFC).lowercase() }
 
 class UniPackFolder(val rootFolder: File) : UniPack() {
@@ -374,9 +374,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		ledAnimationTable = table
 		ledTableCount = 0
 		run {
-			val fileList = PackFileNames.children(keyLedDir).sortedBy {
-				Normalizer.normalize(it.name, Normalizer.Form.NFC).lowercase()
-			}
+			val fileList = inKeyLedOrder(PackFileNames.children(keyLedDir))
 			for ((originalName, file) in fileList) {
 				if (file.isFile) {
 					val fileName: String = originalName.trim()
