@@ -105,7 +105,7 @@ class SafMigrationHelper(
 					skipped++
 				} else {
 					writeBackup(targetTreeDoc, folder.name, partialSuffix = "", create = DocumentFile::createDirectory) { dir ->
-						FileManager.listEntries(folder).forEach { FileManager.copyFileToDocumentTree(context, it, dir) }
+						FileManager.copyDirectoryToDocumentTree(context, folder, dir)
 					}
 					if (deleteSource) deleteMovedSource(folder)
 					transferred++

@@ -24,7 +24,8 @@ internal object PackFileNames {
 	fun validName(name: String): Boolean = name.isNotEmpty() && name != "." && name != ".." &&
 		name.none { it == '/' || it == '\\' || it == '\u0000' }
 
-	private fun names(dir: File): Map<String, String> {
+	/** The original name of each child [dir] maps by its stored name; empty without a valid mapping. */
+	fun names(dir: File): Map<String, String> {
 		val manifest = File(dir, MANIFEST)
 		return try {
 			if (!manifest.isFile || manifest.canonicalFile.parentFile != dir.canonicalFile) return emptyMap()
@@ -39,50 +40,95 @@ internal object PackFileNames {
 		} catch (_: Exception) { emptyMap() }
 	}
 
+	fun encode(names: Map<String, String>): String = JsonObject(mapOf(
+		"format" to JsonPrimitive("unipad-filenames-1"),
+		"names" to JsonObject(names.mapValues { JsonPrimitive(it.value) }),
+	)).toString()
+
 	fun write(dir: File, names: Map<String, String>) {
-		File(dir, MANIFEST).writeText(JsonObject(mapOf(
-			"format" to JsonPrimitive("unipad-filenames-1"),
-			"names" to JsonObject(names.mapValues { JsonPrimitive(it.value) }),
-		)).toString())
+		File(dir, MANIFEST).writeText(encode(names))
 	}
 
 	/**
 	 * Stores siblings under their original [names] unless shared storage would merge two of them; then
-	 * every later spelling gets a portable alias and the folder a mapping back to the originals. Names
-	 * already [taken] in the folder are never given as aliases. Without a collision every name is kept
-	 * and no mapping is written, so such a folder looks exactly as it did before.
+	 * every later spelling gets a portable alias and the folder a mapping back to the originals. Without
+	 * a collision every name is kept and no mapping is written, so such a folder looks exactly as it did
+	 * before.
 	 */
-	fun allocate(names: List<String>, taken: Collection<String> = emptyList()): Allocation {
+	fun allocate(names: List<String>): Allocation = place(names, emptyList(), emptyMap())
+
+	/**
+	 * Stores [names] moved into [dir], which holds [listed], as [allocate] does. A moved name replaces
+	 * the child with the same original name, or else the child stored under that very name (never an
+	 * alias), in that child's stored file. Every child not replaced keeps its file and its entry in
+	 * the mapping [dir] already has. When the result maps names, any other moved name that only
+	 * differs from a kept child in case or composition gets an alias; without a mapping it keeps its
+	 * own spelling, so storage that tells case apart keeps a differently cased child beside it and
+	 * storage that ignores case replaces it.
+	 */
+	fun allocateInto(dir: File, listed: Array<out File>, names: List<String>): Allocation {
+		val mapping = names(dir)
+		val files = listed.map { it.name }.filter { folded(it) != folded(MANIFEST) }
+		val present = files.map(::folded).toSet()
+		// An entry whose file is gone still holds its original name, so a moved name can replace it.
+		val existing = files.map { stored ->
+			Placed(stored, mapping[stored] ?: mapping.entries.firstOrNull { folded(it.key) == folded(stored) }?.value ?: stored)
+		} + mapping.filterKeys { folded(it) !in present }.map { Placed(it.key, it.value) }
+		return place(names, existing, mapping)
+	}
+
+	private data class Placed(val stored: String, val original: String)
+
+	private fun place(names: List<String>, existing: List<Placed>, mapping: Map<String, String>): Allocation {
 		val collisionKeys = names.groupingBy(::folded).eachCount().filterValues { it > 1 }.keys
-		val collisions = collisionKeys.isNotEmpty()
+		val mapped = collisionKeys.isNotEmpty() || mapping.isNotEmpty()
 		val manifestName = folded(MANIFEST)
-		val reserved = (names + taken).map(::folded).toMutableSet()
-		if (collisions) reserved += manifestName
-		val allocated = mutableSetOf<String>()
-		val manifest = linkedMapOf<String, String>()
-		var nextAlias = 0
-		val stored = names.map { name ->
-			val key = folded(name)
-			val storedName = if (!allocated.add(key) || collisions && key == manifestName) {
-				val extension = name.substringAfterLast('.', "").takeIf { ALIAS_EXTENSION.matches(it) }
-					?.let { ".$it" }.orEmpty()
-				var alias: String
-				do { alias = "$ALIAS_PREFIX${++nextAlias}$extension" } while (!reserved.add(folded(alias)))
-				alias
-			} else name
-			if (key in collisionKeys || storedName != name) manifest[storedName] = name
-			storedName
+		val reserved = (names + existing.map { it.stored } + mapping.keys).map(::folded).toMutableSet()
+		if (mapped) reserved += manifestName
+		val open = existing.toMutableList()
+		fun take(match: (Placed) -> Boolean) = open.firstOrNull(match)?.also { open.remove(it) }
+		// Original names claim their children before stored names do, so a file stored under a moved
+		// name cannot be taken from the moved file that has its original name.
+		val byOriginal = names.map { name -> take { it.original == name } }
+		val replacing = names.mapIndexed { index, name ->
+			byOriginal[index] ?: take { it.stored == name && !it.stored.startsWith(ALIAS_PREFIX) }
 		}
-		return Allocation(stored, manifest.takeIf { collisions })
+		// A mapping is read by folded stored name, so in a mapped folder no new name may fold onto a
+		// child that stays.
+		val allocated = (replacing.filterNotNull() + if (mapped) open else emptyList())
+			.map { folded(it.stored) }.toMutableSet()
+		var nextAlias = 0
+		val stored = names.mapIndexed { index, name ->
+			replacing[index]?.stored ?: run {
+				val key = folded(name)
+				if (!allocated.add(key) || mapped && key == manifestName) {
+					val extension = name.substringAfterLast('.', "").takeIf { ALIAS_EXTENSION.matches(it) }
+						?.let { ".$it" }.orEmpty()
+					var alias: String
+					do { alias = "$ALIAS_PREFIX${++nextAlias}$extension" } while (!reserved.add(folded(alias)))
+					alias
+				} else name
+			}
+		}
+		if (!mapped) return Allocation(stored, null)
+		val replaced = replacing.mapNotNull { it?.stored?.let(::folded) }.toSet()
+		val manifest = LinkedHashMap(mapping.filterKeys { folded(it) !in replaced })
+		names.zip(stored).forEach { (name, storedName) ->
+			if (folded(name) in collisionKeys || storedName != name) manifest[storedName] = name
+		}
+		return Allocation(stored, manifest)
 	}
 
 	fun children(dir: File, listed: Array<out File> = dir.listFiles().orEmpty()): List<Entry> {
 		val names = names(dir)
 		val children = listed
 		if (names.isEmpty()) return children.map { Entry(it.name, it) }
-		val byStoredName = children.associateBy { folded(it.name) }
+		// Storage that tells case apart can hold a child spelled exactly as a stored name beside one
+		// that only folds to it; the exact one is the mapped child.
+		val byExactName = children.associateBy { it.name }
+		val byStoredName = children.filter { it.name !in names }.associateBy { folded(it.name) }
 		val restored = names.mapNotNull { (stored, original) ->
-			byStoredName[folded(stored)]?.let { Entry(original, it) }
+			(byExactName[stored] ?: byStoredName[folded(stored)])?.let { Entry(original, it) }
 		}
 		val mapped = restored.map { it.file }.toSet()
 		// Preserve archive order for keyLED names with equal normalized sort keys, even when

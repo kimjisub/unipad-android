@@ -18,6 +18,8 @@ import com.kimjisub.launchpad.activity.TransferActivity
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.tool.SafMigrationHelper
+import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.struct.LedAnimation
 import kotlinx.coroutines.runBlocking
 import net.lingala.zip4j.ZipFile
 import org.junit.After
@@ -283,6 +285,67 @@ class BackupFolderTest : BaseUITest() {
         }
     }
 
+    /**
+     * A pack installed on case-sensitive internal storage before names were allocated holds
+     * "end.wav" and "END.wav" (and composed and decomposed "café.wav") side by side. Moved into
+     * Documents/Unipad through the system documents provider, which merges such names, and moved
+     * back, every pad keeps its own sound, animation and autoPlay, as a folder and as a ZIP.
+     */
+    @Test
+    fun movesAPackWhoseNamesDifferOnlyInCaseAndRestoresIt() {
+        ActivityScenario.launch<TransferActivity>(restoreIntent()).use {
+            clickWhenShown(device.wait(Until.findObject(grantAccessButton()), WAIT_MS))
+            pickInFolderPicker(BACKUP_FOLDER_NAME)
+            assertNotNull("Backed-up pack is not listed", device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(BACKED_UP_PACK)), WAIT_MS))
+        }
+        val folder = requireNotNull(DocumentFile.fromTreeUri(context, prefs.backupSafUri!!.toUri()))
+        val internal = File(context.filesDir, "backup-original-names-${UUID.randomUUID()}").apply { check(mkdir()) }
+        try {
+            val helper = SafMigrationHelper(context)
+            for (zip in listOf(false, true)) {
+                val name = if (zip) "zz_original_names_zip" else "zz_original_names"
+                val installed = File(internal, name)
+                for ((path, text) in ORIGINAL_NAMES_PACK) File(installed, path).apply { parentFile!!.mkdirs(); writeText(text) }
+                assertEquals("Internal storage keeps every original name apart", ORIGINAL_NAMES_PACK.keys,
+                    installed.walkTopDown().filter { it.isFile }.map { it.relativeTo(installed).path }.toSet())
+                val exported = runBlocking {
+                    if (zip) helper.transferFileToSafZip(listOf(installed), folder, true) { _, _, _ -> }
+                    else helper.transferFileToSaf(listOf(installed), folder, true) { _, _, _ -> }
+                }
+                val backup = requireNotNull(folder.findFile(if (zip) "$name.zip" else name))
+                println("Original names backup api=${Build.VERSION.SDK_INT} zip=$zip result=$exported " +
+                    "sounds=${backup.takeIf { !zip }?.findFile("sounds")?.listFiles()?.map { it.name }}")
+                assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), exported)
+                assertFalse("The move kept its source", installed.exists())
+
+                val workspace = File(internal, "restored-$name").apply { check(mkdir()) }
+                val restored = runBlocking {
+                    if (zip) helper.transferSafZipToFile(listOf(backup), workspace, true) { _, _, _ -> }
+                    else helper.transferSafToFile(listOf(backup), workspace, true) { _, _, _ -> }
+                }
+                assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), restored)
+                val pack = File(workspace, name).also { FileManager.removeDoubleFolder(it.path) }
+                assertOriginalNamesPack(pack)
+            }
+        } finally {
+            FileManager.deleteDirectory(internal)
+        }
+    }
+
+    private fun assertOriginalNamesPack(root: File) {
+        val pack = UniPackFolder(root)
+        pack.load().loadDetail()
+        assertNull(pack.errorDetail)
+        assertEquals(listOf("lower", "upper", "composed", "decomposed"), (0..3).map {
+            pack.soundTable!![0][0][it]!!.first().file.readText()
+        })
+        assertEquals(listOf(5, 6), pack.ledAnimationTable!![0][0][0]!!.map {
+            (it.ledEvents.first() as LedAnimation.LedEvent.On).velocity
+        })
+        assertEquals("delay 10\n", pack.autoPlayFile!!.readText())
+        assertEquals(1, root.walkTopDown().count { it.isFile && it.readText() == "delay 20\n" })
+    }
+
     private fun readText(document: DocumentFile): String =
         context.contentResolver.openInputStream(document.uri)!!.bufferedReader().use { it.readText() }
 
@@ -488,5 +551,12 @@ class BackupFolderTest : BaseUITest() {
         const val UNIPAD_TREE = "content://com.android.externalstorage.documents/tree/primary%3ADocuments%2FUnipad"
         const val PERMISSION_FLAGS = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val DOCUMENTS_UI: Pattern = Pattern.compile(".*documentsui")
+        val ORIGINAL_NAMES_PACK = linkedMapOf(
+            "info" to "title=Original names\nproducerName=Test\nbuttonX=8\nbuttonY=8\nchain=1\n",
+            "keySound" to "1 1 1 end.wav\n1 1 2 END.wav\n1 1 3 caf\u00e9.wav\n1 1 4 cafe\u0301.wav\n",
+            "sounds/end.wav" to "lower", "sounds/END.wav" to "upper",
+            "sounds/caf\u00e9.wav" to "composed", "sounds/cafe\u0301.wav" to "decomposed",
+            "keyLED/1 1 1 1 caf\u00e9" to "on 1 1 auto 5\n", "keyLED/1 1 1 1 cafe\u0301" to "on 1 1 auto 6\n",
+            "autoPlay" to "delay 10\n", "AUTOPLAY" to "delay 20\n")
     }
 }

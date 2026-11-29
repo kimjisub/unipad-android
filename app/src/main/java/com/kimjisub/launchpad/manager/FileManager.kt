@@ -10,6 +10,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.FileWriter
 import java.io.IOException
+import java.io.OutputStream
 import java.util.Locale
 
 object FileManager {
@@ -148,7 +149,7 @@ object FileManager {
 
 	/**
 	 * Copies [sourceDir] into [targetDir] and deletes it, storing sibling names as
-	 * [PackFileNames.allocate] does. A file that cannot be copied throws [IOException] and
+	 * [PackFileNames.allocateInto] does. A file that cannot be copied throws [IOException] and
 	 * [sourceDir] is kept; the copy used to be skipped and the source deleted, so the file was lost
 	 * while the import reported success.
 	 */
@@ -159,11 +160,11 @@ object FileManager {
 		}
 		if (isLinkedDestination(targetDir)) throw IOException("Cannot move into a symbolic link: ${targetDir.path}")
 		if (!targetDir.isDirectory && !targetDir.mkdir()) throw IOException("Could not create ${targetDir.path}")
-		val targetEntries = targetDir.listFiles()?.associateBy { it.name }
-			?: throw IOException("Could not list ${targetDir.path}")
+		val targetList = targetDir.listFiles() ?: throw IOException("Could not list ${targetDir.path}")
+		val targetEntries = targetList.associateBy { it.name }
 		val sourceList = sourceDir.listFiles() ?: throw IOException("Could not list ${sourceDir.path}")
 		val children = PackFileNames.children(sourceDir, sourceList).filter { !isSymbolicLink(it.file) }
-		val allocation = PackFileNames.allocate(children.map { it.name }, targetEntries.keys)
+		val allocation = PackFileNames.allocateInto(targetDir, targetList, children.map { it.name })
 		for ((child, stored) in children.zip(allocation.stored)) {
 			val source = child.file
 			val target = File(targetDir, stored)
@@ -304,28 +305,57 @@ object FileManager {
 		}
 	}
 
-	fun copyFileToDocumentTree(context: Context, source: File, targetParent: DocumentFile) {
-		if (source.isDirectory) {
-			val dirDoc = targetParent.createDirectory(source.name)
-				?: targetParent.findFile(source.name)?.takeIf { it.isDirectory }
-				?: throw IOException("Could not create the folder ${source.name} in ${targetParent.uri}")
-			listEntries(source).forEach { child ->
-				copyFileToDocumentTree(context, child, dirDoc)
+	/**
+	 * Copies the contents of [source] into the backup folder [target], storing names as
+	 * [copyDirectory] does, and throws unless [target] then holds exactly those entries with the
+	 * same sizes: a provider renames a name it already holds in another case ("END (1).wav") or
+	 * overwrites that entry, and the source must not be deleted then.
+	 */
+	fun copyDirectoryToDocumentTree(context: Context, source: File, target: DocumentFile) {
+		val children = PackFileNames.children(source, listEntries(source))
+		val allocation = PackFileNames.allocate(children.map { it.name })
+		// The size of each file written, by stored name; null for a folder.
+		val expected = HashMap<String, Long?>()
+		for ((child, stored) in children.zip(allocation.stored)) {
+			if (child.file.isDirectory) {
+				val dir = target.createDirectory(stored)
+					?: throw IOException("Could not create the folder $stored in ${target.uri}")
+				copyDirectoryToDocumentTree(context, child.file, dir)
+				expected[stored] = null
+			} else {
+				writeDocument(context, target, stored) { output ->
+					child.file.inputStream().use { input -> input.copyTo(output, COPY_BUFFER_SIZE) }
+				}
+				expected[stored] = child.file.length()
 			}
-		} else {
-			// The provider derives the stored name from (mimeType, displayName): it keeps the name
-			// when the extension already matches the type and appends one otherwise. Passing the
-			// name without its extension lost every ".m4a"/".json" and keySound could no longer
-			// find the sounds; the mime type is therefore looked up from the real extension and
-			// the full name is passed, which leaves "info", "keySound", "clip.m4a" untouched.
-			val mimeType = android.webkit.MimeTypeMap.getSingleton()
-				.getMimeTypeFromExtension(source.extension.lowercase())
-				?: "application/octet-stream"
-			val fileDoc = targetParent.createFile(mimeType, source.name)
-				?: throw IOException("Could not create ${source.name} in ${targetParent.uri}")
-			context.contentResolver.openOutputStream(fileDoc.uri)?.use { output ->
-				source.inputStream().use { input -> input.copyTo(output, COPY_BUFFER_SIZE) }
-			} ?: throw IOException("Could not open ${fileDoc.uri} for writing")
 		}
+		allocation.manifest?.let { names ->
+			val bytes = PackFileNames.encode(names).toByteArray()
+			writeDocument(context, target, PackFileNames.MANIFEST) { it.write(bytes) }
+			expected[PackFileNames.MANIFEST] = bytes.size.toLong()
+		}
+		val written = DocumentTree.list(context, target.uri, withSizes = true).associateBy { it.name }
+		val wrong = (expected.keys + written.keys).filter { name ->
+			val entry = written[name]
+			val size = expected[name]
+			entry == null || name !in expected || entry.isDirectory != (size == null) ||
+				size != null && entry.size != null && entry.size != size
+		}
+		if (wrong.isNotEmpty()) throw IOException("The backup folder did not keep ${wrong.sorted().joinToString()} as written")
+	}
+
+	private fun writeDocument(context: Context, parent: DocumentFile, name: String, write: (OutputStream) -> Unit) {
+		// The provider derives the stored name from (mimeType, displayName): it keeps the name
+		// when the extension already matches the type and appends one otherwise. Passing the
+		// name without its extension lost every ".m4a"/".json" and keySound could no longer
+		// find the sounds; the mime type is therefore looked up from the real extension and
+		// the full name is passed, which leaves "info", "keySound", "clip.m4a" untouched.
+		val mimeType = android.webkit.MimeTypeMap.getSingleton()
+			.getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+			?: "application/octet-stream"
+		val fileDoc = parent.createFile(mimeType, name)
+			?: throw IOException("Could not create $name in ${parent.uri}")
+		context.contentResolver.openOutputStream(fileDoc.uri)?.use(write)
+			?: throw IOException("Could not open ${fileDoc.uri} for writing")
 	}
 }
