@@ -168,8 +168,11 @@ def stream_shortfall(log: dict, start: int, end: int) -> dict:
             'delivered_ratio':delivered/stream}
 
 
-def extract_case(source: Path, target: Path, log: dict, event: dict) -> dict:
-    """Copy original PCM, retaining packet-mapped input and environmental errors."""
+def extract_case(source: Path, target: Path, log: dict, event: dict, seconds: float = 4.) -> dict:
+    """Copy original PCM, retaining packet-mapped input and environmental errors.
+
+    The window starts 0.75 s before the earliest possible press and lasts `seconds`.
+    """
     clock = clock_bounds(event)
     # Baseline ends at the earliest possible press; stop checks use latest release.
     pressed = event_frame(log,event['pressed_epoch_ms']-clock['offset_upper_us']/1000) - PACKET_UNCERTAINTY_S*log['sample_rate']
@@ -182,9 +185,9 @@ def extract_case(source: Path, target: Path, log: dict, event: dict) -> dict:
         last = log['packets'][-1]
         if last['at_frame']+last['frames'] != reader.getnframes():
             raise ValueError('packet timeline does not cover the entire recording')
-        start, frames = round(pressed-.75*rate), 4*rate
+        start, frames = round(pressed-.75*rate), round(seconds*rate)
         if released < pressed or start < round(.2*rate) or start+frames > reader.getnframes():
-            reason = 'four-second case baseline/postroll is outside recorded PCM'
+            reason = 'case baseline/postroll is outside recorded PCM'
             if len(log['packets']) >= 2:
                 whole = stream_shortfall(log,0,reader.getnframes())
                 if whole['delivered_ratio'] < MIN_STREAM_DELIVERED_RATIO:
@@ -199,7 +202,7 @@ def extract_case(source: Path, target: Path, log: dict, event: dict) -> dict:
         with wave.open(str(target),'wb') as writer:
             writer.setparams(reader.getparams())
             writer.writeframes(pcm)
-    result = {'file':str(target),'seconds':4.,'source_frame_offset':start,'sample_rate':rate,
+    result = {'file':str(target),'seconds':frames/rate,'source_frame_offset':start,'sample_rate':rate,
               'pressed_s':(pressed-start)/rate,'released_s':(released-start)/rate,
               'gaps':gaps,'stream':stream,'clock':clock,'packet_uncertainty_s':PACKET_UNCERTAINTY_S,
               'input_uncertainty_s':(latest_press-pressed)/rate}
@@ -338,6 +341,32 @@ def create_clock_session(devices_tool, serial):
 
 
 def execute_round(args, out, cases):
+    manifest = json.loads((ROOT/'scripts/fixtures/audio-output/manifest.json').read_text())
+    recordings, failure, instrument_exit = collect_round(
+        args, out, cases, validate=lambda: validate_fixtures(manifest,args.test_apk),
+        metadata_extra={'fixture_manifest':manifest})
+    results = judge_records(recordings,manifest,out)
+    collected = {record['name'] for record in recordings}
+    for rule in cases:
+        if rule['name'] not in collected:
+            results.append({'name':rule['name'], 'status':'environment_unconfirmed',
+                            'environment_error':'case was not collected: '+(failure or 'screen run stopped')})
+    instrument_text = (out/'instrumentation.txt').read_text() if (out/'instrumentation.txt').exists() else ''
+    if failure or instrument_exit != 0 or 'OK (1 test)' not in instrument_text or len(results) != len(cases):
+        results.append({'name':'screenAndRecorderComplete','status':'environment_unconfirmed',
+                        'error':failure or 'screen run did not finish all requested cases'})
+    return results
+
+
+def collect_round(args, out, cases, *, validate, metadata_extra, instrument_extra=(), prepare=None,
+                  record_seconds=120):
+    """Drive one screen round against the running recorder and cut each case's PCM window.
+
+    Returns the per-case records, the first failure and the instrumentation exit code; the
+    caller judges them. A case may carry its own `command` (sent as is), `window_s`
+    (recorded window) and `gap_s` (quiet after it). `prepare(adb)` stages anything the screen
+    needs after installation; `instrument_extra` adds instrumentation arguments.
+    """
     command_log = []
 
     def run(command, *, timeout=30, check=True, input=None):
@@ -381,8 +410,7 @@ def execute_round(args, out, cases):
             command_log.append(trace)
             (out/'commands.json').write_text(json.dumps(command_log,indent=2)+'\n')
 
-    manifest = json.loads((ROOT/'scripts/fixtures/audio-output/manifest.json').read_text())
-    validate_fixtures(manifest,args.test_apk)
+    validate()
     metadata = {'command':sys.argv, 'source_commit':run(['git','rev-parse','HEAD']).strip(),
                 'source_diff':run(['git','diff','HEAD']), 'status':run(['git','status','--porcelain']),
                 'apk_sha256':sha(args.apk), 'test_apk_sha256':sha(args.test_apk),
@@ -390,16 +418,18 @@ def execute_round(args, out, cases):
                 'emulator_version':run([str(Path(os.environ['ANDROID_HOME'])/'emulator/emulator'),'-version']),
                 'verdict_version':VERSION, 'block_playback':args.block_playback,
                 'loading_order':getattr(args,'loading_order',False),
-                'fixture_manifest':manifest}
+                **metadata_extra}
     (out/'metadata.json').write_text(json.dumps(metadata,indent=2)+'\n')
     adb('install','-r','-t',str(args.apk),timeout=120)
     adb('install','-r','-t',str(args.test_apk),timeout=120)
+    if prepare is not None:
+        prepare(adb)
     session = uuid.uuid4().hex
     exchange = f'files/audio-output/{session}'
     instrument_command = ['adb','-s',args.serial,'shell','am','instrument','-w','-r','-e','class',CLASS,
                           '-e','audioOutputSession',session,'-e','audioBlockPlayback',str(args.block_playback).lower(),
                           '-e','audioLoadingOrder',str(getattr(args,'loading_order',False)).lower(),
-                          PACKAGE+'.test/com.kimjisub.launchpad.BrowserTestRunner']
+                          *instrument_extra, PACKAGE+'.test/com.kimjisub.launchpad.BrowserTestRunner']
     recordings = []
     instrument = recorder = clock = None
     clock_trace = instrument_trace = None
@@ -432,7 +462,7 @@ def execute_round(args, out, cases):
                 clock_trace['error'] = f'{type(error).__name__}: {error}'
                 raise
             time.sleep(2.)  # warm the open, silent Oboe stream once
-            capture_command = [sys.executable,str(args.devices_tool),'record',args.serial,str(out/'stream.wav'),'120']
+            capture_command = [sys.executable,str(args.devices_tool),'record',args.serial,str(out/'stream.wav'),str(record_seconds)]
             capture_trace = {'command':capture_command}
             command_log.append(capture_trace)
             with (out/'stream-capture.txt').open('w') as capture_log:
@@ -468,8 +498,11 @@ def execute_round(args, out, cases):
                     try:
                         adb('shell','run-as',PACKAGE,'sh','-c',
                             f'"cat > {exchange}/command.tmp && mv {exchange}/command.tmp {exchange}/command-{number}"',
-                            input=(json.dumps({'pads':rule['input_pads'],'hold_ms':rule['hold_ms']})+'\n').encode())
-                        event_text = wait_file(f'event-{number}.json',4)
+                            input=(json.dumps(rule.get('command') or {'pads':rule['input_pads'],'hold_ms':rule['hold_ms']})+'\n').encode())
+                        # A pack case's own hold and chain selection come on top of the usual reply time.
+                        command = rule.get('command') or {}
+                        event_text = wait_file(f'event-{number}.json',
+                                               4+command.get('hold_ms',0)/1000+(2 if 'chain' in command else 0))
                     except Exception as error:
                         # A pending input can play during the next baseline. Stop
                         # sending commands until a new round starts a fresh screen.
@@ -484,7 +517,7 @@ def execute_round(args, out, cases):
                     (out/'recordings.json').write_text(json.dumps(recordings,indent=2)+'\n')
                     if instrument.poll() is not None:
                         raise RuntimeError('screen instrumentation ended during case collection')
-                    time.sleep(2.5)  # previous one-second voice ends before the next baseline
+                    time.sleep(rule.get('gap_s',2.5))  # previous voice ends before the next baseline
                 time.sleep(1.)  # retain the last case's complete postroll
                 recorder.terminate()  # managed recorder flushes its WAV on SIGTERM
                 capture_exit = recorder.wait(timeout=10)
@@ -544,7 +577,8 @@ def execute_round(args, out, cases):
             try:
                 record['capture'].update(extract_case(
                     out/'stream.wav', out/(record['name']+'.wav'),
-                    timeline,record['event']))
+                    timeline,record['event'],
+                    **({'seconds':record['case']['window_s']} if 'window_s' in record['case'] else {})))
                 if record['capture'].get('environment_error'):
                     record['environment_error'] = record['capture']['environment_error']
             except Exception as error:
@@ -552,17 +586,7 @@ def execute_round(args, out, cases):
         (out/'recordings.json').write_text(json.dumps(recordings,indent=2)+'\n')
     except Exception as error:
         failure = failure or f'capture finalization: {type(error).__name__}: {error}'
-    results = judge_records(recordings,manifest,out)
-    collected = {record['name'] for record in recordings}
-    for rule in cases:
-        if rule['name'] not in collected:
-            results.append({'name':rule['name'], 'status':'environment_unconfirmed',
-                            'environment_error':'case was not collected: '+(failure or 'screen run stopped')})
-    instrument_text = (out/'instrumentation.txt').read_text() if (out/'instrumentation.txt').exists() else ''
-    if failure or instrument_exit != 0 or 'OK (1 test)' not in instrument_text or len(results) != len(cases):
-        results.append({'name':'screenAndRecorderComplete','status':'environment_unconfirmed',
-                        'error':failure or 'screen run did not finish all requested cases'})
-    return results
+    return recordings, failure, instrument_exit
 
 
 def write_report(out, results):
