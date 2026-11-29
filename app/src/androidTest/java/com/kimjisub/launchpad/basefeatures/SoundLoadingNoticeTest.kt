@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
 import androidx.test.uiautomator.By
+import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.PlayActivity
 import org.junit.After
 import org.junit.Before
@@ -17,6 +18,9 @@ class SoundLoadingNoticeTest {
         screen.install()
     }
     @After fun tearDown() { if (::screen.isInitialized) screen.close() }
+    // Notices in the device language (Korean on the test phones), as the screen shows them.
+    private fun plural(id: Int, count: Int) = screen.context.resources.getQuantityString(id, count, count)
+    private fun unreadable(count: Int) = plural(R.plurals.audio_load_unreadable, count)
 
     @Test fun aPartialFailureShowsItsCountAndFileDetails() {
         File(screen.pack(), "sounds/broken.wav").writeText("not an audio file")
@@ -24,11 +28,11 @@ class SoundLoadingNoticeTest {
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         screen.await("Audio did not finish loading") { screen.onMain { !screen.vm().soundLoadingActive && screen.vm().uiLoaded } }
         screen.capture("audio-partial-before-details")
-        screen.node(By.textContains("1 sound file cannot be read"))
-        screen.click(By.text("Details"))
+        screen.node(By.textContains(unreadable(1)))
+        screen.click(By.text(screen.text(R.string.audio_load_details)))
         screen.node(By.textContains("broken.wav"))
         screen.capture("audio-partial-details")
-        screen.click(By.text("Close"))
+        screen.click(By.text(screen.text(R.string.audio_load_close)))
         screen.node(By.desc(screen.text(com.kimjisub.launchpad.R.string.menu)))
     }
 
@@ -44,8 +48,8 @@ class SoundLoadingNoticeTest {
             }
             com.kimjisub.launchpad.manager.PackArchive.extract(archive, screen.pack())
             screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-            screen.node(By.text("2 sound files cannot be read"))
-            screen.click(By.text("Details"))
+            screen.node(By.text(unreadable(2)))
+            screen.click(By.text(screen.text(R.string.audio_load_details)))
             screen.node(By.textContains("end.wav"))
             screen.capture("audio-colliding-filename-details")
             screen.node(By.textContains("END.wav"))
@@ -58,12 +62,12 @@ class SoundLoadingNoticeTest {
         File(screen.pack(), "keySound").writeText("1 1 1 broken.wav\n")
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         screen.capture("audio-all-failed-before-notice")
-        screen.node(By.text("Cannot open this pack’s sounds"))
-        screen.node(By.text("Retry"))
+        screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
+        screen.node(By.text(screen.text(R.string.audio_load_retry)))
         screen.capture("audio-all-failed-notice")
-        screen.click(By.text("Retry"))
-        screen.node(By.text("Cannot open this pack’s sounds"))
-        screen.click(By.text("Pack list"))
+        screen.click(By.text(screen.text(R.string.audio_load_retry)))
+        screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
+        screen.click(By.text(screen.text(R.string.audio_load_pack_list)))
     }
 
     @Test fun retryReinspectsTheFileAndCanOpenTheRecoveredPack() {
@@ -71,11 +75,11 @@ class SoundLoadingNoticeTest {
         file.writeText("not an audio file")
         File(screen.pack(), "keySound").writeText("1 1 1 broken.wav\n")
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-        screen.node(By.text("Cannot open this pack’s sounds"))
+        screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
         org.junit.Assert.assertEquals("not an audio file", file.readText())
         // A user repairing the source is external to the app. Retry must not reuse the old rejection.
         file.writeBytes(File(screen.pack(), "sounds/silence.wav").readBytes())
-        screen.click(By.text("Retry"))
+        screen.click(By.text(screen.text(R.string.audio_load_retry)))
         screen.node(By.desc(screen.text(com.kimjisub.launchpad.R.string.menu)))
         org.junit.Assert.assertEquals(1, screen.onMain { screen.vm().soundLoadReport!!.loadedFiles })
         org.junit.Assert.assertTrue(screen.onMain { screen.vm().soundLoadReport!!.failures.isEmpty() })
@@ -86,7 +90,7 @@ class SoundLoadingNoticeTest {
         File(screen.pack(), "sounds/broken.wav").writeText("not audio")
         File(screen.pack(), "keySound").writeText("1 1 1 silence.wav\n1 1 2 broken.wav\n")
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-        screen.node(By.text("1 sound file cannot be read"))
+        screen.node(By.text(unreadable(1)))
         // Exercise report rendering independently of disk/decoder cost. This is not a physical
         // low-memory device measurement, and no production hook is added for the synthetic report.
         val failures = List(100_000) { index ->
@@ -100,11 +104,11 @@ class SoundLoadingNoticeTest {
                 as androidx.compose.runtime.MutableState<com.kimjisub.launchpad.unipack.runner.SoundRunner.LoadReport?>
             state.value = com.kimjisub.launchpad.unipack.runner.SoundRunner.LoadReport(100_001, 1, failures, 0)
         }
-        screen.node(By.text("100000 sound files cannot be read"))
-        screen.click(By.text("Details"))
+        screen.node(By.text(unreadable(100_000)))
+        screen.click(By.text(screen.text(R.string.audio_load_details)))
         screen.node(By.textContains("missing-0.wav"))
         screen.capture("audio-large-failure-list")
-        screen.click(By.text("Close"))
+        screen.click(By.text(screen.text(R.string.audio_load_close)))
         screen.node(By.desc(screen.text(com.kimjisub.launchpad.R.string.menu)))
     }
 
@@ -182,12 +186,12 @@ class SoundLoadingNoticeTest {
         org.koin.core.context.loadKoinModules(binding)
         try {
             screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-            screen.node(By.text("1 sound is too long or large and will not play"))
+            screen.node(By.text(plural(R.plurals.audio_load_limit, 1)))
             org.junit.Assert.assertEquals(listOf("claimed-700.wav" to 240_000), decoded.toList())
             org.junit.Assert.assertEquals(480_000L, screen.onMain { screen.vm().soundLoadReport!!.reservedCost })
             org.junit.Assert.assertTrue(screen.onMain { screen.vm().unipack.soundTable!![0][0][0]!![0].id >= 0 })
             screen.capture("audio-physical-duration")
-            screen.click(By.text("Close"))
+            screen.click(By.text(screen.text(R.string.audio_load_close)))
             screen.node(By.desc(screen.text(com.kimjisub.launchpad.R.string.menu)))
         } finally {
             screen.close()
@@ -240,6 +244,6 @@ class SoundLoadingNoticeTest {
         File(screen.pack(), "keySound").writeText("")
         screen.openPlay()
         screen.capture("audio-light-only")
-        org.junit.Assert.assertFalse(screen.has(By.text("Cannot open this pack’s sounds")))
+        org.junit.Assert.assertFalse(screen.has(By.text(screen.text(R.string.audio_load_failed_title))))
     }
 }
