@@ -2,11 +2,13 @@ package com.kimjisub.launchpad.audio
 
 import android.media.MediaCodec
 import android.media.MediaFormat
+import androidx.annotation.VisibleForTesting
 import com.kimjisub.launchpad.audio.OboeAudioEngine.DecodeInterruptedException
 import com.kimjisub.launchpad.audio.OboeAudioEngine.DecodedAudio
 import com.kimjisub.launchpad.tool.Log
 import java.io.File
 import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Decodes one audio file to 16-bit PCM with a platform decoder.
@@ -18,7 +20,13 @@ import java.nio.ByteOrder
  * over, up to [MAX_ATTEMPTS] in all; a file the extractor cannot read, a track without a type, a
  * decode that stalls after its last packet or one with no frames fails at once, as before.
  *
- * Holds no state, so one instance serves every loading thread.
+ * MP3 frames can reach the decoder several to an input ([PacketFeed]), which some decoders might not
+ * decode whole. The first MP3 a decoder handles in this process is decoded one frame per input as
+ * before and kept; it is then decoded again packed, keeping only a digest of the output, and the
+ * decoder gets packed input from then on only if both outputs are the same. A decoder that later
+ * fails while given packed input goes back to one frame per input, and the retry starts unpacked.
+ *
+ * Its only state is that verdict per decoder, safe to share, so one instance serves every loading thread.
  */
 internal class AudioFileDecoder(
 	private val openSource: (File) -> AudioPacketSource? = ::openAudioPacketSource,
@@ -36,12 +44,21 @@ internal class AudioFileDecoder(
 		var attempt = 1
 		while (true) {
 			val allocations = onAllocation?.let { mutableListOf<Pair<Int, Int>>() }
+			val output = DecoderOutputDigest()
 			try {
-				val decoded = decodeOnce(file, interrupted, allocations?.let { list -> { old: Int, new: Int -> list += old to new } })
+				val decoded = decodeOnce(file, interrupted, allocations?.let { list -> { old: Int, new: Int -> list += old to new } }, output) {
+					packedInput[it] == true
+				}
+				if (decoded != null && output.packable && !output.packed && !packedInput.containsKey(output.decoder)) {
+					verifyPackedInput(file, interrupted, output)
+				}
 				allocations?.forEach { (old, new) -> onAllocation.invoke(old, new) }
 				if (decoded != null && attempt > 1) Log.err("decode recovered: ${file.name} on attempt $attempt of $MAX_ATTEMPTS")
 				return decoded
 			} catch (e: DecoderFailure) {
+				if (output.packed && packedInput.put(output.decoder, false) == true) {
+					Log.err("decoder ${output.decoder} failed on packed input, giving it one frame per input from now on: ${file.name}: ${e.cause}")
+				}
 				if (interrupted()) throw DecodeInterruptedException()
 				if (attempt == MAX_ATTEMPTS) {
 					Log.err("decode failed: ${file.name} (decoder ${e.stage.label} failed on attempt $attempt of $MAX_ATTEMPTS)", e.cause)
@@ -59,7 +76,45 @@ internal class AudioFileDecoder(
 		}
 	}
 
-	private fun decodeOnce(file: File, interrupted: () -> Boolean, onAllocation: ((Int, Int) -> Unit)?): DecodedAudio? {
+	/**
+	 * Decodes [file] once more with packed input, keeping no PCM, and records whether its output
+	 * matches [unpacked]. A file with no input to pack decides nothing; a failure means no.
+	 */
+	private fun verifyPackedInput(file: File, interrupted: () -> Boolean, unpacked: DecoderOutputDigest) {
+		val packed = DecoderOutputDigest()
+		val same = try {
+			decodeOnce(file, interrupted, null, packed, keepPcm = false) { true }
+			packed.matches(unpacked)
+		} catch (e: DecodeInterruptedException) {
+			throw e
+		} catch (_: Exception) {
+			false
+		}
+		if (!packed.packed || packed.decoder != unpacked.decoder) return
+		val decidedHere = packedInput.putIfAbsent(unpacked.decoder, same) == null
+		if (decidedHere && !same) Log.err("decoder ${unpacked.decoder} decodes packed input differently, giving it one frame per input: ${file.name}")
+	}
+
+	/** Per decoder name: whether it decodes packed MP3 input the same as one frame per input. */
+	private val packedInput = ConcurrentHashMap<String, Boolean>()
+
+	/** The verdicts so far, for device tests that must know packed input was used. */
+	@VisibleForTesting
+	internal val packedInputVerdicts: Map<String, Boolean> get() = packedInput.toMap()
+
+	/**
+	 * One decode of [file]. MP3 input is packed when [packs] answers true for the decoder;
+	 * [output] receives the decoder name and, while that decoder has no verdict, every output
+	 * sample. Without [keepPcm] nothing is stored and the result is null.
+	 */
+	private fun decodeOnce(
+		file: File,
+		interrupted: () -> Boolean,
+		onAllocation: ((Int, Int) -> Unit)?,
+		output: DecoderOutputDigest,
+		keepPcm: Boolean = true,
+		packs: (String) -> Boolean,
+	): DecodedAudio? {
 		// Opening the file is already a call into the media service.
 		if (interrupted()) throw DecodeInterruptedException()
 		val decodeInspection = AudioFileInspector.inspectForDecode(file)
@@ -84,6 +139,11 @@ internal class AudioFileDecoder(
 					codec.start()
 					codec.name
 				}
+				output.decoder = decoderName
+				output.packable = mime == MediaFormat.MIMETYPE_AUDIO_MPEG
+				// Only a decoder still to be checked has its output compared; every other decode skips the cost.
+				val compared = output.takeIf { it.packable && !packedInput.containsKey(decoderName) }
+				val packets = PacketFeed(source, packs = output.packable && packs(decoderName))
 
 				// Single growing array instead of chunk list
 				var pcmBuffer: PcmBuffer? = null
@@ -97,20 +157,21 @@ internal class AudioFileDecoder(
 				while (!outputDone) {
 					if (interrupted()) throw DecodeInterruptedException()
 					if (!inputDone) {
-						val inputIndex = during(DecoderStage.IO) { codec.dequeueInputBuffer(TIMEOUT_US) }
+						// A packed input can decode to many outputs; waiting here for a free input would then
+						// add a full timeout per output, so only the output waits.
+						val inputIndex = during(DecoderStage.IO) { codec.dequeueInputBuffer(if (packets.packs) 0 else TIMEOUT_US) }
 						if (inputIndex >= 0) {
 							val inputBuffer = during(DecoderStage.IO) { codec.getInputBuffer(inputIndex) }!!
-							val bytesRead = source.readPacket(inputBuffer)
+							// Reading stays outside the decoder calls: an extractor state error belongs to the file read, not the decoder.
+							val bytesRead = packets.fill(inputBuffer)
+							if (packets.packedInputs > 0) output.packed = true
 							if (bytesRead < 0) {
 								during(DecoderStage.IO) {
 									codec.queueInputBuffer(inputIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
 								}
 								inputDone = true
 							} else {
-								// An extractor state error belongs to the file read, not the decoder.
-								val packetTimeUs = source.packetTimeUs
-								during(DecoderStage.IO) { codec.queueInputBuffer(inputIndex, 0, bytesRead, packetTimeUs, 0) }
-								source.advance()
+								during(DecoderStage.IO) { codec.queueInputBuffer(inputIndex, 0, bytesRead, packets.timeUs, 0) }
 							}
 						}
 					}
@@ -140,11 +201,14 @@ internal class AudioFileDecoder(
 							outputBuffer.position(bufferInfo.offset)
 							outputBuffer.limit(bufferInfo.offset + bufferInfo.size)
 							val shortBuf = outputBuffer.asShortBuffer()
-							// Wait for real PCM and the decoder's output layout before allocating.
-							val buffer = pcmBuffer ?: PcmBuffer(
-								initialPcmCapacity(sampleRate, channels, decodeInspection.inspection, decodeInspection.fullPacketFrames), onAllocation,
-							).also { pcmBuffer = it }
-							buffer.append(shortBuf)
+							compared?.add(shortBuf)
+							if (keepPcm) {
+								// Wait for real PCM and the decoder's output layout before allocating.
+								val buffer = pcmBuffer ?: PcmBuffer(
+									initialPcmCapacity(sampleRate, channels, decodeInspection.inspection, decodeInspection.fullPacketFrames), onAllocation,
+								).also { pcmBuffer = it }
+								buffer.append(shortBuf)
+							}
 						}
 
 						during(DecoderStage.IO) { codec.releaseOutputBuffer(outputIndex, false) }

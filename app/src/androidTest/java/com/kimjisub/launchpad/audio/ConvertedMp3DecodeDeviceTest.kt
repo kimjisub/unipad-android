@@ -55,6 +55,35 @@ class ConvertedMp3DecodeDeviceTest {
         }
     }
 
+    /**
+     * The first MP3 a decoder handles is decoded one frame per input and then checked with frames
+     * sharing inputs; once the device's decoder passed, later files are packed. Both must give the
+     * WAV's exact frames, and the packed result must be the unpacked one sample for sample.
+     */
+    @Test
+    fun packedInputGivesTheSameFramesAsOneFramePerInput() {
+        val work = File(instrumentation.targetContext.cacheDir, "converted-mp3-packed").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        try {
+            val decoder = AudioFileDecoder()
+            val wav = decodeAsset(work, "pair.wav")
+            val mp3 = File(work, "pair.mp3")
+            instrumentation.context.assets.open("$FIXTURES/pair.mp3").use { input -> mp3.outputStream().use(input::copyTo) }
+            val unpacked = decoder.decode(mp3, { false }) ?: throw AssertionError("unpacked MP3 did not decode")
+            assertEquals("verdict after the first MP3", 1, decoder.packedInputVerdicts.size)
+            assertTrue("this device's MP3 decoder was refused packed input: ${decoder.packedInputVerdicts}", decoder.packedInputVerdicts.values.single())
+            val packed = decoder.decode(mp3, { false }) ?: throw AssertionError("packed MP3 did not decode")
+            assertEquals("frames", unpacked.numFrames, packed.numFrames)
+            assertTrue("packed PCM differs", unpacked.pcm.copyOf(unpacked.numFrames * unpacked.channels).contentEquals(packed.pcm.copyOf(packed.numFrames * packed.channels)))
+            assertTrue("MP3 has ${packed.numFrames} frames, WAV ${wav.numFrames}", abs(packed.numFrames - wav.numFrames) <= 1)
+            assertEquals("MP3 start against the WAV, in frames", 0, lag(wav, packed))
+        } finally {
+            work.deleteRecursively()
+        }
+    }
+
     private fun decodeAsset(work: File, name: String): OboeAudioEngine.DecodedAudio {
         val file = File(work, name)
         instrumentation.context.assets.open("$FIXTURES/$name").use { input -> file.outputStream().use(input::copyTo) }
