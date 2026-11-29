@@ -226,16 +226,52 @@ class PackFolderTransferNamesTest {
 		assertEquals(3, target.list()!!.count { it != PackFileNames.MANIFEST })
 	}
 
-	@Test fun aMovedNameThatDiffersOnlyInCaseKeepsItsOwnSpelling() {
+	@Test fun aMovedNameThatDiffersOnlyInCaseKeepsItsOwnSpellingWhereNothingIsMapped() {
 		val plain = tmp.newFolder("plain")
 		val unmapped = PackFileNames.allocateInto(plain, arrayOf(File(plain, "sound.wav")), listOf("SOUND.WAV"))
 		assertEquals(listOf("SOUND.WAV"), unmapped.stored)
 		assertNull(unmapped.manifest)
+	}
 
+	@Test fun aMovedNameThatDiffersOnlyInCaseFromAKeptChildOfAMappedFolderGetsAnAlias() {
 		val target = targetWithStoredNames()
 		val mapped = PackFileNames.allocateInto(target, target.listFiles()!!, listOf("End.wav"))
-		assertEquals(listOf("End.wav"), mapped.stored)
-		assertEquals(mapOf("end.wav" to "end.wav", ".unipad-entry-1.wav" to "END.wav"), mapped.manifest)
+		assertEquals(listOf(".unipad-entry-2.wav"), mapped.stored)
+		assertEquals(mapOf("end.wav" to "end.wav", ".unipad-entry-1.wav" to "END.wav", ".unipad-entry-2.wav" to "End.wav"),
+			mapped.manifest)
+	}
+
+	@Test fun movedNamesThatCollideWithAKeptChildKeepTheMappingReadable() {
+		val target = targetWithStoredNames()
+		val source = tmp.newFolder("source")
+		File(source, "a.wav").writeText("eNd")
+		File(source, "b.wav").writeText("ENd")
+		FileManager.moveDirectory(CaseSensitiveView(source, source.name, mapOf("a.wav" to "eNd.wav", "b.wav" to "ENd.wav"), false), target)
+
+		val folded = target.list()!!.map(PackFileNames::folded)
+		assertEquals(folded.distinct(), folded)
+		assertEquals(mapOf("end.wav" to "lower", "END.wav" to "upper", "eNd.wav" to "eNd", "ENd.wav" to "ENd"), shown(target))
+		assertEquals(4, PackFileNames.children(target).size)
+	}
+
+	@Test fun aMovedFileNamedLikeAnAliasLeavesThatAliasMapped() {
+		val target = targetWithStoredNames()
+		val source = tmp.newFolder("source")
+		File(source, ".unipad-entry-1.wav").writeText("moved")
+		FileManager.moveDirectory(source, target)
+
+		assertEquals(mapOf("end.wav" to "lower", "END.wav" to "upper", ".unipad-entry-1.wav" to "moved"), shown(target))
+	}
+
+	@Test fun aMappedNameIsReadFromTheChildSpelledExactlyLikeIt() {
+		val dir = tmp.newFolder("listed")
+		PackFileNames.write(dir, mapOf("end.wav" to "end.wav", ".unipad-entry-1.wav" to "END.wav"))
+		// Storage that tells case apart lists "End.wav" beside "end.wav"; the host here cannot hold both.
+		val listed = listOf("End.wav", "end.wav", ".unipad-entry-1.wav", PackFileNames.MANIFEST).map { File(dir, it) }
+		for (order in listOf(listed, listed.asReversed())) {
+			assertEquals(listOf("end.wav" to "end.wav", "END.wav" to ".unipad-entry-1.wav", "End.wav" to "End.wav"),
+				PackFileNames.children(dir, order.toTypedArray()).map { it.name to it.file.name })
+		}
 	}
 
 	@Test fun backupFolderMoveKeepsNamesThatDifferOnlyInCaseOrComposition() = runBlocking {

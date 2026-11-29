@@ -59,10 +59,12 @@ internal object PackFileNames {
 
 	/**
 	 * Stores [names] moved into [dir], which holds [listed], as [allocate] does. A moved name replaces
-	 * the child with the same original name, or else the child stored under that very name, in that
-	 * child's stored file. Any other name keeps its own spelling, so storage that tells case apart
-	 * keeps a differently cased child beside it and storage that ignores case replaces it. Every child
-	 * not replaced keeps its file and its entry in the mapping [dir] already has.
+	 * the child with the same original name, or else the child stored under that very name (never an
+	 * alias), in that child's stored file. Every child not replaced keeps its file and its entry in
+	 * the mapping [dir] already has. When the result maps names, any other moved name that only
+	 * differs from a kept child in case or composition gets an alias; without a mapping it keeps its
+	 * own spelling, so storage that tells case apart keeps a differently cased child beside it and
+	 * storage that ignores case replaces it.
 	 */
 	fun allocateInto(dir: File, listed: Array<out File>, names: List<String>): Allocation {
 		val mapping = names(dir)
@@ -88,8 +90,13 @@ internal object PackFileNames {
 		// Original names claim their children before stored names do, so a file stored under a moved
 		// name cannot be taken from the moved file that has its original name.
 		val byOriginal = names.map { name -> take { it.original == name } }
-		val replacing = names.mapIndexed { index, name -> byOriginal[index] ?: take { it.stored == name } }
-		val allocated = replacing.mapNotNull { it?.stored?.let(::folded) }.toMutableSet()
+		val replacing = names.mapIndexed { index, name ->
+			byOriginal[index] ?: take { it.stored == name && !it.stored.startsWith(ALIAS_PREFIX) }
+		}
+		// A mapping is read by folded stored name, so in a mapped folder no new name may fold onto a
+		// child that stays.
+		val allocated = (replacing.filterNotNull() + if (mapped) open else emptyList())
+			.map { folded(it.stored) }.toMutableSet()
 		var nextAlias = 0
 		val stored = names.mapIndexed { index, name ->
 			replacing[index]?.stored ?: run {
@@ -116,9 +123,12 @@ internal object PackFileNames {
 		val names = names(dir)
 		val children = listed
 		if (names.isEmpty()) return children.map { Entry(it.name, it) }
-		val byStoredName = children.associateBy { folded(it.name) }
+		// Storage that tells case apart can hold a child spelled exactly as a stored name beside one
+		// that only folds to it; the exact one is the mapped child.
+		val byExactName = children.associateBy { it.name }
+		val byStoredName = children.filter { it.name !in names }.associateBy { folded(it.name) }
 		val restored = names.mapNotNull { (stored, original) ->
-			byStoredName[folded(stored)]?.let { Entry(original, it) }
+			(byExactName[stored] ?: byStoredName[folded(stored)])?.let { Entry(original, it) }
 		}
 		val mapped = restored.map { it.file }.toSet()
 		// Preserve archive order for keyLED names with equal normalized sort keys, even when

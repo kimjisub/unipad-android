@@ -149,7 +149,7 @@ object FileManager {
 
 	/**
 	 * Copies [sourceDir] into [targetDir] and deletes it, storing sibling names as
-	 * [PackFileNames.allocate] does. A file that cannot be copied throws [IOException] and
+	 * [PackFileNames.allocateInto] does. A file that cannot be copied throws [IOException] and
 	 * [sourceDir] is kept; the copy used to be skipped and the source deleted, so the file was lost
 	 * while the import reported success.
 	 */
@@ -308,9 +308,8 @@ object FileManager {
 	/**
 	 * Copies the contents of [source] into the backup folder [target], storing names as
 	 * [copyDirectory] does, and throws unless [target] then holds exactly those entries with the
-	 * same sizes. Copied under their own names, "end.wav" and "END.wav" of a pack on internal
-	 * storage became "end.wav" and "END (1).wav" (or one file) in shared storage, so a restored
-	 * pack played one sound on both pads while the move had deleted the original.
+	 * same sizes: a provider renames a name it already holds in another case ("END (1).wav") or
+	 * overwrites that entry, and the source must not be deleted then.
 	 */
 	fun copyDirectoryToDocumentTree(context: Context, source: File, target: DocumentFile) {
 		val children = PackFileNames.children(source, listEntries(source))
