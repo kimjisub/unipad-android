@@ -4,11 +4,14 @@
 The same screen test, clock session and recorder as `run_audio_output.py`, but the screen opens
 the given pack archive instead of the pinned fixture, and each case names a pad by its keySound
 position. One invocation is one round of one pack archive; the output folder keeps the whole
-stream, each case's window, the screen events (with every play request the engine received) and
-the commands. Judging, such as comparing two encodings of the same pack, is left to the caller.
+stream, each case's window, the screen events (with every play request the engine received and the
+pack's sound loading result) and the commands. A sound that did not load fails the round (exit 2);
+a case the recorder cannot vouch for leaves it unconfirmed (exit 3). Judging the sound itself, such
+as comparing two encodings of the same pack, is left to the caller.
 
 Cases file: a JSON list of objects with `name`, `chain`, `x`, `y` (1-based, as in keySound),
-`hold_ms`, `window_s` (recorded from 0.75 s before the press) and `gap_s` (quiet after it).
+`hold_ms` (up to 30 s), `window_s` (recorded from 0.75 s before the press, at least until the
+release) and `gap_s` (quiet after the case, at least the rest of its window).
 """
 from __future__ import annotations
 
@@ -16,6 +19,7 @@ import argparse
 import json
 from pathlib import Path
 import re
+import subprocess
 import uuid
 import zipfile
 
@@ -23,6 +27,13 @@ import run_audio_output as runner
 
 PACK_FILE = 'audio-output-pack.zip'
 NAME = re.compile(r'[A-Za-z0-9_.-]{1,80}')
+# A case's window is written as <name>.wav beside the round's own files.
+RESERVED_NAMES = {'stream'}
+HOLD_LIMIT_MS = 30_000
+# Every case window starts this long before the press.
+PRE_ROLL_S = .75
+# The screen test's message when not one sound of the pack loaded.
+NO_SOUND_LOADED = 'No sound of the pack loaded'
 # Recording time kept beyond the planned cases for screen start-up and the final postroll.
 RECORD_MARGIN_S = 40
 # devices.py record keeps at most this much of one stream.
@@ -35,7 +46,9 @@ def pack_grid(archive: Path) -> tuple[int, int]:
         infos = sorted((n for n in pack.namelist() if n == 'info' or n.endswith('/info')), key=lambda n: n.count('/'))
         if not infos:
             raise ValueError('pack archive has no info file')
-        fields = dict(line.split('=', 1) for line in pack.read(infos[0]).decode('utf-8', 'replace').splitlines() if '=' in line)
+        text = pack.read(infos[0]).decode('utf-8-sig', 'replace')
+        fields = {key.strip(): value.strip() for key, value in
+                  (line.split('=', 1) for line in text.splitlines() if '=' in line)}
     return int(fields['buttonX']), int(fields['buttonY'])
 
 
@@ -43,17 +56,38 @@ def screen_cases(cases: list[dict], grid: tuple[int, int]) -> list[dict]:
     """Turn keySound positions into the screen test's commands (pads in row-major order)."""
     rows, columns = grid
     names = [case['name'] for case in cases]
-    if len(set(names)) != len(names) or not all(NAME.fullmatch(name) for name in names):
-        raise ValueError('case names must be unique file-safe names')
+    if (len(set(names)) != len(names) or not all(NAME.fullmatch(name) for name in names)
+            or RESERVED_NAMES & set(names)):
+        raise ValueError(f'case names must be unique file-safe names other than {sorted(RESERVED_NAMES)}')
     result = []
     for case in cases:
-        x, y, chain = case['x'], case['y'], case['chain']
+        x, y, chain, hold_ms = case['x'], case['y'], case['chain'], int(case['hold_ms'])
+        window_s, gap_s = float(case['window_s']), float(case['gap_s'])
         if not (1 <= x <= rows and 1 <= y <= columns and chain >= 1):
             raise ValueError(f"{case['name']}: pad {x},{y} is outside the {rows}x{columns} pack")
-        command = {'pads': [(x - 1) * columns + (y - 1)], 'hold_ms': int(case['hold_ms']), 'chain': chain}
+        if not 0 <= hold_ms <= HOLD_LIMIT_MS:
+            raise ValueError(f"{case['name']}: hold_ms must be within 0..{HOLD_LIMIT_MS}")
+        after_release = window_s - PRE_ROLL_S - hold_ms / 1000
+        if after_release < 0:
+            raise ValueError(f"{case['name']}: the window ends before the pad is released")
+        # The quiet after a case must outlast its window, or the next case sounds inside it.
+        if gap_s + 1e-9 < after_release:
+            raise ValueError(f"{case['name']}: gap_s {gap_s} is shorter than the {after_release:.3f} s left of its window")
+        command = {'pads': [(x - 1) * columns + (y - 1)], 'hold_ms': hold_ms, 'chain': chain}
         result.append({'name': case['name'], 'rule': 'pack', 'pack_case': case, 'command': command,
-                       'window_s': float(case['window_s']), 'gap_s': float(case['gap_s'])})
+                       'window_s': window_s, 'gap_s': gap_s})
     return result
+
+
+def sound_load_result(recordings: list[dict], instrument_text: str) -> dict:
+    """The pack's sound loading as the screen reported it with each event."""
+    if NO_SOUND_LOADED in instrument_text:
+        return {'name': 'soundLoad', 'status': 'failed', 'error': 'no sound of the pack loaded'}
+    reports = [r['event']['sound_load'] for r in recordings if (r.get('event') or {}).get('sound_load')]
+    if not reports:
+        return {'name': 'soundLoad', 'status': 'environment_unconfirmed', 'error': 'no event reported the sound loading'}
+    report = reports[0]
+    return {'name': 'soundLoad', 'status': 'failed' if report['failures'] else 'passed', 'sound_load': report}
 
 
 def planned_seconds(cases: list[dict]) -> int:
@@ -100,6 +134,10 @@ def main():
             record_seconds=planned_seconds(cases))
     except Exception as error:
         recordings, failure, instrument_exit = [], f'{type(error).__name__}: {error}', None
+    finally:
+        # The staged copy is not part of any later round.
+        subprocess.run(['adb', '-s', args.serial, 'shell', 'run-as', runner.PACKAGE, 'rm', '-f', f'files/{PACK_FILE}'],
+                       capture_output=True, timeout=30)
     results = []
     for record in recordings:
         played = (record.get('event') or {}).get('plays') or []
@@ -115,7 +153,10 @@ def main():
     if failure or instrument_exit != 0 or 'OK (1 test)' not in instrument_text:
         results.append({'name': 'screenAndRecorderComplete', 'status': 'environment_unconfirmed',
                         'error': failure or 'screen run did not finish all requested cases'})
-    exit_code = 3 if any(r['status'] == 'environment_unconfirmed' for r in results) else 0
+    results.append(sound_load_result(recordings, instrument_text))
+    # A sound that did not load is a finding about the pack, never an unconfirmed round to retry.
+    exit_code = (2 if any(r['status'] == 'failed' for r in results) else
+                 3 if any(r['status'] == 'environment_unconfirmed' for r in results) else 0)
     (out/'results.json').write_text(json.dumps({'pack_sha256': pack_sha, 'exit_code': exit_code,
                                                 'results': results}, indent=2) + '\n')
     for result in results:

@@ -84,9 +84,11 @@ its original mapping are unchanged. `--case` cannot be combined with this mode.
 
 `run_pack_output.py` uses the same screen test, clock session and recorder to record pads of
 any UniPack archive, for example to compare a pack with a re-encoded copy of it. The screen
-opens the archive (its `info` at the root or inside one folder), closes a non-blocking pack
-warning, then for each case selects the chain, presses the pad given by its keySound position
-and holds it. Each case's event lists every play request the engine received.
+unpacks the archive the way the app's importer does (`PackArchive.extract`, then
+`FileManager.removeDoubleFolder`), closes a non-blocking pack warning and the notice about sounds
+that did not load, then for each case selects the chain, presses the pad given by its keySound
+position and holds it. Each event lists every play request the engine received and the pack's
+sound loading result.
 
 ```sh
 python3 scripts/run_pack_output.py \
@@ -96,14 +98,14 @@ python3 scripts/run_pack_output.py \
   --pack pack.zip --cases cases.json --output "$EVIDENCE_DIRECTORY/pack-round-1"
 ```
 
-`cases.json` lists objects with `name`, `chain`, `x`, `y` (1-based, as in keySound), `hold_ms`
-(up to 30 s), `window_s` (PCM kept from 0.75 s before the press) and `gap_s` (quiet after the
-case, at least the rest of its window). The recorder keeps at most 120 s of one stream, so a round
-whose cases need more is refused; split it. The command judges nothing: it keeps each case's PCM
-window, the stream, the screen events and the commands, and exits 3 when a case is unconfirmed
-(recorder gap, short stream, no sound started). Archives whose entry paths start with `/` are
-refused by Android 14 and later when the screen unpacks them; record a copy with those paths
-made relative.
+`cases.json` lists objects with `name` (not `stream`), `chain`, `x`, `y` (1-based, as in
+keySound), `hold_ms` (up to 30 s), `window_s` (PCM kept from 0.75 s before the press, at least
+until the release) and `gap_s` (quiet after the case, at least the rest of its window); cases that
+break these are refused. The recorder keeps at most 120 s of one stream, so a round whose cases
+need more is refused; split it. The command keeps each case's PCM window, the stream, the screen
+events and the commands. A sound of the pack that did not load fails the round (exit 2), so it is
+never mistaken for an unconfirmed recording; a case the recorder cannot vouch for (inserted gap,
+short stream, no sound started) exits 3. Judging the recorded sound is left to the caller.
 
 ## Original fixtures
 

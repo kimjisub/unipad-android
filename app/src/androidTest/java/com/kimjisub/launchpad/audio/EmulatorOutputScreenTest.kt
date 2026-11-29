@@ -10,6 +10,8 @@ import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.audio.OboeAudioEngine.DecodedAudio
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.basefeatures.Fingers
+import com.kimjisub.launchpad.manager.FileManager
+import com.kimjisub.launchpad.manager.PackArchive
 import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import org.json.JSONArray
@@ -24,14 +26,14 @@ import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.zip.ZipFile
 
 /**
  * Real screen dispatch, decoder and Oboe output. The host, not this test, judges recorded sound.
  *
  * With `audioPack` (an archive inside this app's files folder) the screen opens that pack instead
  * of the pinned fixture, so the host can record a real pack's pads; commands may then select a
- * chain first and hold a pad for up to [PACK_HOLD_LIMIT_MS].
+ * chain first and hold a pad for up to [PACK_HOLD_LIMIT_MS]. Each event then carries the pack's
+ * sound loading result, including the sounds that did not load.
  */
 @RunWith(AndroidJUnit4::class)
 class EmulatorOutputScreenTest {
@@ -48,6 +50,7 @@ class EmulatorOutputScreenTest {
         val packArchive = arguments.getString("audioPack")?.let { File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, it) }
         require(packArchive == null || (session != null && !loadingOrder && !blocked && packArchive.isFile))
         val plays = CopyOnWriteArrayList<JSONObject>()
+        var soundLoad: JSONObject? = null
         // Deliberate fault for the detector's negative run: keep the real output stream
         // and decoder, but suppress play requests. This exists only in the test APK.
         val engine = object : SoundRunner.Engine by SoundRunner.OboeEngine {
@@ -68,7 +71,12 @@ class EmulatorOutputScreenTest {
             screen.assertDedicatedWorkspace()
             screen.cleanPacks()
             val pack = screen.pack().apply { mkdirs() }
-            if (packArchive != null) unpack(packArchive, pack) else {
+            if (packArchive != null) {
+                // The same unpacking the app's importer does: legacy name encodings, wrapping folders.
+                PackArchive.extract(packArchive, pack)
+                FileManager.removeDoubleFolder(pack.path)
+                require(File(pack, "info").isFile && File(pack, "keySound").isFile) { "Pack archive has no info or keySound" }
+            } else {
                 val assets = screen.instrumentation.context.assets
                 for (name in listOf("info", "keySound")) {
                     assets.open("audio-output/$name").use { input -> File(pack, name).outputStream().use(input::copyTo) }
@@ -98,6 +106,17 @@ class EmulatorOutputScreenTest {
                     val accept = By.text(screen.text(R.string.accept))
                     screen.node(accept).click()
                     screen.await("The pack warning stayed open") { !screen.has(accept) }
+                }
+                // Sounds that did not load are part of the result: keep their list with every event,
+                // then close the notice so it cannot swallow the presses. With none loaded, stop here.
+                val report = screen.onMain { screen.vm().soundLoadReport }
+                soundLoad = JSONObject().put("used", report?.usedFiles ?: 0).put("loaded", report?.loadedFiles ?: 0)
+                    .put("failures", JSONArray(report?.failures.orEmpty().map { "${it.originalName}:${it.reason}" }))
+                check(report?.allFailed != true) { "No sound of the pack loaded: $soundLoad" }
+                if (screen.onMain { screen.vm().soundLoadNoticeVisible }) {
+                    val close = By.text(screen.text(R.string.audio_load_close))
+                    screen.node(close).click()
+                    screen.await("The sound loading notice stayed open") { !screen.onMain { screen.vm().soundLoadNoticeVisible } }
                 }
             } else screen.openPlay(pack)
             fun perform(command: JSONObject): JSONObject {
@@ -131,6 +150,7 @@ class EmulatorOutputScreenTest {
                 event.put("released_end_epoch_ms", System.currentTimeMillis())
                 return event.put("finished_epoch_ms", System.currentTimeMillis())
                     .put("plays", JSONArray(plays.drop(firstPlay)))
+                    .apply { soundLoad?.let { put("sound_load", it) } }
             }
             if (session == null) {
                 // Ordinary connected suite checks fixture loading and actual screen input.
@@ -184,24 +204,6 @@ class EmulatorOutputScreenTest {
             decodeGate.countDown()
             try { fingers.cancelRemaining(); screen.close() } finally { unloadKoinModules(binding) }
         }
-    }
-
-    /** Unpacks a UniPack archive whose `info` lies at its root or inside one wrapping folder. */
-    private fun unpack(archive: File, into: File) {
-        ZipFile(archive).use { zip ->
-            val info = zip.entries().asSequence().map { it.name }
-                .filter { it == "info" || it.endsWith("/info") }.minByOrNull { name -> name.count { it == '/' } }
-            val prefix = requireNotNull(info) { "Pack archive has no info file" }.removeSuffix("info")
-            for (entry in zip.entries()) {
-                if (!entry.name.startsWith(prefix) || entry.name == prefix) continue
-                val target = File(into, entry.name.removePrefix(prefix)).canonicalFile
-                require(target.path.startsWith(into.canonicalPath + File.separator)) { "Archive entry leaves the pack: ${entry.name}" }
-                if (entry.isDirectory) { target.mkdirs(); continue }
-                target.parentFile!!.mkdirs()
-                zip.getInputStream(entry).use { input -> target.outputStream().use(input::copyTo) }
-            }
-        }
-        require(File(into, "info").isFile && File(into, "keySound").isFile) { "Pack archive has no info or keySound at its root" }
     }
 
     private companion object {
