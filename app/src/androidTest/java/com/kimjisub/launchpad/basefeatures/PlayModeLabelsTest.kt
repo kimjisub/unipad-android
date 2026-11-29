@@ -1,6 +1,5 @@
 package com.kimjisub.launchpad.basefeatures
 
-import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.semantics.Role
@@ -66,21 +65,13 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
         launchLoadedPlay()
         openOptions()
         MODES.forEach { (mode, label) ->
-            compose.onNode(hasText(screen.text(label)) and hasAnyAncestor(hasTestTag(PlayModeSelectorTags.SELECTOR)))
-                .performScrollTo().performClick()
-            compose.waitUntil(timeoutMillis = 10000) {
-                screen.onMain { screen.vm().playMode == mode && !screen.vm().isOptionWindowVisible }
-            }
-            openOptions()
+            choose(mode, label)
             screen.capture("screen-reader-$mode-selected")
             // Inspect Android's exported actions before invoking one: Compose performClick bypasses them.
             assertScreenReaderState(mode)
             assertTrue("The screen reader press on the selected '${screen.text(label)}' was refused",
                 screenReaderNode(screen.text(label)).performAction(AccessibilityNodeInfo.ACTION_CLICK))
-            compose.waitUntil(timeoutMillis = 10000) {
-                screen.onMain { screen.vm().playMode == PlayMode.None && !screen.vm().isOptionWindowVisible }
-            }
-            openOptions()
+            awaitModeAndReopen(PlayMode.None)
             assertSelectionAnnounced()
             screen.capture("screen-reader-$mode-free-play")
         }
@@ -104,12 +95,7 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
                 screen.capture(captureName)
                 assertLabelsAndTargets(keepOneRow)
                 MODES.forEach { (mode, label) ->
-                    compose.onNode(hasText(screen.text(label)) and hasAnyAncestor(hasTestTag(PlayModeSelectorTags.SELECTOR)))
-                        .performScrollTo().performClick()
-                    compose.waitUntil(timeoutMillis = 10000) {
-                        screen.onMain { screen.vm().playMode == mode && !screen.vm().isOptionWindowVisible }
-                    }
-                    openOptions()
+                    choose(mode, label)
                     assertLabelsAndTargets(keepOneRow)
                     if (language == "es" && scale == 2f && mode == PlayMode.AutoPlay) {
                         screen.capture("$captureName-selected-autoplay")
@@ -122,6 +108,21 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
             )
             AppLanguage.set(oldLanguage)
         }
+    }
+
+    private fun modeOption(label: String) = hasText(label) and hasAnyAncestor(hasTestTag(PlayModeSelectorTags.SELECTOR))
+
+    /** Presses [mode]'s option, which closes the menu, and opens the menu again once [mode] is playing. */
+    private fun choose(mode: PlayMode, label: Int) {
+        compose.onNode(modeOption(screen.text(label))).performScrollTo().performClick()
+        awaitModeAndReopen(mode)
+    }
+
+    private fun awaitModeAndReopen(mode: PlayMode) {
+        compose.waitUntil(timeoutMillis = 10000) {
+            screen.onMain { screen.vm().playMode == mode && !screen.vm().isOptionWindowVisible }
+        }
+        openOptions()
     }
 
     private fun launchLoadedPlay() {
@@ -142,8 +143,7 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
         val targets = MODES.map { (_, resource) ->
             val label = screen.text(resource)
             assertDrawnWhole(label)
-            val target = compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag(PlayModeSelectorTags.SELECTOR)))
-                .performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            val target = compose.onNode(modeOption(label)).performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val density = screen.onMain { screen.resumed().resources.displayMetrics.density }
             println("Mode '$label' displayed option height: ${target.height / density}dp")
             assertTrue("'$label' displayed option height ${target.height / density}dp is below the previous 44dp option",
@@ -165,7 +165,7 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
         compose.onNode(hasTestTag(PlayModeSelectorTags.SELECTOR))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
         MODES.forEach { (mode, resource) ->
-            val option = compose.onNode(hasText(screen.text(resource)) and inSelector)
+            val option = compose.onNode(modeOption(screen.text(resource)))
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             if (mode == current) option.assertIsSelected() else option.assertIsNotSelected()
         }
@@ -210,21 +210,20 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
         label: String,
         deadline: Long = SystemClock.uptimeMillis() + 5000,
     ): AccessibilityNodeInfo {
-        compose.onNode(hasText(label) and hasAnyAncestor(hasTestTag(PlayModeSelectorTags.SELECTOR))).performScrollTo()
+        compose.onNode(modeOption(label)).performScrollTo()
         val automation = screen.instrumentation.uiAutomation
         while (true) {
             compose.waitForIdle()
-            // A Compose scroll can settle before Android updates its cached accessibility tree.
-            if (Build.VERSION.SDK_INT >= 34) automation.clearCache()
             val found = mutableListOf<Pair<AccessibilityNodeInfo, AccessibilityNodeInfo?>>()
             fun visit(node: AccessibilityNodeInfo, focusable: AccessibilityNodeInfo?) {
-                if (!node.isVisibleToUser) return
+                // Android caches every node it has handed out, and a Compose scroll can settle before
+                // that cache is told. Re-reading each node skips the cache on every Android version.
+                if (!node.refresh() || !node.isVisibleToUser) return
                 val speaker = if (AccessibilityNodeInfoCompat.wrap(node).isScreenReaderFocusable) node else focusable
                 if (node.text?.toString() == label) found += node to speaker
                 for (i in 0 until node.childCount) node.getChild(i)?.let { visit(it, speaker) }
             }
-            val root = ScreenReaderOrder.activeRoot(automation, (deadline - SystemClock.uptimeMillis()).coerceAtLeast(1L))
-            if (root.refresh()) visit(root, null)
+            visit(ScreenReaderOrder.activeRoot((deadline - SystemClock.uptimeMillis()).coerceAtLeast(1L), automation), null)
             check(found.size <= 1) { "'$label' is shown by ${found.size} visible nodes" }
             found.singleOrNull()?.let { (text, speaker) -> return speaker ?: text }
             check(SystemClock.uptimeMillis() < deadline) { "'$label' is not visible in Android's accessibility tree after scrolling" }
@@ -233,10 +232,7 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
     }
 
     private fun assertDrawnWhole(label: String) {
-        val node = compose.onNode(
-            hasText(label) and hasAnyAncestor(hasTestTag(PlayModeSelectorTags.SELECTOR)),
-            useUnmergedTree = true,
-        ).performScrollTo()
+        val node = compose.onNode(modeOption(label), useUnmergedTree = true).performScrollTo()
         node.assertIsDisplayed()
         val layouts = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }

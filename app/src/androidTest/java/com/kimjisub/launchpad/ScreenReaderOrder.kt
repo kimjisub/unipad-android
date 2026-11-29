@@ -32,15 +32,15 @@ object ScreenReaderOrder {
      * [automation] connection that does not suppress it.
      */
     fun read(timeoutMs: Long = 5000L, automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation): List<Stop> {
-        val nodes = items(activeRoot(automation, timeoutMs))
+        val nodes = items(activeRoot(timeoutMs, automation))
         return ordered(nodes).map { node ->
             Stop(spokenName(node), isActionable(node), node.viewIdResourceName, Rect().also(node::getBoundsInScreen))
         }
     }
 
     fun activeRoot(
-        automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
         timeoutMs: Long = 5000L,
+        automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation,
     ): AccessibilityNodeInfo {
         val deadline = SystemClock.uptimeMillis() + timeoutMs
         while (true) {
