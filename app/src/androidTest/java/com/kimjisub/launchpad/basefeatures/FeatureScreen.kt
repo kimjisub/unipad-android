@@ -55,6 +55,8 @@ class FeatureScreen {
 
     /** The string as the app's screens show it: below Android 13 [context] keeps the device language. */
     fun text(id: Int) = AppLanguage.localized(context).getString(id)
+    /** The plural string for [count], formatted with it, in the language of [text]. */
+    fun plural(id: Int, count: Int) = AppLanguage.localized(context).resources.getQuantityString(id, count, count)
     /** Animated play controls never become idle; readiness is checked by the caller's condition. */
     private fun <T> withResponsiveInput(block: () -> T): T {
         val configurator = Configurator.getInstance()
