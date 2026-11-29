@@ -83,6 +83,47 @@ class UniPackLegacyArchiveDeviceTest {
         }
     }
 
+    @Test
+    fun leadingSeparatorsImportOnInternalStorage() = importWithLeadingSeparators(context.filesDir)
+
+    @Test
+    fun leadingSeparatorsImportOnDefaultExternalStorage() =
+        importWithLeadingSeparators(requireNotNull(context.getExternalFilesDir(null)))
+
+    private fun importWithLeadingSeparators(storage: File) {
+        val root = File(storage, "prefixed-archive-${UUID.randomUUID()}").apply { check(mkdirs()) }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            for ((index, separator) in listOf("/", "\\").withIndex()) {
+                val workspace = File(root, "workspace-$index").apply { check(mkdir()) }
+                val lower = silentWav()
+                val upper = silentWav().apply { this[lastIndex] = 1 }
+                val entries = linkedMapOf(
+                    "Pack/info" to "title=Legacy\nproducerName=Tester\nbuttonX=8\nbuttonY=8\nchain=1\n".toByteArray(),
+                    "Pack/keySound" to "1 1 1 end.wav\n1 1 2 END.wav\n".toByteArray(),
+                    "Pack/sounds/end.wav" to lower,
+                    "Pack/sounds/END.wav" to upper,
+                ).mapKeys { separator + it.key.replace("/", separator) }
+                val archive = File(root, "prefixed-$index.zip").apply { writeBytes(zip(Charsets.UTF_8, entries)) }
+                val recorder = Recorder()
+                UniPackImporter(context, Uri.fromFile(archive), { workspace }, recorder,
+                    usage = UsageAnalytics(UsageEventSink { _, _ -> }).packImport(PackImportSource.FILE),
+                    scope = scope)
+                assertEquals("import did not finish", true, recorder.done.await(TIMEOUT_S, TimeUnit.SECONDS))
+                assertNull("import failed: ${recorder.error}", recorder.error)
+                val pack = UniPackFolder(requireNotNull(recorder.folder)).load().loadDetail()
+                assertNull(pack.errorDetail)
+                assertEquals(2, pack.soundCount)
+                assertEquals(lower.toList(), pack.soundGet(0, 0, 0)!!.file.readBytes().toList())
+                assertEquals(upper.toList(), pack.soundGet(0, 0, 1)!!.file.readBytes().toList())
+                assertEquals(listOf("end.wav", "END.wav"), (0..1).map { pack.soundGet(0, 0, it)!!.originalName })
+            }
+        } finally {
+            scope.cancel()
+            check(root.deleteRecursively()) { "test directory cleanup failed: $root" }
+        }
+    }
+
     /** Names in [charset]; java.util.zip sets the UTF-8 flag only for UTF-8, as Korean Windows zips lack it. */
     private fun zip(charset: java.nio.charset.Charset, entries: Map<String, ByteArray>): ByteArray =
         ByteArrayOutputStream().also { out ->

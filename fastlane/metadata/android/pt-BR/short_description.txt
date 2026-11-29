@@ -1,1 +1,1 @@
-Toque músicas UniPack em uma grade de pads: na tela ou com um Launchpad.
+Toque músicas UniPack em uma grade de pads: na tela ou com controlador MIDI.
