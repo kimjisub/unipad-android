@@ -86,6 +86,8 @@ def main():
         staged = f'/data/local/tmp/{uuid.uuid4().hex}.zip'
         adb('push', str(args.pack), staged, timeout=120)
         try:
+            # A freshly installed app has no files folder until it first runs.
+            adb('shell', 'run-as', runner.PACKAGE, 'mkdir', '-p', 'files')
             adb('shell', 'run-as', runner.PACKAGE, 'cp', staged, f'files/{PACK_FILE}')
         finally:
             adb('shell', 'rm', '-f', staged, check=False)

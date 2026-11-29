@@ -4,6 +4,8 @@ import android.graphics.Point
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.audio.OboeAudioEngine.DecodedAudio
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
@@ -81,6 +83,21 @@ class EmulatorOutputScreenTest {
                 screen.launch(PlayActivity::class.java) { putExtra("path", pack.path) }
                 screen.await("Controller was not ready during audio loading") {
                     screen.onMain { screen.vm().uiLoaded && screen.vm().soundLoadingActive && screen.vm().soundRunner != null }
+                }
+            } else if (packArchive != null) {
+                // Real packs can take longer to load than the fixture's ten-second readiness wait.
+                screen.launch(PlayActivity::class.java) { putExtra("path", pack.path) }
+                val loadDeadline = SystemClock.elapsedRealtime() + PACK_LOAD_LIMIT_MS
+                while (!screen.onMain { !screen.vm().unipackLoading && !screen.vm().soundLoadingActive && screen.vm().uiLoaded }) {
+                    check(SystemClock.elapsedRealtime() < loadDeadline) { "Pack did not finish loading within $PACK_LOAD_LIMIT_MS ms" }
+                    SystemClock.sleep(50)
+                }
+                // A pack with a non-blocking problem (a malformed LED line) shows a warning over the
+                // pads; close it as a person would before any measured press.
+                if (screen.onMain { screen.vm().unipack.errorDetail != null }) {
+                    val accept = By.text(screen.text(R.string.accept))
+                    screen.node(accept).click()
+                    screen.await("The pack warning stayed open") { !screen.has(accept) }
                 }
             } else screen.openPlay(pack)
             fun perform(command: JSONObject): JSONObject {
@@ -189,6 +206,7 @@ class EmulatorOutputScreenTest {
 
     private companion object {
         const val PACK_HOLD_LIMIT_MS = 30_000L
+        const val PACK_LOAD_LIMIT_MS = 50_000L
         const val CHAIN_SETTLE_MS = 1_000L
     }
 }
