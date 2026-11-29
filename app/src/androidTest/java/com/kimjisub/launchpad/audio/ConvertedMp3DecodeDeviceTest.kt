@@ -76,17 +76,37 @@ class ConvertedMp3DecodeDeviceTest {
      * results stay in the app's external cache, which `adb pull` can read, until the next run.
      */
     private fun exportListedSounds(work: File) {
-        val names = run("ls $INPUT").lines().filter { it.isNotBlank() }
-        if (names.isEmpty()) return
+        // `-p` marks folders; the instrumentation shell splits arguments at spaces without quoting.
+        val entries = run("ls -p $INPUT").lines().filter { it.isNotBlank() }
+        if (entries.isEmpty()) return
         val results = File(checkNotNull(instrumentation.targetContext.externalCacheDir), "converted-mp3-out").apply {
             deleteRecursively()
             mkdirs()
         }
         val rows = File(results, "decoded.jsonl")
-        for (name in names) {
-            val input = File(work, name)
+        for (entry in entries) {
+            val name = entry.removeSuffix("/")
+            val row = JSONObject().put("name", name).put("api", Build.VERSION.SDK_INT)
+            when {
+                entry.endsWith("/") -> row.put("skipped", "folder")
+                name.any(Char::isWhitespace) -> row.put("skipped", "name contains whitespace, which the shell copy cannot pass")
+                else -> exportOne(work, results, name, row)
+            }
+            rows.appendText(row.toString() + "\n")
+        }
+        assertEquals("Rows written", entries.size, rows.readLines().size)
+    }
+
+    private fun exportOne(work: File, results: File, name: String, row: JSONObject) {
+        val input = File(work, name)
+        try {
             shell("cat $INPUT/$name").use { stream -> input.outputStream().use(stream::copyTo) }
-            val row = JSONObject().put("name", name).put("bytes", input.length()).put("api", Build.VERSION.SDK_INT)
+            row.put("bytes", input.length())
+            // Nothing copied is the copy's failure, not the decoder's.
+            if (input.length() == 0L) {
+                row.put("copy_failed", true)
+                return
+            }
             val started = System.nanoTime()
             val decoded = runCatching { OboeAudioEngine.decodeOnly(input) }
             row.put("decodeMs", (System.nanoTime() - started) / 1_000_000.0)
@@ -96,16 +116,30 @@ class ConvertedMp3DecodeDeviceTest {
                 } else {
                     row.put("decoded", true).put("sampleRate", audio.sampleRate).put("channels", audio.channels)
                         .put("frames", audio.numFrames)
-                    val bytes = ByteBuffer.allocate(audio.numFrames * audio.channels * 2).order(ByteOrder.nativeOrder())
-                    bytes.asShortBuffer().put(audio.pcm, 0, audio.numFrames * audio.channels)
-                    File(results, "$name.pcm").writeBytes(bytes.array())
+                    // A long sound must not end the run: write in chunks and keep a failure on this row.
+                    runCatching { writePcm(File(results, "$name.pcm"), audio.pcm, audio.numFrames * audio.channels) }
+                        .onFailure { row.put("pcm_error", it.toString()) }
                 }
             }.onFailure { row.put("decoded", false).put("error", it.toString()) }
             if (row.optBoolean("decoded").not()) row.put("track", describeTrack(input))
-            rows.appendText(row.toString() + "\n")
+        } finally {
             input.delete()
         }
-        assertEquals("Rows written", names.size, rows.readLines().size)
+    }
+
+    private fun writePcm(file: File, pcm: ShortArray, samples: Int) {
+        val chunk = ByteBuffer.allocate(PCM_CHUNK_SAMPLES * 2).order(ByteOrder.nativeOrder())
+        file.outputStream().channel.use { channel ->
+            var offset = 0
+            while (offset < samples) {
+                val count = minOf(PCM_CHUNK_SAMPLES, samples - offset)
+                chunk.clear()
+                chunk.asShortBuffer().put(pcm, offset, count)
+                chunk.limit(count * 2)
+                while (chunk.hasRemaining()) channel.write(chunk)
+                offset += count
+            }
+        }
     }
 
     /** What the platform extractor reports for a file the decoder refused, to tell the file's fault from the decoder's. */
@@ -138,5 +172,6 @@ class ConvertedMp3DecodeDeviceTest {
         const val FIXTURES = "converted-mp3"
         const val INPUT = "/data/local/tmp/unipad_converted_mp3/in"
         const val MAX_LAG = 64
+        const val PCM_CHUNK_SAMPLES = 65_536
     }
 }
