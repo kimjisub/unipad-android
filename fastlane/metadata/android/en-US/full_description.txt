@@ -1,4 +1,4 @@
-UniPad is a rhythm game played on a Launchpad-style pad grid. Each song is a UniPack: a pack of sounds, LED lights and, in many packs, an autoplay track.
+UniPad is a rhythm game played on a grid of light-up pads. Each song is a UniPack: a pack of sounds, LED lights and, in many packs, an autoplay track.
 
 Get packs
 - Download packs from the Store inside the app (more than 70 packs; needs an internet connection).
@@ -12,7 +12,7 @@ Practice
 Practice modes work with packs that include an autoplay track.
 
 Play your way
-- No Launchpad? Just tap the pads on screen.
-- Connect a Launchpad or another MIDI controller with a USB cable. Your phone may need an adapter for its port. Common Launchpad models are detected automatically; otherwise choose your model in the app. We have not tested every phone, cable and controller.
+- No controller? Just tap the pads on screen.
+- Connect a MIDI pad controller with a USB cable. Your phone may need an adapter for its port. Common controller models are detected automatically; otherwise choose your model in the app. We have not tested every phone, cable and controller.
 - Change the look with themes.
 - Once a pack is on your phone, you can play it without an internet connection.

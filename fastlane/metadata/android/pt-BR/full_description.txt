@@ -1,4 +1,4 @@
-UniPad é um jogo de ritmo tocado em uma grade de pads no estilo Launchpad. Cada música é um UniPack: um pacote com sons, luzes LED e, em muitos pacotes, uma faixa de Reprodução Automática.
+UniPad é um jogo de ritmo tocado em uma grade de pads iluminados. Cada música é um UniPack: um pacote com sons, luzes LED e, em muitos pacotes, uma faixa de Reprodução Automática.
 
 Obtenha pacotes
 - Baixe pacotes na Loja dentro do app (mais de 70 pacotes; precisa de conexão com a internet).
@@ -12,7 +12,7 @@ Pratique
 Os modos de prática funcionam com pacotes que incluem uma faixa de Reprodução Automática.
 
 Toque do seu jeito
-- Não tem Launchpad? É só tocar nos pads da tela.
-- Conecte um Launchpad ou outro controlador MIDI com um cabo USB. Seu celular pode precisar de um adaptador para a porta. Os modelos de Launchpad mais comuns são detectados automaticamente; se não, escolha seu modelo no app. Não testamos todos os celulares, cabos e controladores.
+- Não tem controlador? É só tocar nos pads da tela.
+- Conecte um controlador MIDI de pads com um cabo USB. Seu celular pode precisar de um adaptador para a porta. Os modelos de controlador mais comuns são detectados automaticamente; se não, escolha seu modelo no app. Não testamos todos os celulares, cabos e controladores.
 - Mude a aparência com temas.
 - Depois que um pacote está no seu celular, você pode tocá-lo sem conexão com a internet.
