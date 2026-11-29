@@ -24,7 +24,8 @@ internal object PackFileNames {
 	fun validName(name: String): Boolean = name.isNotEmpty() && name != "." && name != ".." &&
 		name.none { it == '/' || it == '\\' || it == '\u0000' }
 
-	private fun names(dir: File): Map<String, String> {
+	/** The original name of each child [dir] maps by its stored name; empty without a valid mapping. */
+	fun names(dir: File): Map<String, String> {
 		val manifest = File(dir, MANIFEST)
 		return try {
 			if (!manifest.isFile || manifest.canonicalFile.parentFile != dir.canonicalFile) return emptyMap()
@@ -39,11 +40,13 @@ internal object PackFileNames {
 		} catch (_: Exception) { emptyMap() }
 	}
 
+	fun encode(names: Map<String, String>): String = JsonObject(mapOf(
+		"format" to JsonPrimitive("unipad-filenames-1"),
+		"names" to JsonObject(names.mapValues { JsonPrimitive(it.value) }),
+	)).toString()
+
 	fun write(dir: File, names: Map<String, String>) {
-		File(dir, MANIFEST).writeText(JsonObject(mapOf(
-			"format" to JsonPrimitive("unipad-filenames-1"),
-			"names" to JsonObject(names.mapValues { JsonPrimitive(it.value) }),
-		)).toString())
+		File(dir, MANIFEST).writeText(encode(names))
 	}
 
 	/**
@@ -74,6 +77,19 @@ internal object PackFileNames {
 			storedName
 		}
 		return Allocation(stored, manifest.takeIf { collisions })
+	}
+
+	/**
+	 * Stores [names] moved into [dir], which holds [listed], as [allocate] does, and keeps the
+	 * mapping [dir] already has. Only an entry the moved names replace leaves it: one stored under
+	 * the same name, or one with the same original name.
+	 */
+	fun allocateInto(dir: File, listed: Array<out File>, names: List<String>): Allocation {
+		val allocation = allocate(names, listed.map { it.name })
+		val added = allocation.manifest ?: return allocation
+		val addedKeys = added.keys.map(::folded).toSet()
+		val kept = names(dir).filter { (stored, original) -> folded(stored) !in addedKeys && original !in added.values }
+		return Allocation(allocation.stored, kept + added)
 	}
 
 	fun children(dir: File, listed: Array<out File> = dir.listFiles().orEmpty()): List<Entry> {

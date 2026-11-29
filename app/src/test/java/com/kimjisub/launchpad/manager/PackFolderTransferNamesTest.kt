@@ -1,10 +1,29 @@
 package com.kimjisub.launchpad.manager
 
+import android.content.ContentResolver
+import android.content.Context
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import androidx.documentfile.provider.DocumentFile
+import com.kimjisub.launchpad.tool.SafMigrationHelper
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import com.kimjisub.launchpad.unipack.struct.LedAnimation
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.spyk
+import io.mockk.unmockkAll
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -14,8 +33,14 @@ import java.io.File
  * A pack installed on case-sensitive internal storage before names were allocated holds "end.wav"
  * and "END.wav" side by side. Copying or moving it to shared storage must not merge them.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class PackFolderTransferNamesTest {
 	@get:Rule val tmp = TemporaryFolder()
+
+	@After fun tearDown() {
+		Dispatchers.resetMain()
+		unmockkAll()
+	}
 
 	/**
 	 * Shows [file] under [shown] and its children under the names [names] gives their stored names,
@@ -130,5 +155,126 @@ class PackFolderTransferNamesTest {
 		FileManager.moveDirectory(copied, moved)
 		assertEquals(expected, tree(moved))
 		assertEquals(true, File(moved, "keyLED").isDirectory)
+	}
+
+	@Test fun moveIntoAFolderWithStoredNamesKeepsThoseNames() {
+		val target = tmp.newFolder("target")
+		File(target, "end.wav").writeText("lower")
+		File(target, ".unipad-entry-1.wav").writeText("upper")
+		PackFileNames.write(target, mapOf("end.wav" to "end.wav", ".unipad-entry-1.wav" to "END.wav"))
+		val source = tmp.newFolder("source")
+		File(source, "kick.wav").writeText("kick")
+		File(source, "kick-upper.wav").writeText("KICK")
+		File(source, "snare.wav").writeText("snare")
+		FileManager.moveDirectory(CaseSensitiveView(source, source.name, mapOf("kick-upper.wav" to "KICK.wav"), false), target)
+
+		val folded = target.list()!!.map(PackFileNames::folded)
+		assertEquals(folded.distinct(), folded)
+		assertEquals(mapOf("end.wav" to "lower", "END.wav" to "upper", "kick.wav" to "kick", "KICK.wav" to "KICK", "snare.wav" to "snare"),
+			PackFileNames.children(target).associate { it.name to it.file.readText() })
+	}
+
+	@Test fun backupFolderMoveKeepsNamesThatDifferOnlyInCaseOrComposition() = runBlocking {
+		val context = backupFolderContext()
+		val backup = tmp.newFolder("backup")
+		val source = installedBeforeNameAllocation()
+		val result = SafMigrationHelper(context).transferFileToSaf(listOf(source), caseInsensitiveProvider(backup), true) { _, _, _ -> }
+		assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList()), result)
+		assertFalse(File(source.path).exists())
+		assertEveryOriginalSurvives(restore(context, File(backup, source.name)))
+	}
+
+	@Test fun aBackupFolderThatRenamesAnEntryKeepsTheSource() = runBlocking {
+		val context = backupFolderContext()
+		val backup = tmp.newFolder("backup")
+		val source = tmp.newFolder("installed")
+		File(source, "info").writeText("title=Pack\n")
+		File(source, "sounds").mkdir()
+		File(source, "sounds/kick.wav").writeText("kick")
+		val provider = caseInsensitiveProvider(backup, renamed = mapOf("kick.wav" to "kick (1).wav"))
+		val result = SafMigrationHelper(context).transferFileToSaf(listOf(source), provider, true) { _, _, _ -> }
+		assertEquals(0, result.transferred)
+		assertEquals(1, result.failed)
+		assertTrue(result.errors.single(), result.errors.single().contains("kick (1).wav"))
+		assertEquals("kick", File(source, "sounds/kick.wav").readText())
+		assertEquals(emptyList<String>(), backup.list()!!.toList())
+	}
+
+	@Test fun storedNamesSurviveABackupFolderAndArchiveRoundTrip() = runBlocking {
+		val context = backupFolderContext()
+		val original = installedBeforeNameAllocation()
+		for (route in listOf("folder", "zip")) {
+			val installed = File(tmp.newFolder(), "installed")
+			FileManager.copyDirectory(original, installed)
+			val backup = tmp.newFolder("backup-$route")
+			val helper = SafMigrationHelper(context)
+			val provider = caseInsensitiveProvider(backup)
+			val exported = if (route == "folder") helper.transferFileToSaf(listOf(installed), provider, true) { _, _, _ -> }
+				else helper.transferFileToSafZip(listOf(installed), provider, true) { _, _, _ -> }
+			assertEquals(route, SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList()), exported)
+			val restored = if (route == "folder") restore(context, File(backup, "installed")) else {
+				val workspace = tmp.newFolder("restored-$route")
+				val imported = helper.transferSafZipToFile(listOf(DocumentFile.fromFile(File(backup, "installed.zip"))), workspace, false) { _, _, _ -> }
+				assertEquals(route, 1, imported.transferred)
+				File(workspace, "installed").also { FileManager.removeDoubleFolder(it.path) }
+			}
+			assertEveryOriginalSurvives(restored)
+		}
+	}
+
+	private fun restore(context: Context, backupPack: File): File {
+		val restored = File(tmp.newFolder(), backupPack.name)
+		FileManager.copyDocumentTreeToFile(context, DocumentFile.fromFile(backupPack), restored)
+		return restored
+	}
+
+	/** Real file I/O behind the Android URI, MIME and resolver helpers a backup folder uses. */
+	private fun backupFolderContext(): Context {
+		Dispatchers.setMain(UnconfinedTestDispatcher())
+		mockkStatic(Uri::class)
+		every { Uri.fromFile(any()) } answers {
+			val file = firstArg<File>()
+			mockk<Uri> {
+				every { path } returns file.path
+				every { scheme } returns "file"
+			}
+		}
+		mockkStatic(MimeTypeMap::class)
+		val mimeTypes = mockk<MimeTypeMap>()
+		every { mimeTypes.getMimeTypeFromExtension(any()) } returns null
+		every { mimeTypes.getExtensionFromMimeType(any()) } returns null
+		every { MimeTypeMap.getSingleton() } returns mimeTypes
+		val resolver = mockk<ContentResolver>()
+		every { resolver.openOutputStream(any()) } answers { File(firstArg<Uri>().path!!).outputStream() }
+		every { resolver.openInputStream(any()) } answers { File(firstArg<Uri>().path!!).inputStream() }
+		return mockk {
+			every { cacheDir } returns tmp.newFolder()
+			every { contentResolver } returns resolver
+		}
+	}
+
+	/**
+	 * A backup folder on shared storage, whatever the host's file system: like the system's storage
+	 * provider it gives a new entry whose name folds onto an existing one the next free "name (n)",
+	 * and it names an entry as [renamed] says.
+	 */
+	private fun caseInsensitiveProvider(dir: File, renamed: Map<String, String> = emptyMap()): DocumentFile {
+		fun free(name: String): File {
+			val taken = dir.list()!!.map(PackFileNames::folded).toSet()
+			val base = name.substringBeforeLast('.')
+			val extension = name.removePrefix(base)
+			var candidate = renamed[name] ?: name
+			var index = 0
+			while (PackFileNames.folded(candidate) in taken) candidate = "$base (${++index})$extension"
+			return File(dir, candidate)
+		}
+		return spyk(DocumentFile.fromFile(dir)) {
+			every { createDirectory(any()) } answers {
+				free(firstArg()).takeIf { it.mkdir() }?.let { caseInsensitiveProvider(it, renamed) }
+			}
+			every { createFile(any(), any()) } answers {
+				free(secondArg()).takeIf { it.createNewFile() }?.let { DocumentFile.fromFile(it) }
+			}
+		}
 	}
 }
