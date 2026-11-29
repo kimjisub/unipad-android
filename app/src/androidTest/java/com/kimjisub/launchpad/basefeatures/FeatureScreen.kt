@@ -29,6 +29,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import com.kimjisub.design.view.PadView
 import com.kimjisub.launchpad.ActivityReadiness
+import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.TestUniPack
@@ -52,7 +53,8 @@ class FeatureScreen {
     val repo: UnipackRepository = GlobalContext.get().get()
     private val scenarios = mutableListOf<ActivityScenario<out Activity>>()
 
-    fun text(id: Int) = context.getString(id)
+    /** The string as the app's screens show it: below Android 13 [context] keeps the device language. */
+    fun text(id: Int) = AppLanguage.localized(context).getString(id)
     /** Animated play controls never become idle; readiness is checked by the caller's condition. */
     private fun <T> withResponsiveInput(block: () -> T): T {
         val configurator = Configurator.getInstance()
