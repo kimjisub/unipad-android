@@ -174,6 +174,70 @@ class PackFolderTransferNamesTest {
 			PackFileNames.children(target).associate { it.name to it.file.readText() })
 	}
 
+	private fun targetWithStoredNames(vararg extra: Pair<String, String>): File {
+		val target = tmp.newFolder("target")
+		File(target, "end.wav").writeText("lower")
+		File(target, ".unipad-entry-1.wav").writeText("upper")
+		extra.forEach { (stored, text) -> File(target, stored).writeText(text) }
+		PackFileNames.write(target, mapOf("end.wav" to "end.wav", ".unipad-entry-1.wav" to "END.wav") +
+			extra.associate { (stored, _) -> stored to stored.uppercase().replace(".WAV", ".wav") })
+		return target
+	}
+
+	private fun movedWithCollision(vararg extra: Pair<String, String>): File {
+		val source = tmp.newFolder("source")
+		File(source, "kick.wav").writeText("kick")
+		File(source, ".unipad-entry-1.wav").writeText("KICK")
+		extra.forEach { (name, text) -> File(source, name).writeText(text) }
+		PackFileNames.write(source, mapOf("kick.wav" to "kick.wav", ".unipad-entry-1.wav" to "KICK.wav"))
+		return source
+	}
+
+	private fun shown(dir: File): Map<String, String> =
+		PackFileNames.children(dir).associate { it.name to it.file.readText() }
+
+	@Test fun aMovedNameReplacesTheChildWhoseStoredNameItMatches() {
+		val target = targetWithStoredNames("x.wav" to "old x")
+		FileManager.moveDirectory(movedWithCollision("x.wav" to "new x"), target)
+
+		assertEquals(mapOf("end.wav" to "lower", "END.wav" to "upper", "kick.wav" to "kick", "KICK.wav" to "KICK", "x.wav" to "new x"),
+			shown(target))
+	}
+
+	@Test fun aMovedNameReplacesTheChildWithTheSameOriginalName() {
+		val target = targetWithStoredNames()
+		FileManager.moveDirectory(movedWithCollision("END.wav" to "new upper"), target)
+
+		val folded = target.list()!!.map(PackFileNames::folded)
+		assertEquals(folded.distinct(), folded)
+		assertEquals(mapOf("end.wav" to "lower", "END.wav" to "new upper", "kick.wav" to "kick", "KICK.wav" to "KICK"),
+			shown(target))
+		assertEquals(4, PackFileNames.children(target).size)
+	}
+
+	@Test fun aMoveWithoutItsOwnCollisionsStillUpdatesTheMappingItReplaces() {
+		val target = targetWithStoredNames("x.wav" to "old x")
+		val source = tmp.newFolder("source")
+		File(source, "x.wav").writeText("new x")
+		File(source, "END.wav").writeText("new upper")
+		FileManager.moveDirectory(source, target)
+
+		assertEquals(mapOf("end.wav" to "lower", "END.wav" to "new upper", "x.wav" to "new x"), shown(target))
+		assertEquals(3, target.list()!!.count { it != PackFileNames.MANIFEST })
+	}
+
+	@Test fun aMovedNameThatDiffersOnlyInCaseKeepsItsOwnSpelling() {
+		val plain = tmp.newFolder("plain")
+		val unmapped = PackFileNames.allocateInto(plain, arrayOf(File(plain, "sound.wav")), listOf("SOUND.WAV"))
+		assertEquals(listOf("SOUND.WAV"), unmapped.stored)
+		assertNull(unmapped.manifest)
+
+		val target = targetWithStoredNames()
+		val mapped = PackFileNames.allocateInto(target, target.listFiles()!!, listOf("End.wav"))
+		assertEquals(listOf("End.wav"), mapped.stored)
+		assertEquals(mapOf("end.wav" to "end.wav", ".unipad-entry-1.wav" to "END.wav"), mapped.manifest)
+	}
+
 	@Test fun backupFolderMoveKeepsNamesThatDifferOnlyInCaseOrComposition() = runBlocking {
 		val context = backupFolderContext()
 		val backup = tmp.newFolder("backup")

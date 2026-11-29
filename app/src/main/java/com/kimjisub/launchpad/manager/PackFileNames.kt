@@ -51,45 +51,65 @@ internal object PackFileNames {
 
 	/**
 	 * Stores siblings under their original [names] unless shared storage would merge two of them; then
-	 * every later spelling gets a portable alias and the folder a mapping back to the originals. Names
-	 * already [taken] in the folder are never given as aliases. Without a collision every name is kept
-	 * and no mapping is written, so such a folder looks exactly as it did before.
+	 * every later spelling gets a portable alias and the folder a mapping back to the originals. Without
+	 * a collision every name is kept and no mapping is written, so such a folder looks exactly as it did
+	 * before.
 	 */
-	fun allocate(names: List<String>, taken: Collection<String> = emptyList()): Allocation {
-		val collisionKeys = names.groupingBy(::folded).eachCount().filterValues { it > 1 }.keys
-		val collisions = collisionKeys.isNotEmpty()
-		val manifestName = folded(MANIFEST)
-		val reserved = (names + taken).map(::folded).toMutableSet()
-		if (collisions) reserved += manifestName
-		val allocated = mutableSetOf<String>()
-		val manifest = linkedMapOf<String, String>()
-		var nextAlias = 0
-		val stored = names.map { name ->
-			val key = folded(name)
-			val storedName = if (!allocated.add(key) || collisions && key == manifestName) {
-				val extension = name.substringAfterLast('.', "").takeIf { ALIAS_EXTENSION.matches(it) }
-					?.let { ".$it" }.orEmpty()
-				var alias: String
-				do { alias = "$ALIAS_PREFIX${++nextAlias}$extension" } while (!reserved.add(folded(alias)))
-				alias
-			} else name
-			if (key in collisionKeys || storedName != name) manifest[storedName] = name
-			storedName
-		}
-		return Allocation(stored, manifest.takeIf { collisions })
-	}
+	fun allocate(names: List<String>): Allocation = place(names, emptyList(), emptyMap())
 
 	/**
-	 * Stores [names] moved into [dir], which holds [listed], as [allocate] does, and keeps the
-	 * mapping [dir] already has. Only an entry the moved names replace leaves it: one stored under
-	 * the same name, or one with the same original name.
+	 * Stores [names] moved into [dir], which holds [listed], as [allocate] does. A moved name replaces
+	 * the child with the same original name, or else the child stored under that very name, in that
+	 * child's stored file. Any other name keeps its own spelling, so storage that tells case apart
+	 * keeps a differently cased child beside it and storage that ignores case replaces it. Every child
+	 * not replaced keeps its file and its entry in the mapping [dir] already has.
 	 */
 	fun allocateInto(dir: File, listed: Array<out File>, names: List<String>): Allocation {
-		val allocation = allocate(names, listed.map { it.name })
-		val added = allocation.manifest ?: return allocation
-		val addedKeys = added.keys.map(::folded).toSet()
-		val kept = names(dir).filter { (stored, original) -> folded(stored) !in addedKeys && original !in added.values }
-		return Allocation(allocation.stored, kept + added)
+		val mapping = names(dir)
+		val files = listed.map { it.name }.filter { folded(it) != folded(MANIFEST) }
+		val present = files.map(::folded).toSet()
+		// An entry whose file is gone still holds its original name, so a moved name can replace it.
+		val existing = files.map { stored ->
+			Placed(stored, mapping[stored] ?: mapping.entries.firstOrNull { folded(it.key) == folded(stored) }?.value ?: stored)
+		} + mapping.filterKeys { folded(it) !in present }.map { Placed(it.key, it.value) }
+		return place(names, existing, mapping)
+	}
+
+	private data class Placed(val stored: String, val original: String)
+
+	private fun place(names: List<String>, existing: List<Placed>, mapping: Map<String, String>): Allocation {
+		val collisionKeys = names.groupingBy(::folded).eachCount().filterValues { it > 1 }.keys
+		val mapped = collisionKeys.isNotEmpty() || mapping.isNotEmpty()
+		val manifestName = folded(MANIFEST)
+		val reserved = (names + existing.map { it.stored } + mapping.keys).map(::folded).toMutableSet()
+		if (mapped) reserved += manifestName
+		val open = existing.toMutableList()
+		fun take(match: (Placed) -> Boolean) = open.firstOrNull(match)?.also { open.remove(it) }
+		// Original names claim their children before stored names do, so a file stored under a moved
+		// name cannot be taken from the moved file that has its original name.
+		val byOriginal = names.map { name -> take { it.original == name } }
+		val replacing = names.mapIndexed { index, name -> byOriginal[index] ?: take { it.stored == name } }
+		val allocated = replacing.mapNotNull { it?.stored?.let(::folded) }.toMutableSet()
+		var nextAlias = 0
+		val stored = names.mapIndexed { index, name ->
+			replacing[index]?.stored ?: run {
+				val key = folded(name)
+				if (!allocated.add(key) || mapped && key == manifestName) {
+					val extension = name.substringAfterLast('.', "").takeIf { ALIAS_EXTENSION.matches(it) }
+						?.let { ".$it" }.orEmpty()
+					var alias: String
+					do { alias = "$ALIAS_PREFIX${++nextAlias}$extension" } while (!reserved.add(folded(alias)))
+					alias
+				} else name
+			}
+		}
+		if (!mapped) return Allocation(stored, null)
+		val replaced = replacing.mapNotNull { it?.stored?.let(::folded) }.toSet()
+		val manifest = LinkedHashMap(mapping.filterKeys { folded(it) !in replaced })
+		names.zip(stored).forEach { (name, storedName) ->
+			if (folded(name) in collisionKeys || storedName != name) manifest[storedName] = name
+		}
+		return Allocation(stored, manifest)
 	}
 
 	fun children(dir: File, listed: Array<out File> = dir.listFiles().orEmpty()): List<Entry> {
