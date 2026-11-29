@@ -29,18 +29,19 @@ object FileManager {
 		// A readme or cover image beside the pack folder is not part of the pack and is dropped,
 		// as long as only one folder holds an info; two packs in one archive are left unopened.
 		repeat(MAX_UNWRAP_DEPTH) {
-			val children = rootFolder.listFiles() ?: return
-			val content = children.filter { !isHiddenEntry(it) }
+			val children = PackFileNames.children(rootFolder)
+			val content = children.filter { !isHiddenEntry(it.name) }.map { it.file }
 			val packFolder = content.singleOrNull()?.takeIf { isDirectoryWithoutLinks(it) }
 				?: soleFolderHoldingInfo(rootFolder, content)
 				?: return
-			children.filter { it.name == MACOSX_FOLDER || (it in content && it != packFolder) }
-				.forEach { deleteDirectory(it) }
+			children.filter { it.name == MACOSX_FOLDER || (it.file in content && it.file != packFolder) }
+				.forEach { deleteDirectory(it.file) }
+			PackFileNames.clear(rootFolder)
 			moveDirectory(renameAside(packFolder), rootFolder)
 		}
 	}
 
-	private fun isHiddenEntry(file: File) = file.name.startsWith(".") || file.name == MACOSX_FOLDER
+	private fun isHiddenEntry(name: String) = name.startsWith(".") || name == MACOSX_FOLDER
 
 	/** Resolve the parent first: an alias in a parent is not a link at this entry (API 24 too). */
 	private fun isSymbolicLink(file: File): Boolean {
@@ -66,13 +67,13 @@ object FileManager {
 
 	private fun isDirectoryWithoutLinks(file: File) = file.isDirectory && !isSymbolicLink(file)
 
-	private fun hasInfoFile(dir: File) = dir.listFiles().orEmpty().any {
-		it.isFile && it.name.equals("info", ignoreCase = true) && !isSymbolicLink(it)
+	private fun hasInfoFile(dir: File) = PackFileNames.children(dir).any {
+		it.file.isFile && it.name.equals("info", ignoreCase = true) && !isSymbolicLink(it.file)
 	}
 
 	private fun holdsInfo(dir: File, depth: Int): Boolean =
-		hasInfoFile(dir) || depth > 0 && dir.listFiles().orEmpty()
-			.any { isDirectoryWithoutLinks(it) && !isHiddenEntry(it) && holdsInfo(it, depth - 1) }
+		hasInfoFile(dir) || depth > 0 && PackFileNames.children(dir)
+			.any { isDirectoryWithoutLinks(it.file) && !isHiddenEntry(it.name) && holdsInfo(it.file, depth - 1) }
 
 	private fun soleFolderHoldingInfo(rootFolder: File, content: List<File>): File? {
 		if (hasInfoFile(rootFolder)) return null
@@ -146,9 +147,10 @@ object FileManager {
 	}
 
 	/**
-	 * Copies [sourceDir] into [targetDir] and deletes it. A file that cannot be copied throws
-	 * [IOException] and [sourceDir] is kept; the copy used to be skipped and the source deleted, so
-	 * the file was lost while the import reported success.
+	 * Copies [sourceDir] into [targetDir] and deletes it, storing sibling names as
+	 * [PackFileNames.allocate] does. A file that cannot be copied throws [IOException] and
+	 * [sourceDir] is kept; the copy used to be skipped and the source deleted, so the file was lost
+	 * while the import reported success.
 	 */
 	fun moveDirectory(sourceDir: File, targetDir: File) {
 		if (isSymbolicLink(sourceDir)) {
@@ -160,9 +162,11 @@ object FileManager {
 		val targetEntries = targetDir.listFiles()?.associateBy { it.name }
 			?: throw IOException("Could not list ${targetDir.path}")
 		val sourceList = sourceDir.listFiles() ?: throw IOException("Could not list ${sourceDir.path}")
-		for (source in sourceList) {
-			if (isSymbolicLink(source)) continue
-			val target = File(targetDir, source.name)
+		val children = PackFileNames.children(sourceDir, sourceList).filter { !isSymbolicLink(it.file) }
+		val allocation = PackFileNames.allocate(children.map { it.name }, targetEntries.keys)
+		for ((child, stored) in children.zip(allocation.stored)) {
+			val source = child.file
+			val target = File(targetDir, stored)
 			if (isLinkedDestination(target, targetEntries)) {
 				throw IOException("Cannot move onto a symbolic link: ${target.path}")
 			}
@@ -186,6 +190,7 @@ object FileManager {
 			}
 			target.setLastModified(source.lastModified())
 		}
+		allocation.manifest?.let { PackFileNames.write(targetDir, it) }
 		targetDir.setLastModified(sourceDir.lastModified())
 		deleteDirectory(sourceDir)
 	}
@@ -258,12 +263,17 @@ object FileManager {
 		for (child in listEntries(dir)) if (child.isDirectory) requireReadableTree(child)
 	}
 
+	/**
+	 * Copies [source] to [target], storing sibling names as [PackFileNames.allocate] does: a folder
+	 * on case-sensitive internal storage may hold "a.wav" and "A.wav", which shared storage merges.
+	 */
 	fun copyDirectory(source: File, target: File) {
 		if (source.isDirectory) {
 			if (!target.isDirectory && !target.mkdirs()) throw IOException("Could not create ${target.path}")
-			listEntries(source).forEach { child ->
-				copyDirectory(child, File(target, child.name))
-			}
+			val children = PackFileNames.children(source, listEntries(source))
+			val allocation = PackFileNames.allocate(children.map { it.name })
+			for ((child, stored) in children.zip(allocation.stored)) copyDirectory(child.file, File(target, stored))
+			allocation.manifest?.let { PackFileNames.write(target, it) }
 		} else {
 			source.inputStream().use { input ->
 				FileOutputStream(target).use { output ->

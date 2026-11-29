@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.unipack
 
 import com.kimjisub.launchpad.manager.FileManager
+import com.kimjisub.launchpad.manager.PackFileNames
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.packWebsiteAddress
 import com.kimjisub.launchpad.manager.LaunchpadColor.ARGB
@@ -62,9 +63,9 @@ private fun bomAwareReader(input: InputStream): Reader {
  * keyLed files in the order their LEDs queue on a pad: by name in NFC, lower-cased, compared by UTF-16
  * code units. A name stored decomposed (n + U+0303, or Hangul as separate jamo, as Android keeps it from
  * an archive or a download) queues where its composed spelling does, as on iOS and web. Files whose
- * keys are equal keep the listing order, and every file keeps its stored name.
+ * keys are equal keep the listing order; sorting preserves each original name and stored file.
  */
-internal fun inKeyLedOrder(files: Array<out File>): List<File> =
+internal fun inKeyLedOrder(files: List<PackFileNames.Entry>): List<PackFileNames.Entry> =
 	files.sortedBy { Normalizer.normalize(it.name, Normalizer.Form.NFC).lowercase() }
 
 class UniPackFolder(val rootFolder: File) : UniPack() {
@@ -72,6 +73,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		const val MAX_GRID_SIZE = 64
 		val ROUND_TOKENS = setOf("*", "mc")
 		const val LOGO_TOKEN = "l"
+		const val WORMHOLE_DELAY_MS = 100L
 		val AUTO_TOKENS = setOf("auto", "a")
 		val INTEGER_TOKEN = Regex("[+-]?[0-9]+")
 		val RGB_TOKEN = Regex("[0-9a-fA-F]{1,6}")
@@ -172,13 +174,18 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	override fun checkFile() {
 		folderModified = rootFolder.lastModified()
 		soundsDirs.clear()
-		rootFolder.listFiles()?.forEach {
-			when (it.name.lowercase()) {
-				"info" -> infoFile = if (it.isFile) it else null
+		PackFileNames.children(rootFolder).sortedByDescending { it.name }.sortedBy {
+			// The conventional spelling wins when root control files differ only in case; an entry of
+			// the wrong kind (a keyLED file beside a keyled folder) is no candidate at all.
+			it.name in setOf("info", "keySound", "autoPlay", "keyLED")
+		}.forEach { entry ->
+			val it = entry.file
+			when (entry.name.lowercase()) {
+				"info" -> if (it.isFile) infoFile = it
 				"sounds" -> if (it.isDirectory) soundsDirs.add(it)
-				"keysound" -> keySoundFile = if (it.isFile) it else null
-				"keyled" -> keyLedDir = if (it.isDirectory) it else null
-				"autoplay" -> autoPlayFile = if (it.isFile) it else null
+				"keysound" -> if (it.isFile) keySoundFile = it
+				"keyled" -> if (it.isDirectory) keyLedDir = it
+				"autoplay" -> if (it.isFile) autoPlayFile = it
 			}
 		}
 
@@ -342,7 +349,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 							addErr("keySound : [$s] sound was not found")
 							continue
 						}
-						val sound = Sound(soundFile, loop, wormhole)
+						val sound = Sound(soundFile, loop, wormhole, originalName = soundFiles.originalName(soundFile))
 						if (table[c][x][y] == null)
 							table[c][x][y] = ArrayDeque()
 						sound.num = table[c][x][y]?.size ?: 0
@@ -368,10 +375,10 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		ledAnimationTable = table
 		ledTableCount = 0
 		run {
-			val fileList = inKeyLedOrder(keyLedDir.listFiles() ?: return)
-			for (file in fileList) {
+			val fileList = inKeyLedOrder(PackFileNames.children(keyLedDir))
+			for ((originalName, file) in fileList) {
 				if (file.isFile) {
-					val fileName: String = file.name.trim()
+					val fileName: String = originalName.trim()
 					val split1 = fileName.trim().split(TOKEN_SPLIT).toTypedArray()
 					var c: Int
 					var x: Int
@@ -543,19 +550,44 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		val map = Array(buttonX) { IntArray(buttonY) }
 		var currChain = 0
 
-		// `touch` is `on` + `off` in one line: it releases the pad on the chain it pressed, then follows
-		// the sound's wormhole as `on` does.
+		// A sound's wormhole moves the chain WORMHOLE_DELAY_MS of song time after its press, as a hand
+		// press does. Presses before that keep the current chain and continue its queues, silent where
+		// that chain maps nothing. A wait is split where a switch falls inside it, so the song keeps its
+		// length. Song time follows the runner: an event comes at the sum of the waits above it, but
+		// never before the event above it (a negative wait only shortens the waits after it).
+		var delaySum = 0L
+		var songTime = 0L
+		val pendingSwitches = ArrayDeque<Pair<Long, Int>>()
+
+		fun applyChain(c: Int, scheduled: Boolean) {
+			autoPlay.elements.add(AutoPlay.Element.Chain(c, scheduled))
+			currChain = c
+			map.forEach { row -> row.fill(0) }
+		}
+
+		fun wait(delay: Int) {
+			val end = delaySum + delay
+			// Every pending switch is due after songTime, so a split part is never empty.
+			while (delay > 0 && pendingSwitches.isNotEmpty() && pendingSwitches.first().first <= end) {
+				val (due, c) = pendingSwitches.removeFirst()
+				autoPlay.elements.add(AutoPlay.Element.Delay((due - delaySum).toInt()))
+				delaySum = due
+				applyChain(c, scheduled = true)
+			}
+			if (end != delaySum || delay == 0) autoPlay.elements.add(AutoPlay.Element.Delay((end - delaySum).toInt()))
+			delaySum = end
+			songTime = maxOf(songTime, delaySum)
+		}
+
+		// `touch` is `on` + `off` in one line: it releases the pad on the chain it pressed, and its
+		// sound's wormhole is scheduled as for `on`.
 		fun press(x: Int, y: Int, release: Boolean) {
 			autoPlay.elements.add(AutoPlay.Element.On(x, y, currChain, map[x][y]))
 			if (release) autoPlay.elements.add(AutoPlay.Element.Off(x, y, currChain))
 			val sound = soundGet(currChain, x, y, map[x][y])
 			map[x][y]++
-			if (sound != null && sound.wormhole != Sound.NO_WORMHOLE) {
-				autoPlay.elements.add(AutoPlay.Element.Chain(sound.wormhole.also {
-					currChain = it
-				}))
-				map.forEach { row -> row.fill(0) }
-			}
+			if (sound != null && sound.wormhole != Sound.NO_WORMHOLE)
+				pendingSwitches.addLast(songTime + WORMHOLE_DELAY_MS to sound.wormhole)
 		}
 
 		val inputStream = try {
@@ -649,20 +681,16 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 					"touch", "t" -> press(x, y, release = true)
 
 					"chain", "c" -> {
-						autoPlay.elements.add(AutoPlay.Element.Chain(chain.also {
-							currChain = it
-						}))
-						map.forEach { row -> row.fill(0) }
+						pendingSwitches.clear()
+						applyChain(chain, scheduled = false)
 					}
 
-					"delay", "d" -> autoPlay.elements.add(
-						AutoPlay.Element.Delay(
-							delay
-						)
-					)
+					"delay", "d" -> wait(delay)
 				}
 			}
 		}
+		// Switches still pending at the normal end of the file apply at the final song time.
+		while (pendingSwitches.isNotEmpty()) applyChain(pendingSwitches.removeFirst().second, scheduled = true)
 	}
 
 	override fun getByteSize(): Long {
