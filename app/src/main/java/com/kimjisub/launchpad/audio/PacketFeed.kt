@@ -7,13 +7,17 @@ import java.nio.ByteBuffer
  * [packs] puts consecutive packets into one input while they fit: MPEG audio frames each carry their
  * own header, and one input per 26 ms frame made the decoder calls cost several times the decoding.
  * The packet that no longer fits waits in a buffer as large as one input for the next one, so
- * decoded memory does not grow.
+ * decoded memory does not grow. Leading frames ([MpegFrameCheck.Kind.LEADING]) still get an input each,
+ * as unpacked, and a suspect frame stops the packed decode with [SuspectFrame] before it is given.
  */
 internal class PacketFeed(private val source: AudioPacketSource, val packs: Boolean) {
-	/** Samples per channel the packets themselves promise; counted only when packing. */
-	val promisedFrames get() = promised.samples
+	/** Samples per channel of the decodable frames given; counted only when packing. */
+	val promisedFrames get() = frames.promisedSamples
 
-	private val promised = MpegPromisedLength()
+	/** Samples per channel of the leading frames given, which a decoder may drop or play as silence. */
+	val leadingFrames get() = frames.leadingSamples
+
+	private val frames = MpegFrameCheck()
 
 	/** Inputs that were given more than one packet. */
 	var packedInputs = 0
@@ -25,6 +29,7 @@ internal class PacketFeed(private val source: AudioPacketSource, val packs: Bool
 
 	private var held: ByteBuffer? = null
 	private var heldTimeUs = 0L
+	private var heldKind = MpegFrameCheck.Kind.DECODABLE
 	private var scratch: ByteBuffer? = null
 	private var ended = false
 
@@ -50,6 +55,7 @@ internal class PacketFeed(private val source: AudioPacketSource, val packs: Bool
 			input.put(packet)
 			held = null
 			count++
+			if (heldKind == MpegFrameCheck.Kind.LEADING) break
 		}
 		if (count == 0) return -1
 		if (count > 1) packedInputs++
@@ -74,7 +80,11 @@ internal class PacketFeed(private val source: AudioPacketSource, val packs: Bool
 		source.advance()
 		buffer.position(0)
 		buffer.limit(size)
-		promised.add(buffer, size)
+		heldKind = frames.add(buffer, size)
+		if (heldKind == MpegFrameCheck.Kind.SUSPECT) throw SuspectFrame()
 		return buffer
 	}
+
+	/** A frame of the file could make a decoder lose more than itself in a shared input. */
+	class SuspectFrame : Exception()
 }

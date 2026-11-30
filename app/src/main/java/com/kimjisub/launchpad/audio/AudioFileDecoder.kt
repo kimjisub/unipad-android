@@ -20,13 +20,15 @@ import java.util.concurrent.ConcurrentHashMap
  * over, up to [MAX_ATTEMPTS] in all; a file the extractor cannot read, a track without a type, a
  * decode that stalls after its last packet or one with no frames fails at once, as before.
  *
- * MP3 frames can reach the decoder several to an input ([PacketFeed]), which some decoders might not
- * decode whole. The first MP3 a decoder handles in this process is decoded one frame per input as
+ * MP3 frames can reach the decoder several to an input ([PacketFeed]), but only on the decoders in
+ * [PACKING_DECODERS], whose handling of shared inputs was measured; every other decoder keeps one frame
+ * per input. The first MP3 such a decoder handles in this process is decoded one frame per input as
  * before and kept; it is then decoded again packed, keeping only a digest of the output, and the
  * decoder gets packed input from then on only if both outputs are the same and exactly as long as the
- * frames promise ([MpegPromisedLength]). One damaged frame can cost a decoder every frame sharing its input, so a file
- * whose packed output has another length is decoded again one frame per input. A decoder that fails
- * while given packed input goes back to one frame per input, and the retry starts unpacked.
+ * frames promise. One damaged frame can cost a decoder every frame sharing its input, so a file with a
+ * frame the open decoder would skip ([MpegFrameCheck]) is decoded one frame per input from its start,
+ * and so is a file whose packed output has another length. A decoder that fails while given packed
+ * input goes back to one frame per input, and the retry starts unpacked.
  *
  * Its only state is that verdict per decoder, safe to share, so one instance serves every loading thread.
  */
@@ -63,6 +65,10 @@ internal class AudioFileDecoder(
 				Log.err("packed input gave another length than its frames promise, decoding one frame per input: ${file.name}")
 				if (interrupted()) throw DecodeInterruptedException()
 				mayPack = false
+			} catch (_: PacketFeed.SuspectFrame) {
+				Log.err("a frame the decoder may skip, decoding one frame per input: ${file.name}")
+				if (interrupted()) throw DecodeInterruptedException()
+				mayPack = false
 			} catch (e: DecoderFailure) {
 				if (output.packed && packedInput.put(output.decoder, false) == true) {
 					Log.err("decoder ${output.decoder} failed on packed input, giving it one frame per input from now on: ${file.name}: ${e.cause}")
@@ -86,7 +92,8 @@ internal class AudioFileDecoder(
 
 	/**
 	 * Decodes [file] once more with packed input, keeping no PCM, and records whether its output
-	 * matches [unpacked]. A file with no input to pack decides nothing; a failure means no.
+	 * matches [unpacked]. A file with no input to pack, or with a suspect frame, decides nothing; a
+	 * failure means no.
 	 */
 	private fun verifyPackedInput(file: File, interrupted: () -> Boolean, unpacked: DecoderOutputDigest) {
 		val packed = DecoderOutputDigest()
@@ -95,6 +102,9 @@ internal class AudioFileDecoder(
 			packed.matches(unpacked) && packed.lengthAsPromised
 		} catch (e: DecodeInterruptedException) {
 			throw e
+		} catch (_: PacketFeed.SuspectFrame) {
+			// Such a file is never packed, so it shows nothing about the decoder.
+			return
 		} catch (_: Exception) {
 			false
 		}
@@ -148,7 +158,7 @@ internal class AudioFileDecoder(
 					codec.name
 				}
 				output.decoder = decoderName
-				output.packable = mime == MediaFormat.MIMETYPE_AUDIO_MPEG
+				output.packable = mime == MediaFormat.MIMETYPE_AUDIO_MPEG && decoderName in PACKING_DECODERS
 				// Only a decoder still to be checked has its output compared; every other decode skips the cost.
 				val compared = output.takeIf { it.packable && !packedInput.containsKey(decoderName) }
 				val packets = PacketFeed(source, packs = output.packable && packs(decoderName))
@@ -230,7 +240,10 @@ internal class AudioFileDecoder(
 
 				if (output.packed) {
 					val trimmed = listOf(ENCODER_DELAY, ENCODER_PADDING).sumOf { if (format.containsKey(it)) format.getInteger(it) else 0 }
-					output.lengthAsPromised = decodedSamples == (packets.promisedFrames - trimmed).coerceAtLeast(0) * channels
+					// Leading frames went in one per input as unpacked; whether the decoder drops them or plays silence is its own.
+					output.lengthAsPromised = listOf(0L, packets.leadingFrames).any { leading ->
+						decodedSamples == (packets.promisedFrames + leading - trimmed).coerceAtLeast(0) * channels
+					}
 					if (keepPcm && !output.lengthAsPromised) throw PackedLengthMismatch()
 				}
 
@@ -293,6 +306,9 @@ internal class AudioFileDecoder(
 		const val RETRY_PAUSE_MS = 100L
 
 		private const val TIMEOUT_US = 5_000L
+
+		/** Decoders whose output from packed MP3 input was compared with one frame per input on devices. */
+		private val PACKING_DECODERS = setOf("c2.android.mp3.decoder", "OMX.google.mp3.decoder", "c2.sec.mp3.decoder", "OMX.SEC.mp3.dec")
 
 		// MediaFormat names these keys only from API 30; the extractor sets them on every version.
 		private const val ENCODER_DELAY = "encoder-delay"
