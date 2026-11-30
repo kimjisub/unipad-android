@@ -133,23 +133,16 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		// pressHome reports whether the window list changed in time, which the minimized dock delays.
 		screen.device.pressHome()
 		screen.await("Home did not cover the other app's window") { !screen.device.hasObject(By.desc(PAD)) }
-		if (playScreenHidesWithin(HOME_HIDE_MS)) {
+		if (screen.within(HOME_HIDE_MS) { screen.onMain { !vm.screenVisible } }) {
+			Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home hid the docked play screen")
 			assertLetGo("going Home")
 			screen.capture("virtual-midi-split-after-going-Home")
 			return
 		}
+		Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home left the play screen docked beside the launcher")
 		assertTrue("Home neither hid the play screen nor left it docked beside the launcher",
 			screen.onMain { play.isInMultiWindowMode })
-		releaseAfterChange("going Home beside the minimized dock", finger)
-	}
-
-	private fun playScreenHidesWithin(ms: Long): Boolean {
-		val deadline = SystemClock.elapsedRealtime() + ms
-		while (SystemClock.elapsedRealtime() < deadline) {
-			if (screen.onMain { !vm.screenVisible }) return true
-			SystemClock.sleep(25)
-		}
-		return screen.onMain { !vm.screenVisible }
+		releaseAfterChange("going Home beside the minimized dock", finger, staysVisible = true)
 	}
 
 	@Test fun theOtherAppGoingFullScreenLetsGoOfTheHeldPad() = holdThenLeave("the other app going full screen") {
@@ -299,11 +292,16 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		releaseAfterChange(context, finger, restore)
 	}
 
-	/** Lifts [finger] after [context] changed the window and checks the pad stops and is not played again. */
-	private fun releaseAfterChange(context: String, finger: Int, restore: () -> Unit = {}) {
+	/**
+	 * Lifts [finger] after [context] changed the window and checks the pad stops and is not played again.
+	 * With [staysVisible] the play screen must still be shown when the finger lifts, so the release, not
+	 * a late hide, is what stops the pad.
+	 */
+	private fun releaseAfterChange(context: String, finger: Int, restore: () -> Unit = {}, staysVisible: Boolean = false) {
 		SystemClock.sleep(1_500)
 		Log.i(TAG, "$context while held: play screen ${screen.onMain { play.lifecycle.currentState }}, " +
 			"multi-window ${screen.onMain { play.isInMultiWindowMode }}, looping ${audio.ringingLoops().size}")
+		if (staysVisible) assertTrue("The play screen was hidden before the pad was released after $context", screen.onMain { vm.screenVisible })
 		// The finger may have been cancelled by the change; lifting ends it either way.
 		runCatching { fingers.up(finger) }
 		fingers.forgetCancelled()
@@ -434,8 +432,7 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			screen.device.executeShellCommand("dumpsys activity service SystemUIService WMShell splitscreen removeFromSideStage $playTask")
 		} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			// Emptying the docked stack ends the split; behind the other app, the play screen is hidden.
-			val playTask = screen.onMain { play.taskId }
-			moveTask(playTask, stackOfTask(screen.device.executeShellCommand("am stack list"), padTask), toTop = false)
+			moveOutOfSplit(screen.onMain { play.taskId }, behind = stackOfTask(stackList(), padTask))
 		} else {
 			// Emptying the docked stack ends the split; the other app stays on top, full screen.
 			val playTask = screen.onMain { play.taskId }
@@ -445,14 +442,22 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 	}
 
 	/**
-	 * Android 10 refuses the older `movetask` spelling. A refusal is printed only to the error output,
-	 * which the shell command does not return, so the move is checked in the stack list instead.
+	 * Moves [task] out of its split stack into the stack [behind] the other app's window. Android 10
+	 * refuses the older `movetask` spelling, and a refusal is printed only to the error output, which
+	 * the shell command does not return, so the stack list shows whether the task left. Android 10 puts
+	 * it in [behind]; Samsung's Android 12 ends the split and gives it a full-screen stack of its own.
 	 */
-	private fun moveTask(task: Int, stack: Int, toTop: Boolean) {
-		screen.device.executeShellCommand("am stack move-task $task $stack $toTop")
-		val list = screen.device.executeShellCommand("am stack list")
-		assertEquals("Task $task was not moved to stack $stack:\n$list", stack, stackOfTask(list, task))
+	private fun moveOutOfSplit(task: Int, behind: Int) {
+		val split = stackOfTask(stackList(), task)
+		screen.device.executeShellCommand("am stack move-task $task $behind false")
+		var list = ""
+		screen.await({ "Task $task stayed in its split stack $split:\n$list" }) {
+			list = stackList()
+			runCatching { stackOfTask(list, task) }.getOrNull().let { it != null && it != split }
+		}
 	}
+
+	private fun stackList(): String = screen.device.executeShellCommand("am stack list")
 
 	private fun padPresses(): Int = fixture.call("read").getInt("padPresses")
 
