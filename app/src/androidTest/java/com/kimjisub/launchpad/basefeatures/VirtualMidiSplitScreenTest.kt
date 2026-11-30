@@ -21,6 +21,7 @@ import com.kimjisub.launchpad.midi.VirtualMidiConnection
 import com.kimjisub.launchpad.midi.VirtualMidiFixture
 import com.kimjisub.launchpad.midi.driver.Matrix
 import com.kimjisub.launchpad.midi.driver.Noting
+import com.kimjisub.launchpad.splitscreen.stackIds
 import com.kimjisub.launchpad.splitscreen.stackOfTask
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
 import org.junit.After
@@ -125,24 +126,40 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			}
 			return
 		}
-		// With the docked split of Android 7–12, Home either only minimizes the docked play screen, which
-		// stays visible and keeps playing until the pad is released (Google's system), or hides it, which
-		// must let go of the held pad by itself (Samsung's Android 12). Each run checks the one it shows.
+		// With the docked split of Android 7–12, Home either hides the docked play screen, which must let
+		// go of the held pad by itself (Samsung's Android 12), or only minimizes it beside the launcher,
+		// where it stays visible and keeps taking input (Google's system). There the launcher covering
+		// the other app's window cancels that window's touch, and the other app sends the cancel on as a
+		// release, so the pad stops before the finger lifts. Each run checks the one it shows.
 		openBesideTheVirtualApp()
-		val finger = holdOtherAppPad()
+		holdOtherAppPad()
+		val cancels = padCancels()
 		// pressHome reports whether the window list changed in time, which the minimized dock delays.
 		screen.device.pressHome()
 		screen.await("Home did not cover the other app's window") { !screen.device.hasObject(By.desc(PAD)) }
 		if (screen.within(HOME_HIDE_MS) { screen.onMain { !vm.screenVisible } }) {
-			Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home hid the docked play screen")
+			Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home hid the docked play screen; " +
+				"the other app's touch was ${if (padCancels() > cancels) "" else "not "}cancelled")
 			assertLetGo("going Home")
 			screen.capture("virtual-midi-split-after-going-Home")
 			return
 		}
-		Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home left the play screen docked beside the launcher")
+		Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home left the play screen docked beside the launcher, " +
+			"looping ${audio.ringingLoops().size}, the other app's touch ${if (padCancels() > cancels) "" else "not yet "}cancelled")
 		assertTrue("Home neither hid the play screen nor left it docked beside the launcher",
 			screen.onMain { play.isInMultiWindowMode })
-		releaseAfterChange("going Home beside the minimized dock", finger, staysVisible = true)
+		screen.await("Home did not cancel the other app's touch") { padCancels() > cancels }
+		// The finger is still down here: the cancel's release is what lets go of the pad.
+		assertLetGo("going Home beside the minimized dock")
+		fingers.forgetCancelled()
+		assertTrue("Home hid the play screen more than ${HOME_HIDE_MS / 1000} s later, so it was taken as docked",
+			screen.onMain { vm.screenVisible })
+		// The minimized dock still plays what the other app sends, so the app itself did not drop the pad.
+		fixture.send(0x91, 64, 127)
+		screen.await("A press after Home did not play beside the launcher") { audio.plays.size == 2 }
+		fixture.send(0x81, 64, 64)
+		screen.await("A release after Home did not stop the loop") { audio.ringingLoops().isEmpty() }
+		screen.capture("virtual-midi-split-after-going-Home-docked")
 	}
 
 	@Test fun theOtherAppGoingFullScreenLetsGoOfTheHeldPad() = holdThenLeave("the other app going full screen") {
@@ -292,16 +309,11 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		releaseAfterChange(context, finger, restore)
 	}
 
-	/**
-	 * Lifts [finger] after [context] changed the window and checks the pad stops and is not played again.
-	 * With [staysVisible] the play screen must still be shown when the finger lifts, so the release, not
-	 * a late hide, is what stops the pad.
-	 */
-	private fun releaseAfterChange(context: String, finger: Int, restore: () -> Unit = {}, staysVisible: Boolean = false) {
+	/** Lifts [finger] after [context] changed the window and checks the pad stops and is not played again. */
+	private fun releaseAfterChange(context: String, finger: Int, restore: () -> Unit = {}) {
 		SystemClock.sleep(1_500)
 		Log.i(TAG, "$context while held: play screen ${screen.onMain { play.lifecycle.currentState }}, " +
 			"multi-window ${screen.onMain { play.isInMultiWindowMode }}, looping ${audio.ringingLoops().size}")
-		if (staysVisible) assertTrue("The play screen was hidden before the pad was released after $context", screen.onMain { vm.screenVisible })
 		// The finger may have been cancelled by the change; lifting ends it either way.
 		runCatching { fingers.up(finger) }
 		fingers.forgetCancelled()
@@ -448,18 +460,25 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 	 * it in [behind]; Samsung's Android 12 ends the split and gives it a full-screen stack of its own.
 	 */
 	private fun moveOutOfSplit(task: Int, behind: Int) {
-		val split = stackOfTask(stackList(), task)
+		val before = stackList()
+		val split = stackOfTask(before, task)
 		screen.device.executeShellCommand("am stack move-task $task $behind false")
 		var list = ""
+		var moved: Int? = null
 		screen.await({ "Task $task stayed in its split stack $split:\n$list" }) {
 			list = stackList()
-			runCatching { stackOfTask(list, task) }.getOrNull().let { it != null && it != split }
+			moved = runCatching { stackOfTask(list, task) }.getOrNull()
+			moved.let { it != null && it != split }
 		}
+		assertTrue("Task $task moved into stack $moved, neither $behind behind the other app nor a new stack of its own:\n$list",
+			moved == behind || moved !in stackIds(before))
 	}
 
 	private fun stackList(): String = screen.device.executeShellCommand("am stack list")
 
 	private fun padPresses(): Int = fixture.call("read").getInt("padPresses")
+
+	private fun padCancels(): Int = fixture.call("read").getInt("padCancels")
 
 	/** The centre of the other app's pad once its window has stopped moving (a split settles after it opens). */
 	private fun otherAppPad(): Point {

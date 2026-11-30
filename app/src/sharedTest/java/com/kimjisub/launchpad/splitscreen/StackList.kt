@@ -13,4 +13,8 @@ internal fun stackOfTask(list: String, task: Int): Int {
 	throw AssertionError("Task $task is in no stack:\n$list")
 }
 
+/** Every stack id in the output of `am stack list`. */
+internal fun stackIds(list: String): Set<Int> =
+	list.lineSequence().mapNotNull { STACK_HEADER.find(it.trim())?.groupValues?.get(1)?.toInt() }.toSet()
+
 private val STACK_HEADER = Regex("""^(?:Stack|RootTask) id=(\d+)""")

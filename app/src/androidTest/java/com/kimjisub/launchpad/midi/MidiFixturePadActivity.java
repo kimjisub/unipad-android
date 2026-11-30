@@ -15,6 +15,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class MidiFixturePadActivity extends Activity {
     static final AtomicInteger PRESSES = new AtomicInteger();
     static final AtomicInteger RELEASES = new AtomicInteger();
+    /** Touches the system took away from this window, also counted in {@link #RELEASES}. */
+    static final AtomicInteger CANCELS = new AtomicInteger();
     static volatile MidiFixturePadActivity current;
     private static final Set<MidiFixturePadActivity> OPEN = new CopyOnWriteArraySet<>();
 
@@ -31,6 +33,8 @@ public class MidiFixturePadActivity extends Activity {
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
+                    // A cancelled touch lets go of the pad as a lift does.
+                    if (event.getActionMasked() == MotionEvent.ACTION_CANCEL) CANCELS.incrementAndGet();
                     send(0x81, 64);
                     RELEASES.incrementAndGet();
                     break;

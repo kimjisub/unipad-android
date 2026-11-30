@@ -19,6 +19,7 @@ class StackListTest {
 		assertEquals(29, stackOfTask(list, 43))
 		assertEquals(28, stackOfTask(list, 42))
 		assertEquals(0, stackOfTask(list, 5))
+		assertEquals(setOf(29, 28, 0), stackIds(list))
 	}
 
 	@Test
@@ -33,6 +34,7 @@ class StackListTest {
 
 		assertEquals(31, stackOfTask(list, 31))
 		assertEquals(30, stackOfTask(list, 30))
+		assertEquals(setOf(31, 30), stackIds(list))
 	}
 
 	@Test
