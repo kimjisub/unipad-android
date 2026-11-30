@@ -15,6 +15,10 @@ internal class PacketFeed(private val source: AudioPacketSource, val packs: Bool
 	var headerFrames = 0L
 		private set
 
+	/** Samples per channel of the longest frame seen while packing. */
+	var longestFrame = 0
+		private set
+
 	/** Inputs that were given more than one packet. */
 	var packedInputs = 0
 		private set
@@ -70,7 +74,11 @@ internal class PacketFeed(private val source: AudioPacketSource, val packs: Bool
 		source.advance()
 		buffer.position(0)
 		buffer.limit(size)
-		if (size >= HEADER_BYTES) headerFrames += mpegFrameSamples(buffer.order(ByteOrder.BIG_ENDIAN).getInt(0))
+		if (size >= HEADER_BYTES) {
+			val samples = mpegFrameSamples(buffer.order(ByteOrder.BIG_ENDIAN).getInt(0))
+			headerFrames += samples
+			longestFrame = maxOf(longestFrame, samples)
+		}
 		return buffer
 	}
 

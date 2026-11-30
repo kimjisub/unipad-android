@@ -23,9 +23,9 @@ import java.util.concurrent.ConcurrentHashMap
  * MP3 frames can reach the decoder several to an input ([PacketFeed]), which some decoders might not
  * decode whole. The first MP3 a decoder handles in this process is decoded one frame per input as
  * before and kept; it is then decoded again packed, keeping only a digest of the output, and the
- * decoder gets packed input from then on only if both outputs are the same and as long as the frame
- * headers promise. One damaged frame can cost a decoder every frame sharing its input, so a file
- * whose packed output has another length is decoded again one frame per input. A decoder that fails
+ * decoder gets packed input from then on only if both outputs are the same and about as long as the
+ * frame headers promise. One damaged frame can cost a decoder every frame sharing its input, so a file
+ * whose packed output falls short is decoded again one frame per input. A decoder that fails
  * while given packed input goes back to one frame per input, and the retry starts unpacked.
  *
  * Its only state is that verdict per decoder, safe to share, so one instance serves every loading thread.
@@ -229,8 +229,8 @@ internal class AudioFileDecoder(
 
 				if (output.packed) {
 					val trimmed = listOf(ENCODER_DELAY, ENCODER_PADDING).sumOf { if (format.containsKey(it)) format.getInteger(it) else 0 }
-					val promised = (packets.headerFrames - trimmed).coerceAtLeast(0) * channels
-					output.lengthAsPromised = decodedSamples == promised
+					val promised = (packets.headerFrames - trimmed).coerceAtLeast(0)
+					output.lengthAsPromised = promised - decodedSamples / channels in 0..MAX_LOST_FRAMES * packets.longestFrame.toLong()
 					if (keepPcm && !output.lengthAsPromised) throw PackedLengthMismatch()
 				}
 
@@ -297,6 +297,9 @@ internal class AudioFileDecoder(
 		// MediaFormat names these keys only from API 30; the extractor sets them on every version.
 		private const val ENCODER_DELAY = "encoder-delay"
 		private const val ENCODER_PADDING = "encoder-padding"
+
+		/** Healthy MP3s cut from longer ones decode up to two frames short however they are fed. */
+		private const val MAX_LOST_FRAMES = 2
 		private const val MAX_IDLE_ROUNDS = 2_000 // 2000 x 5 ms = 10 s of nothing after EOS
 	}
 }
