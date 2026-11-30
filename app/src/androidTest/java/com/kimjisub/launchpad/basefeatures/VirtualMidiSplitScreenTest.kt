@@ -166,6 +166,9 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			assertLetGo("lifting the finger after going Home beside the minimized dock")
 		}
 		assertTrue("The minimized play screen was hidden after the pad was let go", screen.onMain { vm.screenVisible })
+		// A replay of the held press right after it stopped would otherwise be counted as the next press.
+		SystemClock.sleep(500)
+		assertEquals("Going Home beside the minimized dock must not play the held press again", 1, audio.plays.size)
 		// The minimized dock still plays what the other app sends, so the app itself did not drop the pad.
 		fixture.send(0x91, 64, 127)
 		screen.await("A press after Home did not play beside the launcher") { audio.plays.size == 2 }
