@@ -105,10 +105,10 @@ object TestUniPack {
     /** Length of the pack's AutoPlay: every step presses and releases a pad. */
     const val AUTO_PLAY_MS = AUTO_PLAY_STEPS * AUTO_PLAY_DELAY_MS * 2L
 
-    /** 0.1 s of 8 kHz mono 16-bit silence. */
-    private fun silentWav(): ByteArray {
+    /** 8 kHz mono 16-bit silence. */
+    fun silentWav(durationMs: Int = 100): ByteArray {
         val sampleRate = 8000
-        val dataSize = sampleRate / 10 * 2
+        val dataSize = sampleRate * durationMs / 1000 * 2
         return ByteBuffer.allocate(44 + dataSize).order(ByteOrder.LITTLE_ENDIAN).apply {
             put("RIFF".toByteArray()); putInt(36 + dataSize); put("WAVE".toByteArray())
             put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(1)

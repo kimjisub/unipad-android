@@ -17,14 +17,19 @@ class UniPackFolderAutoPlayWormholeTimingTest {
 	@get:Rule
 	val tmp = TemporaryFolder()
 
-	private fun events(keySound: String, autoPlay: String, chains: Int = 3): List<String> {
+	/** With [pressesBeforeReload], pad 1 1 of chain 1 is pressed that often and the autoPlay is read again. */
+	private fun events(keySound: String, autoPlay: String, chains: Int = 3, pressesBeforeReload: Int? = null): List<String> {
 		val root = tmp.newFolder()
 		File(root, "info").writeText("title=Test\nproducerName=Tester\nbuttonX=4\nbuttonY=4\nchain=$chains\n")
 		File(root, "keySound").writeText(keySound)
 		File(root, "sounds").mkdir()
 		for (name in listOf("a.wav", "b.wav", "voice.wav", "voice2.wav", "drum.wav")) File(root, "sounds/$name").writeText("")
 		File(root, "autoPlay").writeText(autoPlay)
-		val pack = UniPackFolder(root).load().loadDetail()
+		val pack = UniPackFolder(root).load().loadDetail() as UniPackFolder
+		if (pressesBeforeReload != null) {
+			repeat(pressesBeforeReload) { pack.soundPush(0, 0, 0) }
+			pack.reloadAutoPlay()
+		}
 		// As the runner plays it: an event comes at the sum of the waits above it, never before the one above it.
 		var sum = 0L
 		var time = 0L
@@ -114,6 +119,20 @@ class UniPackFolderAutoPlayWormholeTimingTest {
 			listOf("0 on 1 1 1 a.wav", "50 on 1 1 1 b.wav", "100 chain 2", "150 on 2 1 1 voice.wav", "150 end"),
 			events(keySound, "on 1 1\nd 50\non 1 1\nd 100\non 1 1\n", chains = 2),
 		)
+	}
+
+	/** Auto mapping and its undo read the file again on a pack whose queues the player's presses have rotated. */
+	@Test
+	fun readingAgainAfterPresses_movesAtTheSamePressAsTheFirstReading() {
+		val keySound = "1 1 1 a.wav\n1 1 1 b.wav 1 2\n1 1 2 voice.wav\n2 1 2 drum.wav\n"
+		val autoPlay = "t 1 1\nd 200\nt 1 2\nd 200\nt 1 1\nd 200\nt 1 2\n"
+		val firstReading = listOf(
+			"0 on 1 1 1 a.wav", "0 off 1 1 1", "200 on 1 1 2 voice.wav", "200 off 1 1 2",
+			"400 on 1 1 1 b.wav", "400 off 1 1 1", "500 chain 2", "600 on 2 1 2 drum.wav", "600 off 2 1 2", "600 end",
+		)
+		assertEquals(firstReading, events(keySound, autoPlay, chains = 2))
+		for (presses in 0..3)
+			assertEquals("after $presses presses", firstReading, events(keySound, autoPlay, chains = 2, pressesBeforeReload = presses))
 	}
 
 	@Test

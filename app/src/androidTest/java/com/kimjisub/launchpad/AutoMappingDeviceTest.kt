@@ -266,6 +266,41 @@ class AutoMappingDeviceTest : BaseUITest() {
     }
 
     @Test
+    fun pressingAPadFirstSavesTheSameWaitsAsAnUntouchedPack() {
+        launchToMainScreen()
+        val root = TestUniPack.folder(context)
+        File(root, "sounds/long.wav").writeBytes(TestUniPack.silentWav(400))
+        File(root, "sounds/short.wav").writeBytes(TestUniPack.silentWav(250))
+        File(root, "keySound").writeText("1 1 1 long.wav\n1 1 1 short.wav\n")
+        val file = File(root, "autoPlay")
+        val input = "t 1 1\nd 100\nt 1 1\nd 100\nt 1 1\n"
+        fun savedAfterPresses(presses: Int): String {
+            file.writeText(input)
+            openTestPackInPlay()
+            val screen = FeatureScreen()
+            repeat(presses) { press ->
+                val next = listOf("short.wav", "long.wav")[press % 2]
+                tapPad(0, 0)
+                assertTrue("The press did not use up its sound's turn", waitUntil(5000L) {
+                    screen.onMain { screen.vm().unipack.soundGet(0, 0, 0)?.file?.name == next }
+                })
+            }
+            openPlayOptions()
+            clickRow(str(R.string.autoMapping))
+            clickRow(str(R.string.autoMappingApply))
+            assertTrue("Mapping did not save", waitUntil(30_000L) {
+                file.readText() != input && screen.onMain { !screen.vm().autoMappingActive }
+            })
+            takeScreenshot("automapping_after_${presses}_presses")
+            quitPlayToMain()
+            return file.readText()
+        }
+        val expected = "d 1000\nt 1 1\nd 400\nt 1 1\nd 250\nt 1 1\n"
+        assertEquals("untouched pack", expected, savedAfterPresses(0))
+        assertEquals("after one press", expected, savedAfterPresses(1))
+    }
+
+    @Test
     fun cancellingKeepsTheOriginalAndExplainsMissingBackup() {
         enterPack()
         clickRow(str(R.string.autoMapping))

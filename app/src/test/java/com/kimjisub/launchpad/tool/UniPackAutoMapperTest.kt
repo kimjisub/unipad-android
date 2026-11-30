@@ -346,4 +346,29 @@ class UniPackAutoMapperTest {
 		assertEquals(parsed, presses(reopened))
 	}
 
+	/**
+	 * Every press on a pad rotates its queue of sounds. The n-th press in the autoPlay still means the
+	 * pad's n-th sound in keySound order, so a pack played before mapping is written like an untouched one.
+	 */
+	@Test
+	fun aPadPressedBeforeMappingIsWrittenLikeAnUntouchedPack() {
+		for (presses in 0..4) {
+			createPack()
+			File(root, "keySound").writeText("1 1 1 a.wav\n1 1 1 b.wav\n1 1 1 c.wav\n")
+			File(root, "autoPlay").writeText("t 1 1\nd 100\n".repeat(4) + "t 1 1\n")
+			pack = UniPackFolder(root).load().loadDetail() as UniPackFolder
+			repeat(presses) { pack.soundPush(0, 0, 0) }
+			val nextSound = pack.soundGet(0, 0, 0)
+
+			runBlocking { mapper(FakeReader(lengths + ("c.wav" to 70))).run(noProgress) }
+
+			assertEquals(
+				"after $presses presses",
+				"d 1000\nt 1 1\nd 400\nt 1 1\nd 250\nt 1 1\nd 70\nt 1 1\nd 400\nt 1 1\n",
+				autoPlay(),
+			)
+			assertEquals("mapping must not change which sound plays next", nextSound, pack.soundGet(0, 0, 0))
+		}
+	}
+
 }
