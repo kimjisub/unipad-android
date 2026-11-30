@@ -319,10 +319,19 @@ class AutoPlayRunner(
 					var showLateHints = false
 					// Only timed guide waits own wall time; step-mode chain hints do not.
 					var timedWaitStart: Long? = null
-					fun finishChainWait(now: Long) {
+					// Where the song was when a note on another chain came up while hints of this chain were
+					// still shown. The wait starts once they are gone, and the song resumes from here, so the
+					// next chain's first note keeps the notice it would have had.
+					var heldSongTimeMs: Long? = null
+					// The guide index of the note that started the hold. Relighting an earlier note after a pause
+					// keeps the hold; lighting this note or a later one ends it.
+					var heldGuideIndex = 0
+					// [keepHeldPosition] is for a pause that leaves the song where it was.
+					fun finishChainWait(now: Long, keepHeldPosition: Boolean = false) {
 						timedWaitStart?.let { startTime += (now - it).coerceAtLeast(0) }
 						timedWaitStart = null
 						waitingForChain = -1
+						if (!keepHeldPosition) heldSongTimeMs = null
 					}
 					var currTime = startTime
 					fun hasPendingDelay() = !(stepMode && practiceGuide) && delayAccum > currTime - startTime
@@ -380,7 +389,7 @@ class AutoPlayRunner(
 							setProgress(target)
 						}
 						if (target != null) {
-							finishChainWait(currTime)
+							finishChainWait(currTime, keepHeldPosition = keepSongClock)
 							showLateHints = resumingFromStep
 							// Step practice can advance after a paused seek. On resume, align to
 							// that current position without replaying the seek.
@@ -423,7 +432,8 @@ class AutoPlayRunner(
 
 						if (resuming || switchingToAutoPlay) {
 							clearStepProgress()
-							finishChainWait(currTime)
+							// A resume that moved the song has already dropped the held position above.
+							finishChainWait(currTime, keepHeldPosition = !switchingToAutoPlay)
 						}
 						if (pendingWaitReset.getAndSet(false)) finishChainWait(currTime)
 
@@ -456,7 +466,12 @@ class AutoPlayRunner(
 							if (practiceGuide && waitingForChain >= 0) {
 								if (chain.value == waitingForChain) {
 									// User switched to correct chain — resume
+									val held = heldSongTimeMs
 									finishChainWait(currTime)
+									if (held != null) {
+										startTime = currTime - held
+										showLateHints = true
+									}
 									listener.onRemoveGuide()
 								}
 							} else {
@@ -473,19 +488,22 @@ class AutoPlayRunner(
 												continue
 											}
 											if (event.chain != chain.value) {
+												// Hints already shown stay until their own time; the chain is asked for after them.
+												if (synchronized(activeGuides) { activeGuides.isNotEmpty() }) {
+													if (heldSongTimeMs == null || heldGuideIndex != guideIndex) {
+														heldSongTimeMs = elapsed
+														heldGuideIndex = guideIndex
+													}
+													break
+												}
 												// Chain mismatch — pause and show chain indicator
 												waitingForChain = event.chain
 												timedWaitStart = currTime
-												synchronized(activeGuides) {
-													for ((key, _) in activeGuides) {
-														listener.onGuideLedUpdate(key / 256, key % 256, 0)
-													}
-													activeGuides.clear()
-												}
 												listener.onRemoveGuide()
 												listener.onGuideChainOn(event.chain)
 												break
 											}
+											if (guideIndex >= heldGuideIndex) heldSongTimeMs = null
 											val dueWallTimeMs = startTime + event.timeMs
 											val late = showLateHints && dueWallTimeMs <= currTime
 											val targetWallTimeMs = if (late) currTime + GUIDE_LED_UPDATE_INTERVAL_MS else dueWallTimeMs
@@ -528,8 +546,11 @@ class AutoPlayRunner(
 								// together sound together, and a press sees the chain the command before it chose.
 								// Progress and playmode are read there, as seeking or pausing may have happened
 								// while delivery waited.
+								// A note whose hint has not been given yet is not passed.
+								val nextHint = if (practiceGuide) guideTimeline.getOrNull(guideIndex)?.index else null
 								if (waitingForChain < 0 && delayAccum <= currTime - startTime) withContext(eventDispatcher) {
-									while (!suspended && playmode && pendingSeek.get() == null && delayAccum <= currTime - startTime) {
+									while (!suspended && playmode && pendingSeek.get() == null && delayAccum <= currTime - startTime &&
+										(nextHint == null || progress < nextHint)) {
 										val (index, element) = elementAtProgress(autoPlay) ?: break
 										when (element) {
 											is AutoPlay.Element.On -> {
