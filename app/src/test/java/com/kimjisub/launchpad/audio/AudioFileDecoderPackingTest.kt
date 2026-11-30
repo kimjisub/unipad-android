@@ -182,7 +182,7 @@ class AudioFileDecoderPackingTest {
 
 	private fun expectedPcm() = ShortArray(PACKETS * SAMPLES_PER_PACKET) { sample(it / SAMPLES_PER_PACKET, it % SAMPLES_PER_PACKET) }
 
-	/** Each packet starts with an MPEG-1 layer III header, then its index and whether it is damaged. */
+	/** Each packet starts with an MPEG-1 layer III header and empty side information, then its index and whether it is damaged. */
 	private class FakeSource(mime: String, private val packetBytes: Int, private val damagedPacket: Int) : AudioPacketSource {
 		private var index = 0
 		override val format: MediaFormat = mockk<MediaFormat>(relaxed = true).also {
@@ -196,7 +196,7 @@ class AudioFileDecoderPackingTest {
 			if (index >= PACKETS) return -1
 			require(packetBytes <= buffer.capacity()) { "buffer too small" }
 			buffer.clear()
-			if (packetBytes >= PACKET_BYTES) buffer.put(MP3_HEADER).put(index.toByte()).put(if (index == damagedPacket) 1 else 0)
+			if (packetBytes >= PACKET_BYTES) buffer.put(MP3_HEADER).put(ByteArray(SIDE_INFO_BYTES)).put(index.toByte()).put(if (index == damagedPacket) 1 else 0)
 			while (buffer.position() < packetBytes) buffer.put(0)
 			buffer.flip()
 			return packetBytes
@@ -230,8 +230,8 @@ class AudioFileDecoderPackingTest {
 					endQueued = true
 				} else {
 					val offsets = 0 until size step PACKET_BYTES
-					val packets = offsets.map { input.get(it + MP3_HEADER.size).toInt() }
-					val damaged = offsets.any { input.get(it + MP3_HEADER.size + 1).toInt() == 1 }
+					val packets = offsets.map { input.get(it + PAYLOAD_AT).toInt() }
+					val damaged = offsets.any { input.get(it + PAYLOAD_AT + 1).toInt() == 1 }
 					if (behaviour == Behaviour.FAILS_ON_PACKED_INPUT && packets.size > 1) throw IllegalStateException("packed input")
 					packetsPerInput += packets.size
 					val decoded = when {
@@ -277,8 +277,10 @@ class AudioFileDecoderPackingTest {
 
 	private companion object {
 		const val PACKETS = 10
-		const val PACKET_BYTES = 6
+		const val PACKET_BYTES = 40
 		const val INPUT_BYTES = 4 * PACKET_BYTES
+		const val SIDE_INFO_BYTES = 32
+		const val PAYLOAD_AT = 4 + SIDE_INFO_BYTES
 		val MP3_HEADER = byteArrayOf(0xff.toByte(), 0xfb.toByte(), 0x90.toByte(), 0)
 		const val CHANNELS = 2
 		const val FRAMES_PER_PACKET = 1_152
