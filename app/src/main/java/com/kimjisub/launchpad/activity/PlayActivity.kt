@@ -150,6 +150,7 @@ import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.ui.compose.LogoLedImage
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
+import com.kimjisub.launchpad.ui.compose.FirstPlayTipForm
 import com.kimjisub.launchpad.ui.compose.FirstPlayTipOutline
 import com.kimjisub.launchpad.ui.compose.FirstPlayTipText
 import com.kimjisub.launchpad.ui.compose.SoundHelpDialog
@@ -779,12 +780,14 @@ class PlayActivity : BaseActivity() {
 								Spacer(Modifier.size(0.dp))
 							}
 							val tip = vm.firstPlayTip
-							if (tip.visible && tip.target != null) FirstPlayTipOutline() else Spacer(Modifier.size(0.dp))
+							var tipForm by remember { mutableStateOf(FirstPlayTipForm.FULL) }
+							if (tip.visible && tip.target != null && tipForm != FirstPlayTipForm.NONE) FirstPlayTipOutline() else Spacer(Modifier.size(0.dp))
 							if (tip.visible) {
 								FirstPlayTipText(
 									outlined = tip.target != null,
 									onHelp = { vm.soundHelpVisible = true },
 									onClose = tip::close,
+									onForm = { tipForm = it },
 								)
 							} else {
 								Spacer(Modifier.size(0.dp))

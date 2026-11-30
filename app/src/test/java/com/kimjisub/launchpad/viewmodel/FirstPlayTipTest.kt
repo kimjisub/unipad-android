@@ -116,8 +116,17 @@ class FirstPlayTipTest {
 	}
 
 	@Test fun theFullTipWhenItFitsThenTheShortOneThenNone() {
-		assertEquals(FirstPlayTipForm.FULL, FirstPlayTipForm.choose(fullHeight = 200, shortHeight = 80, maxHeight = 200))
-		assertEquals(FirstPlayTipForm.SHORT, FirstPlayTipForm.choose(fullHeight = 201, shortHeight = 80, maxHeight = 200))
-		assertEquals(FirstPlayTipForm.NONE, FirstPlayTipForm.choose(fullHeight = 300, shortHeight = 201, maxHeight = 200))
+		val full = FirstPlayTipForm.Need(minWidth = 150, height = 200)
+		val short = FirstPlayTipForm.Need(minWidth = 60, height = 80)
+		assertEquals(FirstPlayTipForm.FULL, FirstPlayTipForm.choose(full, short, maxWidth = 150, maxHeight = 200))
+		assertEquals(FirstPlayTipForm.SHORT, FirstPlayTipForm.choose(full.copy(height = 201), short, maxWidth = 150, maxHeight = 200))
+		assertEquals(FirstPlayTipForm.NONE, FirstPlayTipForm.choose(full.copy(height = 300), short.copy(height = 201), maxWidth = 150, maxHeight = 200))
+	}
+
+	@Test fun aColumnTooNarrowForTheLongestWordFallsBackRatherThanBreakingWords() {
+		val full = FirstPlayTipForm.Need(minWidth = 150, height = 200)
+		val short = FirstPlayTipForm.Need(minWidth = 60, height = 80)
+		assertEquals("Tall enough but a word would break", FirstPlayTipForm.SHORT, FirstPlayTipForm.choose(full, short, maxWidth = 149, maxHeight = 1000))
+		assertEquals(FirstPlayTipForm.NONE, FirstPlayTipForm.choose(full, short, maxWidth = 59, maxHeight = 1000))
 	}
 }

@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,10 +86,15 @@ enum class FirstPlayTipForm {
 	/** Nothing fits; the play menu's "Playing help" remains. */
 	NONE;
 
+	/** The space a form takes: [minWidth] keeps every word whole, [height] is at the given width. */
+	data class Need(val minWidth: Int, val height: Int) {
+		fun fits(maxWidth: Int, maxHeight: Int) = minWidth <= maxWidth && height <= maxHeight
+	}
+
 	companion object {
-		fun choose(fullHeight: Int, shortHeight: Int, maxHeight: Int): FirstPlayTipForm = when {
-			fullHeight <= maxHeight -> FULL
-			shortHeight <= maxHeight -> SHORT
+		fun choose(full: Need, short: Need, maxWidth: Int, maxHeight: Int): FirstPlayTipForm = when {
+			full.fits(maxWidth, maxHeight) -> FULL
+			short.fits(maxWidth, maxHeight) -> SHORT
 			else -> NONE
 		}
 	}
@@ -112,6 +118,10 @@ private val LINK_SIDE_PADDING = 12.dp
 private val LINK_ICON_GAP = 8.dp
 private const val LINK_ICON_SCALE = 1.25f
 private val STEP_DOT = 18.dp
+private val STEP_GAP = 6.dp
+private val STEP_LABEL_START = 2.dp
+private val STEP_NUMBER = 11.dp
+private val WORD_SPACE = Regex("\\s+")
 private val TITLE_GAP = 14.dp
 private val LINKS_GAP = 8.dp
 private val SHORT_LINK_GAP = 4.dp
@@ -122,10 +132,17 @@ private const val TABLET_MIN_WIDTH_DP = 600
 
 /**
  * The tip's text in the space it is measured in, vertically wrapping its content. [outlined] picks
- * the wording for an outlined pad; without one the tip says to tap any pad.
+ * the wording for an outlined pad; without one the tip says to tap any pad. [onForm] hears which
+ * form fits, so the outline can go when no words are left to explain it.
  */
 @Composable
-fun FirstPlayTipText(outlined: Boolean, onHelp: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun FirstPlayTipText(
+	outlined: Boolean,
+	onHelp: () -> Unit,
+	onClose: () -> Unit,
+	modifier: Modifier = Modifier,
+	onForm: (FirstPlayTipForm) -> Unit = {},
+) {
 	val base = LocalDensity.current
 	val scale = if (LocalConfiguration.current.smallestScreenWidthDp >= TABLET_MIN_WIDTH_DP) TABLET_SCALE else 1f
 	CompositionLocalProvider(LocalDensity provides Density(base.density * scale, base.fontScale)) {
@@ -137,18 +154,36 @@ fun FirstPlayTipText(outlined: Boolean, onHelp: () -> Unit, onClose: () -> Unit,
 			val measurer = rememberTextMeasurer()
 			val density = LocalDensity.current
 			val width = constraints.maxWidth
-			val form = remember(width, constraints.maxHeight, density, title, shortTitle, help, close) {
+			val steps = stringResource(R.string.first_play_step_tap)
+			val form = remember(width, constraints.maxHeight, density, title, shortTitle, help, close, steps) {
 				with(density) {
 					fun textHeight(text: String, style: TextStyle, available: Int) =
 						measurer.measure(text, style, constraints = Constraints(maxWidth = available.coerceAtLeast(0))).size.height
+					fun oneLineWidth(text: String, style: TextStyle) = measurer.measure(text, style, softWrap = false).size.width
+					fun longestWord(text: String, style: TextStyle) =
+						text.split(WORD_SPACE).filter { it.isNotEmpty() }.maxOfOrNull { oneLineWidth(it, style) } ?: 0
 					val linkText = width - (LINK_SIDE_PADDING * 2 + linkIconSize() + LINK_ICON_GAP).roundToPx()
 					fun linkHeight(text: String) = maxOf(TIP_MIN_TOUCH.roundToPx(), textHeight(text, linkStyle, linkText))
-					val full = STEP_DOT.roundToPx() + TITLE_GAP.roundToPx() + textHeight(title, titleStyle, width) +
-						LINKS_GAP.roundToPx() + linkHeight(help) + linkHeight(close)
-					val short = textHeight(shortTitle, shortTitleStyle, width) + SHORT_LINK_GAP.roundToPx() + linkHeight(close)
-					FirstPlayTipForm.choose(full, short, constraints.maxHeight)
+					// A link's icon sits beside its text; its touch padding reaches past the left edge, not into the pads.
+					fun linkMinWidth(text: String) = (linkIconSize() + LINK_ICON_GAP + LINK_SIDE_PADDING).roundToPx() + longestWord(text, linkStyle)
+					val full = FirstPlayTipForm.Need(
+						minWidth = maxOf(
+							(STEP_DOT * 3 + STEP_GAP * 3 + STEP_LABEL_START).roundToPx() + oneLineWidth(steps, stepStyle),
+							longestWord(title, titleStyle),
+							linkMinWidth(help),
+							linkMinWidth(close),
+						),
+						height = STEP_DOT.roundToPx() + TITLE_GAP.roundToPx() + textHeight(title, titleStyle, width) +
+							LINKS_GAP.roundToPx() + linkHeight(help) + linkHeight(close),
+					)
+					val short = FirstPlayTipForm.Need(
+						minWidth = maxOf(longestWord(shortTitle, shortTitleStyle), linkMinWidth(close)),
+						height = textHeight(shortTitle, shortTitleStyle, width) + SHORT_LINK_GAP.roundToPx() + linkHeight(close),
+					)
+					FirstPlayTipForm.choose(full, short, width, constraints.maxHeight)
 				}
 			}
+			SideEffect { onForm(form) }
 			when (form) {
 				FirstPlayTipForm.FULL -> Column {
 					FirstPlaySteps()
@@ -192,7 +227,7 @@ private fun TipLink(label: String, icon: ImageVector, color: Color, role: Role, 
 /** The three steps, compact: the first two done, the third (tap a pad) current and named. */
 @Composable
 private fun FirstPlaySteps() {
-	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(STEP_GAP)) {
 		repeat(2) {
 			Box(
 				Modifier.size(STEP_DOT).border(1.5.dp, PlayPalette.firstPlayStep, CircleShape),
@@ -202,9 +237,11 @@ private fun FirstPlaySteps() {
 			}
 		}
 		Box(Modifier.size(STEP_DOT).background(PlayPalette.firstPlayStep, CircleShape), contentAlignment = Alignment.Center) {
-			Text("3", color = Background1, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+			// The number is a mark inside a fixed dot, like the checks beside it, so it does not grow with the text size.
+			val number = with(LocalDensity.current) { STEP_NUMBER.toSp() }
+			Text("3", color = Background1, fontSize = number, lineHeight = number, fontWeight = FontWeight.Bold)
 		}
-		Text(stringResource(R.string.first_play_step_tap), style = stepStyle, modifier = Modifier.padding(start = 2.dp))
+		Text(stringResource(R.string.first_play_step_tap), style = stepStyle, modifier = Modifier.padding(start = STEP_LABEL_START))
 	}
 }
 
