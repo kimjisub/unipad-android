@@ -17,6 +17,7 @@ import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.TransferActivity
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.tool.SafMigrationHelper
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import com.kimjisub.launchpad.unipack.struct.LedAnimation
@@ -286,6 +287,70 @@ class BackupFolderTest : BaseUITest() {
     }
 
     /**
+     * A transfer left running behind another app was killed for its CPU use. Leaving the screen
+     * now holds the restore between files, nothing more is written while it is hidden, and coming
+     * back finishes every pack with no partial copy left.
+     */
+    @Test
+    fun aRestoreLeftHalfwayWaitsAndFinishesOnReturn() {
+        ActivityScenario.launch<TransferActivity>(restoreIntent()).use {
+            clickWhenShown(device.wait(Until.findObject(grantAccessButton()), WAIT_MS))
+            pickInFolderPicker(BACKUP_FOLDER_NAME)
+        }
+        val folder = requireNotNull(DocumentFile.fromTreeUri(context, prefs.backupSafUri!!.toUri()))
+        val workspace = WorkspaceManager(context).availableWorkspaces.first().file
+        val names = List(HELD_PACKS) { "zz_held_restore_$it" }
+        try {
+            val packs = names.map { name ->
+                File(workspace, name).apply {
+                    check(mkdirs())
+                    File(this, "info").writeText("title=$name")
+                    File(this, "sounds").mkdir()
+                    repeat(HELD_PACK_FILES) { File(this, "sounds/$it.wav").writeBytes(ByteArray(HELD_FILE_BYTES)) }
+                }
+            }
+            val backedUp = runBlocking { SafMigrationHelper(context).transferFileToSaf(packs, folder, true) { _, _, _ -> } }
+            assertEquals(HELD_PACKS, backedUp.transferred)
+
+            ActivityScenario.launch<TransferActivity>(restoreIntent()).use { scenario ->
+                clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.workspace_app_storage))), WAIT_MS))
+                clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_start))), WAIT_MS))
+                assertNotNull("The notice about leaving is not shown",
+                    device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_pauses_when_away))), WAIT_MS))
+
+                scenario.moveToState(Lifecycle.State.CREATED)
+                // The file in progress may still finish; after that nothing more is written.
+                Thread.sleep(SETTLE_MS)
+                val whileHidden = filesUnder(workspace)
+                Thread.sleep(HELD_CHECK_MS)
+                assertEquals("The restore went on while its screen was hidden", whileHidden, filesUnder(workspace))
+                val restoredWhileHidden = names.count { File(workspace, "$it/sounds/${HELD_PACK_FILES - 1}.wav").isFile }
+                assertTrue("The restore finished before the screen was hidden", restoredWhileHidden < HELD_PACKS)
+                takeScreenshot("restore_held_while_hidden")
+
+                scenario.moveToState(Lifecycle.State.RESUMED)
+                assertNotNull("The screen does not say the restore is continuing",
+                    device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_resumed_after_away))), WAIT_MS))
+                takeScreenshot("restore_continuing_after_return")
+                assertNotNull("The restore did not finish after coming back",
+                    device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_done))), HELD_FINISH_MS))
+            }
+
+            names.forEach { name ->
+                assertEquals("$name is incomplete", HELD_PACK_FILES, File(workspace, "$name/sounds").list()?.size)
+            }
+            assertEquals("A partial copy was left", emptyList<String>(),
+                workspace.listFiles()!!.filter { it.name.startsWith(".unipad-staging") }.flatMap { filesUnder(it) })
+        } finally {
+            names.forEach { FileManager.deleteDirectory(File(workspace, it)) }
+            FileManager.deleteDirectory(File(workspace, BACKED_UP_PACK))
+        }
+    }
+
+    private fun filesUnder(dir: File): List<String> =
+        dir.walkTopDown().filter { it.isFile }.map { it.relativeTo(dir).path }.sorted().toList()
+
+    /**
      * A pack installed on case-sensitive internal storage before names were allocated holds
      * "end.wav" and "END.wav" (and composed and decomposed "café.wav") side by side. Moved into
      * Documents/Unipad through the system documents provider, which merges such names, and moved
@@ -538,6 +603,12 @@ class BackupFolderTest : BaseUITest() {
 
     private companion object {
         const val WAIT_MS = 5_000L
+        const val HELD_PACKS = 12
+        const val HELD_PACK_FILES = 60
+        const val HELD_FILE_BYTES = 32 * 1024
+        const val SETTLE_MS = 1_500L
+        const val HELD_CHECK_MS = 4_000L
+        const val HELD_FINISH_MS = 120_000L
         const val SHORT_WAIT_MS = 1_000L
         const val STALE_RETRIES = 3
         const val BACKUP_FOLDER_NAME = "Unipad"

@@ -2,17 +2,56 @@ package com.kimjisub.launchpad.manager
 
 import com.kimjisub.launchpad.unipack.LegacyText
 import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.io.outputstream.ZipOutputStream
 import net.lingala.zip4j.model.FileHeader
 import net.lingala.zip4j.model.UnzipParameters
+import net.lingala.zip4j.model.ZipParameters
+import net.lingala.zip4j.model.enums.CompressionMethod
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.CharacterCodingException
 import java.util.zip.CRC32
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 
-/** Unpacks a pack archive (a .zip or .uni) into a folder. */
+/** Unpacks a pack archive (a .zip or .uni) into a folder, and packs a folder into a .zip backup. */
 object PackArchive {
+	private const val COPY_BUFFER_SIZE = 64 * 1024
+
+	/**
+	 * Writes [folder] into a new [archive] with the folder's name as the entries' root, as zip4j's
+	 * `addFolder` does, one entry at a time so that [beforeFile] runs before each file. Throws where
+	 * any folder cannot be listed, rather than leaving it out.
+	 */
+	fun create(folder: File, archive: File, beforeFile: () -> Unit = {}) {
+		ZipOutputStream(FileOutputStream(archive)).use { zip ->
+			val buffer = ByteArray(COPY_BUFFER_SIZE)
+			fun add(file: File, name: String) {
+				val isDirectory = file.isDirectory
+				if (!isDirectory) beforeFile()
+				val size = if (isDirectory) 0 else file.length()
+				zip.putNextEntry(ZipParameters().apply {
+					fileNameInZip = if (isDirectory) "$name/" else name
+					lastModifiedFileTime = file.lastModified()
+					entrySize = size
+					isWriteExtendedLocalFileHeader = false
+					if (size == 0L) compressionMethod = CompressionMethod.STORE
+				})
+				if (!isDirectory) file.inputStream().use { input ->
+					while (true) {
+						val count = input.read(buffer)
+						if (count < 0) break
+						zip.write(buffer, 0, count)
+					}
+				}
+				zip.closeEntry()
+				if (isDirectory) FileManager.listEntries(file).forEach { add(it, "$name/${it.name}") }
+			}
+			add(folder, folder.name)
+		}
+	}
+
 	/**
 	 * Entry names are read as UTF-8, and as CP949 when they are not valid UTF-8 ([LegacyText]).
 	 * Archives zipped on Korean Windows store names in CP949 without the UTF-8 flag, which zip4j read
@@ -22,7 +61,7 @@ object PackArchive {
 	 * name, so names are read as ISO-8859-1, which keeps each byte as one char, and decoded names are
 	 * retained alongside portable aliases when shared storage would merge two entries.
 	 */
-	fun extract(archive: File, destination: File) {
+	fun extract(archive: File, destination: File, beforeFile: () -> Unit = {}) {
 		val root = destination.canonicalFile
 		ZipFile(archive).use { zip ->
 			zip.charset = Charsets.ISO_8859_1
@@ -51,7 +90,7 @@ object PackArchive {
 					}
 				}
 			}
-			extractChildren(zip, tree, root, root, parameters)
+			extractChildren(zip, tree, root, root, parameters, beforeFile)
 		}
 	}
 
@@ -60,7 +99,9 @@ object PackArchive {
 		val children = linkedMapOf<String, Node>()
 	}
 
-	private fun extractChildren(zip: ZipFile, node: Node, dir: File, root: File, parameters: UnzipParameters) {
+	private fun extractChildren(
+		zip: ZipFile, node: Node, dir: File, root: File, parameters: UnzipParameters, beforeFile: () -> Unit,
+	) {
 		val pending = ArrayDeque<Pair<Node, File>>()
 		pending.addLast(node to dir)
 		while (pending.isNotEmpty()) {
@@ -73,7 +114,10 @@ object PackArchive {
 				if (!target.startsWith(root)) throw IOException("Entry outside the destination: ${child.name}")
 				val header = child.header
 				if (header == null || header.isDirectory) pending.addLast(child to target)
-				else zip.extractFile(header, root.path, File(folder, stored).relativeTo(root).invariantSeparatorsPath, parameters)
+				else {
+					beforeFile()
+					zip.extractFile(header, root.path, File(folder, stored).relativeTo(root).invariantSeparatorsPath, parameters)
+				}
 			}
 			allocation.manifest?.let { PackFileNames.write(folder, it) }
 		}

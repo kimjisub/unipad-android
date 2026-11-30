@@ -280,6 +280,8 @@
 	<string name="transfer_format_folder">폴더</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">유니팩 검색</string>
+	<string name="transfer_pauses_when_away">다른 앱으로 가면 전송이 잠시 멈추고, UniPad로 돌아오면 이어서 진행합니다.</string>
+	<string name="transfer_resumed_after_away">다른 앱에 가 있는 동안 멈췄던 전송을 이어서 진행하고 있습니다.</string>
 	<string name="main_search_no_results">“%1$s” 검색 결과가 없습니다</string>
 	<string name="main_search_clear">검색어 지우기</string>
 	<string name="backup_title">백업</string>

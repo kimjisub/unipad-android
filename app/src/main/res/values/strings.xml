@@ -294,6 +294,8 @@
 	<string name="transfer_format_folder">Folder</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Search UniPacks</string>
+	<string name="transfer_pauses_when_away">If you switch to another app, the transfer pauses and continues when you come back to UniPad.</string>
+	<string name="transfer_resumed_after_away">The transfer paused while you were away and is continuing now.</string>
 	<string name="main_search_no_results">No results for “%1$s”</string>
 	<string name="main_search_clear">Clear search</string>
 	<string name="backup_title">Backup</string>

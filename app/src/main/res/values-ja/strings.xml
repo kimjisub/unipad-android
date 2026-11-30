@@ -279,6 +279,8 @@
 	<string name="transfer_format_folder">フォルダ</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">UniPacksを検索</string>
+	<string name="transfer_pauses_when_away">ほかのアプリに切り替えると転送は一時停止し、UniPadに戻ると続きから再開します。</string>
+	<string name="transfer_resumed_after_away">離れている間に一時停止していた転送を再開しています。</string>
 	<string name="main_search_no_results">「%1$s」の検索結果はありません</string>
 	<string name="main_search_clear">検索語を消去</string>
 	<string name="backup_title">バックアップ</string>

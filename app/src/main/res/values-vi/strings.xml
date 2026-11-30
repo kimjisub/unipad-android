@@ -279,6 +279,8 @@
 	<string name="transfer_format_folder">Thư mục</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Tìm UniPacks</string>
+	<string name="transfer_pauses_when_away">Nếu bạn chuyển sang ứng dụng khác, quá trình chuyển sẽ tạm dừng và tiếp tục khi bạn quay lại UniPad.</string>
+	<string name="transfer_resumed_after_away">Quá trình chuyển đã tạm dừng khi bạn rời đi và đang tiếp tục.</string>
 	<string name="main_search_no_results">Không có kết quả cho “%1$s”</string>
 	<string name="main_search_clear">Xóa tìm kiếm</string>
 	<string name="backup_title">Sao lưu</string>

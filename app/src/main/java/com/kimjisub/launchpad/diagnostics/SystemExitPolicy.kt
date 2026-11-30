@@ -17,6 +17,9 @@ internal data class SystemExitBatch(val reports: List<SystemExit>, val checkpoin
 internal data class BackgroundScreen(val screen: String, val packOpen: Boolean, val since: Long, val pid: Int)
 
 /** The latest resumed screen and the start of its process, persisted independently of background state. */
+/** How far a pack transfer had got when the app left its screen; see [TransferProgressRecorder]. */
+internal data class TransferProgress(val done: Int, val total: Int, val since: Long, val pid: Int)
+
 internal data class ForegroundScreen(
 	val screen: String, val packOpen: Boolean, val since: Long, val pid: Int, val processStartedAt: Long,
 )
@@ -80,7 +83,14 @@ internal object SystemExitPolicy {
 	 * a perceptible app is no longer on screen, so it keeps the screen it left.
 	 */
 	fun backgroundScreenAt(exit: SystemExit, record: BackgroundScreen?): BackgroundScreen? =
-		record?.takeIf { exit.pid == it.pid && exit.importance > IMPORTANCE_VISIBLE && exit.timestamp >= it.since }
+		record?.takeIf { leftBefore(exit, it.pid, it.since) }
+
+	/** A transfer's progress describes the exit under the same rule as [backgroundScreenAt]. */
+	fun transferAt(exit: SystemExit, record: TransferProgress?): TransferProgress? =
+		record?.takeIf { leftBefore(exit, it.pid, it.since) }
+
+	private fun leftBefore(exit: SystemExit, pid: Int, since: Long) =
+		exit.pid == pid && exit.importance > IMPORTANCE_VISIBLE && exit.timestamp >= since
 
 	/** Missing or inconsistent context never supplies guessed screen names or elapsed times. */
 	fun foregroundScreenAt(exit: SystemExit, record: ForegroundScreen?): ForegroundScreen? =
