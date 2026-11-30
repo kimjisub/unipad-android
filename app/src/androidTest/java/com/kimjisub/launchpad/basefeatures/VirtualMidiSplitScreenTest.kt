@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
@@ -20,6 +21,7 @@ import com.kimjisub.launchpad.midi.VirtualMidiConnection
 import com.kimjisub.launchpad.midi.VirtualMidiFixture
 import com.kimjisub.launchpad.midi.driver.Matrix
 import com.kimjisub.launchpad.midi.driver.Noting
+import com.kimjisub.launchpad.splitscreen.stackOfTask
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -71,7 +73,13 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		if (::play.isInitialized) screen.onMain { if (!play.isDestroyed) play.finish() }
 		// Before Android 9 the docked stack outlives the other half; removing it closes the play screen.
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) screen.device.executeShellCommand("am stack remove $DOCKED_STACK")
-		screen.await("The other app's window stayed open after the test") { !screen.device.hasObject(By.desc(PAD)) }
+		// A pad window being recreated (a display change, or its process restarted after a test killed
+		// it) misses a single close request, so it is asked again while one is shown.
+		screen.await("The other app's window stayed open after the test") {
+			val open = screen.device.hasObject(By.desc(PAD))
+			if (open) runCatching { fixture.call("closePad") }
+			!open
+		}
 		if (::play.isInitialized) screen.await("The play screen stayed open after the test") { screen.onMain { play.isDestroyed } }
 	}
 
@@ -110,23 +118,31 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 	}
 
 	@Test fun goingHomeLetsGoOfTheHeldPad() {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) {
 			holdThenLeave("going Home") {
 				assertTrue(screen.device.pressHome())
 				screen.await("Home did not hide the play screen") { screen.onMain { !vm.screenVisible } }
 			}
 			return
 		}
-		// Before Android 9 Home only minimizes the docked play screen, which stays visible and keeps
-		// playing; releasing the pad then stops it, and nothing is played again.
-		changeWindowWhileHeld("going Home beside the minimized dock") {
-			// pressHome reports whether the window list changed in time, which the minimized dock delays.
-			screen.device.pressHome()
-			screen.await("Home did not cover the other app's window") { !screen.device.hasObject(By.desc(PAD)) }
-			SystemClock.sleep(1_000)
-			assertTrue("Home must leave the minimized dock visible",
-				screen.onMain { vm.screenVisible && play.isInMultiWindowMode })
+		// With the docked split of Android 7–12, Home either only minimizes the docked play screen, which
+		// stays visible and keeps playing until the pad is released (Google's system), or hides it, which
+		// must let go of the held pad by itself (Samsung's Android 12). Each run checks the one it shows.
+		openBesideTheVirtualApp()
+		val finger = holdOtherAppPad()
+		// pressHome reports whether the window list changed in time, which the minimized dock delays.
+		screen.device.pressHome()
+		screen.await("Home did not cover the other app's window") { !screen.device.hasObject(By.desc(PAD)) }
+		if (screen.within(HOME_HIDE_MS) { screen.onMain { !vm.screenVisible } }) {
+			Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home hid the docked play screen")
+			assertLetGo("going Home")
+			screen.capture("virtual-midi-split-after-going-Home")
+			return
 		}
+		Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home left the play screen docked beside the launcher")
+		assertTrue("Home neither hid the play screen nor left it docked beside the launcher",
+			screen.onMain { play.isInMultiWindowMode })
+		releaseAfterChange("going Home beside the minimized dock", finger, staysVisible = true)
 	}
 
 	@Test fun theOtherAppGoingFullScreenLetsGoOfTheHeldPad() = holdThenLeave("the other app going full screen") {
@@ -273,9 +289,19 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		openBesideTheVirtualApp()
 		val finger = holdOtherAppPad()
 		change()
+		releaseAfterChange(context, finger, restore)
+	}
+
+	/**
+	 * Lifts [finger] after [context] changed the window and checks the pad stops and is not played again.
+	 * With [staysVisible] the play screen must still be shown when the finger lifts, so the release, not
+	 * a late hide, is what stops the pad.
+	 */
+	private fun releaseAfterChange(context: String, finger: Int, restore: () -> Unit = {}, staysVisible: Boolean = false) {
 		SystemClock.sleep(1_500)
 		Log.i(TAG, "$context while held: play screen ${screen.onMain { play.lifecycle.currentState }}, " +
 			"multi-window ${screen.onMain { play.isInMultiWindowMode }}, looping ${audio.ringingLoops().size}")
+		if (staysVisible) assertTrue("The play screen was hidden before the pad was released after $context", screen.onMain { vm.screenVisible })
 		// The finger may have been cancelled by the change; lifting ends it either way.
 		runCatching { fingers.up(finger) }
 		fingers.forgetCancelled()
@@ -357,8 +383,8 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 	/**
 	 * Opens the other app's pad window and puts it beside the play screen. Android 12L and later
 	 * split through the system UI's window manager shell; earlier versions dock the play screen.
-	 * Before Android 9 the other window goes into the full-screen stack by its id: launched as an
-	 * adjacent window from here it lands in the docked stack, on top of the play screen.
+	 * Launched as an adjacent window from here, the other window would land in the docked stack, on
+	 * top of the play screen; before Android 9 it goes into the full-screen stack by its id instead.
 	 */
 	private fun enterSplitScreen() {
 		val pad = Intent().setClassName(screen.instrumentation.context.packageName, MidiFixturePadActivity::class.java.name)
@@ -369,8 +395,15 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			screen.await("The other app's window did not open") { screen.device.hasObject(By.desc(PAD)) }
 			screen.device.executeShellCommand("dumpsys activity service SystemUIService WMShell splitscreen moveToSideStage $playTask 0")
 		} else {
-			// The docked stack of Android 7–11; the launcher's recents fill the other half until a launch.
-			screen.device.executeShellCommand("am stack movetask $playTask $DOCKED_STACK true")
+			// The docked stack of Android 7–12; the launcher's recents fill the other half until a launch.
+			if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+				screen.device.executeShellCommand("am stack movetask $playTask $DOCKED_STACK true")
+			} else {
+				// From Android 9 stacks are numbered as created, so the system docks the top task itself,
+				// as when the user long-presses Overview.
+				assertTrue("The system refused to split the screen",
+					screen.instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN))
+			}
 			screen.await("The play screen was not docked") { screen.onMain { play.isInMultiWindowMode } }
 			// Opened before them, the other app's window would be covered by those recents.
 			screen.await("The recents did not take the other half") { screen.onMain { !play.hasWindowFocus() } }
@@ -378,7 +411,8 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
 				screen.device.executeShellCommand("am start --stack $FULL_SCREEN_STACK -f ${pad.flags} -n ${pad.component!!.flattenToShortString()}")
 			} else {
-				screen.context.startActivity(pad.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT))
+				// From Android 9 a new task opened beside the dock fills the other half by itself.
+				screen.context.startActivity(pad)
 			}
 		}
 		screen.await("The play screen did not share the display with the other app") {
@@ -396,6 +430,9 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			// Android 12L–13 have no exit command; taking the play screen out of its side ends the split.
 			val playTask = screen.onMain { play.taskId }
 			screen.device.executeShellCommand("dumpsys activity service SystemUIService WMShell splitscreen removeFromSideStage $playTask")
+		} else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+			// Emptying the docked stack ends the split; behind the other app, the play screen is hidden.
+			moveOutOfSplit(screen.onMain { play.taskId }, behind = stackOfTask(stackList(), padTask))
 		} else {
 			// Emptying the docked stack ends the split; the other app stays on top, full screen.
 			val playTask = screen.onMain { play.taskId }
@@ -403,6 +440,24 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			screen.device.executeShellCommand("am stack movetask $padTask $FULL_SCREEN_STACK true")
 		}
 	}
+
+	/**
+	 * Moves [task] out of its split stack into the stack [behind] the other app's window. Android 10
+	 * refuses the older `movetask` spelling, and a refusal is printed only to the error output, which
+	 * the shell command does not return, so the stack list shows whether the task left. Android 10 puts
+	 * it in [behind]; Samsung's Android 12 ends the split and gives it a full-screen stack of its own.
+	 */
+	private fun moveOutOfSplit(task: Int, behind: Int) {
+		val split = stackOfTask(stackList(), task)
+		screen.device.executeShellCommand("am stack move-task $task $behind false")
+		var list = ""
+		screen.await({ "Task $task stayed in its split stack $split:\n$list" }) {
+			list = stackList()
+			runCatching { stackOfTask(list, task) }.getOrNull().let { it != null && it != split }
+		}
+	}
+
+	private fun stackList(): String = screen.device.executeShellCommand("am stack list")
 
 	private fun padPresses(): Int = fixture.call("read").getInt("padPresses")
 
@@ -420,6 +475,8 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 
 	private companion object {
 		const val PAD = "Fixture pad"
+		// Samsung's Android 12 hid the play screen about 1.3 s after Home; the margin covers a busy phone.
+		const val HOME_HIDE_MS = 5_000L
 		// Fixed stack ids before Android 9 (ActivityManager.StackId).
 		const val FULL_SCREEN_STACK = 1
 		const val DOCKED_STACK = 3

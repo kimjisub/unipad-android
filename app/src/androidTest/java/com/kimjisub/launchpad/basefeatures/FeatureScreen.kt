@@ -212,16 +212,19 @@ class FeatureScreen {
     fun await(message: String, check: () -> Boolean) = await({ message }, check)
     /** [message] is built only on failure, after the last check, so it can report the final state. */
     fun await(message: () -> String, check: () -> Boolean) {
-        val deadline = SystemClock.elapsedRealtime() + 10000
-        while (SystemClock.elapsedRealtime() < deadline) {
-            if (check()) return
-            SystemClock.sleep(25)
-        }
-        val passed = check()
-        if (!passed) {
+        if (!within(10000, check)) {
             capture("missing-ready-${SystemClock.uptimeMillis()}")
             throw AssertionError(message())
         }
+    }
+    /** Whether [check] passes within [ms], checked once more at the end. */
+    fun within(ms: Long, check: () -> Boolean): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + ms
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (check()) return true
+            SystemClock.sleep(25)
+        }
+        return check()
     }
     /** Actual IME window position, independent of whether the app received its keyboard insets. */
     fun keyboardTopOnScreen(): Int = instrumentation.uiAutomation.windows
