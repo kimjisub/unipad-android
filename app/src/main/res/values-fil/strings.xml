@@ -43,7 +43,6 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">Ikonekta ang MIDI device</string>
-	<string name="import_unipack">Mag-import ng UniPack</string>
 	<string name="store">Tindahan</string>
 
 	<!--Setting-->
@@ -392,4 +391,27 @@
 	<string name="computer_pad_disconnect">Idiskonekta</string>
     <string name="midi_tab_usb">Mga USB device</string>
     <string name="midi_tab_apps">Mga app sa teleponong ito</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">Aking mga UniPack</string>
+	<string name="main_hint_pick">Pumili ng pack na lalaruin</string>
+	<string name="main_hint_selected">Napili · i-tap ang %1$s para magsimula</string>
+	<string name="main_play_pack">Laruin ang %1$s</string>
+	<string name="main_sort">Ayusin</string>
+	<string name="main_import">Mag-import</string>
+	<string name="main_library_eyebrow">Aking library</string>
+	<string name="main_library_info">Impormasyon ng library</string>
+	<string name="main_library">Library</string>
+	<string name="main_selected_eyebrow">Napiling UniPack</string>
+	<string name="main_pack_manage">Impormasyon at aksyon ng pack</string>
+	<string name="main_pack_info">Impormasyon ng pack</string>
+	<string name="main_close">Isara</string>
+	<plurals name="main_library_packs">
+		<item quantity="one">%d UniPack</item>
+		<item quantity="other">%d UniPack</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="one">nilaro nang %d beses</item>
+		<item quantity="other">nilaro nang %d beses</item>
+	</plurals>
 </resources>

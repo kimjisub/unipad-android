@@ -16,7 +16,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.core.view.ViewCompat
@@ -301,13 +301,13 @@ class StoreTest : BaseUITest() {
         // A registered Compose root can still be hidden during the activity/window transition.
         composeTestRule.waitUntil(MAIN_TIMEOUT) {
             try {
-                composeTestRule.onNodeWithContentDescription(str(R.string.store)).assertIsDisplayed()
+                composeTestRule.onNode(hasText(str(R.string.store)) and hasClickAction()).assertIsDisplayed()
                 true
             } catch (_: AssertionError) {
                 false
             }
         }
-        composeTestRule.onNodeWithContentDescription(str(R.string.store)).assertIsDisplayed()
+        composeTestRule.onNode(hasText(str(R.string.store)) and hasClickAction()).assertIsDisplayed()
     }
 
     private fun launchMain() {
@@ -318,7 +318,7 @@ class StoreTest : BaseUITest() {
     }
 
     private fun openStore() {
-        composeTestRule.onNodeWithContentDescription(str(R.string.store)).performClick()
+        composeTestRule.onNode(hasText(str(R.string.store)) and hasClickAction()).performClick()
         composeTestRule.waitUntil(10000L) {
             // Main's root is removed before Store registers its root. An empty set here is
             // a pending transition; require the real list and its visibility below as before.

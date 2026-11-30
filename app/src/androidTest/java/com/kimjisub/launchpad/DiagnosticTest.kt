@@ -26,9 +26,9 @@ class DiagnosticTest : BaseUITest() {
         println("=== UI hierarchy diagnostic start ===")
 
         val markers = mapOf(
-            "store button" to By.desc(str(R.string.store)),
-            "import button" to By.desc(str(R.string.import_unipack)),
-            "settings button" to By.desc(str(R.string.setting)),
+            "store button" to mainAction(R.string.store),
+            "import button" to mainAction(R.string.main_import),
+            "settings button" to mainAction(R.string.setting),
             "test pack row" to By.text(TestUniPack.TITLE),
         )
         markers.forEach { (name, selector) -> println("$name found: ${device.hasObject(selector)}") }
