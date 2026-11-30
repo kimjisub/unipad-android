@@ -10,6 +10,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.FileWriter
 import java.io.IOException
+import java.io.OutputStream
 import java.util.Locale
 
 object FileManager {
@@ -29,18 +30,19 @@ object FileManager {
 		// A readme or cover image beside the pack folder is not part of the pack and is dropped,
 		// as long as only one folder holds an info; two packs in one archive are left unopened.
 		repeat(MAX_UNWRAP_DEPTH) {
-			val children = rootFolder.listFiles() ?: return
-			val content = children.filter { !isHiddenEntry(it) }
+			val children = PackFileNames.children(rootFolder)
+			val content = children.filter { !isHiddenEntry(it.name) }.map { it.file }
 			val packFolder = content.singleOrNull()?.takeIf { isDirectoryWithoutLinks(it) }
 				?: soleFolderHoldingInfo(rootFolder, content)
 				?: return
-			children.filter { it.name == MACOSX_FOLDER || (it in content && it != packFolder) }
-				.forEach { deleteDirectory(it) }
+			children.filter { it.name == MACOSX_FOLDER || (it.file in content && it.file != packFolder) }
+				.forEach { deleteDirectory(it.file) }
+			PackFileNames.clear(rootFolder)
 			moveDirectory(renameAside(packFolder), rootFolder)
 		}
 	}
 
-	private fun isHiddenEntry(file: File) = file.name.startsWith(".") || file.name == MACOSX_FOLDER
+	private fun isHiddenEntry(name: String) = name.startsWith(".") || name == MACOSX_FOLDER
 
 	/** Resolve the parent first: an alias in a parent is not a link at this entry (API 24 too). */
 	private fun isSymbolicLink(file: File): Boolean {
@@ -66,13 +68,13 @@ object FileManager {
 
 	private fun isDirectoryWithoutLinks(file: File) = file.isDirectory && !isSymbolicLink(file)
 
-	private fun hasInfoFile(dir: File) = dir.listFiles().orEmpty().any {
-		it.isFile && it.name.equals("info", ignoreCase = true) && !isSymbolicLink(it)
+	private fun hasInfoFile(dir: File) = PackFileNames.children(dir).any {
+		it.file.isFile && it.name.equals("info", ignoreCase = true) && !isSymbolicLink(it.file)
 	}
 
 	private fun holdsInfo(dir: File, depth: Int): Boolean =
-		hasInfoFile(dir) || depth > 0 && dir.listFiles().orEmpty()
-			.any { isDirectoryWithoutLinks(it) && !isHiddenEntry(it) && holdsInfo(it, depth - 1) }
+		hasInfoFile(dir) || depth > 0 && PackFileNames.children(dir)
+			.any { isDirectoryWithoutLinks(it.file) && !isHiddenEntry(it.name) && holdsInfo(it.file, depth - 1) }
 
 	private fun soleFolderHoldingInfo(rootFolder: File, content: List<File>): File? {
 		if (hasInfoFile(rootFolder)) return null
@@ -146,9 +148,10 @@ object FileManager {
 	}
 
 	/**
-	 * Copies [sourceDir] into [targetDir] and deletes it. A file that cannot be copied throws
-	 * [IOException] and [sourceDir] is kept; the copy used to be skipped and the source deleted, so
-	 * the file was lost while the import reported success.
+	 * Copies [sourceDir] into [targetDir] and deletes it, storing sibling names as
+	 * [PackFileNames.allocateInto] does. A file that cannot be copied throws [IOException] and
+	 * [sourceDir] is kept; the copy used to be skipped and the source deleted, so the file was lost
+	 * while the import reported success.
 	 */
 	fun moveDirectory(sourceDir: File, targetDir: File) {
 		if (isSymbolicLink(sourceDir)) {
@@ -157,12 +160,14 @@ object FileManager {
 		}
 		if (isLinkedDestination(targetDir)) throw IOException("Cannot move into a symbolic link: ${targetDir.path}")
 		if (!targetDir.isDirectory && !targetDir.mkdir()) throw IOException("Could not create ${targetDir.path}")
-		val targetEntries = targetDir.listFiles()?.associateBy { it.name }
-			?: throw IOException("Could not list ${targetDir.path}")
+		val targetList = targetDir.listFiles() ?: throw IOException("Could not list ${targetDir.path}")
+		val targetEntries = targetList.associateBy { it.name }
 		val sourceList = sourceDir.listFiles() ?: throw IOException("Could not list ${sourceDir.path}")
-		for (source in sourceList) {
-			if (isSymbolicLink(source)) continue
-			val target = File(targetDir, source.name)
+		val children = PackFileNames.children(sourceDir, sourceList).filter { !isSymbolicLink(it.file) }
+		val allocation = PackFileNames.allocateInto(targetDir, targetList, children.map { it.name })
+		for ((child, stored) in children.zip(allocation.stored)) {
+			val source = child.file
+			val target = File(targetDir, stored)
 			if (isLinkedDestination(target, targetEntries)) {
 				throw IOException("Cannot move onto a symbolic link: ${target.path}")
 			}
@@ -186,6 +191,7 @@ object FileManager {
 			}
 			target.setLastModified(source.lastModified())
 		}
+		allocation.manifest?.let { PackFileNames.write(targetDir, it) }
 		targetDir.setLastModified(sourceDir.lastModified())
 		deleteDirectory(sourceDir)
 	}
@@ -258,12 +264,17 @@ object FileManager {
 		for (child in listEntries(dir)) if (child.isDirectory) requireReadableTree(child)
 	}
 
+	/**
+	 * Copies [source] to [target], storing sibling names as [PackFileNames.allocate] does: a folder
+	 * on case-sensitive internal storage may hold "a.wav" and "A.wav", which shared storage merges.
+	 */
 	fun copyDirectory(source: File, target: File) {
 		if (source.isDirectory) {
 			if (!target.isDirectory && !target.mkdirs()) throw IOException("Could not create ${target.path}")
-			listEntries(source).forEach { child ->
-				copyDirectory(child, File(target, child.name))
-			}
+			val children = PackFileNames.children(source, listEntries(source))
+			val allocation = PackFileNames.allocate(children.map { it.name })
+			for ((child, stored) in children.zip(allocation.stored)) copyDirectory(child.file, File(target, stored))
+			allocation.manifest?.let { PackFileNames.write(target, it) }
 		} else {
 			source.inputStream().use { input ->
 				FileOutputStream(target).use { output ->
@@ -294,28 +305,57 @@ object FileManager {
 		}
 	}
 
-	fun copyFileToDocumentTree(context: Context, source: File, targetParent: DocumentFile) {
-		if (source.isDirectory) {
-			val dirDoc = targetParent.createDirectory(source.name)
-				?: targetParent.findFile(source.name)?.takeIf { it.isDirectory }
-				?: throw IOException("Could not create the folder ${source.name} in ${targetParent.uri}")
-			listEntries(source).forEach { child ->
-				copyFileToDocumentTree(context, child, dirDoc)
+	/**
+	 * Copies the contents of [source] into the backup folder [target], storing names as
+	 * [copyDirectory] does, and throws unless [target] then holds exactly those entries with the
+	 * same sizes: a provider renames a name it already holds in another case ("END (1).wav") or
+	 * overwrites that entry, and the source must not be deleted then.
+	 */
+	fun copyDirectoryToDocumentTree(context: Context, source: File, target: DocumentFile) {
+		val children = PackFileNames.children(source, listEntries(source))
+		val allocation = PackFileNames.allocate(children.map { it.name })
+		// The size of each file written, by stored name; null for a folder.
+		val expected = HashMap<String, Long?>()
+		for ((child, stored) in children.zip(allocation.stored)) {
+			if (child.file.isDirectory) {
+				val dir = target.createDirectory(stored)
+					?: throw IOException("Could not create the folder $stored in ${target.uri}")
+				copyDirectoryToDocumentTree(context, child.file, dir)
+				expected[stored] = null
+			} else {
+				writeDocument(context, target, stored) { output ->
+					child.file.inputStream().use { input -> input.copyTo(output, COPY_BUFFER_SIZE) }
+				}
+				expected[stored] = child.file.length()
 			}
-		} else {
-			// The provider derives the stored name from (mimeType, displayName): it keeps the name
-			// when the extension already matches the type and appends one otherwise. Passing the
-			// name without its extension lost every ".m4a"/".json" and keySound could no longer
-			// find the sounds; the mime type is therefore looked up from the real extension and
-			// the full name is passed, which leaves "info", "keySound", "clip.m4a" untouched.
-			val mimeType = android.webkit.MimeTypeMap.getSingleton()
-				.getMimeTypeFromExtension(source.extension.lowercase())
-				?: "application/octet-stream"
-			val fileDoc = targetParent.createFile(mimeType, source.name)
-				?: throw IOException("Could not create ${source.name} in ${targetParent.uri}")
-			context.contentResolver.openOutputStream(fileDoc.uri)?.use { output ->
-				source.inputStream().use { input -> input.copyTo(output, COPY_BUFFER_SIZE) }
-			} ?: throw IOException("Could not open ${fileDoc.uri} for writing")
 		}
+		allocation.manifest?.let { names ->
+			val bytes = PackFileNames.encode(names).toByteArray()
+			writeDocument(context, target, PackFileNames.MANIFEST) { it.write(bytes) }
+			expected[PackFileNames.MANIFEST] = bytes.size.toLong()
+		}
+		val written = DocumentTree.list(context, target.uri, withSizes = true).associateBy { it.name }
+		val wrong = (expected.keys + written.keys).filter { name ->
+			val entry = written[name]
+			val size = expected[name]
+			entry == null || name !in expected || entry.isDirectory != (size == null) ||
+				size != null && entry.size != null && entry.size != size
+		}
+		if (wrong.isNotEmpty()) throw IOException("The backup folder did not keep ${wrong.sorted().joinToString()} as written")
+	}
+
+	private fun writeDocument(context: Context, parent: DocumentFile, name: String, write: (OutputStream) -> Unit) {
+		// The provider derives the stored name from (mimeType, displayName): it keeps the name
+		// when the extension already matches the type and appends one otherwise. Passing the
+		// name without its extension lost every ".m4a"/".json" and keySound could no longer
+		// find the sounds; the mime type is therefore looked up from the real extension and
+		// the full name is passed, which leaves "info", "keySound", "clip.m4a" untouched.
+		val mimeType = android.webkit.MimeTypeMap.getSingleton()
+			.getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+			?: "application/octet-stream"
+		val fileDoc = parent.createFile(mimeType, name)
+			?: throw IOException("Could not create $name in ${parent.uri}")
+		context.contentResolver.openOutputStream(fileDoc.uri)?.use(write)
+			?: throw IOException("Could not open ${fileDoc.uri} for writing")
 	}
 }

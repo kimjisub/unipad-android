@@ -1,4 +1,4 @@
-UniPad adalah game ritme yang dimainkan di kisi pad bergaya Launchpad. Setiap lagu adalah UniPack: paket berisi suara, lampu LED, dan pada banyak paket, rekaman Putar Otomatis.
+UniPad adalah game ritme yang dimainkan di kisi pad yang menyala. Setiap lagu adalah UniPack: paket berisi suara, lampu LED, dan pada banyak paket, rekaman Putar Otomatis.
 
 Dapatkan paket
 - Unduh paket dari Toko di dalam aplikasi (lebih dari 70 paket; perlu koneksi internet).
@@ -12,7 +12,7 @@ Berlatih
 Mode latihan berfungsi pada paket yang memiliki rekaman Putar Otomatis.
 
 Main dengan cara Anda
-- Tidak punya Launchpad? Cukup ketuk pad di layar.
-- Sambungkan Launchpad atau pengontrol MIDI lain dengan kabel USB. Ponsel Anda mungkin memerlukan adaptor untuk port-nya. Model Launchpad yang umum dikenali otomatis; jika tidak, pilih model Anda di aplikasi. Kami belum menguji semua ponsel, kabel, dan pengontrol.
+- Tidak punya pengontrol? Cukup ketuk pad di layar.
+- Sambungkan pengontrol pad MIDI dengan kabel USB. Ponsel Anda mungkin memerlukan adaptor untuk port-nya. Model pengontrol yang umum dikenali otomatis; jika tidak, pilih model Anda di aplikasi. Kami belum menguji semua ponsel, kabel, dan pengontrol.
 - Ubah tampilan dengan tema.
 - Setelah paket ada di ponsel Anda, Anda bisa memainkannya tanpa koneksi internet.

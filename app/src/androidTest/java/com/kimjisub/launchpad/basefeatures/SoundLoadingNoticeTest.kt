@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
 import androidx.test.uiautomator.By
+import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.PlayActivity
 import org.junit.After
 import org.junit.Before
@@ -24,12 +25,33 @@ class SoundLoadingNoticeTest {
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         screen.await("Audio did not finish loading") { screen.onMain { !screen.vm().soundLoadingActive && screen.vm().uiLoaded } }
         screen.capture("audio-partial-before-details")
-        screen.node(By.textContains("1 sound file cannot be read"))
-        screen.click(By.text("Details"))
+        screen.node(By.textContains(screen.plural(R.plurals.audio_load_unreadable, 1)))
+        screen.clickText(R.string.audio_load_details)
         screen.node(By.textContains("broken.wav"))
         screen.capture("audio-partial-details")
-        screen.click(By.text("Close"))
-        screen.node(By.desc(screen.text(com.kimjisub.launchpad.R.string.menu)))
+        screen.clickText(R.string.audio_load_close)
+        screen.node(By.desc(screen.text(R.string.menu)))
+    }
+
+    @Test fun aliasedFailuresKeepOriginalFileNamesInDetails() {
+        val archive = File(screen.context.cacheDir, "colliding-failures.zip")
+        try {
+            java.util.zip.ZipOutputStream(archive.outputStream()).use { zip ->
+                for ((path, text) in linkedMapOf(
+                    "keySound" to "1 1 1 silence.wav\n1 1 2 end.wav\n1 1 3 END.wav\n",
+                    "sounds/end.wav" to "unreadable lower", "sounds/END.wav" to "unreadable upper")) {
+                    zip.putNextEntry(java.util.zip.ZipEntry(path)); zip.write(text.toByteArray()); zip.closeEntry()
+                }
+            }
+            com.kimjisub.launchpad.manager.PackArchive.extract(archive, screen.pack())
+            screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
+            screen.node(By.text(screen.plural(R.plurals.audio_load_unreadable, 2)))
+            screen.clickText(R.string.audio_load_details)
+            screen.node(By.textContains("end.wav"))
+            screen.capture("audio-colliding-filename-details")
+            screen.node(By.textContains("END.wav"))
+            org.junit.Assert.assertFalse(screen.has(By.textContains(".unipad-entry-")))
+        } finally { archive.delete() }
     }
 
     @Test fun anAllFailedPackOffersRetryAndReturnsToTheSameSelection() {
@@ -37,12 +59,12 @@ class SoundLoadingNoticeTest {
         File(screen.pack(), "keySound").writeText("1 1 1 broken.wav\n")
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         screen.capture("audio-all-failed-before-notice")
-        screen.node(By.text("Cannot open this pack’s sounds"))
-        screen.node(By.text("Retry"))
+        screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
+        screen.node(By.text(screen.text(R.string.audio_load_retry)))
         screen.capture("audio-all-failed-notice")
-        screen.click(By.text("Retry"))
-        screen.node(By.text("Cannot open this pack’s sounds"))
-        screen.click(By.text("Pack list"))
+        screen.clickText(R.string.audio_load_retry)
+        screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
+        screen.clickText(R.string.audio_load_pack_list)
     }
 
     @Test fun retryReinspectsTheFileAndCanOpenTheRecoveredPack() {
@@ -50,12 +72,12 @@ class SoundLoadingNoticeTest {
         file.writeText("not an audio file")
         File(screen.pack(), "keySound").writeText("1 1 1 broken.wav\n")
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-        screen.node(By.text("Cannot open this pack’s sounds"))
+        screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
         org.junit.Assert.assertEquals("not an audio file", file.readText())
         // A user repairing the source is external to the app. Retry must not reuse the old rejection.
         file.writeBytes(File(screen.pack(), "sounds/silence.wav").readBytes())
-        screen.click(By.text("Retry"))
-        screen.node(By.desc(screen.text(com.kimjisub.launchpad.R.string.menu)))
+        screen.clickText(R.string.audio_load_retry)
+        screen.node(By.desc(screen.text(R.string.menu)))
         org.junit.Assert.assertEquals(1, screen.onMain { screen.vm().soundLoadReport!!.loadedFiles })
         org.junit.Assert.assertTrue(screen.onMain { screen.vm().soundLoadReport!!.failures.isEmpty() })
         screen.capture("audio-retry-recovered")
@@ -65,7 +87,7 @@ class SoundLoadingNoticeTest {
         File(screen.pack(), "sounds/broken.wav").writeText("not audio")
         File(screen.pack(), "keySound").writeText("1 1 1 silence.wav\n1 1 2 broken.wav\n")
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-        screen.node(By.text("1 sound file cannot be read"))
+        screen.node(By.text(screen.plural(R.plurals.audio_load_unreadable, 1)))
         // Exercise report rendering independently of disk/decoder cost. This is not a physical
         // low-memory device measurement, and no production hook is added for the synthetic report.
         val failures = List(100_000) { index ->
@@ -79,12 +101,12 @@ class SoundLoadingNoticeTest {
                 as androidx.compose.runtime.MutableState<com.kimjisub.launchpad.unipack.runner.SoundRunner.LoadReport?>
             state.value = com.kimjisub.launchpad.unipack.runner.SoundRunner.LoadReport(100_001, 1, failures, 0)
         }
-        screen.node(By.text("100000 sound files cannot be read"))
-        screen.click(By.text("Details"))
+        screen.node(By.text(screen.plural(R.plurals.audio_load_unreadable, 100_000)))
+        screen.clickText(R.string.audio_load_details)
         screen.node(By.textContains("missing-0.wav"))
         screen.capture("audio-large-failure-list")
-        screen.click(By.text("Close"))
-        screen.node(By.desc(screen.text(com.kimjisub.launchpad.R.string.menu)))
+        screen.clickText(R.string.audio_load_close)
+        screen.node(By.desc(screen.text(R.string.menu)))
     }
 
     @Test fun multipleReasonsAreCountedOnceAndSurviveRecreation() = checkMixed("en")
@@ -125,7 +147,7 @@ class SoundLoadingNoticeTest {
             for (name in listOf("broken.wav", "long.wav", "decode.wav", "memory.wav")) screen.node(By.textContains(name))
             screen.capture("audio-multiple-details-$language")
             screen.click(By.text(if (language == "ko") "닫기" else "Close"))
-            screen.node(By.desc(screen.onMain { screen.resumed().getString(com.kimjisub.launchpad.R.string.menu) }))
+            screen.node(By.desc(screen.onMain { screen.resumed().getString(R.string.menu) }))
             scenario.recreate()
             org.junit.Assert.assertFalse(screen.onMain { screen.vm().soundLoadNoticeVisible })
         } finally {
@@ -161,16 +183,56 @@ class SoundLoadingNoticeTest {
         org.koin.core.context.loadKoinModules(binding)
         try {
             screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-            screen.node(By.text("1 sound is too long or large and will not play"))
+            screen.node(By.text(screen.plural(R.plurals.audio_load_limit, 1)))
             org.junit.Assert.assertEquals(listOf("claimed-700.wav" to 240_000), decoded.toList())
             org.junit.Assert.assertEquals(480_000L, screen.onMain { screen.vm().soundLoadReport!!.reservedCost })
             org.junit.Assert.assertTrue(screen.onMain { screen.vm().unipack.soundTable!![0][0][0]!![0].id >= 0 })
             screen.capture("audio-physical-duration")
-            screen.click(By.text("Close"))
-            screen.node(By.desc(screen.text(com.kimjisub.launchpad.R.string.menu)))
+            screen.clickText(R.string.audio_load_close)
+            screen.node(By.desc(screen.text(R.string.menu)))
         } finally {
             screen.close()
             org.koin.core.context.unloadKoinModules(binding)
+        }
+    }
+
+    @Test fun aDecoderTheSystemBreaksIsReplacedAndEverySoundLoads() {
+        val folder = File(screen.pack(), "sounds")
+        for (name in listOf("second.wav", "third.wav")) File(folder, name).writeBytes(File(folder, "silence.wav").readBytes())
+        File(screen.pack(), "keySound").writeText("1 1 1 silence.wav\n1 1 2 second.wav\n1 1 3 third.wav\n")
+        val created = java.util.concurrent.atomic.AtomicInteger()
+        // The first decoder is already released when the app configures it, as after the media
+        // service reports UNKNOWN_ERROR while setting it up.
+        com.kimjisub.launchpad.audio.OboeAudioEngine.createDecodersWith { mime ->
+            android.media.MediaCodec.createDecoderByType(mime).also { if (created.getAndIncrement() == 0) it.release() }
+        }
+        try {
+            screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
+            screen.await("Audio did not finish loading") {
+                screen.onMain { !screen.vm().soundLoadingActive && screen.vm().uiLoaded && screen.vm().soundLoadReport != null }
+            }
+            val failures = screen.onMain { screen.vm().soundLoadReport!!.failures.size }
+            val menu = By.desc(screen.text(R.string.menu))
+            val warning = By.text(screen.text(R.string.warning))
+            val notice = By.text(screen.plural(R.plurals.audio_load_decode, failures))
+            // Loading state can finish before Compose draws its result. Wait for the actual window;
+            // a decoder without retries must also leave a visible failure before its value check fails.
+            screen.await("The completed audio result was not shown") {
+                !screen.has(By.text(screen.text(R.string.loading))) &&
+                    !screen.has(By.textStartsWith(screen.text(R.string.loading_phase_audio))) &&
+                    (if (failures > 0) screen.has(warning) && screen.has(notice)
+                    else screen.has(menu) && !screen.has(warning))
+            }
+            screen.capture("audio-decoder-replaced")
+            org.junit.Assert.assertEquals(3, screen.onMain { screen.vm().soundLoadReport!!.loadedFiles })
+            org.junit.Assert.assertEquals("one decoder per file and one replacement", 4, created.get())
+            screen.node(menu)
+            org.junit.Assert.assertTrue(screen.onMain { screen.vm().soundLoadReport!!.failures.isEmpty() })
+            org.junit.Assert.assertFalse(screen.onMain { screen.vm().soundLoadNoticeVisible })
+            org.junit.Assert.assertTrue(screen.onMain { (0 until 3).all { y -> screen.vm().unipack.soundTable!![0][0][y]!![0].id >= 0 } })
+        } finally {
+            screen.close()
+            com.kimjisub.launchpad.audio.OboeAudioEngine.createDecodersWith(null)
         }
     }
 
@@ -178,6 +240,6 @@ class SoundLoadingNoticeTest {
         File(screen.pack(), "keySound").writeText("")
         screen.openPlay()
         screen.capture("audio-light-only")
-        org.junit.Assert.assertFalse(screen.has(By.text("Cannot open this pack’s sounds")))
+        org.junit.Assert.assertFalse(screen.has(By.text(screen.text(R.string.audio_load_failed_title))))
     }
 }
