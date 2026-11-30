@@ -27,6 +27,7 @@ import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -149,6 +150,10 @@ import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.ui.compose.LogoLedImage
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
+import com.kimjisub.launchpad.ui.compose.FirstPlayTipOutline
+import com.kimjisub.launchpad.ui.compose.FirstPlayTipText
+import com.kimjisub.launchpad.ui.compose.SoundHelpDialog
+import com.kimjisub.launchpad.ui.compose.firstPlayTipOutlineOutset
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.Log.log
@@ -366,7 +371,7 @@ class PlayActivity : BaseActivity() {
 
 		vm = ViewModelProvider(
 			this,
-			PlayActivityViewModel.Factory(unipackRepo, usageAnalytics, playCrashKeys, getKoin().getOrNull<SoundRunner.Engine>() ?: SoundRunner.OboeEngine)
+			PlayActivityViewModel.Factory(unipackRepo, usageAnalytics, playCrashKeys, getKoin().getOrNull<SoundRunner.Engine>() ?: SoundRunner.OboeEngine, firstPlayGuide)
 		)[PlayActivityViewModel::class.java]
 		vm.bindPreferences(p)
 		vm.requestAudioFocus = { audioFocus.request() }
@@ -397,6 +402,7 @@ class PlayActivity : BaseActivity() {
 				}
 				if (vm.soundLoadReport?.allFailed != true) PlayScreen()
 				SoundLoadNotice()
+				if (vm.soundHelpVisible) SoundHelpDialog(onDismiss = { vm.soundHelpVisible = false })
 				autoPlayChangeDialog?.let { restore ->
 					AppAlertDialog(
 						onDismissRequest = { autoPlayChangeDialog = null },
@@ -663,6 +669,7 @@ class PlayActivity : BaseActivity() {
 		val safeDrawing = WindowInsets.safeDrawing
 		val layoutDirection = LocalLayoutDirection.current
 		val rightInsetPx = safeDrawing.getRight(density, layoutDirection)
+		val leftInsetPx = safeDrawing.getLeft(density, layoutDirection)
 		val sideMarginPx = PlayLayout.sideMargin(safeDrawing.getLeft(density, layoutDirection), rightInsetPx, chromeStripPx)
 		val topInsetPx = safeDrawing.getTop(density)
 		var playAreaSize by remember { mutableStateOf(IntSize.Zero) }
@@ -771,6 +778,17 @@ class PlayActivity : BaseActivity() {
 							} else {
 								Spacer(Modifier.size(0.dp))
 							}
+							val tip = vm.firstPlayTip
+							if (tip.visible && tip.target != null) FirstPlayTipOutline() else Spacer(Modifier.size(0.dp))
+							if (tip.visible) {
+								FirstPlayTipText(
+									outlined = tip.target != null,
+									onHelp = { vm.soundHelpVisible = true },
+									onClose = tip::close,
+								)
+							} else {
+								Spacer(Modifier.size(0.dp))
+							}
 						},
 						modifier = Modifier.fillMaxSize()
 					) { measurables, constraints ->
@@ -829,6 +847,28 @@ class PlayActivity : BaseActivity() {
 							else measurables[7].measure(Constraints.fixed(width, (width / aspect).toInt()))
 						}
 						val logoLedPlaceable = measurables[8].measure(Constraints.fixed(logoLedBounds.width, logoLedBounds.height))
+						// The outline goes around the target's cell; pads are equal cells in rows of buttonY.
+						val tipTarget = vm.firstPlayTip.target
+						val cellWidth = if (tipTarget == null) 0 else padPlaceable.width / vm.unipack.buttonY.coerceAtLeast(1)
+						val cellHeight = if (tipTarget == null) 0 else padPlaceable.height / vm.unipack.buttonX.coerceAtLeast(1)
+						val outlineOutset = if (tipTarget == null) 0 else firstPlayTipOutlineOutset(minOf(cellWidth, cellHeight), this)
+						val outlinePlaceable = measurables[9].measure(
+							Constraints.fixed(cellWidth + 2 * outlineOutset, cellHeight + 2 * outlineOutset)
+						)
+						// The tip takes the free space left of the pads and of any shown chain strip, clear of the
+						// cutout. A strip whose chains are all hidden keeps its size but shows nothing, so it is free.
+						val tipGap = FIRST_PLAY_TIP_GAP.roundToPx()
+						val tipLeft = leftInsetPx + tipGap - paddingPx
+						val chainSides = PlayLayout.chainSides(vm.scbProLightMode.isChecked(), vm.unipack.chain)
+						val tipRight = listOfNotNull(
+							IntRect(IntOffset(padX, padY), IntSize(padPlaceable.width, padPlaceable.height)),
+							IntRect(leftPos, IntSize(leftPlaceable.width, leftPlaceable.height)).takeIf { chainSides.left },
+							IntRect(topPos, IntSize(topPlaceable.width, topPlaceable.height)).takeIf { chainSides.top },
+							IntRect(bottomPos, IntSize(bottomPlaceable.width, bottomPlaceable.height)).takeIf { chainSides.bottom },
+						).filter { it.width > 0 && it.height > 0 }.minOfOrNull { it.left }?.minus(tipGap) ?: 0
+						val tipPlaceable = measurables[10].measure(
+							Constraints(maxWidth = (tipRight - tipLeft).coerceAtLeast(0), maxHeight = constraints.maxHeight)
+						)
 						layout(constraints.maxWidth, constraints.maxHeight) {
 							padPlaceable.place(padX, padY)
 							overlayPlaceable.place(padX, padY)
@@ -839,6 +879,11 @@ class PlayActivity : BaseActivity() {
 							chromePlaceable.place(chromePos)
 							logoPlaceable?.place(logoRight - logoPlaceable.width, logoTop)
 							logoLedPlaceable.place(logoLedBounds.topLeft)
+							if (tipTarget != null) outlinePlaceable.place(
+								padX + tipTarget.y * cellWidth - outlineOutset,
+								padY + tipTarget.x * cellHeight - outlineOutset,
+							)
+							if (tipRight > tipLeft) tipPlaceable.place(tipLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
 						}
 					}
 				}
@@ -1088,7 +1133,9 @@ class PlayActivity : BaseActivity() {
 				}
 			}
 
-			Spacer(modifier = Modifier.height(16.dp))
+			Spacer(modifier = Modifier.height(8.dp))
+			PlayingHelpRow(textColor, sectionColor, tint)
+			Spacer(modifier = Modifier.height(8.dp))
 
 			// PLAY MODE — top of Performance (most frequently changed during a session)
 			if (vm.scbAutoPlay.visible && !vm.scbAutoPlay.locked) {
@@ -1123,6 +1170,32 @@ class PlayActivity : BaseActivity() {
 
 			Spacer(modifier = Modifier.weight(1f))
 			// Footer Quit removed — header icon is the single Quit entry point.
+		}
+	}
+
+	/** Opens the "No sound?" help in place of the menu. */
+	@Composable
+	private fun PlayingHelpRow(textColor: Color, secondaryColor: Color, tint: Color) {
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.heightIn(min = 48.dp)
+				.focusRing()
+				.clickable(role = Role.Button) {
+					vm.toggleOptionWindow(false)
+					vm.soundHelpVisible = true
+				}
+				.testTag("play_help")
+				.padding(horizontal = 24.dp, vertical = 8.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(12.dp),
+		) {
+			Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, tint = tint.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
+			Column(modifier = Modifier.weight(1f)) {
+				Text(stringResource(string.first_play_menu_help), color = textColor, fontSize = 14.sp)
+				Text(stringResource(string.first_play_menu_help_desc), color = secondaryColor, fontSize = 12.sp)
+			}
+			Text("→", color = secondaryColor, fontSize = 13.sp)
 		}
 	}
 
@@ -1640,6 +1713,8 @@ class PlayActivity : BaseActivity() {
 }
 
 private val PLAY_AREA_PADDING = 8.dp
+/** Between the first-pad tip and the screen edge, and between it and the pads. */
+private val FIRST_PLAY_TIP_GAP = 16.dp
 // Right-hand column for Menu, the AutoPlay transport and its vertical progress.
 private val CHROME_STRIP = 56.dp
 private val LOGO_WIDTH = 90.dp

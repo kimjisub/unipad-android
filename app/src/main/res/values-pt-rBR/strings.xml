@@ -404,4 +404,20 @@
 	<string name="computer_pad_disconnect">Desconectar</string>
     <string name="midi_tab_usb">Dispositivos USB</string>
     <string name="midi_tab_apps">Apps deste celular</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Toque em um pad</string>
+	<string name="first_play_coach_title_ring">Toque no pad contornado</string>
+	<string name="first_play_coach_title_any">Toque em qualquer pad</string>
+	<string name="first_play_coach_title_short">Toque em um pad para começar</string>
+	<string name="first_play_coach_help">Sem som?</string>
+	<string name="first_play_coach_close">Fechar</string>
+	<string name="first_play_help_title">Sem som?</string>
+	<string name="first_play_help_volume">Aumente o volume de mídia do aparelho.</string>
+	<string name="first_play_help_output">Se houver fones de ouvido ou Bluetooth conectados, o som sai por lá.</string>
+	<string name="first_play_help_silent_pads">Alguns pads não têm som. Tente outro pad.</string>
+	<string name="first_play_help_back">Voltar a tocar</string>
+	<string name="first_play_menu_help">Ajuda para tocar</string>
+	<string name="first_play_menu_help_desc">Se não houver som</string>
+	<string name="first_play_set_title">Mostrar de novo as dicas iniciais</string>
+	<string name="first_play_set_desc">Mostra as dicas mais uma vez: na Loja se você não tiver packs, e na próxima vez que abrir um pack</string>
 </resources>

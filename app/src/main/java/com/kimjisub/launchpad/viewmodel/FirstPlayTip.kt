@@ -1,0 +1,80 @@
+package com.kimjisub.launchpad.viewmodel
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.kimjisub.launchpad.manager.FirstPlayGuide
+import kotlin.math.abs
+
+/**
+ * The play screen's first-pad tip for one screen session, over the guide state in [guide] (none
+ * when null). It shows once, when the pack is ready to play, and outlines one pad whose sound is
+ * loaded on the current chain, or none when no such pad is known. The tip never presses, plays or
+ * moves anything itself; it only follows what the person and the pack do.
+ */
+class FirstPlayTip(private val guide: FirstPlayGuide?) {
+
+	/** A pad by the pack's coordinates: [x] from top to bottom, [y] from left to right. */
+	data class Pad(val x: Int, val y: Int)
+
+	var visible by mutableStateOf(false)
+		private set
+
+	/** The outlined pad, or null for the general "tap any pad" wording without an outline. */
+	var target by mutableStateOf<Pad?>(null)
+		private set
+
+	/** The pack is loaded and playable: shows the tip if the guide still owes it, with [findTarget] on the current chain. */
+	fun start(findTarget: () -> Pad?) {
+		if (visible || guide?.playTipDue != true) return
+		guide.playTipShown()
+		target = findTarget()
+		visible = true
+	}
+
+	/** The chain changed: the outline moves to a ready pad of the new chain, or goes. */
+	fun chainChanged(findTarget: () -> Pad?) {
+		if (visible) target = findTarget()
+	}
+
+	/**
+	 * A person pressed a pad on the screen or the controller. Only a press that [requestedSound]
+	 * folds the tip, ends the guide and counts as a direct press; a pad without a sound leaves it all as it was.
+	 */
+	fun padPressed(requestedSound: Boolean) {
+		if (!visible || !requestedSound) return
+		guide?.directPressRequestedSound()
+		fold()
+	}
+
+	/** Auto play was turned on: the tip folds and the guide ends, without counting a direct press. */
+	fun autoPlayStarted() {
+		if (!visible) return
+		guide?.end()
+		fold()
+	}
+
+	/** The tip's close button: the guide ends. */
+	fun close() {
+		guide?.end()
+		fold()
+	}
+
+	private fun fold() {
+		visible = false
+		target = null
+	}
+
+	companion object {
+		/**
+		 * The ready pad nearest the tip, which sits left of the grid: the leftmost column first, then
+		 * the pad closest to the middle row. Null when no pad of the chain has a loaded sound.
+		 */
+		fun nearestReadyPad(rows: Int, columns: Int, ready: (x: Int, y: Int) -> Boolean): Pad? {
+			val middle = (rows - 1) / 2.0
+			return (0 until columns).asSequence().flatMap { y ->
+				(0 until rows).sortedBy { x -> abs(x - middle) }.asSequence().map { x -> Pad(x, y) }
+			}.firstOrNull { ready(it.x, it.y) }
+		}
+	}
+}

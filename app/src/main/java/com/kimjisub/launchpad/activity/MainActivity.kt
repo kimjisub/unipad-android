@@ -391,6 +391,7 @@ class MainActivity : BaseActivity() {
 			ws.migrateOldAppStorageFolder()
 			withContext(Dispatchers.Main) { totalPanelVM.update() }
 			val newList = ws.getUnipacks()
+			firstPlayGuide.settle(newList.size)
 
 			val comparator: Comparator<UniPackItem> = currentSort?.let { sort ->
 				Comparator { a, b ->

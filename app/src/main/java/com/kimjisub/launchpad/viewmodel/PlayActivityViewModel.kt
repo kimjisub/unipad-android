@@ -20,6 +20,7 @@ import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.diagnostics.PlayCrashKeys
 import com.kimjisub.launchpad.manager.ChannelManager
 import com.kimjisub.launchpad.manager.AppVisibility
+import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.ChannelManager.Channel
 import com.kimjisub.launchpad.tool.FirebaseCrashContext
@@ -61,6 +62,7 @@ class PlayActivityViewModel(
 	private val autoPlayFiles: AutoPlayFileReplacer = AutoPlayFileReplacer(),
 	private val crashKeys: PlayCrashKeys = PlayCrashKeys(FirebaseCrashContext),
 	private val appVisible: StateFlow<Boolean> = AppVisibility.process.visible,
+	firstPlayGuide: FirstPlayGuide? = null,
 ) : ViewModel() {
 
 	companion object {
@@ -177,6 +179,10 @@ class PlayActivityViewModel(
 			else -> PlayMode.StepPractice
 		}
 	var optionViewVisible by mutableStateOf(true)
+	val firstPlayTip = FirstPlayTip(firstPlayGuide)
+
+	/** "No sound?" help, from the first-pad tip or the menu's "Playing help" row. */
+	var soundHelpVisible by mutableStateOf(false)
 	var isOptionWindowVisible by mutableStateOf(false)
 
 	// Unipack loading state
@@ -524,6 +530,7 @@ class PlayActivityViewModel(
 					playSession.loadSucceeded()
 					viewModelScope.launch {
 						soundLoadingActive = false
+						if (enable) firstPlayTip.start(::readySoundPad)
 					}
 				}
 
@@ -564,11 +571,20 @@ class PlayActivityViewModel(
 				}
 
 				uiCallback?.updateTraceLogOverlay()
+				firstPlayTip.chainChanged(::readySoundPad)
 			} catch (e: ArrayIndexOutOfBoundsException) {
 				Log.err("Chain observer ArrayIndexOutOfBounds", e)
 			}
 		}
 	}
+
+	/** A pad whose next sound on the current chain is loaded, for the first-pad tip's outline. */
+	private fun readySoundPad(): FirstPlayTip.Pad? =
+		FirstPlayTip.nearestReadyPad(unipack.buttonX, unipack.buttonY, ::soundReady)
+
+	/** Pressing (x, y) now hands a loaded sound to the audio engine (see [SoundRunner.soundOn]). */
+	private fun soundReady(x: Int, y: Int): Boolean =
+		soundRunner != null && (unipack.soundGet(chain.value, x, y)?.let { it.id >= 0 } == true)
 
 	private fun restorePlaybackLights() {
 		log("[06] Set CheckBox Checked")
@@ -706,7 +722,9 @@ class PlayActivityViewModel(
 				if (autoPlayRunner?.stepMode == true && interruptedMode == null) {
 					autoPlayRunner?.stepPadPressed(x, y)
 				}
+				val requestsSound = pressedBy == PlayTrigger.PAD && firstPlayTip.visible && soundReady(x, y)
 				soundRunner?.soundOn(x, y, followWormhole = pressedBy != PlayTrigger.AUTOPLAY)
+				if (pressedBy == PlayTrigger.PAD) firstPlayTip.padPressed(requestsSound)
 				if (scbRecord.isChecked()) {
 					val currTime = SystemClock.elapsedRealtime()
 					addLog("d ${currTime - recPrevEventMs}")
@@ -974,6 +992,7 @@ class PlayActivityViewModel(
 			scbAutoPlay.setCheckedSilently(true)
 			autoPlayControlVisible = unipack.squareButton
 			runner.launch()
+			firstPlayTip.autoPlayStarted()
 		} else {
 			// Active → Active: 플래그만 변경
 			applyModeFlags(runner, mode)
@@ -1284,10 +1303,11 @@ class PlayActivityViewModel(
 		private val usage: UsageAnalytics,
 		private val crashKeys: PlayCrashKeys,
 		private val soundEngine: SoundRunner.Engine = SoundRunner.OboeEngine,
+		private val firstPlayGuide: FirstPlayGuide? = null,
 	) : ViewModelProvider.Factory {
 		@Suppress("UNCHECKED_CAST")
 		override fun <T : ViewModel> create(modelClass: Class<T>): T {
-			return PlayActivityViewModel(unipackRepo, usage, soundEngine, crashKeys = crashKeys) as T
+			return PlayActivityViewModel(unipackRepo, usage, soundEngine, crashKeys = crashKeys, firstPlayGuide = firstPlayGuide) as T
 		}
 	}
 }
