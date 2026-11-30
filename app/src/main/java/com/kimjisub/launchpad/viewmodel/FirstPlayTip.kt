@@ -24,12 +24,24 @@ class FirstPlayTip(private val guide: FirstPlayGuide?) {
 	var target by mutableStateOf<Pad?>(null)
 		private set
 
-	/** The pack is loaded and playable: shows the tip if the guide still owes it, with [findTarget] on the current chain. */
+	private var recordedShown = false
+
+	/**
+	 * The pack is loaded and playable: puts the tip up if the guide still owes it, with [findTarget]
+	 * on the current chain. It counts as shown only once its words are drawn ([textDrawn]), so a
+	 * screen too small for them leaves it owed for the next time.
+	 */
 	fun start(findTarget: () -> Pad?) {
 		if (visible || guide?.playTipDue != true) return
-		guide.playTipShown()
 		target = findTarget()
 		visible = true
+	}
+
+	/** The tip's words are on the screen: from now on the guide no longer owes it. */
+	fun textDrawn() {
+		if (!visible || recordedShown) return
+		recordedShown = true
+		guide?.playTipShown()
 	}
 
 	/** The chain changed: the outline moves to a ready pad of the new chain, or goes. */

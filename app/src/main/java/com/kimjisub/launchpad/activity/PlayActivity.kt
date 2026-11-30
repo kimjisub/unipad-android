@@ -780,14 +780,19 @@ class PlayActivity : BaseActivity() {
 								Spacer(Modifier.size(0.dp))
 							}
 							val tip = vm.firstPlayTip
-							var tipForm by remember { mutableStateOf(FirstPlayTipForm.FULL) }
-							if (tip.visible && tip.target != null && tipForm != FirstPlayTipForm.NONE) FirstPlayTipOutline() else Spacer(Modifier.size(0.dp))
+							// The outline waits for the words that explain it: none before a form is chosen or when none fits.
+							var tipForm by remember { mutableStateOf<FirstPlayTipForm?>(null) }
+							val tipWords = tipForm == FirstPlayTipForm.FULL || tipForm == FirstPlayTipForm.SHORT
+							if (tip.visible && tip.target != null && tipWords) FirstPlayTipOutline() else Spacer(Modifier.size(0.dp))
 							if (tip.visible) {
 								FirstPlayTipText(
 									outlined = tip.target != null,
 									onHelp = { vm.soundHelpVisible = true },
 									onClose = tip::close,
-									onForm = { tipForm = it },
+									onForm = {
+										tipForm = it
+										if (it != FirstPlayTipForm.NONE) tip.textDrawn()
+									},
 								)
 							} else {
 								Spacer(Modifier.size(0.dp))

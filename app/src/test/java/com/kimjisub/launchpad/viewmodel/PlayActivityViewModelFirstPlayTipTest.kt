@@ -167,6 +167,30 @@ class PlayActivityViewModelFirstPlayTipTest {
 		assertFalse(guide.directPressCounted)
 	}
 
+	@Test fun thePracticeModesKeepTheTipAndADirectPressThereStillCounts() {
+		open()
+		for (mode in listOf(PlayMode.StepPractice, PlayMode.GuidePlay)) {
+			vm.switchPlayMode(mode)
+			main.runAll()
+			assertEquals(mode, vm.playMode)
+			assertTrue("$mode is practice, not auto play", vm.firstPlayTip.visible)
+			assertTrue(guide.running)
+		}
+		press(4, 0)
+		assertFalse(vm.firstPlayTip.visible)
+		assertTrue(guide.directPressCounted)
+	}
+
+	@Test fun switchingFromPracticeToAutoPlayEndsTheGuide() {
+		open()
+		vm.switchPlayMode(PlayMode.StepPractice)
+		vm.switchPlayMode(PlayMode.AutoPlay)
+		main.runAll()
+		assertFalse(vm.firstPlayTip.visible)
+		assertFalse(guide.running)
+		assertFalse(guide.directPressCounted)
+	}
+
 	@Test fun changingTheChainPicksTheNewChainsReadyPadOrNone() {
 		open()
 		vm.selectChain(1)

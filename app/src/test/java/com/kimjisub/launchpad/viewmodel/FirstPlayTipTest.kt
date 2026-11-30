@@ -43,10 +43,21 @@ class FirstPlayTipTest {
 		tip.start { Pad(3, 0) }
 		assertTrue(tip.visible)
 		assertEquals(Pad(3, 0), tip.target)
+		assertFalse("Not shown until its words are drawn", store.playTipShown)
+		tip.textDrawn()
 		assertTrue(store.playTipShown)
 		val nextSession = FirstPlayTip(guide)
 		nextSession.start { Pad(3, 0) }
 		assertFalse("Shown once, it does not come back on its own", nextSession.visible)
+	}
+
+	@Test fun aTipWhoseWordsNeverFitIsStillOwedNextTime() {
+		val tip = FirstPlayTip(guide)
+		tip.start { Pad(3, 0) }
+		assertFalse(store.playTipShown)
+		val nextSession = FirstPlayTip(guide)
+		nextSession.start { Pad(3, 0) }
+		assertTrue("The screen had no room for the words, so the tip comes back", nextSession.visible)
 	}
 
 	@Test fun anExistingUserGetsNoTip() {

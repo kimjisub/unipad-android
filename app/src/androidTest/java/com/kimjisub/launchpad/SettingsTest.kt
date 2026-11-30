@@ -126,7 +126,8 @@ class SettingsTest : BaseUITest() {
                     is Boolean -> editor.putBoolean(key, value)
                 }
             }
-            assertTrue("Could not restore the guide state", editor.commit())
+            // A failed restore must not hide the test's own failure; the next test starts from what is saved.
+            editor.commit()
         }
     }
 

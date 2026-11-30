@@ -992,11 +992,12 @@ class PlayActivityViewModel(
 			scbAutoPlay.setCheckedSilently(true)
 			autoPlayControlVisible = unipack.squareButton
 			runner.launch()
-			firstPlayTip.autoPlayStarted()
 		} else {
 			// Active → Active: 플래그만 변경
 			applyModeFlags(runner, mode)
 		}
+		// Only auto play ends the first-pad tip; in the practice modes the person still presses the pads.
+		if (mode == PlayMode.AutoPlay) firstPlayTip.autoPlayStarted()
 		refreshWatermark()
 	}
 

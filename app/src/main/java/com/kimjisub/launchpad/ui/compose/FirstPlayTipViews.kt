@@ -69,6 +69,9 @@ import com.kimjisub.launchpad.ui.theme.Background1
 import com.kimjisub.launchpad.ui.theme.Blue
 import com.kimjisub.launchpad.ui.theme.DarkSurface
 import com.kimjisub.launchpad.ui.theme.PlayPalette
+import java.text.BreakIterator
+import java.util.Locale
+import kotlin.math.ceil
 
 /*
  * The play screen's first-pad tip (text left of the pads, an outline around one ready pad) and the
@@ -121,7 +124,6 @@ private val STEP_DOT = 18.dp
 private val STEP_GAP = 6.dp
 private val STEP_LABEL_START = 2.dp
 private val STEP_NUMBER = 11.dp
-private val WORD_SPACE = Regex("\\s+")
 private val TITLE_GAP = 14.dp
 private val LINKS_GAP = 8.dp
 private val SHORT_LINK_GAP = 4.dp
@@ -155,29 +157,31 @@ fun FirstPlayTipText(
 			val density = LocalDensity.current
 			val width = constraints.maxWidth
 			val steps = stringResource(R.string.first_play_step_tap)
-			val form = remember(width, constraints.maxHeight, density, title, shortTitle, help, close, steps) {
+			val locale = LocalConfiguration.current.locales[0] ?: Locale.ROOT
+			val form = remember(width, constraints.maxHeight, density, locale, title, shortTitle, help, close, steps) {
 				with(density) {
 					fun textHeight(text: String, style: TextStyle, available: Int) =
 						measurer.measure(text, style, constraints = Constraints(maxWidth = available.coerceAtLeast(0))).size.height
-					fun oneLineWidth(text: String, style: TextStyle) = measurer.measure(text, style, softWrap = false).size.width
-					fun longestWord(text: String, style: TextStyle) =
-						text.split(WORD_SPACE).filter { it.isNotEmpty() }.maxOfOrNull { oneLineWidth(it, style) } ?: 0
-					val linkText = width - (LINK_SIDE_PADDING * 2 + linkIconSize() + LINK_ICON_GAP).roundToPx()
-					fun linkHeight(text: String) = maxOf(TIP_MIN_TOUCH.roundToPx(), textHeight(text, linkStyle, linkText))
-					// A link's icon sits beside its text; its touch padding reaches past the left edge, not into the pads.
-					fun linkMinWidth(text: String) = (linkIconSize() + LINK_ICON_GAP + LINK_SIDE_PADDING).roundToPx() + longestWord(text, linkStyle)
+					fun widestPiece(text: String, style: TextStyle) = unbreakablePieces(text, locale)
+						.maxOfOrNull { measurer.measure(it.trimEnd(), style, softWrap = false).size.width } ?: 0
+					// A link's row is its text with the icon, the gap and the touch padding on both sides.
+					val linkChrome = (LINK_SIDE_PADDING * 2 + linkIconSize() + LINK_ICON_GAP).roundToPx()
+					fun linkHeight(text: String) = maxOf(TIP_MIN_TOUCH.roundToPx(), textHeight(text, linkStyle, width - linkChrome))
+					fun linkMinWidth(text: String) = linkChrome + widestPiece(text, linkStyle)
+					val stepDots = (STEP_DOT * 3 + STEP_GAP * 3 + STEP_LABEL_START).roundToPx()
 					val full = FirstPlayTipForm.Need(
 						minWidth = maxOf(
-							(STEP_DOT * 3 + STEP_GAP * 3 + STEP_LABEL_START).roundToPx() + oneLineWidth(steps, stepStyle),
-							longestWord(title, titleStyle),
+							stepDots + widestPiece(steps, stepStyle),
+							widestPiece(title, titleStyle),
 							linkMinWidth(help),
 							linkMinWidth(close),
 						),
-						height = STEP_DOT.roundToPx() + TITLE_GAP.roundToPx() + textHeight(title, titleStyle, width) +
+						height = maxOf(STEP_DOT.roundToPx(), textHeight(steps, stepStyle, width - stepDots)) +
+							TITLE_GAP.roundToPx() + textHeight(title, titleStyle, width) +
 							LINKS_GAP.roundToPx() + linkHeight(help) + linkHeight(close),
 					)
 					val short = FirstPlayTipForm.Need(
-						minWidth = maxOf(longestWord(shortTitle, shortTitleStyle), linkMinWidth(close)),
+						minWidth = maxOf(widestPiece(shortTitle, shortTitleStyle), linkMinWidth(close)),
 						height = textHeight(shortTitle, shortTitleStyle, width) + SHORT_LINK_GAP.roundToPx() + linkHeight(close),
 					)
 					FirstPlayTipForm.choose(full, short, width, constraints.maxHeight)
@@ -205,6 +209,28 @@ fun FirstPlayTipText(
 }
 
 private fun linkIconSize(): Dp = (14 * LINK_ICON_SCALE).dp
+
+/**
+ * The pieces of [text] a line may not break inside, by [locale]'s own line-break rules: words in
+ * languages written with spaces or a word dictionary (English, Thai), single characters in Japanese
+ * and Chinese. Korean words stay whole, as the tip breaks Korean only at spaces.
+ */
+internal fun unbreakablePieces(text: String, locale: Locale): List<String> {
+	val breaks = BreakIterator.getLineInstance(locale).apply { setText(text) }
+	val pieces = mutableListOf<String>()
+	var start = 0
+	var end = breaks.next()
+	while (end != BreakIterator.DONE) {
+		if (end == text.length || !(isHangul(text.codePointBefore(end)) && isHangul(text.codePointAt(end)))) {
+			pieces += text.substring(start, end)
+			start = end
+		}
+		end = breaks.next()
+	}
+	return pieces.filter { it.isNotBlank() }
+}
+
+private fun isHangul(codePoint: Int) = Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HANGUL
 
 /** A text button whose icon lines up with the text above it; the touch area reaches 48dp and past the left edge. */
 @Composable
@@ -267,7 +293,7 @@ fun FirstPlayTipOutline(modifier: Modifier = Modifier) {
 
 /** How far outside a [cellSizePx] cell [FirstPlayTipOutline] reaches: its stroke, in pixels. */
 fun firstPlayTipOutlineOutset(cellSizePx: Int, density: Density): Int =
-	minOf(with(density) { 3.dp.toPx() }, cellSizePx * OUTLINE_GAP_SHARE).toInt().coerceAtLeast(1)
+	ceil(minOf(with(density) { 3.dp.toPx() }, cellSizePx * OUTLINE_GAP_SHARE)).toInt().coerceAtLeast(1)
 
 private const val OUTLINE_GAP_SHARE = 0.06f
 private const val OUTLINE_RADIUS_SHARE = 0.18f
