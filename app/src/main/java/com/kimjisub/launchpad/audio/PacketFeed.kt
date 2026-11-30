@@ -32,13 +32,12 @@ internal class PacketFeed(private val source: AudioPacketSource, val packs: Bool
 	private var scratch: ByteBuffer? = null
 	private var ended = false
 
-	/** Fills [input] from its start and returns the byte count, or -1 once every packet was given. */
+	/** Fills [input] from its start and returns the byte count, or -1 once every packet was given; then [queued]. */
 	fun fill(input: ByteBuffer): Int {
 		if (!packs) {
 			val size = source.readPacket(input)
 			if (size < 0) return -1
 			timeUs = source.packetTimeUs
-			source.advance()
 			return size
 		}
 		input.clear()
@@ -59,6 +58,11 @@ internal class PacketFeed(private val source: AudioPacketSource, val packs: Bool
 		if (count == 0) return -1
 		if (count > 1) packedInputs++
 		return input.position()
+	}
+
+	/** Call once the decoder has the input [fill] filled: reading on meanwhile overlaps its decoding. */
+	fun queued() {
+		if (!packs) source.advance()
 	}
 
 	private fun readAhead(capacity: Int): ByteBuffer? {

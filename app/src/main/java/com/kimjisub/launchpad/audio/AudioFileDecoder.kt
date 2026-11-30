@@ -181,6 +181,7 @@ internal class AudioFileDecoder(
 								inputDone = true
 							} else {
 								during(DecoderStage.IO) { codec.queueInputBuffer(inputIndex, 0, bytesRead, packets.timeUs, 0) }
+								packets.queued()
 							}
 						}
 					}
