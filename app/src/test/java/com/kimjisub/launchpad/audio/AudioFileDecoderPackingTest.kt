@@ -51,7 +51,7 @@ class AudioFileDecoderPackingTest {
 		assertArrayEquals(expectedPcm(), first.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
 		assertArrayEquals(expectedPcm(), second.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
 		assertEquals(
-			"first file one frame per input, its check and the next file 10 packets of 2 bytes in inputs of 8",
+			"first file one frame per input, its check and the next file 10 packets in inputs of 4",
 			listOf(UNPACKED, PACKED, PACKED),
 			codecs.map { it.packetsPerInput },
 		)
@@ -118,6 +118,36 @@ class AudioFileDecoderPackingTest {
 	}
 
 	@Test
+	fun aFileWithADamagedFrameLosesOnlyThatFrame() {
+		var damaged = -1
+		val decoder = decoder(damagedPacket = { damaged }) { FakeDecoder(Behaviour.DECODES_EVERY_FRAME) }
+
+		decoder.decode(file, { false })!!
+		damaged = 5
+		val withDamage = decoder.decode(file, { false })!!
+		damaged = -1
+		val next = decoder.decode(file, { false })!!
+
+		assertEquals("only the damaged frame is missing", (PACKETS - 1) * FRAMES_PER_PACKET, withDamage.numFrames)
+		assertArrayEquals(expectedPcm(), next.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
+		assertEquals("the damaged file starts over unpacked, the next one is packed again", listOf(UNPACKED, PACKED, PACKED, UNPACKED, PACKED), codecs.map { it.packetsPerInput })
+		assertTrue(codecs.all { it.released })
+		assertEquals(emptyList<Long>(), pauses)
+	}
+
+	@Test
+	fun aDamagedFirstFileIsDecodedAsBeforeAndDoesNotApprovePackedInput() {
+		val decoder = decoder(damagedPacket = { 5 }) { FakeDecoder(Behaviour.DECODES_EVERY_FRAME) }
+
+		val first = decoder.decode(file, { false })!!
+		val second = decoder.decode(file, { false })!!
+
+		assertEquals((PACKETS - 1) * FRAMES_PER_PACKET, first.numFrames)
+		assertEquals((PACKETS - 1) * FRAMES_PER_PACKET, second.numFrames)
+		assertEquals(listOf(UNPACKED, PACKED, UNPACKED), codecs.map { it.packetsPerInput })
+	}
+
+	@Test
 	fun leavingTheScreenDuringTheCheckStopsAndDecidesNothing() {
 		var leaving = false
 		val decoder = decoder { FakeDecoder(Behaviour.DECODES_EVERY_FRAME) }
@@ -143,17 +173,17 @@ class AudioFileDecoderPackingTest {
 		assertTrue(errors.toString(), errors.single().startsWith("decode failed: loop.mp3"))
 	}
 
-	private fun decoder(mime: String = MediaFormat.MIMETYPE_AUDIO_MPEG, packetBytes: Int = PACKET_BYTES, next: () -> FakeDecoder) =
+	private fun decoder(mime: String = MediaFormat.MIMETYPE_AUDIO_MPEG, packetBytes: Int = PACKET_BYTES, damagedPacket: () -> Int = { -1 }, next: () -> FakeDecoder) =
 		AudioFileDecoder(
-			openSource = { FakeSource(mime, packetBytes) },
+			openSource = { FakeSource(mime, packetBytes, damagedPacket()) },
 			createCodec = { next().also { codecs += it }.codec },
 			pause = { pauses += it },
 		)
 
 	private fun expectedPcm() = ShortArray(PACKETS * SAMPLES_PER_PACKET) { sample(it / SAMPLES_PER_PACKET, it % SAMPLES_PER_PACKET) }
 
-	/** Packet `i` is [packetBytes] bytes, each of value `i`. */
-	private class FakeSource(mime: String, private val packetBytes: Int) : AudioPacketSource {
+	/** Each packet starts with an MPEG-1 layer III header, then its index and whether it is damaged. */
+	private class FakeSource(mime: String, private val packetBytes: Int, private val damagedPacket: Int) : AudioPacketSource {
 		private var index = 0
 		override val format: MediaFormat = mockk<MediaFormat>(relaxed = true).also {
 			every { it.getString(MediaFormat.KEY_MIME) } returns mime
@@ -166,7 +196,8 @@ class AudioFileDecoderPackingTest {
 			if (index >= PACKETS) return -1
 			require(packetBytes <= buffer.capacity()) { "buffer too small" }
 			buffer.clear()
-			repeat(packetBytes) { buffer.put(index.toByte()) }
+			if (packetBytes >= PACKET_BYTES) buffer.put(MP3_HEADER).put(index.toByte()).put(if (index == damagedPacket) 1 else 0)
+			while (buffer.position() < packetBytes) buffer.put(0)
 			buffer.flip()
 			return packetBytes
 		}
@@ -198,10 +229,16 @@ class AudioFileDecoderPackingTest {
 				if (arg<Int>(4) and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
 					endQueued = true
 				} else {
-					val packets = (0 until size step PACKET_BYTES).map { input.get(it).toInt() }
+					val offsets = 0 until size step PACKET_BYTES
+					val packets = offsets.map { input.get(it + MP3_HEADER.size).toInt() }
+					val damaged = offsets.any { input.get(it + MP3_HEADER.size + 1).toInt() == 1 }
 					if (behaviour == Behaviour.FAILS_ON_PACKED_INPUT && packets.size > 1) throw IllegalStateException("packed input")
 					packetsPerInput += packets.size
-					val decoded = if (behaviour == Behaviour.DECODES_FIRST_FRAME_ONLY) packets.take(1) else packets
+					val decoded = when {
+						behaviour == Behaviour.DECODES_FIRST_FRAME_ONLY -> packets.take(1)
+						damaged -> emptyList()
+						else -> packets
+					}
 					pending += pcmFor(decoded)
 				}
 			}
@@ -240,8 +277,9 @@ class AudioFileDecoderPackingTest {
 
 	private companion object {
 		const val PACKETS = 10
-		const val PACKET_BYTES = 2
-		const val INPUT_BYTES = 8
+		const val PACKET_BYTES = 6
+		const val INPUT_BYTES = 4 * PACKET_BYTES
+		val MP3_HEADER = byteArrayOf(0xff.toByte(), 0xfb.toByte(), 0x90.toByte(), 0)
 		const val CHANNELS = 2
 		const val FRAMES_PER_PACKET = 1_152
 		const val SAMPLES_PER_PACKET = FRAMES_PER_PACKET * CHANNELS

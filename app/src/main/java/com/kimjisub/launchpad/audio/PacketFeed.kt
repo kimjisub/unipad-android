@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.audio
 
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 /**
  * Fills decoder inputs from [source]. Unpacked, each input holds one packet, read straight into it.
@@ -10,8 +11,8 @@ import java.nio.ByteBuffer
  * decoded memory does not grow.
  */
 internal class PacketFeed(private val source: AudioPacketSource, val packs: Boolean) {
-	/** Packets taken from [source] so far. */
-	var packets = 0L
+	/** Samples per channel the packets' own headers promise; counted only when packing. */
+	var headerFrames = 0L
 		private set
 
 	/** Inputs that were given more than one packet. */
@@ -34,7 +35,6 @@ internal class PacketFeed(private val source: AudioPacketSource, val packs: Bool
 			if (size < 0) return -1
 			timeUs = source.packetTimeUs
 			source.advance()
-			packets++
 			return size
 		}
 		input.clear()
@@ -68,9 +68,13 @@ internal class PacketFeed(private val source: AudioPacketSource, val packs: Bool
 		}
 		heldTimeUs = source.packetTimeUs
 		source.advance()
-		packets++
 		buffer.position(0)
 		buffer.limit(size)
+		if (size >= HEADER_BYTES) headerFrames += mpegFrameSamples(buffer.order(ByteOrder.BIG_ENDIAN).getInt(0))
 		return buffer
+	}
+
+	private companion object {
+		const val HEADER_BYTES = 4
 	}
 }

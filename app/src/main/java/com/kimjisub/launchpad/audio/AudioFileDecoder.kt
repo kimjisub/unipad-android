@@ -23,8 +23,10 @@ import java.util.concurrent.ConcurrentHashMap
  * MP3 frames can reach the decoder several to an input ([PacketFeed]), which some decoders might not
  * decode whole. The first MP3 a decoder handles in this process is decoded one frame per input as
  * before and kept; it is then decoded again packed, keeping only a digest of the output, and the
- * decoder gets packed input from then on only if both outputs are the same. A decoder that later
- * fails while given packed input goes back to one frame per input, and the retry starts unpacked.
+ * decoder gets packed input from then on only if both outputs are the same and as long as the frame
+ * headers promise. One damaged frame can cost a decoder every frame sharing its input, so a file
+ * whose packed output has another length is decoded again one frame per input. A decoder that fails
+ * while given packed input goes back to one frame per input, and the retry starts unpacked.
  *
  * Its only state is that verdict per decoder, safe to share, so one instance serves every loading thread.
  */
@@ -42,12 +44,13 @@ internal class AudioFileDecoder(
 	 */
 	fun decode(file: File, interrupted: () -> Boolean, onAllocation: ((Int, Int) -> Unit)? = null): DecodedAudio? {
 		var attempt = 1
+		var mayPack = true
 		while (true) {
 			val allocations = onAllocation?.let { mutableListOf<Pair<Int, Int>>() }
 			val output = DecoderOutputDigest()
 			try {
 				val decoded = decodeOnce(file, interrupted, allocations?.let { list -> { old: Int, new: Int -> list += old to new } }, output) {
-					packedInput[it] == true
+					mayPack && packedInput[it] == true
 				}
 				if (decoded != null && output.packable && !output.packed && !packedInput.containsKey(output.decoder)) {
 					verifyPackedInput(file, interrupted, output)
@@ -55,6 +58,11 @@ internal class AudioFileDecoder(
 				allocations?.forEach { (old, new) -> onAllocation.invoke(old, new) }
 				if (decoded != null && attempt > 1) Log.err("decode recovered: ${file.name} on attempt $attempt of $MAX_ATTEMPTS")
 				return decoded
+			} catch (_: PackedLengthMismatch) {
+				// Not an attempt: the decoder works, this file needs one frame per input.
+				Log.err("packed input gave another length than its frames promise, decoding one frame per input: ${file.name}")
+				if (interrupted()) throw DecodeInterruptedException()
+				mayPack = false
 			} catch (e: DecoderFailure) {
 				if (output.packed && packedInput.put(output.decoder, false) == true) {
 					Log.err("decoder ${output.decoder} failed on packed input, giving it one frame per input from now on: ${file.name}: ${e.cause}")
@@ -84,7 +92,7 @@ internal class AudioFileDecoder(
 		val packed = DecoderOutputDigest()
 		val same = try {
 			decodeOnce(file, interrupted, null, packed, keepPcm = false) { true }
-			packed.matches(unpacked)
+			packed.matches(unpacked) && packed.lengthAsPromised
 		} catch (e: DecodeInterruptedException) {
 			throw e
 		} catch (_: Exception) {
@@ -147,6 +155,7 @@ internal class AudioFileDecoder(
 
 				// Single growing array instead of chunk list
 				var pcmBuffer: PcmBuffer? = null
+				var decodedSamples = 0L
 				val bufferInfo = MediaCodec.BufferInfo()
 				var inputDone = false
 				var outputDone = false
@@ -202,6 +211,7 @@ internal class AudioFileDecoder(
 							outputBuffer.limit(bufferInfo.offset + bufferInfo.size)
 							val shortBuf = outputBuffer.asShortBuffer()
 							compared?.add(shortBuf)
+							decodedSamples += shortBuf.remaining()
 							if (keepPcm) {
 								// Wait for real PCM and the decoder's output layout before allocating.
 								val buffer = pcmBuffer ?: PcmBuffer(
@@ -216,6 +226,13 @@ internal class AudioFileDecoder(
 				}
 
 				during(DecoderStage.IO) { codec.stop() }
+
+				if (output.packed) {
+					val trimmed = listOf(ENCODER_DELAY, ENCODER_PADDING).sumOf { if (format.containsKey(it)) format.getInteger(it) else 0 }
+					val promised = (packets.headerFrames - trimmed).coerceAtLeast(0) * channels
+					output.lengthAsPromised = decodedSamples == promised
+					if (keepPcm && !output.lengthAsPromised) throw PackedLengthMismatch()
+				}
 
 				val buffer = pcmBuffer ?: return null
 				val totalSamples = buffer.sampleCount
@@ -250,6 +267,9 @@ internal class AudioFileDecoder(
 		}
 	}
 
+	/** The packed output is not as long as the frames given; the file starts over with one frame per input. */
+	private class PackedLengthMismatch : Exception()
+
 	private enum class DecoderStage(val label: String) { SETUP("setup"), IO("input/output") }
 
 	/** A decoder call failed on the decoder's side; the file itself was not shown to be at fault. */
@@ -273,6 +293,10 @@ internal class AudioFileDecoder(
 		const val RETRY_PAUSE_MS = 100L
 
 		private const val TIMEOUT_US = 5_000L
+
+		// MediaFormat names these keys only from API 30; the extractor sets them on every version.
+		private const val ENCODER_DELAY = "encoder-delay"
+		private const val ENCODER_PADDING = "encoder-padding"
 		private const val MAX_IDLE_ROUNDS = 2_000 // 2000 x 5 ms = 10 s of nothing after EOS
 	}
 }
