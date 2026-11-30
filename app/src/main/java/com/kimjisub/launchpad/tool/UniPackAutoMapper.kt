@@ -62,7 +62,7 @@ class UniPackAutoMapper(
 			for ((i, e) in elements.withIndex()) {
 				when (e) {
 					is AutoPlay.Element.On -> {
-						val sound = sound(e)
+						val sound = unipack.soundGet(e.currChain, e.x, e.y, e.num)
 						nextDuration = sound?.file?.let { durationOf(it) }
 						waitReplaced = false
 						keptSincePress = 0
@@ -96,12 +96,6 @@ class UniPackAutoMapper(
 		val content = render(result)
 		// withContext checks for cancellation before writing; the replacement itself is not interrupted.
 		withContext(Dispatchers.IO) { replacer.replace(autoPlayFile, content, validate) }
-	}
-
-	private fun sound(e: AutoPlay.Element.On): Sound? {
-		val sounds = unipack.soundTable?.getOrNull(e.currChain)?.getOrNull(e.x)?.getOrNull(e.y)
-		if (sounds.isNullOrEmpty()) return null
-		return sounds.elementAt(e.num % sounds.size)
 	}
 
 	companion object {
