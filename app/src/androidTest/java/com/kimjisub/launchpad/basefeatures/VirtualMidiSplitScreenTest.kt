@@ -128,11 +128,13 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		}
 		// With the docked split of Android 7–12, Home either hides the docked play screen, which must let
 		// go of the held pad by itself (Samsung's Android 12), or only minimizes it beside the launcher,
-		// where it stays visible and keeps taking input (Google's system). There the launcher covering
-		// the other app's window cancels that window's touch, and the other app sends the cancel on as a
-		// release, so the pad stops before the finger lifts. Each run checks the one it shows.
+		// where it stays visible and keeps taking input (Google's system). Minimized, the pad stops when
+		// the other app lets go of it: on Android 10 and 11 the launcher covering the other app's window
+		// cancels that window's touch, which the other app sends on as a release before the finger
+		// lifts; Android 7 leaves the touch alone, so the pad plays until the finger lifts. Each run
+		// checks the case it shows.
 		openBesideTheVirtualApp()
-		holdOtherAppPad()
+		val finger = holdOtherAppPad()
 		val cancels = padCancels()
 		// pressHome reports whether the window list changed in time, which the minimized dock delays.
 		screen.device.pressHome()
@@ -141,19 +143,29 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home hid the docked play screen; " +
 				"the other app's touch was ${if (padCancels() > cancels) "" else "not "}cancelled")
 			assertLetGo("going Home")
+			fingers.forgetCancelled()
 			screen.capture("virtual-midi-split-after-going-Home")
 			return
 		}
+		// Read once, after Home has had as long to cancel the touch as it had to hide the play screen.
+		val cancelled = padCancels() > cancels
 		Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home left the play screen docked beside the launcher, " +
-			"looping ${audio.ringingLoops().size}, the other app's touch ${if (padCancels() > cancels) "" else "not yet "}cancelled")
+			"looping ${audio.ringingLoops().size}, the other app's touch ${if (cancelled) "" else "not "}cancelled")
 		assertTrue("Home neither hid the play screen nor left it docked beside the launcher",
 			screen.onMain { play.isInMultiWindowMode })
-		screen.await("Home did not cancel the other app's touch") { padCancels() > cancels }
-		// The finger is still down here: the cancel's release is what lets go of the pad.
-		assertLetGo("going Home beside the minimized dock")
-		fingers.forgetCancelled()
 		assertTrue("Home hid the play screen more than ${HOME_HIDE_MS / 1000} s later, so it was taken as docked",
 			screen.onMain { vm.screenVisible })
+		if (cancelled) {
+			// The finger is still down here: the cancel's release is what lets go of the pad.
+			assertLetGo("going Home beside the minimized dock")
+			fingers.forgetCancelled()
+		} else {
+			assertEquals("Going Home beside the minimized dock without cancelling the other app's touch " +
+				"must keep the held pad looping until the finger lifts", 1, audio.ringingLoops().size)
+			fingers.up(finger)
+			assertLetGo("lifting the finger after going Home beside the minimized dock")
+		}
+		assertTrue("The minimized play screen was hidden after the pad was let go", screen.onMain { vm.screenVisible })
 		// The minimized dock still plays what the other app sends, so the app itself did not drop the pad.
 		fixture.send(0x91, 64, 127)
 		screen.await("A press after Home did not play beside the launcher") { audio.plays.size == 2 }
