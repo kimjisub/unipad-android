@@ -125,16 +125,31 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			}
 			return
 		}
-		// With the docked split of Android 7–12, Home only minimizes the docked play screen, which stays
-		// visible and keeps playing; releasing the pad then stops it, and nothing is played again.
-		changeWindowWhileHeld("going Home beside the minimized dock") {
-			// pressHome reports whether the window list changed in time, which the minimized dock delays.
-			screen.device.pressHome()
-			screen.await("Home did not cover the other app's window") { !screen.device.hasObject(By.desc(PAD)) }
-			SystemClock.sleep(1_000)
-			assertTrue("Home must leave the minimized dock visible",
-				screen.onMain { vm.screenVisible && play.isInMultiWindowMode })
+		// With the docked split of Android 7–12, Home either only minimizes the docked play screen, which
+		// stays visible and keeps playing until the pad is released (Google's system), or hides it, which
+		// must let go of the held pad by itself (Samsung's Android 12). Each run checks the one it shows.
+		openBesideTheVirtualApp()
+		val finger = holdOtherAppPad()
+		// pressHome reports whether the window list changed in time, which the minimized dock delays.
+		screen.device.pressHome()
+		screen.await("Home did not cover the other app's window") { !screen.device.hasObject(By.desc(PAD)) }
+		if (playScreenHidesWithin(HOME_HIDE_MS)) {
+			assertLetGo("going Home")
+			screen.capture("virtual-midi-split-after-going-Home")
+			return
 		}
+		assertTrue("Home neither hid the play screen nor left it docked beside the launcher",
+			screen.onMain { play.isInMultiWindowMode })
+		releaseAfterChange("going Home beside the minimized dock", finger)
+	}
+
+	private fun playScreenHidesWithin(ms: Long): Boolean {
+		val deadline = SystemClock.elapsedRealtime() + ms
+		while (SystemClock.elapsedRealtime() < deadline) {
+			if (screen.onMain { !vm.screenVisible }) return true
+			SystemClock.sleep(25)
+		}
+		return screen.onMain { !vm.screenVisible }
 	}
 
 	@Test fun theOtherAppGoingFullScreenLetsGoOfTheHeldPad() = holdThenLeave("the other app going full screen") {
@@ -281,6 +296,11 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		openBesideTheVirtualApp()
 		val finger = holdOtherAppPad()
 		change()
+		releaseAfterChange(context, finger, restore)
+	}
+
+	/** Lifts [finger] after [context] changed the window and checks the pad stops and is not played again. */
+	private fun releaseAfterChange(context: String, finger: Int, restore: () -> Unit = {}) {
 		SystemClock.sleep(1_500)
 		Log.i(TAG, "$context while held: play screen ${screen.onMain { play.lifecycle.currentState }}, " +
 			"multi-window ${screen.onMain { play.isInMultiWindowMode }}, looping ${audio.ringingLoops().size}")
@@ -424,10 +444,14 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		}
 	}
 
-	/** Android 10 refuses the older `movetask` spelling, and a refused move shows only in the output. */
+	/**
+	 * Android 10 refuses the older `movetask` spelling. A refusal is printed only to the error output,
+	 * which the shell command does not return, so the move is checked in the stack list instead.
+	 */
 	private fun moveTask(task: Int, stack: Int, toTop: Boolean) {
-		val output = screen.device.executeShellCommand("am stack move-task $task $stack $toTop").trim()
-		assertTrue("Moving task $task to stack $stack failed: $output", output.isEmpty())
+		screen.device.executeShellCommand("am stack move-task $task $stack $toTop")
+		val list = screen.device.executeShellCommand("am stack list")
+		assertEquals("Task $task was not moved to stack $stack:\n$list", stack, stackOfTask(list, task))
 	}
 
 	private fun padPresses(): Int = fixture.call("read").getInt("padPresses")
@@ -446,6 +470,8 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 
 	private companion object {
 		const val PAD = "Fixture pad"
+		// Samsung's Android 12 hid the play screen about 1.3 s after Home; the margin covers a busy phone.
+		const val HOME_HIDE_MS = 5_000L
 		// Fixed stack ids before Android 9 (ActivityManager.StackId).
 		const val FULL_SCREEN_STACK = 1
 		const val DOCKED_STACK = 3
