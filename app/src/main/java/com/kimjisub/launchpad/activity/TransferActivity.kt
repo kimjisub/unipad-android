@@ -112,9 +112,6 @@ class TransferActivity : AppCompatActivity() {
 
 	// A transfer left running behind another app was killed for its CPU use, so it waits for this screen.
 	private val screenHold = ScreenHold()
-	private val transferProgress by lazy {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) TransferProgressRecorder(applicationContext) else null
-	}
 
 	private val safPickerLauncher = registerForActivityResult(
 		ActivityResultContracts.OpenDocumentTree()
@@ -197,8 +194,10 @@ class TransferActivity : AppCompatActivity() {
 		screenHold.hold()
 		val executing = screenState as? TransferState.Executing ?: return
 		pausedWhileAway = true
-		// The pack in progress is not done yet.
-		transferProgress?.left((executing.current - 1).coerceAtLeast(0), executing.total)
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			// The pack in progress is not done yet.
+			TransferProgressRecorder(applicationContext).left((executing.current - 1).coerceAtLeast(0), executing.total)
+		}
 	}
 
 	override fun onDestroy() {
@@ -492,7 +491,9 @@ class TransferActivity : AppCompatActivity() {
 			}
 
 			screenState = TransferState.Complete(result)
-		}.invokeOnCompletion { transferProgress?.finished() }
+		}.invokeOnCompletion {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) TransferProgressRecorder(applicationContext).finished()
+		}
 	}
 
 	private fun getWorkspaceDescription(workspace: WorkspaceManager.Workspace): String {
