@@ -10,47 +10,10 @@ import java.nio.charset.CharacterCodingException
 import java.util.zip.CRC32
 import java.io.File
 import java.io.IOException
-import java.text.Normalizer
 
 /** Unpacks a pack archive (a .zip or .uni) into a folder. */
 object PackArchive {
 	class MultiplePacksException : IOException("Archive contains multiple packs")
-
-	/** Internal app storage preserves names which shared storage would merge on extraction. */
-	fun installationWorkspace(archive: File, selected: File, internal: () -> File): File =
-		if (hasCaseDistinctPaths(archive)) internal() else selected
-
-	private fun decodedName(header: FileHeader): String {
-		val raw = header.fileName.toByteArray(Charsets.ISO_8859_1)
-		return unicodePath(header, raw) ?: LegacyText.decode(raw)
-	}
-
-	internal fun hasCaseDistinctPaths(archive: File): Boolean = ZipFile(archive).use { zip ->
-		zip.charset = Charsets.ISO_8859_1
-		val names = mutableMapOf<String, String>()
-		for (header in zip.fileHeaders) {
-			var path = ""
-			for (part in decodedName(header).replace('\\', '/').split('/').filter { it.isNotEmpty() && it != "." }) {
-				path = if (path.isEmpty()) part else "$path/$part"
-				val previous = names.putIfAbsent(Normalizer.normalize(path, Normalizer.Form.NFC).lowercase(), path)
-				if (previous != null && previous != path) return@use true
-			}
-		}
-		false
-	}
-
-	/** Prefer the outer pack to copies inside it; reject separate branches leading to packs. */
-	private fun rejectMultiplePacks(root: File) {
-		var roots = 0
-		root.walkTopDown().onEnter { dir ->
-			if (dir != root && (dir.name.startsWith(".") || dir.name == "__MACOSX" || dir.canonicalFile != dir.absoluteFile)) {
-				false
-			} else if (dir.listFiles().orEmpty().any { it.isFile && it.name.equals("info", ignoreCase = true) }) {
-				if (++roots > 1) throw MultiplePacksException()
-				false
-			} else true
-		}.forEach { /* onEnter checks folders without descending into a selected pack. */ }
-	}
 
 	/**
 	 * Entry names are read as UTF-8, and as CP949 when they are not valid UTF-8 ([LegacyText]).
@@ -58,26 +21,83 @@ object PackArchive {
 	 * as CP437, so a sound named in Korean was not found under the name keySound gives it.
 	 *
 	 * zip4j decodes every name with one charset and checks each entry against its central directory
-	 * name, so names are read as ISO-8859-1, which keeps each byte as one char, and every file is
-	 * extracted under its decoded name.
+	 * name, so names are read as ISO-8859-1, which keeps each byte as one char, and decoded names are
+	 * retained alongside portable aliases when shared storage would merge two entries.
 	 */
 	fun extract(archive: File, destination: File) {
 		val root = destination.canonicalFile
 		ZipFile(archive).use { zip ->
 			zip.charset = Charsets.ISO_8859_1
 			val parameters = UnzipParameters().apply { isExtractSymbolicLinks = false }
+			// Allocate names before touching disk, even on case-sensitive storage: the installed
+			// folder must also survive a later copy to FUSE or an SD card.
+			val tree = Node("")
 			for (header in zip.fileHeaders) {
-				val name = decodedName(header)
-				if (header.isDirectory) {
-					val dir = File(root, name).canonicalFile
-					if (!dir.startsWith(root)) throw IOException("Entry outside the destination: $name")
-					dir.mkdirs()
-				} else {
-					zip.extractFile(header, root.path, name, parameters)
+				val rawName = header.fileName.toByteArray(Charsets.ISO_8859_1)
+				val name = unicodePath(header, rawName) ?: LegacyText.decode(rawName)
+				val path = name.replace('\\', '/')
+				// Legacy archives prefix even their wrapping folder with separators. Empty
+				// components are relative to the extraction root; traversal is still refused.
+				val parts = path.split('/').filter { it.isNotEmpty() && it != "." }
+				if (parts.isEmpty() && header.isDirectory) continue
+				if (parts.isEmpty() || parts.any { !PackFileNames.validName(it) })
+					throw IOException("Invalid entry path: $name")
+				var node = tree
+				for ((index, part) in parts.withIndex()) {
+					if (node.header?.isDirectory == false) throw IOException("File used as a folder: $name")
+					node = node.children.getOrPut(part) { Node(part) }
+					if (index == parts.lastIndex) {
+						if (node.children.isNotEmpty() && !header.isDirectory)
+							throw IOException("Folder used as a file: $name")
+						node.header = header
+					}
 				}
 			}
+			rejectMultiplePacks(tree)
+			extractChildren(zip, tree, root, root, parameters)
 		}
-		rejectMultiplePacks(root)
+	}
+
+	private class Node(val name: String) {
+		var header: FileHeader? = null
+		val children = linkedMapOf<String, Node>()
+	}
+
+	/**
+	 * Prefer the outer pack to copies inside it: a folder holding `info` is one pack and is not
+	 * searched further. Only separate branches that each lead to a pack are rejected.
+	 */
+	private fun rejectMultiplePacks(tree: Node) {
+		var packs = 0
+		val pending = ArrayDeque(listOf(tree))
+		while (pending.isNotEmpty()) {
+			val node = pending.removeLast()
+			val folders = node.children.values.filter { it.header?.isDirectory != false }
+			if (node.children.values.any { it !in folders && it.name.equals("info", ignoreCase = true) }) {
+				if (++packs > 1) throw MultiplePacksException()
+			} else {
+				folders.filterNot { it.name.startsWith(".") || it.name == "__MACOSX" }.forEach(pending::addLast)
+			}
+		}
+	}
+
+	private fun extractChildren(zip: ZipFile, node: Node, dir: File, root: File, parameters: UnzipParameters) {
+		val pending = ArrayDeque<Pair<Node, File>>()
+		pending.addLast(node to dir)
+		while (pending.isNotEmpty()) {
+			val (current, folder) = pending.removeLast()
+			if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Could not create $folder")
+			val children = current.children.values
+			val allocation = PackFileNames.allocate(children.map { it.name })
+			for ((child, stored) in children.zip(allocation.stored)) {
+				val target = File(folder, stored).canonicalFile
+				if (!target.startsWith(root)) throw IOException("Entry outside the destination: ${child.name}")
+				val header = child.header
+				if (header == null || header.isDirectory) pending.addLast(child to target)
+				else zip.extractFile(header, root.path, File(folder, stored).relativeTo(root).invariantSeparatorsPath, parameters)
+			}
+			allocation.manifest?.let { PackFileNames.write(folder, it) }
+		}
 	}
 
 	/** A Unicode path is authoritative only when its version and original-name checksum match. */

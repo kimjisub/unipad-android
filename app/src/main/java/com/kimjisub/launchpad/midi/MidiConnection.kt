@@ -32,6 +32,8 @@ import com.kimjisub.launchpad.midi.driver.Matrix
 import com.kimjisub.launchpad.midi.driver.MidiFighter
 import com.kimjisub.launchpad.midi.driver.Noting
 import com.kimjisub.launchpad.tool.Log
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.reflect.KClass
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -45,11 +47,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.reflect.KClass
 
 
 object MidiConnection {
+
+	internal val transportGate = MidiTransportGate()
+
+	/** No automatic discovery or connection: the later device picker owns this instance. */
+	internal fun virtualConnection(context: Context): VirtualMidiConnection = VirtualMidiConnection(
+		AndroidVirtualMidiBackend(context), ioScope, Dispatchers.Main.immediate, Dispatchers.IO,
+		transportGate, ::attachTransport,
+	)
+
 
 	internal data class DriverEntry(
 		val name: String,
@@ -141,6 +150,7 @@ object MidiConnection {
 	// API state). One instance per physically connected Launchpad-like device.
 	// ---------------------------------------------------------------------
 	private class DeviceSession(val usbDevice: UsbDevice) {
+		var transportLease: AutoCloseable? = null
 		val rawMidi = isOriginalLaunchpad(usbDevice)
 		var usbInterface: UsbInterface? = null
 		var usbEndpointIn: UsbEndpoint? = null
@@ -167,6 +177,14 @@ object MidiConnection {
 		@Volatile var isRun = false
 
 		var name: String = "Unknown"
+		var announcedName: String = "Unknown"
+		var manuallyChosen = false
+		var detectedFirmware: String? = null
+		var detectedAsKeyboard = false
+		// Unknown only while the keyboard fallback chosen at detection is still in use; a model
+		// applied by hand ends it for this connection, and plugging in again detects afresh.
+		val modelUnknown: Boolean get() = detectedAsKeyboard && driver is MasterKeyboard
+		val inputObservation = MidiInputObservation(SystemClock.elapsedRealtime())
 	}
 
 	// Keyed by UsbDevice.deviceId (stable while the device stays attached).
@@ -174,6 +192,48 @@ object MidiConnection {
 	// disconnect cleanup) but iterated by onSendSignal/onSendRaw, which can run off-main
 	// (e.g. LED animation loops) - a plain map here caused ConcurrentModificationException.
 	private val sessions = ConcurrentHashMap<Int, DeviceSession>()
+	@Volatile private var lastDisconnected = MidiConnectionStatus()
+	private data class TransportObservation(val status: MidiConnectionStatus, val input: MidiInputObservation)
+	@Volatile private var transportObservation: TransportObservation? = null
+	private const val TRANSPORT_SESSION_ID = Int.MIN_VALUE
+
+	/** A snapshot for the chosen device, including permission waiting and a recent detach. */
+	fun connectionStatus(sessionId: Int? = null, permissionManager: UsbManager? = usbManager): MidiConnectionStatus {
+		val target = (sessionId ?: primarySessionId)?.let { sessions[it] }
+		if (target != null) return MidiConnectionStatus(
+			target.usbDevice.deviceId, target.announcedName,
+			target.inputObservation.phase(SystemClock.elapsedRealtime()), target.manuallyChosen,
+			target.detectedFirmware, target.modelUnknown,
+		)
+		transportObservation?.let { return it.status.copy(phase = it.input.phase(SystemClock.elapsedRealtime())) }
+		val pending = devicesNeedingPermission(permissionManager)
+		val permissionDevice = pending.firstOrNull { it.deviceId == sessionId } ?: pending.firstOrNull()
+		if (permissionDevice != null) return MidiConnectionStatus(
+			permissionDevice.deviceId, usbProductName(permissionDevice), MidiConnectionStatus.Phase.PERMISSION,
+		)
+		return lastDisconnected
+	}
+
+	private fun usbProductName(device: UsbDevice): String = try {
+		device.productName?.takeIf { it.isNotBlank() } ?: device.deviceName
+	} catch (_: RuntimeException) { device.deviceName }
+
+	private fun devicesNeedingPermission(manager: UsbManager?): List<UsbDevice> = try {
+		manager?.deviceList?.values?.filter { looksLikeMidiDevice(it) && !manager.hasPermission(it) }.orEmpty()
+	} catch (_: RuntimeException) { emptyList() }
+
+	/** Only called by the explicit Allow button. Enumeration itself never requests permission. */
+	fun requestUsbPermission(context: Context, sessionId: Int?) {
+		val manager = context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
+		val device = devicesNeedingPermission(manager).firstOrNull { it.deviceId == sessionId } ?: return
+		try {
+			val intent = Intent(context, UsbMidiPermissionReceiver::class.java)
+			val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+				if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) android.app.PendingIntent.FLAG_MUTABLE else 0
+			val result = android.app.PendingIntent.getBroadcast(context, device.deviceId, intent, flags)
+			manager.requestPermission(device, result)
+		} catch (e: RuntimeException) { Log.err("USB permission request failed", e) }
+	}
 
 	private fun startSendLoop(session: DeviceSession) {
 		if (session.sendJob?.isActive == true) return
@@ -303,6 +363,7 @@ object MidiConnection {
 			}
 
 			override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) {
+				session.inputObservation.pad(x, y)
 				val mappedY = if (isFlippedForReflection(session)) 7 - y else y
 				controller?.onPadTouch(x, mappedY, upDown, velocity)
 			}
@@ -390,6 +451,9 @@ object MidiConnection {
 	var driver: DriverRef
 		get() = _driver
 		set(value) {
+			// A virtual connection owns its selected layout and sender until teardown.
+			if (virtualTransportAttached) return
+
 			// A manual pick from MidiSelectActivity while more than one pad is connected
 			// must NOT replace the MultiplexDriver dispatcher (that's what was causing only
 			// one pad to light up after picking a model). Route it to the primary session
@@ -413,6 +477,7 @@ object MidiConnection {
 				for (session in sessions.values) {
 					if (session.driver === oldDriver) {
 						session.driver = value
+						session.manuallyChosen = true
 					}
 				}
 			}
@@ -426,7 +491,7 @@ object MidiConnection {
 				value.setOnCycleListener(onCycleListener)
 				if (value !is MultiplexDriver) {
 					val ownerSession = sessions.values.firstOrNull { it.driver === value }
-					value.setOnGetSignalListener(ownerSession?.let { makeReceiveListener(it) } ?: onReceiveSignalListener)
+					value.setOnGetSignalListener(ownerSession?.let { makeReceiveListener(it) } ?: transportReceiveListener())
 					value.setOnSendSignalListener(ownerSession?.let { makeSendListener(it) } ?: onSendSignalListener)
 				}
 				value.initialize()
@@ -493,6 +558,23 @@ object MidiConnection {
 			}
 		}
 
+		installListeners()
+
+		// Re-wire whichever session(s) were created above now that the listeners exist
+		// (mirrors the original ordering, where setDriverListener() was called again at
+		// the end of initConnection to finish wiring the driver created inside initDevice()).
+		for (session in sessions.values) {
+			setDriverListener(session.driver, makeSendListener(session), makeReceiveListener(session))
+		}
+	}
+
+	/**
+	 * The listeners between the drivers and the play screen's controller. A USB attach installs them
+	 * through [initConnection]; a virtual connection installs them itself, so a phone that never had a
+	 * USB device plugged in still delivers pads and lights without a USB scan.
+	 */
+	private fun installListeners() {
+		if (onCycleListener != null) return
 		onCycleListener = object : DriverRef.OnCycleListener {
 			override fun onConnected() {
 				controller?.onAttach()
@@ -556,12 +638,6 @@ object MidiConnection {
 			}
 		}
 
-		// Re-wire whichever session(s) were created above now that the listeners exist
-		// (mirrors the original ordering, where setDriverListener() was called again at
-		// the end of initConnection to finish wiring the driver created inside initDevice()).
-		for (session in sessions.values) {
-			setDriverListener(session.driver, makeSendListener(session), makeReceiveListener(session))
-		}
 	}
 
 	// Used to filter both the app-launch scan loop above and to decide whether a freshly
@@ -583,6 +659,10 @@ object MidiConnection {
 			Log.midiDetail("USB 에러 : device == null")
 			return
 		}
+		if (virtualTransportAttached) {
+			Log.midiDetail("Disconnect virtual MIDI before reconnecting USB")
+			return
+		}
 		if (!dualPadModeEnabled && sessions.isNotEmpty()) {
 			// Single-pad mode: a new attach replaces whatever is connected, as on main.
 			for (old in sessions.values.toList()) teardownSession(old, notify = true)
@@ -594,6 +674,7 @@ object MidiConnection {
 		}
 
 		val session = DeviceSession(device)
+		session.announcedName = usbProductName(device)
 		var interfaceNum = 0
 
 		try {
@@ -641,6 +722,9 @@ object MidiConnection {
 		} catch (e: SecurityException) {
 			Log.err("USB driver selection failed", e)
 		}
+
+		session.detectedFirmware = detectedFirmwareOf(session.driver)
+		session.detectedAsKeyboard = session.driver is MasterKeyboard
 
 		// Log all interfaces
 		for (i in 0 until device.interfaceCount) {
@@ -693,20 +777,26 @@ object MidiConnection {
 		}
 		// openDevice throws SecurityException for a device we were not granted (only the device
 		// that fired the attach intent is auto-granted).
+		val transportLease = transportGate.acquireUsb() ?: run {
+			Log.midiDetail("USB device ignored: another MIDI connection holds the transport")
+			return
+		}
 		val connection = try {
 			if (manager.hasPermission(device)) manager.openDevice(device) else {
 				Log.midiDetail("USB 에러 : no permission for ${device.deviceName}")
 				null
 			}
-		} catch (e: SecurityException) {
+		} catch (e: RuntimeException) {
 			Log.err("USB openDevice failed", e)
 			null
 		}
 		if (connection == null) {
+			transportLease.close()
 			Log.midiDetail("USB 에러 : usbDeviceConnection == null")
 			return
 		}
 		session.usbDeviceConnection = connection
+		session.transportLease = transportLease
 
 		// Defer USB interface claim - MIDI API needs the interface first for SysEx
 		session.pendingUsbClaim = {
@@ -724,6 +814,7 @@ object MidiConnection {
 		}
 
 		sessions[device.deviceId] = session
+		lastDisconnected = MidiConnectionStatus()
 		setDriverListener(session.driver, makeSendListener(session), makeReceiveListener(session))
 
 		// First device to connect becomes "primary". PlayActivity/ChannelManager keep
@@ -1112,6 +1203,8 @@ object MidiConnection {
 				Log.err("USB close failed (${session.name})", e)
 			}
 		}
+		session.transportLease?.close()
+		session.transportLease = null
 		session.sendJob?.cancel()
 		session.sendChannel.close()
 
@@ -1119,6 +1212,8 @@ object MidiConnection {
 		sessions.remove(session.usbDevice.deviceId)
 
 		if (notify) {
+			lastDisconnected = MidiConnectionStatus(session.usbDevice.deviceId, session.announcedName,
+				MidiConnectionStatus.Phase.DISCONNECTED)
 			session.driver.onDisconnected()
 
 			val wasPrimary = session.usbDevice.deviceId == primarySessionId
@@ -1157,43 +1252,92 @@ object MidiConnection {
 
 	// Driver
 
+	private fun transportReceiveListener(): DriverRef.OnReceiveSignalListener? {
+		val receiver = onReceiveSignalListener ?: return null
+		val input = transportObservation?.input ?: return receiver
+		return object : DriverRef.OnReceiveSignalListener by receiver {
+			override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) {
+				// A callback already in flight belongs to the connection that registered it.
+				if (transportObservation?.input === input) input.pad(x, y)
+				receiver.onPadTouch(x, y, upDown, velocity)
+			}
+		}
+	}
+
 	fun setDriverListener(
 		target: DriverRef = driver,
 		sendListener: DriverRef.OnSendSignalListener? = onSendSignalListener,
-		receiveListener: DriverRef.OnReceiveSignalListener? = onReceiveSignalListener,
+		receiveListener: DriverRef.OnReceiveSignalListener? = transportReceiveListener(),
 	) {
 		target.setOnCycleListener(onCycleListener)
 		target.setOnGetSignalListener(receiveListener)
 		target.setOnSendSignalListener(sendListener)
 	}
 
-	/** A non-USB transport can exercise the same driver/controller and connection notifications.
-	 * Call on the main thread, after initConnection. It owns its listener until closed. USB sessions
-	 * are never replaced; normal launches never call this entry point.
-	 */
+	// Only firmware recognised at detection is reported; a later manual pick never claims it.
+	private fun detectedFirmwareOf(driver: DriverRef): String? = when (driver) {
+		is LaunchpadCoreFW -> "CoreFW"
+		is LaunchpadPROCFW -> "Launchpad Open"
+		else -> null
+	}
+
+	/** A virtual device (another app on this phone) owns the driver; read on the main thread. */
+	internal var virtualTransportAttached = false
+		private set
+
+	/** Call on the main thread, after initConnection; closing also releases held controller input. */
 	internal fun attachTransport(
 		name: String,
 		deviceDriver: DriverRef,
 		output: DriverRef.OnSendSignalListener,
 	): AutoCloseable {
-		check(sessions.isEmpty() && connectedDevice == null) { "A device is already connected" }
-		val previous = driver
-		driver = deviceDriver
+		check(sessions.isEmpty() && connectedDevice == null && !virtualTransportAttached) { "A device is already connected" }
+		installListeners()
+		val previous = _driver
+		previous.sendClearLed()
+		previous.onDisconnected()
+		virtualTransportAttached = true
+		_driver = deviceDriver
+		val observation = MidiInputObservation(SystemClock.elapsedRealtime())
+		transportObservation = TransportObservation(MidiConnectionStatus(TRANSPORT_SESSION_ID, name,
+			MidiConnectionStatus.Phase.WAITING, firmware = detectedFirmwareOf(deviceDriver),
+			modelUnknown = deviceDriver is MasterKeyboard), observation)
 		setDriverListener(deviceDriver, sendListener = output)
-		deviceDriver.initialize()
-		publishConnectedDevice(name)
-		deviceDriver.onConnected()
-		listener?.onConnectedListener()
-		connectedDevice?.let { connectionObserver?.onConnected(it) }
-		return AutoCloseable {
-			if (driver === deviceDriver) {
-				driver = previous
+		var closed = false
+		val attachment = AutoCloseable {
+			if (!closed) {
+				closed = true
+				// Cleared first so the controller's detach callback already sees the device gone.
+				virtualTransportAttached = false
+				// Each cleanup is independent: a failed LED write must still release held sounds.
+				runCatching { deviceDriver.sendClearLed() }
+				runCatching { deviceDriver.onDisconnected() }
+				transportObservation?.takeIf { it.input === observation }?.let {
+					lastDisconnected = it.status.copy(phase = MidiConnectionStatus.Phase.DISCONNECTED)
+					transportObservation = null
+				}
 				connectedDevice = null
-				connectionObserver?.onDisconnected()
+				if (_driver === deviceDriver) {
+					_driver = previous
+					runCatching { listener?.onChangeDriver(previous) }
+				}
+				runCatching { connectionObserver?.onDisconnected() }
+				deviceDriver.setOnGetSignalListener(null)
+				deviceDriver.setOnSendSignalListener(null)
+				deviceDriver.setOnCycleListener(null)
 			}
-			deviceDriver.setOnGetSignalListener(null)
-			deviceDriver.setOnSendSignalListener(null)
-			deviceDriver.setOnCycleListener(null)
+		}
+		try {
+			deviceDriver.initialize()
+			publishConnectedDevice(name)
+			deviceDriver.onConnected()
+			listener?.onChangeDriver(deviceDriver)
+			listener?.onConnectedListener()
+			connectedDevice?.let { connectionObserver?.onConnected(it) }
+			return attachment
+		} catch (e: Exception) {
+			attachment.close()
+			throw e
 		}
 	}
 
@@ -1230,6 +1374,7 @@ object MidiConnection {
 		oldTargetDriver.onDisconnected()
 
 		target.driver = value
+		target.manuallyChosen = true
 		setDriverListener(value, makeSendListener(target), makeReceiveListener(target))
 		try {
 			value.initialize()

@@ -23,7 +23,7 @@ UniPad는 런치패드와 연결하여 연주할 수 있는 퍼포먼스 기반 
 이 프로젝트를 로컬에서 실행하려면 다음 소프트웨어가 설치되어 있어야 합니다:
 
 1. Android Studio (최신 버전)
-2. Android SDK (API 29-35, Android 10+)
+2. Android SDK Platform 37 (앱은 Android 7.0, API 24 이상에서 실행)
 3. Git (저장소 클론용)
 4. Java Development Kit (JDK) - Android Studio의 번들 JDK 권장
 
@@ -76,9 +76,11 @@ keyPassword=yourKeyPassword
 
 ## 테스트
 
-환경 설정, 테스트 실행, 여러 API 레벨 테스트, 문제 해결을 포함한 종합 테스트 문서:
+아래 문서는 영어로 작성되어 있습니다.
 
-**📖 [테스트 가이드](docs/TESTING.ko.md)**
+- [테스트 실행](CLAUDE.md#testing): 단위 테스트, 기기·에뮬레이터 UI 테스트, 여러 API 레벨 테스트
+- [기기 테스트 목록](app/src/androidTest/README.md): UI 테스트 클래스와 시나리오, 전체 실행 명령
+- [풀 리퀘스트 검사](.github/PULL_REQUEST_CHECKS.md): 모든 풀 리퀘스트가 통과해야 하는 검사와 로컬 실행 방법
 
 ## 프로젝트 구조
 
@@ -102,7 +104,7 @@ keyPassword=yourKeyPassword
 
 ## 라이선스
 
-이 프로젝트는 [GNU Lesser General Public License v2.1](LICENSE.md) 라이선스를 따릅니다. 자세한 내용은 `LICENSE.md` 파일을 참조하세요.
+이 프로젝트는 [GNU Lesser General Public License v2.1](LICENSE) 라이선스를 따릅니다. 자세한 내용은 `LICENSE` 파일을 참조하세요.
 
 ## 감사의 글
 

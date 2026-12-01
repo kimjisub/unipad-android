@@ -16,7 +16,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.core.view.ViewCompat
@@ -228,23 +228,6 @@ class StoreTest : BaseUITest() {
         }
     }
 
-    private fun prepareLegacyStoragePermissions() {
-        // Splash requires only these storage permissions on API 24-29. Prepare them
-        // before starting the launcher; never grant notification permission or dismiss dialogs.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-            for (permission in listOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
-                automation.grantRuntimePermission(context.packageName, permission)
-                assertEquals(
-                    "Required legacy storage permission was not prepared: $permission",
-                    PackageManager.PERMISSION_GRANTED,
-                    context.checkSelfPermission(permission),
-                )
-                Log.i("StoreStartupPermissionTest", "Legacy storage permission prepared: $permission")
-            }
-        }
-    }
-
     private fun prepareNotificationPermissionDenied() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -284,7 +267,8 @@ class StoreTest : BaseUITest() {
 
     private fun launchThroughSplashWithoutPermissionDialog() {
         prepareNotificationPermissionDenied()
-        prepareLegacyStoragePermissions()
+        // Splash requires only storage access on API 24-29; never grant notification permission or dismiss dialogs.
+        LegacyStorage.grant(context)
         assertNotificationPermissionDenied()
         val createdActivities = CopyOnWriteArrayList<Class<*>>()
         val callback = ActivityLifecycleCallback { activity, stage ->
@@ -317,13 +301,13 @@ class StoreTest : BaseUITest() {
         // A registered Compose root can still be hidden during the activity/window transition.
         composeTestRule.waitUntil(MAIN_TIMEOUT) {
             try {
-                composeTestRule.onNodeWithContentDescription(str(R.string.store)).assertIsDisplayed()
+                composeTestRule.onNode(hasText(str(R.string.store)) and hasClickAction()).assertIsDisplayed()
                 true
             } catch (_: AssertionError) {
                 false
             }
         }
-        composeTestRule.onNodeWithContentDescription(str(R.string.store)).assertIsDisplayed()
+        composeTestRule.onNode(hasText(str(R.string.store)) and hasClickAction()).assertIsDisplayed()
     }
 
     private fun launchMain() {
@@ -334,7 +318,7 @@ class StoreTest : BaseUITest() {
     }
 
     private fun openStore() {
-        composeTestRule.onNodeWithContentDescription(str(R.string.store)).performClick()
+        composeTestRule.onNode(hasText(str(R.string.store)) and hasClickAction()).performClick()
         composeTestRule.waitUntil(10000L) {
             // Main's root is removed before Store registers its root. An empty set here is
             // a pending transition; require the real list and its visibility below as before.

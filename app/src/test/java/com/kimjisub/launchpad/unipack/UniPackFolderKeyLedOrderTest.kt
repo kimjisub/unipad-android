@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad.unipack
 
+import com.kimjisub.launchpad.manager.PackFileNames
 import com.kimjisub.launchpad.unipack.struct.LedAnimation.LedEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -21,7 +22,7 @@ class UniPackFolderKeyLedOrderTest {
 	val tmp = TemporaryFolder()
 
 	private fun order(vararg names: String): List<String> =
-		inKeyLedOrder(names.map { File(it) }.toTypedArray()).map { it.name }
+		inKeyLedOrder(names.map { PackFileNames.Entry(it, File(it)) }).map { it.name }
 
 	@Test
 	fun decomposedLatinQueuesWhereItsComposedFormDoes() {
@@ -50,9 +51,10 @@ class UniPackFolderKeyLedOrderTest {
 
 	@Test
 	fun theSortedFilesAreTheListedOnes() {
-		val decomposed = File("1 1 1 1 \u1100\u1161")
-		val sorted = inKeyLedOrder(arrayOf(decomposed, File("1 1 1 1 \u3131")))
+		val decomposed = PackFileNames.Entry("1 1 1 1 \u1100\u1161", File(".unipad-entry-1"))
+		val sorted = inKeyLedOrder(listOf(decomposed, PackFileNames.Entry("1 1 1 1 \u3131", File("stored"))))
 		assertSame(decomposed, sorted[1])
+		assertSame(decomposed.file, sorted[1].file)
 		assertEquals("1 1 1 1 \u1100\u1161", sorted[1].name)
 	}
 

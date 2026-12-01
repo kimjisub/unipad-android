@@ -42,8 +42,7 @@
 	<string name="exceptionOccurred">Exception Occurred</string>
 
 	<!--Menu-->
-	<string name="reconnect_launchpad">Reconnect Launchpad</string>
-	<string name="import_unipack">Import UniPack</string>
+	<string name="midi_connect_title">Connect MIDI device</string>
 	<string name="store">Store</string>
 
 	<!--Setting-->
@@ -154,8 +153,6 @@
 	<string name="outOfCPU">Couldn\'t start pack\nbecause of phone specifications…\nTry again.</string>
 
 	<!--Launchpad Connection-->
-	<string name="launchpadConnecting">Connecting launchpad…</string>
-	<string name="midiDevicesNotDetected">MIDI Devices Not Detected</string>
 	<string name="midi_open_panel">Open</string>
 	<string name="midi_disconnected">Disconnected</string>
 	<string name="midi_lp_s" translatable="false">Launchpad S</string>
@@ -164,7 +161,7 @@
 	<string name="midi_lp_x" translatable="false">Launchpad X</string>
 	<string name="midi_lp_mini_mk3" translatable="false">Launchpad Mini MK3</string>
 	<string name="midi_lp_mk3" translatable="false">Launchpad Pro MK3</string>
-	<string name="midi_lp_pro_cfw" translatable="false">Launchpad Pro MK2 (CFW)</string>
+	<string name="midi_lp_pro_cfw" translatable="false">Launchpad Pro (Launchpad Open)</string>
 	<string name="midi_lp_core_fw" translatable="false">Launchpad (CoreFW)</string>
 	<string name="midi_matrix" translatable="false">Matrix</string>
 	<string name="midi_midi_fighter" translatable="false">Midi Fighter</string>
@@ -357,4 +354,187 @@
 	<string name="autoPlayRestoreApply">Restore</string>
 	<string name="autoPlayRestored">Previous autoplay restored. You can swap back from the menu.</string>
 	<string name="autoPlayRestoreFailed">Could not restore. Your current autoplay and backup are unchanged.</string>
+    <string name="midi_status_none">No Launchpad found</string>
+    <string name="midi_status_none_detail">Check the cable, adapter and power, then plug it in again.</string>
+    <string name="midi_status_permission">USB permission needed</string>
+    <string name="midi_status_permission_detail">A USB device is plugged in, but UniPad can\'t use it yet.</string>
+    <string name="midi_status_connected">Connected: %1$s</string>
+    <string name="midi_status_unknown_detail">UniPad didn\'t recognise the model, so it connected it as a keyboard. If it\'s a Launchpad, tap “Not connecting?”.</string>
+    <string name="midi_status_wait">Press any pad. You\'ll see it here when a signal arrives.</string>
+    <string name="midi_status_wait_long">No pad signal yet. If pressing doesn\'t change this, tap “Not connecting?”.</string>
+    <string name="midi_status_input">Pad signal received.</string>
+    <string name="midi_status_disconnected">Disconnected</string>
+    <string name="midi_status_disconnected_detail">Plug it in again and UniPad will try to reconnect.</string>
+    <string name="midi_status_allow">Allow</string>
+    <string name="midi_status_unknown">Model unknown</string>
+    <string name="midi_status_firmware">Custom firmware: %1$s</string>
+    <string name="midi_help_title">Not connecting?</string>
+    <string name="midi_help_close">Close help</string>
+    <string name="midi_help_expanded">Expanded</string>
+    <string name="midi_help_collapsed">Collapsed</string>
+    <string name="midi_help_web_link">Read the full guide on the web</string>
+    <string name="midi_help_firmware_link">Read about custom firmware</string>
+    <string name="midi_help_find">The app can\'t find the Launchpad</string>
+    <string name="midi_help_find_body">• Push the cable all the way in and use an adapter that fits your phone. Try another cable too.\n• The Launchpad is powered over USB. If it doesn\'t light up or only blinks, check the power first.\n• Your phone must support USB OTG (connecting external USB devices). If a window asks which app should use the USB device, choose UniPad.</string>
+    <string name="midi_help_press">Connected, but pressing pads does nothing</string>
+    <string name="midi_help_press_body">1. Press any pad and watch whether the status changes to “Pad signal received.”\n2. Check that the device in the status is your Launchpad. If the model is wrong, choose the right one in the model list. If your model isn\'t listed, don\'t pick another model in its place.\n3. If you changed the Launchpad\'s mode after connecting, unplug it and plug it in again. If you use custom firmware, see the guidance below.</string>
+    <string name="midi_help_lights">Sound plays, but no lights</string>
+    <string name="midi_help_lights_body">• Some packs have no light data. Check with a pack that has lights.\n• Launchpad X and Mini MK3 may start with the lights off.\n• Lights being off alone doesn\'t mean the connection failed.</string>
+    <string name="midi_help_wrong">The wrong pad responds</string>
+    <string name="midi_help_wrong_body">• If the chosen model differs from your Launchpad, pads land in the wrong place. Compare the device in the status with the chosen model.\n• The Launchpad may have switched to another mode (for example Live mode). Unplug it and plug it in again.\n• If you use custom firmware, see “I use custom firmware” below.</string>
+    <string name="midi_help_chain">Right-side buttons don\'t change chains</string>
+    <string name="midi_help_chain_body">Check in this order.\n1. While the option window is open on the play screen, the right-side buttons change the volume. Close the option window. The 4th button from the left on the top row opens and closes it.\n2. The 8 right-side buttons are chains 1–8 from the top. Buttons below the pack\'s number of chains do nothing.\n3. If it still doesn\'t work, unplug the Launchpad and plug it in again.</string>
+    <string name="midi_help_firmware">I use custom firmware</string>
+    <string name="midi_help_firmware_body">• UniPad recognises “Launchpad Open” for the Launchpad Pro (first model) and CoreFW. When it does, the status shows “Custom firmware”.\n• Only if you know the installed firmware is CoreFW or Launchpad Open, choose “Launchpad (CoreFW)” or “Launchpad Pro (Launchpad Open)” in the model list yourself. Choosing it does not confirm the firmware.\n• UniPad doesn\'t promise that every feature works with custom firmware, and it doesn\'t install or change firmware.</string>
+    <string name="midi_help_crash">The app closes unexpectedly</string>
+    <string name="midi_help_crash_body">Disconnect the device and note the app version, phone or tablet model, operating system, and the step where it closed. You do not need to repeat the crash.</string>
+    <string name="midi_source_auto">Recognised automatically</string>
+    <string name="midi_source_manual">Chosen by you · resets when you plug in again</string>
+    <string name="computer_pad_title">Computer MIDI pad</string>
+    <string name="computer_pad_entry_desc">Opens without a pack; sends presses and receives lights over USB</string>
+    <string name="computer_pad_back">Go back</string>
+    <string name="computer_pad_unsupported_title">This phone has no MIDI feature</string>
+    <string name="computer_pad_unsupported_desc">The computer pad needs Android\'s MIDI feature. Playing packs works as before.</string>
+    <string name="computer_pad_not_found">USB MIDI not found</string>
+    <string name="computer_pad_found">USB MIDI found</string>
+    <string name="computer_pad_connecting">Connecting… (up to 10 seconds)</string>
+    <string name="computer_pad_lights_failed">The lights port could not be opened. Presses can still be sent.</string>
+    <string name="computer_pad_port_open">Port open · whether the computer receives it is checked separately</string>
+    <string name="computer_pad_closing">Closing the connection…</string>
+    <string name="computer_pad_paused_title">Stopped because you left the screen</string>
+    <string name="computer_pad_connect_failed_title">Couldn\'t connect</string>
+    <string name="computer_pad_busy_title">Another connection is in use</string>
+    <string name="computer_pad_disconnected_title">Disconnected</string>
+    <string name="computer_pad_fail_unavailable">The phone\'s MIDI feature couldn\'t be used.</string>
+    <string name="computer_pad_fail_discovery">Couldn\'t read the USB MIDI list.</string>
+    <string name="computer_pad_busy_desc">Finish pack playing or the device connection first.</string>
+    <string name="computer_pad_fail_open">Couldn\'t open USB MIDI. Check the cable and that MIDI is chosen in the phone\'s USB settings.</string>
+    <string name="computer_pad_fail_input_port">Couldn\'t open the press port. Another app may be using it.</string>
+    <string name="computer_pad_no_press_port">This device has no port for sending presses, so it can\'t be connected. Choose another device or search again.</string>
+    <string name="computer_pad_fail_output_port">The chosen lights port is gone. Search again.</string>
+    <string name="computer_pad_fail_send">A press couldn\'t be sent.</string>
+    <string name="computer_pad_fail_release">The computer didn\'t take the releases in time.</string>
+    <string name="computer_pad_fail_close">The connection didn\'t close cleanly.</string>
+    <string name="computer_pad_fail_overflow">Too many signals were waiting, so the connection was ended.</string>
+    <string name="computer_pad_fail_removed">The cable was unplugged or USB MIDI was turned off.</string>
+    <string name="computer_pad_fail_timeout">Couldn\'t connect within 10 seconds.</string>
+    <string name="computer_pad_port_number">Port %d</string>
+    <string name="computer_pad_search_again">Search again</string>
+    <string name="computer_pad_help">Connection help</string>
+    <string name="computer_pad_preview">Preview · sends no signals.</string>
+    <string name="computer_pad_closing_previous">Closing the previous connection. If it takes long, unplug the cable and plug it in again.</string>
+    <string name="computer_pad_connect">Connect</string>
+    <string name="computer_pad_use_without_lights">Use without lights</string>
+    <string name="computer_pad_send">Send presses</string>
+    <string name="computer_pad_send_direction">Phone → computer</string>
+    <string name="computer_pad_send_ready">ready</string>
+    <string name="computer_pad_receive">Receive lights</string>
+    <string name="computer_pad_receive_direction">Computer → phone</string>
+    <string name="computer_pad_no_lights">Don\'t receive lights</string>
+    <string name="computer_pad_lights_waiting">No signal received yet</string>
+    <string name="computer_pad_lights_recent">Light signal received recently</string>
+    <string name="computer_pad_layout">Basic 8×8 · channel 1</string>
+    <string name="computer_pad_no_sound">The phone plays no sound</string>
+    <string name="computer_pad_set_output">Also set the computer app\'s output to this phone.</string>
+    <string name="computer_pad_busy_no_takeover">UniPad does not end playing or switch connections by itself.</string>
+    <string name="computer_pad_disconnected_desc">New presses stopped; the phone\'s presses and lights were cleared.</string>
+    <string name="computer_pad_stop_sound">Stop any sound left on the computer with that app\'s stop control.</string>
+    <string name="computer_pad_paused_desc">Earlier presses are not sent. Check the connection, then connect again.</string>
+    <string name="computer_pad_reconnect">Connect again</string>
+    <string name="computer_pad_step_cable">1. Connect to the computer with a data cable</string>
+    <string name="computer_pad_step_usb">2. Choose MIDI in the phone\'s USB settings</string>
+    <string name="computer_pad_step_app">3. Choose the input and output in the computer app</string>
+    <string name="computer_pad_step_app_note">Names and menus differ by device</string>
+    <string name="computer_pad_device">Device</string>
+    <string name="computer_pad_press_action">Press and release</string>
+    <string name="computer_pad_pressed">pressed</string>
+    <string name="computer_pad_too_small">The window is too small to press pads. Make it larger.</string>
+    <string name="computer_pad_light_off">light off</string>
+    <string name="computer_pad_light_on">light color %d</string>
+    <string name="computer_pad_cell_pad">Pad row %1$d, column %2$d, number %3$d, %4$s</string>
+    <string name="computer_pad_cell_top">Top button %1$d, number %2$d, %3$s</string>
+    <string name="computer_pad_cell_right">Right button %1$d, number %2$d, %3$s</string>
+    <string name="computer_pad_help_title">Using the phone as a computer MIDI pad</string>
+    <string name="computer_pad_help_name">The phone\'s name on the computer differs by phone and system; it may not be shown as UniPad.</string>
+    <string name="computer_pad_help_numbers">Channel 1: pads send notes 11–88, right buttons notes 19–89, top buttons CC 104–111, all at 127.</string>
+    <string name="computer_pad_help_lights">The computer lights a pad by sending its number with a color 0–127; 0 or a note off turns it off.</string>
+    <string name="computer_pad_help_no_midi_mode">Phones without MIDI in their USB settings cannot use this feature.</string>
+    <string name="computer_pad_help_check_on_computer">Whether the computer receives the presses is shown only in the computer app.</string>
+    <string name="computer_pad_disconnect">Disconnect</string>
+    <string name="midi_tab_usb">USB devices</string>
+    <string name="midi_tab_apps">Apps on this phone</string>
+    <string name="midi_apps_search">Search again</string>
+    <string name="midi_apps_searching">Looking for MIDI apps on this phone…</string>
+    <string name="midi_apps_search_cancel">Stop searching</string>
+    <string name="midi_apps_empty">No MIDI app found</string>
+    <string name="midi_apps_empty_detail">Install and open an app that offers a MIDI device, such as a Launchpad emulator, then tap “Search again”.</string>
+    <string name="midi_apps_list_failed">Couldn\'t read the list of MIDI devices. Tap “Search again”.</string>
+    <string name="midi_apps_unavailable">This phone doesn\'t offer MIDI connections between apps. USB devices and playing on the screen still work.</string>
+    <string name="midi_apps_device_ports">Play ports: %1$d · Light ports: %2$d</string>
+    <string name="midi_apps_provider">Offered by %1$s</string>
+    <string name="midi_apps_missing">Last connected · can\'t be found now</string>
+    <string name="midi_apps_selected">Selected</string>
+    <string name="midi_apps_connected_badge">Connected</string>
+    <string name="midi_apps_pick_device">Pick an app\'s device from the list.</string>
+    <string name="midi_apps_input_title">Play input</string>
+    <string name="midi_apps_input_direction">Other app → UniPad</string>
+    <string name="midi_apps_lights_title">Send lights</string>
+    <string name="midi_apps_lights_direction">UniPad → other app</string>
+    <string name="midi_apps_port">Port %1$d · %2$s</string>
+    <string name="midi_apps_lights_off">Off</string>
+    <string name="midi_apps_lights_none">No light output · input only</string>
+    <string name="midi_apps_no_input">This device doesn\'t send pad presses to other apps, so UniPad can\'t connect to it yet.</string>
+    <string name="midi_apps_model">Model</string>
+    <string name="midi_apps_model_recommended">%1$s (recommended)</string>
+    <string name="midi_apps_model_choose">Choose a model</string>
+    <string name="midi_apps_model_unknown">UniPad can\'t tell this device\'s pad layout. Choose the model its pads follow.</string>
+    <string name="midi_apps_connect">Connect</string>
+    <string name="midi_apps_idle">Not connected</string>
+    <string name="midi_apps_connecting">Connecting to %1$s…</string>
+    <string name="midi_apps_connect_cancel">Cancel connection</string>
+    <string name="midi_apps_connected">%1$s · Connected</string>
+    <string name="midi_apps_status_input">Play input: on</string>
+    <string name="midi_apps_status_lights_on">Lights: on</string>
+    <string name="midi_apps_status_lights_off">Lights: off</string>
+    <string name="midi_apps_disconnect">Disconnect</string>
+    <string name="midi_apps_retry">Connect again</string>
+    <string name="midi_apps_lights_failed">Play input is ready, but the light port couldn\'t be opened. Another app may be using it.</string>
+    <string name="midi_apps_without_lights">Connect without lights</string>
+    <string name="midi_apps_failed">Couldn\'t connect</string>
+    <string name="midi_apps_failed_timeout">%1$s didn\'t open within 10 seconds.</string>
+    <string name="midi_apps_failed_unavailable">%1$s couldn\'t be opened. Check that its app is running.</string>
+    <string name="midi_apps_failed_input">The play input port couldn\'t be opened. Another app may be using it.</string>
+    <string name="midi_apps_failed_usb">A USB device is connected. Unplug it, then connect again.</string>
+    <string name="midi_apps_failed_port">The chosen port is gone. Search again and pick it again.</string>
+    <string name="midi_apps_lost">Disconnected</string>
+    <string name="midi_apps_lost_detail">%1$s stopped. Open its app, tap “Search again” and pick it again.</string>
+    <string name="midi_apps_usb_in_use">A USB device is connected. To use an app on this phone, unplug the USB device first.</string>
+    <string name="midi_usb_virtual_active">Connected to an app on this phone (%1$s). To use a USB device, disconnect it under “Apps on this phone”, then plug the USB device in again.</string>
+    <string name="midi_help_apps_play">How do I play with another app on this phone?</string>
+    <string name="midi_help_apps_play_body">1. Open the other app, such as a Launchpad emulator, and keep it running.\n2. Here, under “Apps on this phone”, pick its device, check the ports and the model, then tap “Connect”.\n3. Show both apps side by side in split screen (in Recents, tap the app\'s icon and choose split screen), then open a pack in UniPad.\n• Pads pressed in the other window keep playing while UniPad\'s play screen is visible. Home, locking the phone or another full-screen app stops the sound.\n• Split screen needs support from both your phone and the other app. Where either doesn\'t offer it, UniPad can\'t keep playing beside it.</string>
+    <string name="midi_help_apps_missing">The app isn\'t in the list</string>
+    <string name="midi_help_apps_missing_body">• Open the other app first. Some apps offer their MIDI device only while they run.\n• Tap “Search again”. UniPad reads the list only when you ask.\n• Bluetooth and network MIDI devices aren\'t listed here.</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">My UniPacks</string>
+	<string name="main_hint_pick">Pick a pack to play</string>
+	<string name="main_hint_selected">Selected · tap %1$s to start</string>
+	<string name="main_play_pack">Play %1$s</string>
+	<string name="main_sort">Sort</string>
+	<string name="main_import">Import</string>
+	<string name="main_library_eyebrow">My library</string>
+	<string name="main_library_info">Library info</string>
+	<string name="main_library">Library</string>
+	<string name="main_selected_eyebrow">Selected UniPack</string>
+	<string name="main_pack_manage">Pack info and actions</string>
+	<string name="main_pack_info">Pack info</string>
+	<string name="main_close">Close</string>
+	<plurals name="main_library_packs">
+		<item quantity="one">%d UniPack</item>
+		<item quantity="other">%d UniPacks</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="one">played %d time</item>
+		<item quantity="other">played %d times</item>
+	</plurals>
 </resources>

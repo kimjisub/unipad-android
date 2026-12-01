@@ -1,6 +1,8 @@
 package com.kimjisub.launchpad.activity
 
+import android.hardware.usb.UsbManager
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -9,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,33 +28,49 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.midi.MidiConnection
+import com.kimjisub.launchpad.midi.MidiConnectionStatus
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.midi.driver.LaunchpadCoreFW
 import com.kimjisub.launchpad.midi.driver.LaunchpadMK2
@@ -63,19 +83,25 @@ import com.kimjisub.launchpad.midi.driver.LaunchpadX
 import com.kimjisub.launchpad.midi.driver.MasterKeyboard
 import com.kimjisub.launchpad.midi.driver.Matrix
 import com.kimjisub.launchpad.midi.driver.MidiFighter
+import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import kotlin.reflect.KClass
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MidiSelectActivity : BaseActivity() {
 
-	private val isConnected = mutableStateOf(false)
+	private val usbManager by lazy { getSystemService(USB_SERVICE) as? UsbManager }
+	private val status = mutableStateOf(MidiConnectionStatus())
 	private val selectedIndex = mutableIntStateOf(0)
 	private val dualPadModeEnabled = mutableStateOf(false)
 	private val reflectedModeEnabled = mutableStateOf(false)
 	private val reflectedSwapSides = mutableStateOf(false)
 	private val connectedSessions = mutableStateOf<List<MidiConnection.SessionSummary>>(emptyList())
 	private val selectedSessionId = mutableStateOf<Int?>(null)
+	private val virtualDeviceName = mutableStateOf<String?>(null)
+	private val picker by lazy { VirtualMidiPicker.shared(this) }
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -84,10 +110,52 @@ class MidiSelectActivity : BaseActivity() {
 			?.getInt("selectedSessionId")
 		readConnectionState()
 
+		lifecycleScope.launch {
+			repeatOnLifecycle(Lifecycle.State.STARTED) {
+				while (true) {
+					readConnectionState()
+					picker.refreshUsb()
+					// Pad input needs a quick sample; without a connection each read also lists the
+					// USB devices to spot one waiting for permission, which can wait longer.
+					delay(if (status.value.connected) 250 else 1000)
+				}
+			}
+		}
 		setContent {
 			UniPadTheme {
-				MidiSelectScreen(
-					isConnected = isConnected.value,
+				var tab by rememberSaveable { mutableIntStateOf(TAB_USB) }
+				val barsAndCutout = WindowInsets.barsAndCutout
+				Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+					PrimaryTabRow(
+						selectedTabIndex = tab,
+						containerColor = MaterialTheme.colorScheme.background,
+						modifier = Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+					) {
+						Tab(selected = tab == TAB_USB, onClick = { tab = TAB_USB }, modifier = Modifier.testTag("midiTabUsb"),
+							text = { Text(stringResource(R.string.midi_tab_usb)) })
+						Tab(selected = tab == TAB_APPS, onClick = { tab = TAB_APPS }, modifier = Modifier.testTag("midiTabApps"),
+							text = { Text(stringResource(R.string.midi_tab_apps)) })
+					}
+					Box(Modifier.weight(1f).fillMaxWidth()) {
+						if (tab == TAB_APPS) {
+							// Opening the tab reads the list once; it never connects or changes a connection.
+							LaunchedEffect(Unit) { picker.open() }
+							val appUi by picker.ui.collectAsState()
+							Box(Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))) {
+								MidiAppTab(
+									ui = appUi,
+									modelNames = midiDevices.map { stringResource(it.nameResId) },
+									providerName = ::providerName,
+									actions = picker,
+									onBrowse = { browse(it) },
+									bottomPadding = barsAndCutout.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding(),
+								)
+							}
+						} else MidiSelectScreen(
+					status = status.value,
+					virtualDeviceName = virtualDeviceName.value,
+					onAllow = { MidiConnection.requestUsbPermission(this@MidiSelectActivity, status.value.sessionId) },
+					onBrowse = { browse(it) },
 					selectedIndex = selectedIndex.intValue,
 					dualPadModeEnabled = dualPadModeEnabled.value,
 					reflectedModeEnabled = reflectedModeEnabled.value,
@@ -97,6 +165,7 @@ class MidiSelectActivity : BaseActivity() {
 					onSessionTargetSelect = { sessionId ->
 						selectedSessionId.value = sessionId
 						updateSelectedIndexForTarget()
+						status.value = MidiConnection.connectionStatus(sessionId, usbManager)
 					},
 					onDeviceSelect = { index ->
 						selectedIndex.intValue = index
@@ -125,9 +194,17 @@ class MidiSelectActivity : BaseActivity() {
 					},
 					onClose = { finish() },
 				)
+					}
+				}
 			}
 		}
 	}
+
+	// The app offering a virtual device, by its label when this app may see it.
+	private fun providerName(packageName: String): String = try {
+		packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+	} catch (_: Exception) { packageName }
+
 
 	override fun onSaveInstanceState(outState: Bundle) {
 		selectedSessionId.value?.let { outState.putInt("selectedSessionId", it) }
@@ -140,24 +217,40 @@ class MidiSelectActivity : BaseActivity() {
 	}
 
 	// Mirrors MidiConnection into the screen state without connecting or applying a driver.
-	// Keeps the targeted pad while it stays connected, otherwise targets the primary pad.
 	private fun readConnectionState() {
-		isConnected.value = MidiConnection.connectedDevice != null
-		connectedSessions.value = MidiConnection.connectedSessions
-		if (connectedSessions.value.none { it.sessionId == selectedSessionId.value }) {
-			selectedSessionId.value = connectedSessions.value.firstOrNull { it.isPrimary }?.sessionId
-				?: connectedSessions.value.firstOrNull()?.sessionId
-		}
+		val sessions = MidiConnection.connectedSessions
+		connectedSessions.value = sessions
+		val previousTarget = selectedSessionId.value
+		val previousStatus = MidiConnection.connectionStatus(previousTarget, usbManager)
+		val target = midiTargetAfterRead(sessions, previousTarget, previousStatus)
+		selectedSessionId.value = target
 		dualPadModeEnabled.value = MidiConnection.dualPadModeEnabled
 		reflectedModeEnabled.value = MidiConnection.reflectedModeEnabled
 		reflectedSwapSides.value = MidiConnection.reflectedSwapSides
+		virtualDeviceName.value = if (MidiConnection.virtualTransportAttached) MidiConnection.connectedDevice?.name.orEmpty() else null
 		updateSelectedIndexForTarget()
+		status.value = if (target == previousTarget) previousStatus else MidiConnection.connectionStatus(target, usbManager)
 	}
 
 	private fun updateSelectedIndexForTarget() {
 		midiModelIndexForTarget(connectedSessions.value, selectedSessionId.value, MidiConnection.driver::class)
 			?.let { selectedIndex.intValue = it }
 	}
+}
+
+// The pad the screen targets after reading the connections. The last pad to leave stays targeted
+// so its disconnection shows; while another pad is connected the target moves to it, so a model
+// pick always reaches the pad the status describes.
+internal fun midiTargetAfterRead(
+	sessions: List<MidiConnection.SessionSummary>,
+	target: Int?,
+	targetStatus: MidiConnectionStatus,
+): Int? {
+	if (sessions.any { it.sessionId == target }) return target
+	val lastPadDetached = sessions.isEmpty() && target != null && targetStatus.sessionId == target &&
+		targetStatus.phase == MidiConnectionStatus.Phase.DISCONNECTED
+	if (lastPadDetached) return target
+	return sessions.firstOrNull { it.isPrimary }?.sessionId ?: sessions.firstOrNull()?.sessionId
 }
 
 // The model highlighted for the targeted pad, or for MidiConnection.driver when no pad is
@@ -177,6 +270,14 @@ internal fun midiModelIndexForTarget(
 // survives a tap on its highlighted model.
 internal fun midiDriverForPick(index: Int, current: DriverRef?): DriverRef =
 	current?.takeIf { it::class == midiDevices[index].driverClass } ?: midiDevices[index].createDriver()
+
+private const val TAB_USB = 0
+private const val TAB_APPS = 1
+
+internal fun midiModelIndex(driverClass: KClass<out DriverRef>): Int? =
+	midiDevices.indexOfFirst { it.driverClass == driverClass }.takeIf { it >= 0 }
+
+internal fun midiModelDriver(index: Int): DriverRef = midiDevices[index].createDriver()
 
 private data class MidiDeviceData(
 	val iconResId: Int,
@@ -201,8 +302,11 @@ private val midiDevices = listOf(
 )
 
 @Composable
-private fun MidiSelectScreen(
-	isConnected: Boolean,
+internal fun MidiSelectScreen(
+	status: MidiConnectionStatus,
+	virtualDeviceName: String?,
+	onAllow: () -> Unit,
+	onBrowse: (String) -> Unit,
 	selectedIndex: Int,
 	dualPadModeEnabled: Boolean,
 	reflectedModeEnabled: Boolean,
@@ -216,6 +320,15 @@ private fun MidiSelectScreen(
 	onReflectedSwapSidesChange: (Boolean) -> Unit,
 	onClose: () -> Unit,
 ) {
+	var helpOpen by rememberSaveable { mutableStateOf(false) }
+	var expandedQuestion by rememberSaveable { mutableIntStateOf(0) }
+	val expandedDescription = stringResource(R.string.midi_help_expanded)
+	val collapsedDescription = stringResource(R.string.midi_help_collapsed)
+	val toggleHelp = {
+		if (!helpOpen) expandedQuestion = status.initialHelp
+		helpOpen = !helpOpen
+	}
+	BackHandler(enabled = helpOpen) { helpOpen = false }
 	// Keep the confirmation button and final device row above the navigation bar.
 	val barsAndCutout = WindowInsets.barsAndCutout
 	val safeBottom = barsAndCutout.only(WindowInsetsSides.Bottom)
@@ -223,7 +336,8 @@ private fun MidiSelectScreen(
 		modifier = Modifier
 			.fillMaxSize()
 			.background(MaterialTheme.colorScheme.background)
-			.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)),
+			.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))
+			.semantics { isTraversalGroup = true },
 	) {
 		// Left panel (~35%) - Selected device preview
 		Column(
@@ -235,21 +349,26 @@ private fun MidiSelectScreen(
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
 			Column(
-				modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+				// Scrolling makes this column its own reading group unless an outer modifier says otherwise;
+				// without that the help on the right is read after the model and switches.
+				modifier = Modifier.weight(1f).fillMaxWidth().semantics { isTraversalGroup = false }
+					.verticalScroll(rememberScrollState()),
 				horizontalAlignment = Alignment.CenterHorizontally,
 			) {
 
-				Text(
-					text = if (isConnected)
-						stringResource(R.string.launchpadConnecting)
-					else
-						stringResource(R.string.midiDevicesNotDetected),
-					color = if (isConnected)
-						MaterialTheme.colorScheme.onBackground
-					else
-						MaterialTheme.colorScheme.error,
-					style = MaterialTheme.typography.titleSmall,
-				)
+				MidiStatusPanel(status, onAllow)
+				virtualDeviceName?.let {
+					Text(stringResource(R.string.midi_usb_virtual_active, it), color = MaterialTheme.colorScheme.tertiary,
+						style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp).semantics { traversalIndex = 0.5f })
+				}
+				androidx.compose.material3.TextButton(
+					onClick = toggleHelp,
+					modifier = Modifier.semantics {
+						traversalIndex = 1f
+						stateDescription = if (helpOpen) expandedDescription else collapsedDescription
+					},
+				) { Text(stringResource(R.string.midi_help_title), color = Color(0xFFFFA726)) }
+
 
 				// With two pads connected, picking a model below needs to know which
 				// physical device it applies to - pick that here first.
@@ -299,11 +418,12 @@ private fun MidiSelectScreen(
 				) { index ->
 					val device = midiDevices[index]
 					Column(
+						modifier = Modifier.semantics { isTraversalGroup = true; traversalIndex = 3f },
 						horizontalAlignment = Alignment.CenterHorizontally,
 					) {
 						Image(
 							painter = painterResource(device.iconResId),
-							contentDescription = stringResource(device.nameResId),
+							contentDescription = null,
 							modifier = Modifier.size(120.dp),
 						)
 						Spacer(modifier = Modifier.height(8.dp))
@@ -316,6 +436,13 @@ private fun MidiSelectScreen(
 					}
 				}
 
+				// An unknown model has no source: the status already says it runs as a keyboard.
+				if (status.connected && !status.modelUnknown) Text(
+					stringResource(if (status.manuallyChosen) R.string.midi_source_manual else R.string.midi_source_auto),
+					style = MaterialTheme.typography.bodySmall,
+					color = MaterialTheme.colorScheme.onBackground,
+					modifier = Modifier.semantics { traversalIndex = 3.1f },
+				)
 				Spacer(modifier = Modifier.height(16.dp))
 
 				HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
@@ -326,7 +453,7 @@ private fun MidiSelectScreen(
 				// Off: only the first device found connects (original single-pad behavior).
 				// On: a second device connecting is accepted as a mirrored session.
 				Row(
-					modifier = Modifier.fillMaxWidth(),
+					modifier = Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = 4f },
 					horizontalArrangement = Arrangement.SpaceBetween,
 					verticalAlignment = Alignment.CenterVertically,
 				) {
@@ -347,7 +474,7 @@ private fun MidiSelectScreen(
 				// Only meaningful once a second pad is connected via Dual Pad Mode - flips
 				// the second pad's grid left-right instead of duplicating it.
 				Row(
-					modifier = Modifier.fillMaxWidth(),
+					modifier = Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = 4f },
 					horizontalArrangement = Arrangement.SpaceBetween,
 					verticalAlignment = Alignment.CenterVertically,
 				) {
@@ -371,7 +498,7 @@ private fun MidiSelectScreen(
 				// may not match physical left/right - use this to correct it if the
 				// mirror feels backwards.
 				Row(
-					modifier = Modifier.fillMaxWidth(),
+					modifier = Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = 4f },
 					horizontalArrangement = Arrangement.SpaceBetween,
 					verticalAlignment = Alignment.CenterVertically,
 				) {
@@ -396,32 +523,43 @@ private fun MidiSelectScreen(
 
 			Button(
 				onClick = { onClose() },
-				modifier = Modifier.fillMaxWidth(),
+				modifier = Modifier.fillMaxWidth().semantics { traversalIndex = 5f },
 			) {
 				Text(text = stringResource(android.R.string.ok))
 			}
 		}
 
-		// Right panel (~65%) - Device grid
-		LazyVerticalGrid(
-			columns = GridCells.Fixed(4),
+		// Keep up to four columns, with room for a complete word inside each card.
+		BoxWithConstraints(
 			modifier = Modifier
 				.weight(0.65f)
 				.fillMaxHeight()
 				.padding(16.dp),
-			horizontalArrangement = Arrangement.spacedBy(12.dp),
-			verticalArrangement = Arrangement.spacedBy(12.dp),
-			contentPadding = PaddingValues(
-				top = 8.dp,
-				bottom = 8.dp + safeBottom.asPaddingValues().calculateBottomPadding(),
-			),
 		) {
-			itemsIndexed(midiDevices) { index, device ->
-				DeviceCard(
-					device = device,
-					isSelected = index == selectedIndex,
-					onClick = { onDeviceSelect(index) },
-				)
+			if (helpOpen) {
+				MidiConnectionHelp(expandedQuestion, { expandedQuestion = if (expandedQuestion == it) -1 else it },
+					{ helpOpen = false }, onBrowse)
+			} else {
+			val minCardWidth = 112.dp * LocalDensity.current.fontScale
+			val columns = ((maxWidth + 12.dp) / (minCardWidth + 12.dp)).toInt().coerceIn(1, 4)
+			LazyVerticalGrid(
+				columns = GridCells.Fixed(columns),
+				modifier = Modifier.fillMaxSize().semantics { isTraversalGroup = true; traversalIndex = 6f },
+				horizontalArrangement = Arrangement.spacedBy(12.dp),
+				verticalArrangement = Arrangement.spacedBy(12.dp),
+				contentPadding = PaddingValues(
+					top = 8.dp,
+					bottom = 8.dp + safeBottom.asPaddingValues().calculateBottomPadding(),
+				),
+			) {
+				itemsIndexed(midiDevices) { index, device ->
+					DeviceCard(
+						device = device,
+						isSelected = index == selectedIndex,
+						onClick = { onDeviceSelect(index) },
+					)
+				}
+			}
 			}
 		}
 	}
@@ -442,30 +580,31 @@ private fun DeviceCard(
 		label = "backgroundColor",
 	)
 
+	val name = stringResource(device.nameResId)
 	Column(
 		modifier = Modifier
 			.clip(RoundedCornerShape(12.dp))
 			.background(backgroundColor)
 			.border(2.dp, borderColor, RoundedCornerShape(12.dp))
 			.clickable { onClick() }
+			// Named on the card itself: a card cut off at the screen's edge keeps its name for screen readers.
+			.semantics { contentDescription = name }
 			.padding(12.dp),
 		horizontalAlignment = Alignment.CenterHorizontally,
 		verticalArrangement = Arrangement.Center,
 	) {
 		Image(
 			painter = painterResource(device.iconResId),
-			contentDescription = stringResource(device.nameResId),
+			contentDescription = null,
 			modifier = Modifier.size(48.dp),
 		)
 		Spacer(modifier = Modifier.height(6.dp))
 		Text(
-			text = stringResource(device.nameResId),
+			text = name,
 			color = MaterialTheme.colorScheme.onSurface,
 			fontSize = 11.sp,
 			textAlign = TextAlign.Center,
 			minLines = 2,
-			maxLines = 2,
-			overflow = TextOverflow.Ellipsis,
 		)
 	}
 }

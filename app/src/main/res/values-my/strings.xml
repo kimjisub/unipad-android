@@ -42,8 +42,7 @@
 	<string name="exceptionOccurred">ခြွင်းချက်ဖြစ်ပွားခဲ့သည်</string>
 
 	<!--Menu-->
-	<string name="reconnect_launchpad">Launchpad ပြန်ချိတ်ဆက်</string>
-	<string name="import_unipack">UniPack ထည့်သွင်း</string>
+	<string name="midi_connect_title">MIDI စက် ချိတ်ဆက်ရန်</string>
 	<string name="store">စတိုး</string>
 
 	<!--Setting-->
@@ -98,12 +97,38 @@
 	<string name="autoMappingRunning">အလိုအလျောက် မြေပုံဆွဲခြင်း…</string>
 
 	<!--Version-->
+	<string name="update_check">အပ်ဒိတ် စစ်ရန်</string>
+	<string name="update_offer_title">ဗားရှင်းအသစ် ရနိုင်ပါပြီ</string>
+	<string name="update_offer_body">ယခု သို့မဟုတ် နောက်မှ ရယူနိုင်ပါသည်။ တီးခတ်ပြီးမှ ထည့်သွင်းမည့်အချိန်ကို ရွေးပါ။</string>
+	<string name="update_download">ဗားရှင်းအသစ် ရယူရန်</string>
+	<string name="update_later">နောက်မှ</string>
+	<string name="update_downloading_title">ဗားရှင်းအသစ်ကို ရယူနေသည်</string>
+	<string name="update_ready_title">ဗားရှင်းအသစ် အသင့်ဖြစ်ပါပြီ</string>
+	<string name="update_ready_body">ထည့်သွင်းလျှင် အက်ပ် ပြန်စတင်ပါမည်။ pack စာရင်းသို့ ပြန်ရောက်ပါမည်။</string>
+	<string name="update_install">ထည့်သွင်းပြီး ပြန်စတင်ရန်</string>
+	<string name="update_none">ယခု ရနိုင်သော အပ်ဒိတ် မရှိပါ။</string>
+	<string name="update_check_failed">အပ်ဒိတ်ကို စစ်ဆေး၍ မရပါ။ ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်စမ်းကြည့်ပါ။</string>
+	<string name="update_check_again">ထပ်စစ်ရန်</string>
+	<string name="update_close">ပိတ်ရန်</string>
+	<string name="update_failed">အပ်ဒိတ် မပြီးပါ။ နောက်မှ ထပ်စမ်းပါ။</string>
+	<string name="update_retry">ထပ်စမ်းရန်</string>
+	<string name="update_check_in_store">စတိုးတွင် စစ်ရန်</string>
+	<string name="update_unsupported">ဤစက်တွင် အပ်ဒိတ်ကို စတိုးတွင် စစ်ဆေးပါ။</string>
+	<string name="update_store_notice">Google Play တွင် စစ်ဆေးနေသည်။ အက်ပ်ကို အပ်ဒိတ်လုပ်လျှင် UniPad ပိတ်သွားနိုင်သည်။</string>
+	<string name="update_store_open">စတိုး ဖွင့်ရန်</string>
+	<string name="update_store_unavailable">စတိုးကို ဖွင့်၍ မရပါ။ နောက်မှ ထပ်စစ်ပါ။</string>
 
 	<string name="permissionRequire">ပရောဂျက်ဖိုင်များသိမ်းဆည်းရန် ပြင်ပသိုလှောင်ခန်းခွင့်ပြုချက်လိုအပ်သည်။\nခွင့်ပြုချက်ပေးပါ။</string>
 	<string name="permissionDenied">အက်ပ်သည် ပြင်ပသိုလှောင်ခန်းအသုံးပြုခွင့်လိုအပ်သည်။\n[ဆက်တင်] > [ခွင့်ပြုချက်] တွင် ဖွင့်ပေးပါ</string>
 	<string name="guide_download_new">pack အသစ်များ ဒေါင်းလုဒ်လုပ်ရန်</string>
 	<string name="guide_import_external">ဒေါင်းလုဒ်လုပ်ထားသော pack များ တင်သွင်းရန်</string>
 	<string name="guide_restore_packs">ပျောက်ဆုံးနေသော pack များ ပြန်လည်ရယူရန်</string>
+	<string name="guide_empty_title">သင့်ပထမဆုံး UniPack ကို တီးခတ်ပါ</string>
+	<string name="guide_empty_step_get">pack ရယူရန်: စတိုးကို သုံးရန် %1$s ကို နှိပ်ပါ၊ သို့မဟုတ် ရှိပြီးသား .zip အတွက် %2$s ကို နှိပ်ပါ။</string>
+	<string name="guide_empty_step_play">စာရင်းထဲရှိ pack ကို နှိပ်ပြီး %1$s ကို နှိပ်ပါ။</string>
+	<string name="guide_empty_step_pads">Launchpad မရှိဘူးလား? မျက်နှာပြင်ပေါ်ရှိ pad များကို နှိပ်ရုံပါပဲ။</string>
+	<string name="guide_empty_link">စတင်အသုံးပြုနည်း လမ်းညွှန်</string>
+	<string name="unipack_play">ဖွင့်ရန်</string>
 	<string name="doYouWantToDeleteUniPack">ဤပရောဂျက်ကို ဖျက်လိုပါသလား?</string>
 	<string name="importComplete">Pack ကို တင်သွင်းပြီးပါပြီ!</string>
 	<string name="importPlayNow">ယခု ဖွင့်ရန်</string>
@@ -116,8 +141,6 @@
 	<string name="outOfCPU">ဖုန်းစွမ်းဆောင်ရည်ကြောင့်\npack စတင်၍မရပါ…\nထပ်ကြိုးစားပါ။</string>
 
 	<!--Launchpad Connection-->
-	<string name="launchpadConnecting">Launchpad ချိတ်ဆက်နေသည်…</string>
-	<string name="midiDevicesNotDetected">MIDI စက်ပစ္စည်းများ မတွေ့ပါ</string>
 	<string name="midi_open_panel">ဖွင့်</string>
 	<string name="midi_disconnected">ချိတ်ဆက်မှုပြတ်</string>
 
@@ -297,4 +320,98 @@
 	<string name="autoPlayRestoreApply">ပြန်ယူရန်</string>
 	<string name="autoPlayRestored">ယခင်တီးခတ်မှုကို ပြန်ယူပြီးပါပြီ။ မီနူးမှ ထပ်လဲနိုင်ပါသည်။</string>
 	<string name="autoPlayRestoreFailed">ပြန်မယူနိုင်ပါ။ လက်ရှိတီးခတ်မှုနှင့် အရန် မပြောင်းလဲပါ။</string>
+	<string name="computer_pad_title">ကွန်ပျူတာအတွက် MIDI ပက်ဒ်</string>
+	<string name="computer_pad_entry_desc">ပက်ခ်မလိုဘဲ ဖွင့်ပြီး USB ဖြင့် နှိပ်မှုများ ပို့ကာ မီးများ လက်ခံသည်</string>
+	<string name="computer_pad_back">နောက်သို့</string>
+	<string name="computer_pad_unsupported_title">ဤဖုန်းတွင် MIDI လုပ်ဆောင်ချက် မရှိပါ</string>
+	<string name="computer_pad_unsupported_desc">ကွန်ပျူတာပက်ဒ်အတွက် Android ၏ MIDI လုပ်ဆောင်ချက် လိုအပ်သည်။ ပက်ခ်တီးခြင်းကို ယခင်အတိုင်း သုံးနိုင်သည်။</string>
+	<string name="computer_pad_not_found">USB MIDI ကို မတွေ့ပါ</string>
+	<string name="computer_pad_found">USB MIDI ကို တွေ့ပြီ</string>
+	<string name="computer_pad_connecting">ချိတ်ဆက်နေသည်… (အများဆုံး ၁၀ စက္ကန့်)</string>
+	<string name="computer_pad_lights_failed">မီးပေါက်ကို မဖွင့်နိုင်ပါ။ နှိပ်မှုများကို ဆက်ပို့နိုင်သည်။</string>
+	<string name="computer_pad_port_open">ပေါက်ဖွင့်ပြီး · ကွန်ပျူတာ လက်ခံမခံကို သီးခြားစစ်ဆေးရမည်</string>
+	<string name="computer_pad_closing">ချိတ်ဆက်မှုကို ပိတ်နေသည်…</string>
+	<string name="computer_pad_paused_title">မျက်နှာပြင်မှ ထွက်သွားသဖြင့် ရပ်ထားသည်</string>
+	<string name="computer_pad_connect_failed_title">မချိတ်ဆက်နိုင်ပါ</string>
+	<string name="computer_pad_busy_title">အခြားချိတ်ဆက်မှု သုံးနေသည်</string>
+	<string name="computer_pad_disconnected_title">ချိတ်ဆက်မှု ပြတ်သွားသည်</string>
+	<string name="computer_pad_fail_unavailable">ဖုန်း၏ MIDI လုပ်ဆောင်ချက်ကို မသုံးနိုင်ပါ။</string>
+	<string name="computer_pad_fail_discovery">USB MIDI စာရင်းကို မဖတ်နိုင်ပါ။</string>
+	<string name="computer_pad_busy_desc">ပက်ခ်တီးခြင်း သို့မဟုတ် စက်ချိတ်ဆက်မှုကို အရင်ပြီးဆုံးပါ။</string>
+	<string name="computer_pad_fail_open">USB MIDI ကို မဖွင့်နိုင်ပါ။ ကြိုးနှင့် ဖုန်း USB ဆက်တင်တွင် MIDI ရွေးထားခြင်းကို စစ်ပါ။</string>
+	<string name="computer_pad_fail_input_port">နှိပ်မှုပို့ပေါက်ကို မဖွင့်နိုင်ပါ။ အခြားအက်ပ် သုံးနေနိုင်သည်။</string>
+	<string name="computer_pad_no_press_port">ဤစက်တွင် နှိပ်မှုပို့ပေါက် မရှိသောကြောင့် ချိတ်ဆက်၍မရပါ။ အခြားစက်ကို ရွေးပါ သို့မဟုတ် ထပ်ရှာပါ။</string>
+	<string name="computer_pad_fail_output_port">ရွေးထားသော မီးလက်ခံပေါက် မရှိတော့ပါ။ ပြန်ရှာပါ။</string>
+	<string name="computer_pad_fail_send">နှိပ်မှုကို မပို့နိုင်ပါ။</string>
+	<string name="computer_pad_fail_release">ကွန်ပျူတာက လွှတ်အချက်ပြမှုများကို အချိန်မီ မယူပါ။</string>
+	<string name="computer_pad_fail_close">ချိတ်ဆက်မှုကို သေသပ်စွာ မပိတ်နိုင်ပါ။</string>
+	<string name="computer_pad_fail_overflow">စောင့်နေသော အချက်ပြမှု များလွန်းသဖြင့် ချိတ်ဆက်မှုကို ရပ်လိုက်သည်။</string>
+	<string name="computer_pad_fail_removed">ကြိုးဖြုတ်သွားသည် သို့မဟုတ် USB MIDI ပိတ်သွားသည်။</string>
+	<string name="computer_pad_fail_timeout">၁၀ စက္ကန့်အတွင်း မချိတ်ဆက်နိုင်ပါ။</string>
+	<string name="computer_pad_port_number">ပေါက် %d</string>
+	<string name="computer_pad_search_again">ပြန်ရှာရန်</string>
+	<string name="computer_pad_help">ချိတ်ဆက်မှု အကူအညီ</string>
+	<string name="computer_pad_preview">အစမ်းကြည့် · အချက်ပြမှု မပို့ပါ။</string>
+	<string name="computer_pad_closing_previous">ယခင်ချိတ်ဆက်မှုကို ပိတ်နေသည်။ ကြာလျှင် ကြိုးဖြုတ်ပြီး ပြန်တပ်ပါ။</string>
+	<string name="computer_pad_connect">ချိတ်ဆက်ရန်</string>
+	<string name="computer_pad_use_without_lights">မီးမပါဘဲ သုံးရန်</string>
+	<string name="computer_pad_send">နှိပ်မှု ပို့ရန်</string>
+	<string name="computer_pad_send_direction">ဖုန်း → ကွန်ပျူတာ</string>
+	<string name="computer_pad_send_ready">အသင့်</string>
+	<string name="computer_pad_receive">မီး လက်ခံရန်</string>
+	<string name="computer_pad_receive_direction">ကွန်ပျူတာ → ဖုန်း</string>
+	<string name="computer_pad_no_lights">မီး မလက်ခံရန်</string>
+	<string name="computer_pad_lights_waiting">အချက်ပြမှု မရသေးပါ</string>
+	<string name="computer_pad_lights_recent">မကြာမီက မီးအချက်ပြမှု ရခဲ့သည်</string>
+	<string name="computer_pad_layout">အခြေခံ 8×8 · ချန်နယ် 1</string>
+	<string name="computer_pad_no_sound">ဖုန်းက အသံမထွက်ပါ</string>
+	<string name="computer_pad_set_output">ကွန်ပျူတာအက်ပ်၏ အထွက်ကိုလည်း ဤဖုန်းသို့ သတ်မှတ်ပါ။</string>
+	<string name="computer_pad_busy_no_takeover">UniPad သည် တီးခြင်းကို ကိုယ်တိုင်မရပ်ပါ၊ ချိတ်ဆက်မှုကိုလည်း မပြောင်းပါ။</string>
+	<string name="computer_pad_disconnected_desc">နှိပ်မှုအသစ်ပို့ခြင်းကို ရပ်ပြီး ဖုန်းရှိ နှိပ်မှုနှင့် မီးများကို ရှင်းလိုက်သည်။</string>
+	<string name="computer_pad_stop_sound">ကွန်ပျူတာတွင် ကျန်နေသော အသံကို ထိုအက်ပ်၏ ရပ်ခလုတ်ဖြင့် ရပ်ပါ။</string>
+	<string name="computer_pad_paused_desc">ယခင်နှိပ်မှုများကို မပို့ပါ။ ချိတ်ဆက်မှုကို စစ်ပြီး ပြန်ချိတ်ပါ။</string>
+	<string name="computer_pad_reconnect">ပြန်ချိတ်ရန်</string>
+	<string name="computer_pad_step_cable">1. ဒေတာကြိုးဖြင့် ကွန်ပျူတာနှင့် ချိတ်ပါ</string>
+	<string name="computer_pad_step_usb">2. ဖုန်း USB ဆက်တင်တွင် MIDI ကို ရွေးပါ</string>
+	<string name="computer_pad_step_app">3. ကွန်ပျူတာအက်ပ်တွင် အဝင်နှင့် အထွက်ကို ရွေးပါ</string>
+	<string name="computer_pad_step_app_note">အမည်နှင့် မီနူးများ စက်အလိုက် ကွာသည်</string>
+	<string name="computer_pad_device">စက်</string>
+	<string name="computer_pad_press_action">နှိပ်ပြီး လွှတ်ရန်</string>
+	<string name="computer_pad_pressed">နှိပ်ထားသည်</string>
+	<string name="computer_pad_too_small">ပက်ဒ်နှိပ်ရန် ဝင်းဒိုး သေးလွန်းသည်။ ချဲ့ပါ။</string>
+	<string name="computer_pad_light_off">မီးပိတ်</string>
+	<string name="computer_pad_light_on">မီးအရောင် %d</string>
+	<string name="computer_pad_cell_pad">ပက်ဒ် အတန်း %1$d၊ ကော်လံ %2$d၊ နံပါတ် %3$d၊ %4$s</string>
+	<string name="computer_pad_cell_top">အပေါ်ခလုတ် %1$d၊ နံပါတ် %2$d၊ %3$s</string>
+	<string name="computer_pad_cell_right">ညာခလုတ် %1$d၊ နံပါတ် %2$d၊ %3$s</string>
+	<string name="computer_pad_help_title">ဖုန်းကို ကွန်ပျူတာ MIDI ပက်ဒ်အဖြစ် သုံးခြင်း</string>
+	<string name="computer_pad_help_name">ကွန်ပျူတာတွင် ပြသည့် ဖုန်းအမည်သည် ဖုန်းနှင့် စနစ်အလိုက် ကွာသည်။ UniPad ဟု မပြနိုင်ပါ။</string>
+	<string name="computer_pad_help_numbers">ချန်နယ် 1: ပက်ဒ်များ နုတ် 11–88၊ ညာခလုတ်များ နုတ် 19–89၊ အပေါ်ခလုတ်များ CC 104–111 ကို 127 ဖြင့် ပို့သည်။</string>
+	<string name="computer_pad_help_lights">ကွန်ပျူတာက ပက်ဒ်နံပါတ်ကို အရောင် 0–127 နှင့် ပို့လျှင် မီးလင်းသည်။ 0 သို့မဟုတ် note off က မီးပိတ်သည်။</string>
+	<string name="computer_pad_help_no_midi_mode">USB ဆက်တင်တွင် MIDI မပါသော ဖုန်းများတွင် ဤလုပ်ဆောင်ချက်ကို မသုံးနိုင်ပါ။</string>
+	<string name="computer_pad_help_check_on_computer">ကွန်ပျူတာက လက်ခံရရှိမရှိကို ကွန်ပျူတာအက်ပ်တွင်သာ စစ်ဆေးနိုင်သည်။</string>
+	<string name="computer_pad_disconnect">ချိတ်ဆက်မှု ဖြတ်ရန်</string>
+    <string name="midi_tab_usb">USB စက်များ</string>
+    <string name="midi_tab_apps">ဤဖုန်းရှိ အက်ပ်များ</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">ကျွန်ုပ်၏ UniPacks</string>
+	<string name="main_hint_pick">တီးရန် pack တစ်ခု ရွေးပါ</string>
+	<string name="main_hint_selected">ရွေးထားသည် · စတင်ရန် %1$s ကို နှိပ်ပါ</string>
+	<string name="main_play_pack">%1$s ဖွင့်ရန်</string>
+	<string name="main_sort">စီရန်</string>
+	<string name="main_import">ထည့်သွင်း</string>
+	<string name="main_library_eyebrow">ကျွန်ုပ်၏ စာကြည့်တိုက်</string>
+	<string name="main_library_info">စာကြည့်တိုက် အချက်အလက်</string>
+	<string name="main_library">စာကြည့်တိုက်</string>
+	<string name="main_selected_eyebrow">ရွေးထားသော UniPack</string>
+	<string name="main_pack_manage">Pack အချက်အလက်နှင့် လုပ်ဆောင်ချက်များ</string>
+	<string name="main_pack_info">Pack အချက်အလက်</string>
+	<string name="main_close">ပိတ်ရန်</string>
+	<plurals name="main_library_packs">
+		<item quantity="other">UniPack %d ခု</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="other">%d ကြိမ် တီးခဲ့သည်</item>
+	</plurals>
 </resources>

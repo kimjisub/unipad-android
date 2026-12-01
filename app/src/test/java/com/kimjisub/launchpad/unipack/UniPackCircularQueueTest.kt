@@ -105,6 +105,19 @@ class UniPackCircularQueueTest {
 	}
 
 	@Test
+	fun soundGet_withNum_keepsItsSoundWhereverTheQueueIsRotated() {
+		val table = buildSoundTable(2, 2, 2)
+		val sounds = List(3) { makeSound(it) }
+		table[0][0][0] = ArrayDeque(sounds)
+		unipack.soundTable = table
+
+		repeat(4) { pushes ->
+			for (num in 0..5) assertSame("num $num after $pushes pushes", sounds[num % 3], unipack.soundGet(0, 0, 0, num))
+			unipack.soundPush(0, 0, 0)
+		}
+	}
+
+	@Test
 	fun soundGet_withNum_returnsNullForEmptySlot() {
 		val table = buildSoundTable(2, 2, 2)
 		unipack.soundTable = table

@@ -42,8 +42,7 @@
 	<string name="exceptionOccurred">May Naganap na Exception</string>
 
 	<!--Menu-->
-	<string name="reconnect_launchpad">Ikonekta Muli ang Launchpad</string>
-	<string name="import_unipack">Mag-import ng UniPack</string>
+	<string name="midi_connect_title">Ikonekta ang MIDI device</string>
 	<string name="store">Tindahan</string>
 
 	<!--Setting-->
@@ -96,12 +95,38 @@
 	<string name="proLightMode">Pro Light Mode</string>
 
 	<!--Version-->
+	<string name="update_check">Tingnan ang mga update</string>
+	<string name="update_offer_title">May bagong bersyon na</string>
+	<string name="update_offer_body">Kunin ito ngayon o mamaya. Piliin kung kailan ito i-install pagkatapos mong tumugtog.</string>
+	<string name="update_download">Kunin ang bagong bersyon</string>
+	<string name="update_later">Mamaya</string>
+	<string name="update_downloading_title">Kinukuha ang bagong bersyon</string>
+	<string name="update_ready_title">Handa na ang bagong bersyon</string>
+	<string name="update_ready_body">Magre-restart ang app kapag nag-install. Babalik ka sa listahan ng pack.</string>
+	<string name="update_install">I-install at i-restart</string>
+	<string name="update_none">Walang available na update sa ngayon.</string>
+	<string name="update_check_failed">Hindi ma-check ang mga update. Tingnan ang iyong koneksyon at subukan ulit.</string>
+	<string name="update_check_again">Tingnan ulit</string>
+	<string name="update_close">Isara</string>
+	<string name="update_failed">Hindi natapos ang update. Maaari mong subukan ulit mamaya.</string>
+	<string name="update_retry">Subukan ulit</string>
+	<string name="update_check_in_store">Tingnan sa tindahan</string>
+	<string name="update_unsupported">Sa device na ito, pakitingnan ang mga update sa tindahan.</string>
+	<string name="update_store_notice">Tinitingnan sa Google Play. Maaaring magsara ang UniPad kapag in-update ang app.</string>
+	<string name="update_store_open">Buksan ang tindahan</string>
+	<string name="update_store_unavailable">Hindi mabuksan ang tindahan. Pakitingnan ulit mamaya.</string>
 
 	<string name="permissionRequire">Kailangan ang access sa external storage para sa pag-save ng mga project file.\nKumuha ng pahintulot para dito.</string>
 	<string name="permissionDenied">Kailangan ng app ang access sa external storage.\nPakibukas ang mga pahintulot sa [Settings] > [Permissions]</string>
 	<string name="guide_download_new">Mag-download ng bagong packs</string>
 	<string name="guide_import_external">I-import ang na-download na packs</string>
 	<string name="guide_restore_packs">I-recover ang nawawalang packs</string>
+	<string name="guide_empty_title">Laruin ang iyong unang UniPack</string>
+	<string name="guide_empty_step_get">Kumuha ng pack: i-tap ang %1$s para gamitin ang Tindahan, o ang %2$s para sa .zip na mayroon ka na.</string>
+	<string name="guide_empty_step_play">I-tap ang pack sa listahan, pagkatapos ay i-tap ang %1$s.</string>
+	<string name="guide_empty_step_pads">Walang Launchpad? I-tap lang ang mga pad sa screen.</string>
+	<string name="guide_empty_link">Gabay sa pagsisimula</string>
+	<string name="unipack_play">Laruin</string>
 	<string name="doYouWantToDeleteUniPack">Gusto mo bang tanggalin ang project na ito?</string>
 	<string name="importComplete">Na-import ang pack!</string>
 	<string name="importPlayNow">Laruin ngayon</string>
@@ -114,8 +139,6 @@
 	<string name="outOfCPU">Hindi nasimulan ang pack\ndahil sa specs ng telepono…\nSubukan muli.</string>
 
 	<!--Launchpad Connection-->
-	<string name="launchpadConnecting">Kumokonekta sa launchpad…</string>
-	<string name="midiDevicesNotDetected">Hindi Nakita ang mga MIDI Device</string>
 	<string name="midi_open_panel">Buksan</string>
 	<string name="midi_disconnected">Nadiskonekta</string>
 
@@ -295,4 +318,100 @@
 	<string name="autoPlayRestoreApply">Ibalik</string>
 	<string name="autoPlayRestored">Naibalik ang naunang pagtugtog. Maaari silang ipagpalit muli sa menu.</string>
 	<string name="autoPlayRestoreFailed">Hindi naibalik. Hindi nagbago ang kasalukuyang pagtugtog at backup.</string>
+	<string name="computer_pad_title">MIDI pad para sa computer</string>
+	<string name="computer_pad_entry_desc">Bumubukas nang walang pack; nagpapadala ng pindot at tumatanggap ng ilaw sa USB</string>
+	<string name="computer_pad_back">Bumalik</string>
+	<string name="computer_pad_unsupported_title">Walang MIDI feature ang phone na ito</string>
+	<string name="computer_pad_unsupported_desc">Kailangan ng computer pad ang MIDI feature ng Android. Gumagana pa rin ang pagtugtog ng pack.</string>
+	<string name="computer_pad_not_found">Hindi nakita ang USB MIDI</string>
+	<string name="computer_pad_found">Nakita ang USB MIDI</string>
+	<string name="computer_pad_connecting">Kumokonekta… (hanggang 10 segundo)</string>
+	<string name="computer_pad_lights_failed">Hindi mabuksan ang port ng ilaw. Puwede pa ring magpadala ng pindot.</string>
+	<string name="computer_pad_port_open">Bukas ang port · hiwalay na sinusuri kung natatanggap ito ng computer</string>
+	<string name="computer_pad_closing">Isinasara ang koneksyon…</string>
+	<string name="computer_pad_paused_title">Itinigil dahil umalis ka sa screen</string>
+	<string name="computer_pad_connect_failed_title">Hindi makakonekta</string>
+	<string name="computer_pad_busy_title">May ibang koneksyong ginagamit</string>
+	<string name="computer_pad_disconnected_title">Naputol ang koneksyon</string>
+	<string name="computer_pad_fail_unavailable">Hindi magamit ang MIDI feature ng phone.</string>
+	<string name="computer_pad_fail_discovery">Hindi mabasa ang listahan ng USB MIDI.</string>
+	<string name="computer_pad_busy_desc">Tapusin muna ang pagtugtog ng pack o ang koneksyon ng device.</string>
+	<string name="computer_pad_fail_open">Hindi mabuksan ang USB MIDI. Tingnan ang cable at kung MIDI ang napili sa USB settings ng phone.</string>
+	<string name="computer_pad_fail_input_port">Hindi mabuksan ang port ng pindot. Maaaring ginagamit ito ng ibang app.</string>
+	<string name="computer_pad_no_press_port">Walang port ang device na ito para magpadala ng pindot, kaya hindi ito maikokonekta. Pumili ng ibang device o maghanap ulit.</string>
+	<string name="computer_pad_fail_output_port">Wala na ang napiling port ng ilaw. Maghanap ulit.</string>
+	<string name="computer_pad_fail_send">Hindi naipadala ang isang pindot.</string>
+	<string name="computer_pad_fail_release">Hindi natanggap ng computer sa oras ang mga signal ng pagbitaw.</string>
+	<string name="computer_pad_fail_close">Hindi maayos na naisara ang koneksyon.</string>
+	<string name="computer_pad_fail_overflow">Masyadong maraming signal ang naghihintay kaya tinapos ang koneksyon.</string>
+	<string name="computer_pad_fail_removed">Nabunot ang cable o na-off ang USB MIDI.</string>
+	<string name="computer_pad_fail_timeout">Hindi nakakonekta sa loob ng 10 segundo.</string>
+	<string name="computer_pad_port_number">Port %d</string>
+	<string name="computer_pad_search_again">Maghanap ulit</string>
+	<string name="computer_pad_help">Tulong sa koneksyon</string>
+	<string name="computer_pad_preview">Preview · walang ipinapadalang signal.</string>
+	<string name="computer_pad_closing_previous">Isinasara ang naunang koneksyon. Kung matagal, bunutin ang cable at isaksak ulit.</string>
+	<string name="computer_pad_connect">Kumonekta</string>
+	<string name="computer_pad_use_without_lights">Gamitin nang walang ilaw</string>
+	<string name="computer_pad_send">Magpadala ng pindot</string>
+	<string name="computer_pad_send_direction">Phone → computer</string>
+	<string name="computer_pad_send_ready">handa</string>
+	<string name="computer_pad_receive">Tumanggap ng ilaw</string>
+	<string name="computer_pad_receive_direction">Computer → phone</string>
+	<string name="computer_pad_no_lights">Huwag tumanggap ng ilaw</string>
+	<string name="computer_pad_lights_waiting">Wala pang natatanggap na signal</string>
+	<string name="computer_pad_lights_recent">Kakatanggap lang ng signal ng ilaw</string>
+	<string name="computer_pad_layout">Basic 8×8 · channel 1</string>
+	<string name="computer_pad_no_sound">Walang tunog mula sa phone</string>
+	<string name="computer_pad_set_output">Itakda rin ang output ng app sa computer sa phone na ito.</string>
+	<string name="computer_pad_busy_no_takeover">Hindi kusang tinatapos ng UniPad ang pagtugtog o pinapalitan ang koneksyon.</string>
+	<string name="computer_pad_disconnected_desc">Itinigil ang bagong pindot; nilinis ang pindot at ilaw sa phone.</string>
+	<string name="computer_pad_stop_sound">Ihinto ang natitirang tunog sa computer gamit ang stop ng app na iyon.</string>
+	<string name="computer_pad_paused_desc">Hindi ipinapadala ang mga naunang pindot. Tingnan ang koneksyon, saka kumonekta ulit.</string>
+	<string name="computer_pad_reconnect">Kumonekta ulit</string>
+	<string name="computer_pad_step_cable">1. Ikonekta sa computer gamit ang data cable</string>
+	<string name="computer_pad_step_usb">2. Piliin ang MIDI sa USB settings ng phone</string>
+	<string name="computer_pad_step_app">3. Piliin ang input at output sa app ng computer</string>
+	<string name="computer_pad_step_app_note">Iba-iba ang pangalan at menu bawat device</string>
+	<string name="computer_pad_device">Device</string>
+	<string name="computer_pad_press_action">Pindutin at bitawan</string>
+	<string name="computer_pad_pressed">nakapindot</string>
+	<string name="computer_pad_too_small">Masyadong maliit ang window para pindutin ang mga pad. Palakihin ito.</string>
+	<string name="computer_pad_light_off">patay ang ilaw</string>
+	<string name="computer_pad_light_on">kulay ng ilaw %d</string>
+	<string name="computer_pad_cell_pad">Pad hilera %1$d, hanay %2$d, numero %3$d, %4$s</string>
+	<string name="computer_pad_cell_top">Itaas na button %1$d, numero %2$d, %3$s</string>
+	<string name="computer_pad_cell_right">Kanang button %1$d, numero %2$d, %3$s</string>
+	<string name="computer_pad_help_title">Paggamit ng phone bilang MIDI pad ng computer</string>
+	<string name="computer_pad_help_name">Iba-iba ang pangalan ng phone sa computer depende sa phone at system; maaaring hindi ito lumabas bilang UniPad.</string>
+	<string name="computer_pad_help_numbers">Channel 1: ang mga pad ay nagpapadala ng note 11–88, kanang button note 19–89, itaas na button CC 104–111, lahat sa 127.</string>
+	<string name="computer_pad_help_lights">Pinapailaw ng computer ang pad sa pagpapadala ng numero nito na may kulay 0–127; pinapatay ito ng 0 o note off.</string>
+	<string name="computer_pad_help_no_midi_mode">Hindi magagamit ang feature na ito sa phone na walang MIDI sa USB settings.</string>
+	<string name="computer_pad_help_check_on_computer">Sa app ng computer lang makikita kung natatanggap ng computer ang mga pindot.</string>
+	<string name="computer_pad_disconnect">Idiskonekta</string>
+    <string name="midi_tab_usb">Mga USB device</string>
+    <string name="midi_tab_apps">Mga app sa teleponong ito</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">Aking mga UniPack</string>
+	<string name="main_hint_pick">Pumili ng pack na lalaruin</string>
+	<string name="main_hint_selected">Napili · i-tap ang %1$s para magsimula</string>
+	<string name="main_play_pack">Laruin ang %1$s</string>
+	<string name="main_sort">Ayusin</string>
+	<string name="main_import">Mag-import</string>
+	<string name="main_library_eyebrow">Aking library</string>
+	<string name="main_library_info">Impormasyon ng library</string>
+	<string name="main_library">Library</string>
+	<string name="main_selected_eyebrow">Napiling UniPack</string>
+	<string name="main_pack_manage">Impormasyon at aksyon ng pack</string>
+	<string name="main_pack_info">Impormasyon ng pack</string>
+	<string name="main_close">Isara</string>
+	<plurals name="main_library_packs">
+		<item quantity="one">%d UniPack</item>
+		<item quantity="other">%d UniPack</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="one">nilaro nang %d beses</item>
+		<item quantity="other">nilaro nang %d beses</item>
+	</plurals>
 </resources>

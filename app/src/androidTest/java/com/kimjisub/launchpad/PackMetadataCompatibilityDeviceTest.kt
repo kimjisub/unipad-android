@@ -57,8 +57,8 @@ class PackMetadataCompatibilityDeviceTest {
 			val root = screen.install()
 			File(root, "info").appendText("website=$website\n")
 			screen.launch(MainActivity::class.java)
-			screen.click(By.text(FeatureScreen.TITLE))
-			screen.node(By.desc(screen.text(R.string.cd_delete)))
+			screen.selectLibraryPack()
+			screen.openSelectedPackManage()
 			screen.capture("pack-metadata-$label-$name-website")
 			assertFalse("An unusable website must not offer a link", screen.has(By.desc(screen.text(R.string.cd_website))))
 		} finally {

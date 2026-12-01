@@ -42,8 +42,7 @@
 	<string name="exceptionOccurred">Произошло исключение</string>
 
 	<!--Menu-->
-	<string name="reconnect_launchpad">Переподключить Launchpad</string>
-	<string name="import_unipack">Импорт UniPack</string>
+	<string name="midi_connect_title">Подключить MIDI-устройство</string>
 	<string name="store">Магазин</string>
 
 	<!--Setting-->
@@ -109,12 +108,38 @@
 	</plurals>
 
 	<!--Version-->
+	<string name="update_check">Проверить обновления</string>
+	<string name="update_offer_title">Доступна новая версия</string>
+	<string name="update_offer_body">Скачайте сейчас или позже. Выберите, когда установить, после окончания игры.</string>
+	<string name="update_download">Скачать новую версию</string>
+	<string name="update_later">Позже</string>
+	<string name="update_downloading_title">Загрузка новой версии</string>
+	<string name="update_ready_title">Новая версия готова</string>
+	<string name="update_ready_body">Установка перезапустит приложение. Вы вернётесь к списку паков.</string>
+	<string name="update_install">Установить и перезапустить</string>
+	<string name="update_none">Сейчас обновлений нет.</string>
+	<string name="update_check_failed">Не удалось проверить обновления. Проверьте подключение и повторите попытку.</string>
+	<string name="update_check_again">Проверить снова</string>
+	<string name="update_close">Закрыть</string>
+	<string name="update_failed">Не удалось завершить обновление. Повторите попытку позже.</string>
+	<string name="update_retry">Повторить</string>
+	<string name="update_check_in_store">Проверить в магазине</string>
+	<string name="update_unsupported">На этом устройстве проверяйте обновления в магазине.</string>
+	<string name="update_store_notice">Проверка в Google Play. При обновлении UniPad может закрыться.</string>
+	<string name="update_store_open">Открыть магазин</string>
+	<string name="update_store_unavailable">Не удалось открыть магазин. Проверьте позже.</string>
 
 	<string name="permissionRequire">Для сохранения файлов проекта необходим доступ к внешнему хранилищу.\nПредоставьте разрешение.</string>
 	<string name="permissionDenied">Приложению необходим доступ к внешнему хранилищу.\nВключите разрешения в [Настройки] > [Разрешения]</string>
 	<string name="guide_download_new">Скачать новые паки</string>
 	<string name="guide_import_external">Импортировать скачанные паки</string>
 	<string name="guide_restore_packs">Восстановить потерянные паки</string>
+	<string name="guide_empty_title">Сыграйте свой первый UniPack</string>
+	<string name="guide_empty_step_get">Получите пак: нажмите %1$s, чтобы открыть Магазин, или %2$s для уже имеющегося .zip.</string>
+	<string name="guide_empty_step_play">Нажмите на пак в списке, затем нажмите %1$s.</string>
+	<string name="guide_empty_step_pads">Нет Launchpad? Просто нажимайте пэды на экране.</string>
+	<string name="guide_empty_link">Руководство для начала</string>
+	<string name="unipack_play">Играть</string>
 	<string name="doYouWantToDeleteUniPack">Вы хотите удалить этот проект?</string>
 	<string name="importComplete">Пак импортирован!</string>
 	<string name="importPlayNow">Играть</string>
@@ -127,8 +152,6 @@
 	<string name="outOfCPU">Не удалось запустить пак\nиз-за характеристик телефона…\nПопробуйте снова.</string>
 
 	<!--Launchpad Connection-->
-	<string name="launchpadConnecting">Подключение launchpad…</string>
-	<string name="midiDevicesNotDetected">MIDI устройства не обнаружены</string>
 	<string name="midi_open_panel">Открыть</string>
 	<string name="midi_disconnected">Отключено</string>
 
@@ -308,4 +331,104 @@
 	<string name="autoPlayRestoreApply">Восстановить</string>
 	<string name="autoPlayRestored">Предыдущее автовоспроизведение восстановлено. В меню можно поменять их снова.</string>
 	<string name="autoPlayRestoreFailed">Не удалось восстановить. Текущее автовоспроизведение и резервная копия не изменены.</string>
+	<string name="computer_pad_title">MIDI-пэд для компьютера</string>
+	<string name="computer_pad_entry_desc">Открывается без пака; отправляет нажатия и получает подсветку по USB</string>
+	<string name="computer_pad_back">Назад</string>
+	<string name="computer_pad_unsupported_title">В этом телефоне нет функции MIDI</string>
+	<string name="computer_pad_unsupported_desc">Пэду для компьютера нужна функция MIDI в Android. Игра паков работает как раньше.</string>
+	<string name="computer_pad_not_found">USB MIDI не найден</string>
+	<string name="computer_pad_found">USB MIDI найден</string>
+	<string name="computer_pad_connecting">Подключение… (до 10 секунд)</string>
+	<string name="computer_pad_lights_failed">Не удалось открыть порт подсветки. Нажатия по-прежнему можно отправлять.</string>
+	<string name="computer_pad_port_open">Порт открыт · получает ли компьютер, проверяется отдельно</string>
+	<string name="computer_pad_closing">Закрытие подключения…</string>
+	<string name="computer_pad_paused_title">Остановлено, потому что вы ушли с экрана</string>
+	<string name="computer_pad_connect_failed_title">Не удалось подключиться</string>
+	<string name="computer_pad_busy_title">Используется другое подключение</string>
+	<string name="computer_pad_disconnected_title">Подключение потеряно</string>
+	<string name="computer_pad_fail_unavailable">Не удалось использовать функцию MIDI телефона.</string>
+	<string name="computer_pad_fail_discovery">Не удалось прочитать список USB MIDI.</string>
+	<string name="computer_pad_busy_desc">Сначала завершите игру пака или подключение устройства.</string>
+	<string name="computer_pad_fail_open">Не удалось открыть USB MIDI. Проверьте кабель и выбор MIDI в настройках USB телефона.</string>
+	<string name="computer_pad_fail_input_port">Не удалось открыть порт нажатий. Возможно, его использует другое приложение.</string>
+	<string name="computer_pad_no_press_port">У этого устройства нет порта для отправки нажатий, поэтому его нельзя подключить. Выберите другое устройство или повторите поиск.</string>
+	<string name="computer_pad_fail_output_port">Выбранного порта подсветки больше нет. Найдите снова.</string>
+	<string name="computer_pad_fail_send">Не удалось отправить нажатие.</string>
+	<string name="computer_pad_fail_release">Компьютер не принял сигналы отпускания вовремя.</string>
+	<string name="computer_pad_fail_close">Подключение закрылось с ошибкой.</string>
+	<string name="computer_pad_fail_overflow">Накопилось слишком много сигналов, поэтому подключение завершено.</string>
+	<string name="computer_pad_fail_removed">Кабель отключён или USB MIDI выключен.</string>
+	<string name="computer_pad_fail_timeout">Не удалось подключиться за 10 секунд.</string>
+	<string name="computer_pad_port_number">Порт %d</string>
+	<string name="computer_pad_search_again">Найти снова</string>
+	<string name="computer_pad_help">Помощь с подключением</string>
+	<string name="computer_pad_preview">Предпросмотр · сигналы не отправляются.</string>
+	<string name="computer_pad_closing_previous">Закрывается предыдущее подключение. Если это долго, отключите и снова подключите кабель.</string>
+	<string name="computer_pad_connect">Подключить</string>
+	<string name="computer_pad_use_without_lights">Без подсветки</string>
+	<string name="computer_pad_send">Отправка нажатий</string>
+	<string name="computer_pad_send_direction">Телефон → компьютер</string>
+	<string name="computer_pad_send_ready">готово</string>
+	<string name="computer_pad_receive">Приём подсветки</string>
+	<string name="computer_pad_receive_direction">Компьютер → телефон</string>
+	<string name="computer_pad_no_lights">Не принимать подсветку</string>
+	<string name="computer_pad_lights_waiting">Сигналов пока не было</string>
+	<string name="computer_pad_lights_recent">Недавно получен сигнал подсветки</string>
+	<string name="computer_pad_layout">Базовый 8×8 · канал 1</string>
+	<string name="computer_pad_no_sound">Телефон не воспроизводит звук</string>
+	<string name="computer_pad_set_output">Укажите также выход приложения на компьютере на этот телефон.</string>
+	<string name="computer_pad_busy_no_takeover">UniPad сам не останавливает игру и не меняет подключение.</string>
+	<string name="computer_pad_disconnected_desc">Новые нажатия остановлены; нажатия и подсветка на телефоне сброшены.</string>
+	<string name="computer_pad_stop_sound">Оставшийся на компьютере звук остановите кнопкой остановки в том приложении.</string>
+	<string name="computer_pad_paused_desc">Прошлые нажатия не отправляются. Проверьте подключение и подключитесь снова.</string>
+	<string name="computer_pad_reconnect">Подключиться снова</string>
+	<string name="computer_pad_step_cable">1. Подключите компьютер кабелем для передачи данных</string>
+	<string name="computer_pad_step_usb">2. Выберите MIDI в настройках USB телефона</string>
+	<string name="computer_pad_step_app">3. Выберите вход и выход в приложении на компьютере</string>
+	<string name="computer_pad_step_app_note">Названия и меню зависят от устройства</string>
+	<string name="computer_pad_device">Устройство</string>
+	<string name="computer_pad_press_action">Нажать и отпустить</string>
+	<string name="computer_pad_pressed">нажато</string>
+	<string name="computer_pad_too_small">Окно слишком маленькое для пэдов. Увеличьте его.</string>
+	<string name="computer_pad_light_off">подсветка выключена</string>
+	<string name="computer_pad_light_on">цвет подсветки %d</string>
+	<string name="computer_pad_cell_pad">Пэд ряд %1$d, столбец %2$d, номер %3$d, %4$s</string>
+	<string name="computer_pad_cell_top">Верхняя кнопка %1$d, номер %2$d, %3$s</string>
+	<string name="computer_pad_cell_right">Правая кнопка %1$d, номер %2$d, %3$s</string>
+	<string name="computer_pad_help_title">Телефон как MIDI-пэд для компьютера</string>
+	<string name="computer_pad_help_name">Имя телефона на компьютере зависит от телефона и системы; оно может отличаться от UniPad.</string>
+	<string name="computer_pad_help_numbers">Канал 1: пэды отправляют ноты 11–88, правые кнопки ноты 19–89, верхние кнопки CC 104–111, всё со значением 127.</string>
+	<string name="computer_pad_help_lights">Компьютер включает подсветку пэда, отправляя его номер с цветом 0–127; 0 или note off выключает её.</string>
+	<string name="computer_pad_help_no_midi_mode">Телефоны без MIDI в настройках USB не могут использовать эту функцию.</string>
+	<string name="computer_pad_help_check_on_computer">Получает ли компьютер нажатия, видно только в приложении на компьютере.</string>
+	<string name="computer_pad_disconnect">Отключить</string>
+    <string name="midi_tab_usb">USB-устройства</string>
+    <string name="midi_tab_apps">Приложения на этом телефоне</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">Мои UniPack</string>
+	<string name="main_hint_pick">Выберите пак для игры</string>
+	<string name="main_hint_selected">Выбрано · нажмите «%1$s», чтобы начать</string>
+	<string name="main_play_pack">Играть: %1$s</string>
+	<string name="main_sort">Сортировка</string>
+	<string name="main_import">Импорт</string>
+	<string name="main_library_eyebrow">Моя библиотека</string>
+	<string name="main_library_info">О библиотеке</string>
+	<string name="main_library">Библиотека</string>
+	<string name="main_selected_eyebrow">Выбранный UniPack</string>
+	<string name="main_pack_manage">Сведения и действия</string>
+	<string name="main_pack_info">Сведения о паке</string>
+	<string name="main_close">Закрыть</string>
+	<plurals name="main_library_packs">
+		<item quantity="one">%d UniPack</item>
+		<item quantity="few">%d UniPack</item>
+		<item quantity="many">%d UniPack</item>
+		<item quantity="other">%d UniPack</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="one">сыграно %d раз</item>
+		<item quantity="few">сыграно %d раза</item>
+		<item quantity="many">сыграно %d раз</item>
+		<item quantity="other">сыграно %d раза</item>
+	</plurals>
 </resources>

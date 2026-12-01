@@ -172,8 +172,7 @@ class UniPackDownloader(
 
 				withContext(Dispatchers.Main) { onImportStart(unipackFile) }
 
-				val installWorkspace = PackArchive.installationWorkspace(unipackFile, workspace) { File(context.filesDir, "UniPack") }
-				val stagedFolder = PackStaging.create(installWorkspace)
+				val stagedFolder = PackStaging.create(workspace)
 				staged = stagedFolder
 				PackArchive.extract(unipackFile, stagedFolder)
 				FileManager.removeDoubleFolder(stagedFolder.path)
@@ -193,7 +192,7 @@ class UniPackDownloader(
 				}
 
 				ensureActive()
-				val folder = FileManager.moveToNextFolder(stagedFolder, installWorkspace, folderName)
+				val folder = FileManager.moveToNextFolder(stagedFolder, workspace, folderName)
 				claimedFolder = folder
 				val unipack = UniPackFolder(folder).load()
 

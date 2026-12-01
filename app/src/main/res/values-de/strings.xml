@@ -42,8 +42,7 @@
 	<string name="exceptionOccurred">Ausnahme aufgetreten</string>
 
 	<!--Menu-->
-	<string name="reconnect_launchpad">Launchpad neu verbinden</string>
-	<string name="import_unipack">UniPack importieren</string>
+	<string name="midi_connect_title">MIDI-Gerät verbinden</string>
 	<string name="store">Store</string>
 
 	<!--Setting-->
@@ -107,12 +106,38 @@
 	</plurals>
 
 	<!--Version-->
+	<string name="update_check">Nach Updates suchen</string>
+	<string name="update_offer_title">Eine neue Version ist verfügbar</string>
+	<string name="update_offer_body">Jetzt oder später herunterladen. Wählen Sie nach dem Spielen, wann sie installiert wird.</string>
+	<string name="update_download">Neue Version laden</string>
+	<string name="update_later">Später</string>
+	<string name="update_downloading_title">Neue Version wird geladen</string>
+	<string name="update_ready_title">Die neue Version ist bereit</string>
+	<string name="update_ready_body">Die Installation startet die App neu. Sie kehren zur Pack-Liste zurück.</string>
+	<string name="update_install">Installieren und neu starten</string>
+	<string name="update_none">Derzeit ist kein Update verfügbar.</string>
+	<string name="update_check_failed">Updates konnten nicht geprüft werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+	<string name="update_check_again">Erneut prüfen</string>
+	<string name="update_close">Schließen</string>
+	<string name="update_failed">Das Update wurde nicht abgeschlossen. Versuchen Sie es später erneut.</string>
+	<string name="update_retry">Erneut versuchen</string>
+	<string name="update_check_in_store">Im Store prüfen</string>
+	<string name="update_unsupported">Suchen Sie auf diesem Gerät bitte im Store nach Updates.</string>
+	<string name="update_store_notice">Prüfung in Google Play. Beim Aktualisieren kann UniPad geschlossen werden.</string>
+	<string name="update_store_open">Store öffnen</string>
+	<string name="update_store_unavailable">Der Store konnte nicht geöffnet werden. Bitte prüfen Sie es später erneut.</string>
 
 	<string name="permissionRequire">Zugriff auf externen Speicher wird zum Speichern von Projektdateien benötigt.\nErteilen Sie die Berechtigung.</string>
 	<string name="permissionDenied">Die App benötigt Zugriff auf den externen Speicher.\nBitte aktivieren Sie die Berechtigungen unter [Einstellungen] > [Berechtigungen]</string>
 	<string name="guide_download_new">Neue Packs herunterladen</string>
 	<string name="guide_import_external">Heruntergeladene Packs importieren</string>
 	<string name="guide_restore_packs">Fehlende Packs wiederherstellen</string>
+	<string name="guide_empty_title">Spielen Sie Ihr erstes UniPack</string>
+	<string name="guide_empty_step_get">Pack holen: Tippen Sie auf %1$s, um den Store zu nutzen, oder auf %2$s für eine vorhandene .zip-Datei.</string>
+	<string name="guide_empty_step_play">Tippen Sie in der Liste auf das Pack und dann auf %1$s.</string>
+	<string name="guide_empty_step_pads">Kein Launchpad? Tippen Sie einfach auf die Pads auf dem Bildschirm.</string>
+	<string name="guide_empty_link">Erste Schritte</string>
+	<string name="unipack_play">Spielen</string>
 	<string name="doYouWantToDeleteUniPack">Möchten Sie dieses Projekt löschen?</string>
 	<string name="importComplete">Pack importiert!</string>
 	<string name="importPlayNow">Jetzt spielen</string>
@@ -125,8 +150,6 @@
 	<string name="outOfCPU">Pack konnte nicht gestartet werden\naufgrund der Telefonspezifikationen…\nErneut versuchen.</string>
 
 	<!--Launchpad Connection-->
-	<string name="launchpadConnecting">Launchpad wird verbunden…</string>
-	<string name="midiDevicesNotDetected">Keine MIDI-Geräte erkannt</string>
 	<string name="midi_open_panel">Öffnen</string>
 	<string name="midi_disconnected">Getrennt</string>
 
@@ -306,4 +329,100 @@
 	<string name="autoPlayRestoreApply">Wiederherstellen</string>
 	<string name="autoPlayRestored">Vorheriges Autoplay wiederhergestellt. Im Menü kann erneut getauscht werden.</string>
 	<string name="autoPlayRestoreFailed">Wiederherstellung fehlgeschlagen. Autoplay und Sicherung bleiben unverändert.</string>
+	<string name="computer_pad_title">MIDI-Pad für den Computer</string>
+	<string name="computer_pad_entry_desc">Öffnet ohne Pack; sendet Tastendrücke und empfängt Lichter über USB</string>
+	<string name="computer_pad_back">Zurück</string>
+	<string name="computer_pad_unsupported_title">Dieses Smartphone hat keine MIDI-Funktion</string>
+	<string name="computer_pad_unsupported_desc">Das Computer-Pad braucht die MIDI-Funktion von Android. Packs spielen funktioniert weiter.</string>
+	<string name="computer_pad_not_found">USB-MIDI nicht gefunden</string>
+	<string name="computer_pad_found">USB-MIDI gefunden</string>
+	<string name="computer_pad_connecting">Verbinde… (bis zu 10 Sekunden)</string>
+	<string name="computer_pad_lights_failed">Der Lichter-Port konnte nicht geöffnet werden. Tastendrücke können trotzdem gesendet werden.</string>
+	<string name="computer_pad_port_open">Port offen · ob der Computer empfängt, wird separat geprüft</string>
+	<string name="computer_pad_closing">Verbindung wird getrennt…</string>
+	<string name="computer_pad_paused_title">Angehalten, weil du den Bildschirm verlassen hast</string>
+	<string name="computer_pad_connect_failed_title">Verbindung nicht möglich</string>
+	<string name="computer_pad_busy_title">Eine andere Verbindung ist aktiv</string>
+	<string name="computer_pad_disconnected_title">Verbindung getrennt</string>
+	<string name="computer_pad_fail_unavailable">Die MIDI-Funktion des Smartphones konnte nicht genutzt werden.</string>
+	<string name="computer_pad_fail_discovery">Die USB-MIDI-Liste konnte nicht gelesen werden.</string>
+	<string name="computer_pad_busy_desc">Beende zuerst das Spielen eines Packs oder die Geräteverbindung.</string>
+	<string name="computer_pad_fail_open">USB-MIDI konnte nicht geöffnet werden. Prüfe das Kabel und ob MIDI in den USB-Einstellungen gewählt ist.</string>
+	<string name="computer_pad_fail_input_port">Der Port für Tastendrücke konnte nicht geöffnet werden. Eine andere App nutzt ihn vielleicht.</string>
+	<string name="computer_pad_no_press_port">Dieses Gerät hat keinen Port für Tastendrücke und kann nicht verbunden werden. Wähle ein anderes Gerät oder suche erneut.</string>
+	<string name="computer_pad_fail_output_port">Der gewählte Lichter-Port ist weg. Suche erneut.</string>
+	<string name="computer_pad_fail_send">Ein Tastendruck konnte nicht gesendet werden.</string>
+	<string name="computer_pad_fail_release">Der Computer hat die Loslass-Signale nicht rechtzeitig angenommen.</string>
+	<string name="computer_pad_fail_close">Die Verbindung wurde nicht sauber getrennt.</string>
+	<string name="computer_pad_fail_overflow">Zu viele Signale warteten, daher wurde die Verbindung beendet.</string>
+	<string name="computer_pad_fail_removed">Das Kabel wurde abgezogen oder USB-MIDI ausgeschaltet.</string>
+	<string name="computer_pad_fail_timeout">Innerhalb von 10 Sekunden keine Verbindung.</string>
+	<string name="computer_pad_port_number">Port %d</string>
+	<string name="computer_pad_search_again">Erneut suchen</string>
+	<string name="computer_pad_help">Verbindungshilfe</string>
+	<string name="computer_pad_preview">Vorschau · sendet keine Signale.</string>
+	<string name="computer_pad_closing_previous">Die vorige Verbindung wird getrennt. Dauert es lange, zieh das Kabel ab und steck es wieder ein.</string>
+	<string name="computer_pad_connect">Verbinden</string>
+	<string name="computer_pad_use_without_lights">Ohne Lichter nutzen</string>
+	<string name="computer_pad_send">Tastendrücke senden</string>
+	<string name="computer_pad_send_direction">Smartphone → Computer</string>
+	<string name="computer_pad_send_ready">bereit</string>
+	<string name="computer_pad_receive">Lichter empfangen</string>
+	<string name="computer_pad_receive_direction">Computer → Smartphone</string>
+	<string name="computer_pad_no_lights">Keine Lichter empfangen</string>
+	<string name="computer_pad_lights_waiting">Noch kein Signal empfangen</string>
+	<string name="computer_pad_lights_recent">Kürzlich Lichtsignal empfangen</string>
+	<string name="computer_pad_layout">Standard 8×8 · Kanal 1</string>
+	<string name="computer_pad_no_sound">Das Smartphone spielt keinen Ton</string>
+	<string name="computer_pad_set_output">Stell auch den Ausgang der Computer-App auf dieses Smartphone ein.</string>
+	<string name="computer_pad_busy_no_takeover">UniPad beendet kein Spielen und wechselt keine Verbindung von selbst.</string>
+	<string name="computer_pad_disconnected_desc">Neue Tastendrücke gestoppt; Drücke und Lichter auf dem Smartphone wurden gelöscht.</string>
+	<string name="computer_pad_stop_sound">Stoppe übrig gebliebenen Ton auf dem Computer mit der Stopp-Funktion dieser App.</string>
+	<string name="computer_pad_paused_desc">Frühere Tastendrücke werden nicht gesendet. Prüfe die Verbindung und verbinde erneut.</string>
+	<string name="computer_pad_reconnect">Erneut verbinden</string>
+	<string name="computer_pad_step_cable">1. Mit einem Datenkabel an den Computer anschließen</string>
+	<string name="computer_pad_step_usb">2. In den USB-Einstellungen des Smartphones MIDI wählen</string>
+	<string name="computer_pad_step_app">3. In der Computer-App Eingang und Ausgang wählen</string>
+	<string name="computer_pad_step_app_note">Namen und Menüs unterscheiden sich je nach Gerät</string>
+	<string name="computer_pad_device">Gerät</string>
+	<string name="computer_pad_press_action">Drücken und loslassen</string>
+	<string name="computer_pad_pressed">gedrückt</string>
+	<string name="computer_pad_too_small">Das Fenster ist zu klein für die Pads. Vergrößere es.</string>
+	<string name="computer_pad_light_off">Licht aus</string>
+	<string name="computer_pad_light_on">Lichtfarbe %d</string>
+	<string name="computer_pad_cell_pad">Pad Reihe %1$d, Spalte %2$d, Nummer %3$d, %4$s</string>
+	<string name="computer_pad_cell_top">Obere Taste %1$d, Nummer %2$d, %3$s</string>
+	<string name="computer_pad_cell_right">Rechte Taste %1$d, Nummer %2$d, %3$s</string>
+	<string name="computer_pad_help_title">Das Smartphone als MIDI-Pad für den Computer nutzen</string>
+	<string name="computer_pad_help_name">Der Name des Smartphones auf dem Computer hängt von Smartphone und System ab; er lautet vielleicht nicht UniPad.</string>
+	<string name="computer_pad_help_numbers">Kanal 1: Pads senden Noten 11–88, rechte Tasten Noten 19–89, obere Tasten CC 104–111, jeweils mit 127.</string>
+	<string name="computer_pad_help_lights">Der Computer beleuchtet ein Pad, indem er dessen Nummer mit einer Farbe 0–127 sendet; 0 oder Note-Off schaltet es aus.</string>
+	<string name="computer_pad_help_no_midi_mode">Smartphones ohne MIDI in den USB-Einstellungen können diese Funktion nicht nutzen.</string>
+	<string name="computer_pad_help_check_on_computer">Ob der Computer die Tastendrücke empfängt, zeigt nur die Computer-App.</string>
+	<string name="computer_pad_disconnect">Trennen</string>
+    <string name="midi_tab_usb">USB-Geräte</string>
+    <string name="midi_tab_apps">Apps auf diesem Telefon</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">Meine UniPacks</string>
+	<string name="main_hint_pick">Wähle ein Pack zum Spielen</string>
+	<string name="main_hint_selected">Ausgewählt · tippe auf %1$s zum Starten</string>
+	<string name="main_play_pack">%1$s spielen</string>
+	<string name="main_sort">Sortieren</string>
+	<string name="main_import">Importieren</string>
+	<string name="main_library_eyebrow">Meine Bibliothek</string>
+	<string name="main_library_info">Bibliotheksinfo</string>
+	<string name="main_library">Bibliothek</string>
+	<string name="main_selected_eyebrow">Ausgewähltes UniPack</string>
+	<string name="main_pack_manage">Pack-Info und Aktionen</string>
+	<string name="main_pack_info">Pack-Info</string>
+	<string name="main_close">Schließen</string>
+	<plurals name="main_library_packs">
+		<item quantity="one">%d UniPack</item>
+		<item quantity="other">%d UniPacks</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="one">%d-mal gespielt</item>
+		<item quantity="other">%d-mal gespielt</item>
+	</plurals>
 </resources>

@@ -80,6 +80,33 @@ This verifies emulator digital output after a simulated controller callback,
 not a physical USB controller or speaker. The default sixteen-case round and
 its original mapping are unchanged. `--case` cannot be combined with this mode.
 
+## Recording a real pack
+
+`run_pack_output.py` uses the same screen test, clock session and recorder to record pads of
+any UniPack archive, for example to compare a pack with a re-encoded copy of it. The screen
+unpacks the archive the way the app's importer does (`PackArchive.extract`, then
+`FileManager.removeDoubleFolder`), closes a non-blocking pack warning and the notice about sounds
+that did not load, then for each case selects the chain, presses the pad given by its keySound
+position and holds it. Each event lists every play request the engine received and the pack's
+sound loading result.
+
+```sh
+python3 scripts/run_pack_output.py \
+  --serial "$ANDROID_SERIAL" --devices-tool "$DEVICE_MANAGER" \
+  --apk app/build/outputs/apk/debug/app-debug.apk \
+  --test-apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+  --pack pack.zip --cases cases.json --output "$EVIDENCE_DIRECTORY/pack-round-1"
+```
+
+`cases.json` lists objects with `name` (not `stream`), `chain`, `x`, `y` (1-based, as in
+keySound), `hold_ms` (up to 30 s), `window_s` (PCM kept from 0.75 s before the press, at least
+until the release) and `gap_s` (quiet after the case, at least the rest of its window); cases that
+break these are refused. The recorder keeps at most 120 s of one stream, so a round whose cases
+need more is refused; split it. The command keeps each case's PCM window, the stream, the screen
+events and the commands. A sound of the pack that did not load fails the round (exit 2), so it is
+never mistaken for an unconfirmed recording; a case the recorder cannot vouch for (inserted gap,
+short stream, no sound started) exits 3. Judging the recorded sound is left to the caller.
+
 ## Original fixtures
 
 `make_audio_output_fixtures.py` creates twelve original, one-second, 48 kHz stereo

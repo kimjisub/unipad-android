@@ -84,7 +84,7 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         assertTrue("Every used sound file must have failed", report.allFailed)
         assertEquals(report.usedFiles, report.failures.size)
         report.failures.groupingBy { it.reason }.eachCount().forEach { (reason, count) ->
-            screen.node(By.text(screen.context.resources.getQuantityString(failureCount(reason), count, count)))
+            screen.node(By.text(screen.plural(failureCount(reason), count)))
         }
         listOf(R.string.audio_load_details, R.string.audio_load_retry, R.string.audio_load_pack_list)
             .forEach { screen.node(By.text(screen.text(it))) }

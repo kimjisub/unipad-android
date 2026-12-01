@@ -123,6 +123,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import com.kimjisub.launchpad.ui.compose.resizeVerticalScroll
 import com.kimjisub.design.touch.PadTouchTracker
 import com.kimjisub.design.view.ChainView
 import com.kimjisub.design.view.PadView
@@ -131,6 +132,7 @@ import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.R.string
 import com.kimjisub.launchpad.analytics.ScreenLayout
 import com.kimjisub.launchpad.audio.AudioFocusController
+import com.kimjisub.launchpad.audio.AudioOutputReceiver
 import com.kimjisub.launchpad.manager.ChannelManager
 import com.kimjisub.launchpad.manager.ChannelManager.Channel
 import com.kimjisub.launchpad.manager.IThemeResources
@@ -138,9 +140,11 @@ import com.kimjisub.launchpad.manager.DefaultThemeResources
 import com.kimjisub.launchpad.manager.loadTheme
 import com.kimjisub.launchpad.manager.applyTraceLogTextStyle
 import com.kimjisub.launchpad.manager.putClipboard
+import com.kimjisub.launchpad.midi.MidiConnection
 import com.kimjisub.launchpad.midi.MidiConnection.controller
 import com.kimjisub.launchpad.midi.MidiConnection.driver
 import com.kimjisub.launchpad.midi.MidiConnection.removeController
+import com.kimjisub.launchpad.midi.controller.ControllerInputHold
 import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.ui.compose.LogoLedImage
@@ -150,6 +154,8 @@ import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.Log.log
 import com.kimjisub.launchpad.tool.PlayLayout
 import com.kimjisub.launchpad.tool.TraceLogText
+import com.kimjisub.launchpad.ui.compose.PlayModeOption
+import com.kimjisub.launchpad.ui.compose.PlayModeSelector
 import com.kimjisub.launchpad.ui.compose.PressOverlayIconButton
 import com.kimjisub.launchpad.ui.compose.PressOverlayTextButton
 import com.kimjisub.launchpad.ui.compose.WithoutRipple
@@ -222,11 +228,41 @@ class PlayActivity : BaseActivity() {
 
 	private val audioManager: AudioManager by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
 	private val audioFocus by lazy { AudioFocusController(audioManager) { vm.audioFocusPolicy.onFocusChange(it) } }
+	private val audioOutputReceiver = AudioOutputReceiver { vm.interruptPlayback() }
 	private val windowFocusHandler = Handler(Looper.getMainLooper())
 	private val windowFocusInterruption = WindowFocusInterruption(
 		schedule = { task, delay -> windowFocusHandler.postDelayed(task, delay) },
 		cancel = { windowFocusHandler.removeCallbacks(it) },
 		interrupt = { vm.interruptPlayback() },
+	)
+	// A virtual MIDI app beside this screen keeps playing it while that app's window has focus.
+	private val inputHold = ControllerInputHold(
+		keepWhileUnfocused = { MidiConnection.virtualTransportAttached && isInMultiWindowMode },
+		target = object : ControllerInputHold.Target {
+			// The screen stays on while it takes input, including while held beside the other app.
+			override fun take(redraw: Boolean) {
+				window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+				launchpadOutputEnabled = true
+				if (vm.uiLoaded) {
+					controller = midiController
+					if (redraw) redrawAllLaunchpadLeds()
+				}
+			}
+
+			override fun release() {
+				windowFocusInterruption.cancelPending()
+				vm.interruptPlayback()
+				launchpadOutputEnabled = false
+				driver.sendClearLed()
+				midiController?.let { removeController(it) }
+				vm.releaseControllerPads()
+				window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+			}
+
+			override fun scheduleUnfocusedStop() = windowFocusInterruption.onFocusChanged(false)
+
+			override fun cancelUnfocusedStop() = windowFocusInterruption.cancelPending()
+		},
 	)
 
 	// Registered on the whole Settings.System tree: it fires for brightness, rotation, font scale...
@@ -342,6 +378,7 @@ class PlayActivity : BaseActivity() {
 			// Before API 26 the callback has no new configuration; the configuration change that follows corrects the size.
 			val configuration = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) it.newConfig else resources.configuration
 			reportScreenLayout(configuration, it.isInMultiWindowMode)
+			inputHold.reevaluate()
 		}
 
 		val path = intent.getStringExtra("path") ?: run {
@@ -492,7 +529,7 @@ class PlayActivity : BaseActivity() {
 								SoundRunner.FailureReason.DECODE -> string.audio_load_reason_decode
 								SoundRunner.FailureReason.MEMORY -> string.audio_load_reason_memory
 							}
-							Text("${failure.file.name} — ${stringResource(reason)}")
+							Text("${failure.originalName} — ${stringResource(reason)}")
 						}
 					}
 				} else {
@@ -987,7 +1024,7 @@ class PlayActivity : BaseActivity() {
 				.background(panelBg)
 				.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
 				.width(280.dp)
-				.verticalScroll(rememberScrollState())
+				.resizeVerticalScroll()
 				.testTag("play_options")
 				.semantics { testTagsAsResourceId = true }
 				.padding(vertical = 24.dp),
@@ -1122,39 +1159,17 @@ class PlayActivity : BaseActivity() {
 			Triple(PlayMode.GuidePlay, string.guidePlay, PlayPalette.modeGuidePlay),
 			Triple(PlayMode.StepPractice, string.stepPractice, PlayPalette.modeStepPractice),
 		)
-		Row(
-			modifier = Modifier
-				.fillMaxWidth()
-				.padding(horizontal = 24.dp)
-				.background(fillColor, RoundedCornerShape(10.dp))
-				.padding(3.dp),
-			horizontalArrangement = Arrangement.spacedBy(2.dp),
-		) {
-			modes.forEach { (mode, labelRes, color) ->
-				val active = vm.playMode == mode
-				Box(
-					modifier = Modifier
-						.weight(1f)
-						.background(if (active) color else Color.Transparent, RoundedCornerShape(8.dp))
-						.focusRing()
-						.clickable {
-							vm.switchPlayMode(mode)
-							vm.toggleOptionWindow(false)
-						}
-						.padding(vertical = 10.dp),
-					contentAlignment = Alignment.Center,
-				) {
-					Text(
-						text = stringResource(labelRes),
-						color = if (active) Color.Black else textColor,
-						fontSize = 12.sp,
-						fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis,
-					)
+		PlayModeSelector(
+			options = modes.map { (mode, labelRes, color) ->
+				PlayModeOption(stringResource(labelRes), color, selected = vm.playMode == mode) {
+					vm.switchPlayMode(mode)
+					vm.toggleOptionWindow(false)
 				}
-			}
-		}
+			},
+			textColor = textColor,
+			fillColor = fillColor,
+			modifier = Modifier.padding(horizontal = 24.dp),
+		)
 	}
 
 	@Composable
@@ -1316,7 +1331,7 @@ class PlayActivity : BaseActivity() {
 			updateVolumeUI()
 			// initLayout runs from a posted runnable; if onPause already removed the controller,
 			// re-registering here would leave a paused activity receiving MIDI. onResume re-adds it.
-			if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) controller = midiController
+			if (inputHold.receiving) controller = midiController
 		} catch (e: RuntimeException) {
 			Log.err("initLayout failed", e)
 		}
@@ -1486,8 +1501,16 @@ class PlayActivity : BaseActivity() {
 	// region MIDI controller
 
 	private var midiController: MidiController? = object : MidiController() {
-		override fun onAttach() { redrawAllLaunchpadLeds(); vm.chainBtnsRefresh(); vm.refreshWatermark() }
-		override fun onDetach() = vm.releaseControllerPads()
+		override fun onAttach() {
+			// A USB device connecting to a screen paused beside another app follows the USB rules.
+			inputHold.reevaluate()
+			if (!inputHold.receiving) return
+			redrawAllLaunchpadLeds(); vm.chainBtnsRefresh(); vm.refreshWatermark()
+		}
+		override fun onDetach() {
+			vm.releaseControllerPads()
+			inputHold.reevaluate()
+		}
 		override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) = vm.controllerPadTouch(x, y, upDown)
 		override fun onFunctionKeyTouch(f: Int, upDown: Boolean) {
 			if (upDown) {
@@ -1558,14 +1581,9 @@ class PlayActivity : BaseActivity() {
 	override fun onResume() {
 		super.onResume()
 		contentResolver.registerContentObserver(Settings.System.CONTENT_URI, true, volumeObserver)
-		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 		// Reconnect output permission without starting the interrupted song.
 		if (!audioFocus.request()) vm.interruptPlayback()
-		launchpadOutputEnabled = true
-		if (vm.uiLoaded) {
-			controller = midiController
-			redrawAllLaunchpadLeds()
-		}
+		inputHold.onResume()
 		// The setting may have changed in SettingsActivity while this activity sat in the back stack.
 		padTouch.slide = p.slideMode
 	}
@@ -1573,7 +1591,7 @@ class PlayActivity : BaseActivity() {
 	override fun onWindowFocusChanged(hasFocus: Boolean) {
 		super.onWindowFocusChanged(hasFocus)
 		if (::vm.isInitialized) {
-			windowFocusInterruption.onFocusChanged(hasFocus)
+			inputHold.onFocusChanged(hasFocus)
 			// A covering window can swallow the finger's release, even if focus returns quickly.
 			if (!hasFocus) padTouch.cancel()
 			else if (!audioFocus.request()) vm.interruptPlayback()
@@ -1582,27 +1600,26 @@ class PlayActivity : BaseActivity() {
 
 	// A window opened over the screen pauses it while it stays visible, and a finger resting on a pad
 	// gets no cancel from the system, so its pad (and its loop) is let go here rather than at the lift.
+	// Controller input is let go too, unless a virtual MIDI app beside this screen is being played.
 	override fun onPause() {
 		super.onPause()
-		windowFocusInterruption.cancelPending()
-		vm.interruptPlayback()
-		window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+		inputHold.onPause(finishing = isFinishing)
 		contentResolver.unregisterContentObserver(volumeObserver)
-		launchpadOutputEnabled = false
-		driver.sendClearLed()
-		midiController?.let { removeController(it) }
-		vm.releaseControllerPads()
 		padTouch.cancel()
 	}
 
 	override fun onStart() {
 		super.onStart()
+		inputHold.onStart()
 		vm.screenVisible = true
+		audioOutputReceiver.start(this)
 	}
 
 	// Hidden screens also stop the audio stream. Returning reconnects it, but keeps the song suspended.
 	override fun onStop() {
 		super.onStop()
+		inputHold.onStop()
+		audioOutputReceiver.stop(this)
 		audioFocus.abandon()
 		vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_LOSS)
 		vm.screenVisible = false

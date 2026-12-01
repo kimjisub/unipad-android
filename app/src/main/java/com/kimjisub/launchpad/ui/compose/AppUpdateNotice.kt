@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.ui.compose
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -71,9 +72,10 @@ fun AppUpdateBadge(card: Card?, enabled: Boolean, onClick: () -> Unit, checking:
 					stateDescription = "${(card.fraction * 100).toInt()}%"
 				}
 			},
+		// Starts at the same edge as the text above it; three lines fit the 48dp touch target.
+		contentPadding = PaddingValues(vertical = 3.dp),
 	) {
-		// Keep two lines within the existing 48dp touch target.
-		Text(title, modifier = Modifier.weight(1f, fill = false), fontSize = 11.sp, lineHeight = 14.sp,
+		Text(title, modifier = Modifier.weight(1f, fill = false), fontSize = 11.sp, lineHeight = 14.sp, letterSpacing = 0.sp,
 			maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
 		if (checking) {
 			Spacer(Modifier.width(6.dp))

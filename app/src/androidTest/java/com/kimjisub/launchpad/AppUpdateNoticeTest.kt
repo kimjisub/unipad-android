@@ -101,7 +101,7 @@ class AppUpdateNoticeTest : BaseUITest() {
 		assertFalse(onMain { play.isInstallSplashScreenVisible })
 
 		quitPlayToMain()
-		device.findObject(By.res("main_detail_${TestUniPack.FOLDER_NAME}"))?.let { device.pressBack() }
+		device.findObject(testPackPlayButton())?.let { device.pressBack() }
 		assertTrue("ready card did not appear back on the list", waitForText(R.string.update_ready_title))
 		assertFalse(onMain { play.isInstallSplashScreenVisible })
 	}
@@ -146,6 +146,30 @@ class AppUpdateNoticeTest : BaseUITest() {
 		takeScreenshot("update_none")
 		click(R.string.update_close)
 		assertTrue(device.wait(Until.gone(By.text(str(R.string.update_none))), 5000L))
+	}
+
+	/** Library info stays reachable with a pack selected or a search open; its check must still answer. */
+	@Test
+	fun checkingFromLibraryInfoWorksWithAPackSelectedOrASearchOpen() {
+		onMain { play.setUpdateNotAvailable() }
+		launchToMainScreen()
+		selectTestPack()
+		checkFromLibraryInfo()
+		assertFalse("the selection stayed under the update result", device.hasObject(testPackPlayButton()))
+		click(R.string.update_close)
+		assertTrue(device.wait(Until.gone(By.text(str(R.string.update_none))), 5000L))
+
+		assertTrue("search field not found", clickFresh { device.findObject(By.res("main_search")) })
+		assertTrue("search field did not take focus", device.wait(Until.hasObject(By.res("main_search").focused(true)), 5000L)
+			|| device.wait(Until.hasObject(By.focused(true).clazz("android.widget.EditText")), 5000L))
+		device.findObject(By.focused(true)).text = SEARCH_QUERY
+		assertTrue("query not typed", device.wait(Until.hasObject(By.text(SEARCH_QUERY)), 5000L))
+		// The keyboard covers the side panel's bottom; back hides it and keeps the search.
+		device.pressBack()
+		assertTrue("search closed with the keyboard", device.wait(Until.hasObject(By.text(SEARCH_QUERY)), 5000L))
+		checkFromLibraryInfo()
+		assertFalse("the search stayed open under the update result", device.hasObject(By.text(SEARCH_QUERY)))
+		click(R.string.update_close)
 	}
 
 	@Test
@@ -213,19 +237,15 @@ class AppUpdateNoticeTest : BaseUITest() {
 	}
 
 	/**
-	 * [openTestPackInPlay] retaps the row until the pack panel shows; after the consent step the
+	 * [openTestPackInPlay] retaps the row until it is selected; after the consent step the
 	 * list is slow to report idle and a retap deselects the pack again, so tap once and wait.
 	 */
 	private fun playTestPackWithOneTap() {
 		val row = findTestPackRow()
 		device.click(row.visibleBounds.centerX(), row.visibleBounds.centerY())
-		assertTrue(
-			"pack panel did not open",
-			device.wait(Until.hasObject(By.res("main_detail_${TestUniPack.FOLDER_NAME}")), 10000L),
-		)
-		Thread.sleep(700)
-		val bounds = findTestPackRow().visibleBounds
-		device.click(bounds.left + (50 * context.resources.displayMetrics.density).toInt(), bounds.centerY())
+		val play = device.wait(Until.findObject(testPackPlayButton()), 10000L)
+		assertNotNull("selected row has no play button", play)
+		play!!.click()
 		assertTrue("Play screen did not open", waitForPlayScreen())
 		assertPadTapKeepsPlayScreen()
 		takeScreenshot("update_play_first_pad")
@@ -302,6 +322,14 @@ class AppUpdateNoticeTest : BaseUITest() {
 		onMain { play.userAcceptsUpdate() }
 	}
 
+	private fun checkFromLibraryInfo() {
+		assertTrue("Library info not found", clickFresh(5000L) { device.findObject(By.text(str(R.string.main_library_info))) })
+		// With a search open the side panel keeps its own check link, disabled; the dialog's is the enabled one.
+		assertTrue("Library info's update check not found",
+			clickFresh(5000L) { device.findObject(By.text(str(R.string.update_check)).enabled(true)) })
+		assertTrue("checking from Library info did nothing", waitForText(R.string.update_none))
+	}
+
 	private fun waitForText(res: Int, timeoutMs: Long = 10000L): Boolean =
 		waitUntil(timeoutMs) { findText(res) != null }
 
@@ -336,6 +364,7 @@ class AppUpdateNoticeTest : BaseUITest() {
 
 	private companion object {
 		const val NEWER_BUILD = 10_000
+		const val SEARCH_QUERY = "zzqx"
 		const val PLAY_STORE_PACKAGE = "com.android.vending"
 		const val STORE_PAGE = "https://play.google.com/store/apps/details?id=com.kimjisub.launchpad"
 	}

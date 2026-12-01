@@ -10,8 +10,10 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,6 +29,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import com.kimjisub.design.view.PadView
 import com.kimjisub.launchpad.ActivityReadiness
+import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.TestUniPack
@@ -50,7 +53,10 @@ class FeatureScreen {
     val repo: UnipackRepository = GlobalContext.get().get()
     private val scenarios = mutableListOf<ActivityScenario<out Activity>>()
 
-    fun text(id: Int) = context.getString(id)
+    /** The string as the app's screens show it: below Android 13 [context] keeps the device language. */
+    fun text(id: Int) = AppLanguage.localized(context).getString(id)
+    /** The plural string for [count], formatted with it, in the language of [text]. */
+    fun plural(id: Int, count: Int) = AppLanguage.localized(context).resources.getQuantityString(id, count, count)
     /** Animated play controls never become idle; readiness is checked by the caller's condition. */
     private fun <T> withResponsiveInput(block: () -> T): T {
         val configurator = Configurator.getInstance()
@@ -135,8 +141,56 @@ class FeatureScreen {
         capture("missing-click-node-${SystemClock.uptimeMillis()}")
         throw AssertionError("Could not click $selector")
     }
+    /** Reacquire stale nodes only before ACTION_CLICK; after acceptance no node is read again. */
+    fun accessibilityClick(selector: BySelector, label: String) = withResponsiveInput {
+        try {
+            AccessibilityClick().perform(label) {
+                // Rotation reads wait for idle; do this before acquiring the node.
+                val rotation = device.displayRotation
+                val node = freshNode(selector)?.accessibilityNodeInfo ?: return@perform null
+                val buttonBounds = Rect().also(node::getBoundsInScreen)
+                val window = node.window
+                val windowBounds = Rect().also { window?.getBoundsInScreen(it) }
+                // Snapshot diagnostics before the action can replace this window.
+                val details = "rotation=$rotation window=${window?.id} " +
+                    "focused=${window?.isFocused} bounds=$windowBounds button=$buttonBounds"
+                val accepted = AccessibilityClick.action(node)
+                println("$label target: $details")
+                accepted
+            }
+        } catch (failure: Throwable) {
+            val name = "accessibility-click-failed-${SystemClock.uptimeMillis()}"
+            // A screenshot failure must not hide the original exception or prevent state capture.
+            runCatching { capture(name) }.onFailure(failure::addSuppressed)
+            runCatching { ActivityReadiness.captureState(context, device, CAPTURES, name) }
+                .onFailure(failure::addSuppressed)
+            throw failure
+        }
+    }
     /** Whether [selector] is on screen now; unlike [UiDevice.hasObject] it waits at most 0.5 s for idle and reads a fresh tree. */
     fun has(selector: BySelector): Boolean = freshNode(selector) != null
+    /**
+     * Opening an app from a tablet's launcher can show the launcher's first-use taskbar tip (Pixel
+     * launcher: "Slow-swipe up to show the Taskbar") over it. The tip holds input focus until it is
+     * dismissed, so the app's window cannot become ready behind it. Back goes to the focused tip and
+     * closes it without reaching the app. Phones have no taskbar and are not waited on.
+     */
+    fun closeTaskbarTip(launcher: String) {
+        if (context.resources.configuration.smallestScreenWidthDp < 600) return
+        val tip = By.res(launcher, "taskbar_edu_title")
+        val deadline = SystemClock.elapsedRealtime() + 3000
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (freshNode(tip) != null) {
+                capture("launcher-taskbar-tip-${SystemClock.uptimeMillis()}")
+                // Back with the tip already gone would close the app instead.
+                if (freshNode(tip) == null) return
+                device.pressBack()
+                await("The launcher's taskbar tip did not close on Back") { freshNode(tip) == null }
+                return
+            }
+            SystemClock.sleep(50)
+        }
+    }
     fun clickText(id: Int) = click(By.text(text(id)))
     /**
      * On the skin screen, selecting the applied skin [applied] must not offer Apply. Tapping the skin
@@ -151,6 +205,9 @@ class FeatureScreen {
         await(message) { !has(apply) }
     }
     fun clickDescription(id: Int) = click(By.desc(text(id)))
+    /** A main screen action that stays in place (Store, Import, Library info, Settings): a text button. */
+    fun mainAction(id: Int): BySelector = By.clickable(true).hasChild(By.text(text(id)))
+    fun clickMainAction(id: Int) = click(mainAction(id))
     fun awaitActivity(type: Class<out Activity>, language: String? = null) {
         ActivityReadiness.await(context, device, 10000, type, language)
     }
@@ -158,16 +215,19 @@ class FeatureScreen {
     fun await(message: String, check: () -> Boolean) = await({ message }, check)
     /** [message] is built only on failure, after the last check, so it can report the final state. */
     fun await(message: () -> String, check: () -> Boolean) {
-        val deadline = SystemClock.elapsedRealtime() + 10000
-        while (SystemClock.elapsedRealtime() < deadline) {
-            if (check()) return
-            SystemClock.sleep(25)
-        }
-        val passed = check()
-        if (!passed) {
+        if (!within(10000, check)) {
             capture("missing-ready-${SystemClock.uptimeMillis()}")
             throw AssertionError(message())
         }
+    }
+    /** Whether [check] passes within [ms], checked once more at the end. */
+    fun within(ms: Long, check: () -> Boolean): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + ms
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (check()) return true
+            SystemClock.sleep(25)
+        }
+        return check()
     }
     /** Actual IME window position, independent of whether the app received its keyboard insets. */
     fun keyboardTopOnScreen(): Int = instrumentation.uiAutomation.windows
@@ -175,11 +235,56 @@ class FeatureScreen {
         ?.let { window -> Rect().also(window::getBoundsInScreen).top }
         ?: device.displayHeight
 
-    /** Returns the same keyboard boundary observed stable for 500 ms, rather than sampling again. */
+    /**
+     * Returns the same keyboard boundary observed stable for 500 ms, rather than sampling again,
+     * after closing Gboard's font size notice ([KeyboardNotice]) the way a user would: a layout
+     * check made while it shows judges the app against a keyboard users see only once.
+     */
     fun awaitKeyboardTopOnScreen(): Int {
+        val top = awaitStableKeyboardTop()
+        if (!closeFontSizeNotice()) return top
+        await("The keyboard notice did not close") { keyboardTopOnScreen() > top }
+        return awaitStableKeyboardTop().also { println("keyboard_notice_closed top_with_notice=$top top=$it") }
+    }
+
+    /** Returns whether Gboard's font size notice was found and pressed closed. */
+    private fun closeFontSizeNotice(): Boolean {
+        val keyboard = instrumentation.uiAutomation.windows
+            .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.root ?: return false
+        return when (val notice = KeyboardNotice.of(KeyboardElement.of(keyboard))) {
+            KeyboardNotice.None -> false
+            is KeyboardNotice.Other -> {
+                println("keyboard_notice_left_open labels=${notice.labels}")
+                false
+            }
+            is KeyboardNotice.FontSizeUnclosable -> throw AssertionError(
+                "Gboard's font size notice has no single close button beside its message: ${notice.labels}"
+            )
+            is KeyboardNotice.FontSize -> {
+                device.click(notice.close.bounds.centerX(), notice.close.bounds.centerY())
+                true
+            }
+        }
+    }
+
+    private fun awaitStableKeyboardTop(): Int {
         var top = device.displayHeight
         var changed = SystemClock.elapsedRealtime()
-        await("Search keyboard did not finish opening") {
+        await({
+            val inputMethod = runCatching {
+                Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+            }.getOrElse { "unavailable(${it.javaClass.simpleName})" }
+            val windowDetails = runCatching {
+                val windows = instrumentation.uiAutomation.windows
+                    .filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+                "imeWindowPresent=${windows.isNotEmpty()} " +
+                    "imeWindowVisible=${windows.any { it.root?.isVisibleToUser == true }}"
+            }.getOrElse {
+                "imeWindowPresent=unavailable(${it.javaClass.simpleName}) " +
+                    "imeWindowVisible=unavailable(${it.javaClass.simpleName})"
+            }
+            "Search keyboard did not finish opening: defaultInputMethod=$inputMethod $windowDetails"
+        }) {
             val current = keyboardTopOnScreen()
             val now = SystemClock.elapsedRealtime()
             if (current != top) { top = current; changed = now }
@@ -358,18 +463,23 @@ class FeatureScreen {
         val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).singleOrNull()
         activity is PlayActivity && vm().uiLoaded && !vm().soundLoadingActive && !vm().unipackLoading
     }
+    /** Select the library pack, then press the play button its row opens. */
     fun openLibraryPack() {
-        fun row(): UiObject2 = device.findObjects(By.text(TITLE)).firstNotNullOfOrNull { title ->
-            var current: UiObject2? = title
-            while (current != null && !current.isClickable) current = current.parent
-            current
-        } ?: throw AssertionError("No clickable pack row")
-        row().click()
-        node(By.desc(text(R.string.cd_delete)))
-        SystemClock.sleep(600)
-        val bounds = row().visibleBounds
-        device.click(bounds.left + (50 * context.resources.displayMetrics.density).toInt(), bounds.centerY())
+        selectLibraryPack()
+        click(By.res("main_play_$PACK_ID"))
         await("Library pack did not open", ::ready)
+    }
+
+    fun selectLibraryPack() {
+        click(By.res("main_pack_$PACK_ID"))
+        node(By.res("main_play_$PACK_ID"))
+    }
+
+    /** "Pack info and actions" of the selected pack: the side panel's entry, or the bar's with one panel. */
+    fun openSelectedPackManage() {
+        val manage = mainAction(R.string.main_pack_manage)
+        click(if (has(manage)) manage else mainAction(R.string.main_pack_info))
+        node(By.desc(text(R.string.cd_delete)))
     }
     fun tapPad(index: Int) {
         val bounds = padBounds()[index]
@@ -424,6 +534,13 @@ class FeatureScreen {
     fun assertDedicatedWorkspace() {
         val unknown = workspace.listFiles().orEmpty().filter { it.isDirectory && it.name !in IDS }
         assertTrue("Use a dedicated test installation; existing packs: ${unknown.map { it.name }}", unknown.isEmpty())
+    }
+    fun assertEmptyLibrary() {
+        val packs = WorkspaceManager(context).availableWorkspaces.flatMap {
+            assertNotNull("Cannot inspect workspace for empty-library test: ${it.file}", it.file.listFiles())
+            WorkspaceManager.packFolders(it.file)
+        }
+        assertTrue("Empty-library test requires no packs; existing packs: ${packs.map { it.absolutePath }}", packs.isEmpty())
     }
     fun cleanPacks() {
         for (id in IDS) {

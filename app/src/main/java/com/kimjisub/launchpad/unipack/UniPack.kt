@@ -121,11 +121,14 @@ abstract class UniPack {
 		}
 	}
 
+	/** The sound press [num] plays, by its own place in the pad's list: presses rotate the queue. */
 	fun soundGet(c: Int, x: Int, y: Int, num: Int): Sound? {
 		return try {
 			val sounds = soundTable?.get(c)?.get(x)?.get(y) ?: return null
 			synchronized(sounds) {
-				if (sounds.isEmpty()) null else sounds[num % sounds.size]
+				if (sounds.isEmpty()) return null
+				val targetNum = num % sounds.size
+				sounds.firstOrNull { it.num == targetNum }
 			}
 		} catch (e: IndexOutOfBoundsException) {
 			err("soundGet ($c, $x, $y)")

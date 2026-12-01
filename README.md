@@ -2,6 +2,8 @@
 
 <a href='https://play.google.com/store/apps/details?id=com.kimjisub.launchpad&pcampaignid=pcampaignidMKT-Other-global-all-co-prtnr-py-PartBadge-Mar2515-1'><img alt='Get it on Google Play' height="100px" src='https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png'/></a>
 
+If the store page doesn't open in your country, you can play in your browser at https://unipad.io/play.
+
 **English** | [한국어](README.ko.md)
 
 ## Overview
@@ -23,7 +25,7 @@ UniPad is a performance-based rhythm game that enables connection with a launchp
 To run this project locally, you need to have the following software installed on your computer:
 
 1. Android Studio (latest version)
-2. Android SDK (API 29-35, Android 10+)
+2. Android SDK Platform 37 (the app runs on Android 7.0, API 24, and newer)
 3. Git (for cloning the repository)
 4. Java Development Kit (JDK) - Android Studio's bundled JDK is recommended
 
@@ -66,6 +68,10 @@ The built APK will be located at: `app/build/outputs/apk/debug/app-debug.apk`
 ./gradlew assembleRelease
 ```
 
+Release APK and bundle builds automatically check native 16 KB page alignment before
+upload. See [release page alignment checks](scripts/PAGE_ALIGNMENT.md) for coverage
+and verification commands.
+
 **Note:** For release builds, create `keystore.properties` in the project root with your signing credentials:
 ```properties
 storeFile=path/to/your/keystore.jks
@@ -76,9 +82,9 @@ keyPassword=yourKeyPassword
 
 ## Testing
 
-For comprehensive testing documentation including environment setup, test execution, multi-API level testing, and troubleshooting:
-
-**📖 [Testing Guide](docs/TESTING.md)**
+- [Running tests](CLAUDE.md#testing): unit tests, UI tests on a device or emulator, and multi-API level testing
+- [Instrumented test inventory](app/src/androidTest/README.md): the UI test classes, their scenarios and the complete-suite command
+- [Pull request checks](.github/PULL_REQUEST_CHECKS.md): the checks every pull request must pass and how to run them locally
 
 ## Project Structure
 
@@ -102,7 +108,7 @@ We welcome contributions to this project! Please follow these steps if you would
 
 ## License
 
-This project is licensed under the [GNU Lesser General Public License v2.1](LICENSE.md) - see the `LICENSE.md` file for details.
+This project is licensed under the [GNU Lesser General Public License v2.1](LICENSE) - see the `LICENSE` file for details.
 
 ## Acknowledgements
 

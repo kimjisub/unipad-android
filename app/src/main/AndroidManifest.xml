@@ -5,6 +5,10 @@
 	<uses-feature
 		android:name="android.hardware.usb.host"
 		android:required="false" />
+	<!-- Checked at runtime by the computer pad and the phone-app connection; phones without MIDI still install. -->
+	<uses-feature
+		android:name="android.software.midi"
+		android:required="false" />
 	<uses-feature
 		android:glEsVersion="0x00020000"
 		android:required="true" />
@@ -23,6 +27,13 @@
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
 	<!-- Download/import progress notifications; without it they are dropped on Android 13+ -->
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+	<!-- Names the app that offers each virtual MIDI device in the device list. -->
+	<queries>
+		<intent>
+			<action android:name="android.media.midi.MidiDeviceService" />
+		</intent>
+	</queries>
 
 	<application
 		android:name=".BaseApplication"
@@ -104,6 +115,12 @@
 			tools:ignore="DiscouragedApi,LockedOrientationActivity" />
 
 		<activity
+			android:name=".activity.ComputerPadActivity"
+			android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|density|layoutDirection|colorMode|fontWeightAdjustment|grammaticalGender"
+			android:exported="false"
+			android:resizeableActivity="true"
+			android:theme="@style/SettingTheme" />
+		<activity
 			android:name=".activity.SettingsActivity"
 			android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize"
 			android:screenOrientation="sensorLandscape"
@@ -129,6 +146,7 @@
 				<action android:name="com.google.firebase.MESSAGING_EVENT" />
 			</intent-filter>
 		</service>
+	<receiver android:name=".midi.UsbMidiPermissionReceiver" android:exported="false" />
 	</application>
 
 </manifest>

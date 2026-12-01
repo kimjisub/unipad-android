@@ -194,7 +194,7 @@ class AppLaunchTest : BaseUITest() {
         launchToMainScreen()
         takeScreenshot("before_play_navigation")
 
-        // Selecting a pack opens its detail panel; its Play flag starts PlayActivity
+        // Selecting a pack opens a play button at its row's start, which starts PlayActivity
         selectTestPack()
         takeScreenshot("after_list_item_click")
 

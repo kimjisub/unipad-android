@@ -83,6 +83,119 @@ class MidiConnectionLifecycleTest {
 		mainDispatcher.close()
 	}
 
+    @Test
+    fun status_isolatesTwoUsbDevicesAndKeepsAnnouncedNameAndDetectionFacts() {
+        // Empty preferences must honour the getter's default, unlike a relaxed mock.
+        every { context.getSharedPreferences(any(), any()).getBoolean(any(), any()) } answers { secondArg<Boolean>() }
+        val oldDualMode = MidiConnection.dualPadModeEnabled
+        MidiConnection.dualPadModeEnabled = true
+        val (first, firstConnection) = launchpad(31)
+        val (second, secondConnection) = launchpad(32)
+        every { first.productId } returns 0x0036
+        every { first.productName } returns "First Mini"
+        every { second.productId } returns 0x7777
+        every { second.productName } returns "Unrecognised USB Piano"
+        val infos = arrayOf(midiDeviceInfo(first), midiDeviceInfo(second))
+        midiManager.stubDeviceList() returns infos
+        val callbacks = mutableListOf<MidiManager.OnDeviceOpenedListener>()
+        every { midiManager.openDevice(any(), capture(callbacks), any()) } returns Unit
+        try {
+            assertTrue("Dual pad mode must stay enabled in this fixture", MidiConnection.dualPadModeEnabled)
+            attach(first)
+            attach(second)
+            val firstDriver = requireNotNull(MidiConnection.driverForSession(31))
+            firstDriver.getSignal(15, 0xf8, 0, 0)
+            firstDriver.getSignal(4, 0xf0, 0x7e, 0)
+            assertEquals(MidiConnectionStatus.Phase.WAITING, MidiConnection.connectionStatus(31).phase)
+            firstDriver.getSignal(9, 0x90, 0, 127)
+            assertEquals(MidiConnectionStatus.Phase.INPUT, MidiConnection.connectionStatus(31).phase)
+            val secondStatus = MidiConnection.connectionStatus(32)
+            assertEquals(MidiConnectionStatus.Phase.WAITING, secondStatus.phase)
+            assertEquals("Unrecognised USB Piano", secondStatus.deviceName)
+            assertTrue(secondStatus.modelUnknown)
+            MidiConnection.setDriverForSession(32, com.kimjisub.launchpad.midi.driver.LaunchpadPROCFW())
+            assertTrue(MidiConnection.connectionStatus(32).manuallyChosen)
+            assertEquals(null, MidiConnection.connectionStatus(32).firmware)
+            assertEquals(false, MidiConnection.connectionStatus(31).manuallyChosen)
+        } finally {
+            // Let each held open request fall back to USB; the fixture's idle receive
+            // failures then tear it down through the real path.
+            callbacks.forEach { it.onDeviceOpened(null) }
+            verify(timeout = TIMEOUT_MS) { firstConnection.close() }
+            verify(timeout = TIMEOUT_MS) { secondConnection.close() }
+            MidiConnection.dualPadModeEnabled = oldDualMode
+        }
+        assertNoCrash()
+    }
+
+	@Test fun status_modelAppliedByHandToAnUnknownUsbDeviceEndsTheKeyboardStateUntilPluggedInAgain() {
+		every { context.getSharedPreferences(any(), any()).getBoolean(any(), any()) } answers { secondArg<Boolean>() }
+		val oldDualMode = MidiConnection.dualPadModeEnabled
+		MidiConnection.dualPadModeEnabled = false
+		val (device, connection) = launchpad(33)
+		every { device.productId } returns 0x7777
+		every { device.productName } returns "USB Piano 42"
+		midiManager.stubDeviceList() returns arrayOf(midiDeviceInfo(device))
+		val callbacks = mutableListOf<MidiManager.OnDeviceOpenedListener>()
+		every { midiManager.openDevice(any(), capture(callbacks), any()) } returns Unit
+		try {
+			attach(device)
+			MidiConnection.connectionStatus(33).let {
+				assertTrue(it.modelUnknown)
+				assertEquals(false, it.manuallyChosen)
+				assertEquals("USB Piano 42", it.deviceName)
+			}
+
+			// A single pad: the selection screen assigns the shared driver.
+			MidiConnection.driver = com.kimjisub.launchpad.midi.driver.LaunchpadMiniMK3()
+			MidiConnection.connectionStatus(33).let {
+				assertEquals(false, it.modelUnknown)
+				assertTrue(it.manuallyChosen)
+				assertEquals("choosing a model does not claim firmware", null, it.firmware)
+				assertEquals(MidiConnectionStatus.Phase.WAITING, it.phase)
+				assertEquals("USB Piano 42", it.deviceName)
+			}
+
+			// Picking the keyboard fallback again returns to it.
+			MidiConnection.driver = com.kimjisub.launchpad.midi.driver.MasterKeyboard()
+			assertTrue(MidiConnection.connectionStatus(33).modelUnknown)
+
+			// The per-device path used while several pads are connected follows the same rule.
+			MidiConnection.setDriverForSession(33, LaunchpadX())
+			assertEquals(false, MidiConnection.connectionStatus(33).modelUnknown)
+
+			// Plugging it in again detects it afresh.
+			attach(device)
+			verify(timeout = TIMEOUT_MS) { connection.close() }
+			MidiConnection.connectionStatus(33).let {
+				assertTrue(it.modelUnknown)
+				assertEquals(false, it.manuallyChosen)
+			}
+		} finally {
+			callbacks.forEach { it.onDeviceOpened(null) }
+			// Plugging in again already closed the first connection, so a close() check would
+			// pass before the second one is torn down; wait for the session itself to go.
+			awaitNoSessions()
+			MidiConnection.dualPadModeEnabled = oldDualMode
+		}
+		assertNoCrash()
+	}
+
+	@Test fun virtualDriverPickCannotReplaceTheLiveTransportAndReconnectStillWorks() {
+		val selected = com.kimjisub.launchpad.midi.driver.Matrix()
+		val output = mockk<DriverRef.OnSendSignalListener>(relaxed = true)
+		val attachment = MidiConnection.attachTransport("Virtual pads", selected, output)
+		try {
+			MidiConnection.driver = LaunchpadX()
+			org.junit.Assert.assertSame(selected, MidiConnection.driver)
+			MidiConnection.driver.sendPadLed(7, 0, 100)
+			verify { output.onSend(9, 0x91.toByte(), 36, 100) }
+		} finally { attachment.close() }
+		org.junit.Assert.assertNull(MidiConnection.connectedDevice)
+		MidiConnection.attachTransport("Virtual pads", selected, output).close()
+		org.junit.Assert.assertNull(MidiConnection.connectedDevice)
+	}
+
 	@Test
 	fun init_midiServiceEnumerationNpe_fallsBackToUsbClaim() {
 		midiManager.stubDeviceList() throws NullPointerException("MidiManager.getDevices")
@@ -331,6 +444,38 @@ class MidiConnectionLifecycleTest {
 		assertNoCrash()
 	}
 
+
+	@Test fun usbAttachCannotOpenWhileAVirtualConnectionIsPending() {
+		val lease = requireNotNull(MidiConnection.transportGate.acquireVirtual())
+		try {
+			val (device, _) = launchpad(deviceId = 1)
+			attach(device)
+			verify(exactly = 0) { usbManager.openDevice(any()) }
+		} finally { lease.close() }
+	}
+
+	@Test fun usbAttachCannotOpenWhileAComputerConnectionHoldsTheTransport() {
+		val lease = requireNotNull(MidiConnection.transportGate.acquirePeripheral())
+		try {
+			val (device, _) = launchpad(deviceId = 1)
+			attach(device)
+			verify(exactly = 0) { usbManager.openDevice(any()) }
+		} finally { lease.close() }
+	}
+
+	@Test fun pendingUsbMidiInitializationPreventsVirtualOpen() {
+		val (device, connection) = launchpad(deviceId = 1)
+		midiManager.stubDeviceList() returns arrayOf(midiDeviceInfo(device))
+		val callback = slot<MidiManager.OnDeviceOpenedListener>()
+		every { midiManager.openDevice(any(), capture(callback), any()) } returns Unit
+		attach(device)
+		org.junit.Assert.assertNull(MidiConnection.transportGate.acquireVirtual())
+		callback.captured.onDeviceOpened(null)
+		verify(timeout = TIMEOUT_MS) { connection.close() }
+		assertNoCrash()
+		MidiConnection.transportGate.acquireVirtual()!!.close()
+	}
+
 	private fun recordDrivers(): List<DriverRef> {
 		val drivers = Collections.synchronizedList(mutableListOf<DriverRef>())
 		val listener = mockk<MidiConnection.Listener>(relaxed = true)
@@ -405,6 +550,16 @@ class MidiConnectionLifecycleTest {
 		every { info.inputPortCount } returns 1
 		every { info.ports } returns arrayOf(port)
 		return info
+	}
+
+	private fun awaitNoSessions() {
+		val deadline = System.currentTimeMillis() + TIMEOUT_MS
+		while (MidiConnection.connectedSessions.isNotEmpty()) {
+			check(System.currentTimeMillis() < deadline) {
+				"sessions still open: ${MidiConnection.connectedSessions.map { it.sessionId }}"
+			}
+			Thread.sleep(20)
+		}
 	}
 
 	private fun assertNoCrash() {

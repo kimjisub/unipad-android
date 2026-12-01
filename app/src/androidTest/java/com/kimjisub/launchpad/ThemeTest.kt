@@ -30,7 +30,7 @@ class ThemeTest : BaseUITest() {
             launchToMainScreen()
             takeScreenshot("theme_test_start")
 
-            device.findObject(By.desc(str(R.string.setting))).click()
+            clickMainAction(R.string.setting)
             assertTrue(
                 "Did not transition to the settings screen",
                 device.wait(Until.hasObject(By.text(str(R.string.settings_storage))), 5000L)

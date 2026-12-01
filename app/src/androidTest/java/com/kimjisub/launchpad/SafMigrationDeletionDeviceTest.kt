@@ -88,9 +88,19 @@ class SafMigrationDeletionDeviceTest {
                     else -> helper.transferFileToSafZip(listOf(source), DocumentFile.fromFile(target), true) { _, _, _ -> }
                 }
                 println("Migration route=$route result=$result sourceExists=${source.exists()} otherSoundExists=${sound.exists()}")
-                assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), result)
                 assertTrue("$route deleted the other pack sound", sound.isFile)
                 assertEquals("keep other pack", sound.readText())
+                if (route == "folder") {
+                    // A file-backed DocumentFile appends a MIME extension to every file it creates
+                    // ("info.bin"), which no system documents provider does. The export sees its
+                    // backup renamed, removes it and keeps the source; the file and ZIP routes
+                    // delete their sources through the same code as a completed folder move.
+                    assertEquals(1, result.failed)
+                    assertTrue("$route removed the source of a failed move", File(source, "info").isFile)
+                    assertEquals("$route left a partial backup", emptyList<String>(), target.list()!!.toList())
+                    continue
+                }
+                assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), result)
                 assertFalse("$route must remove the completed move's source", source.exists())
                 if (route == "zip") {
                     // RawDocumentFile may append a MIME extension; this fixture checks the
@@ -100,9 +110,7 @@ class SafMigrationDeletionDeviceTest {
                             .bufferedReader().use { it.readText() })
                     }
                 } else {
-                    val copiedInfo = if (route == "file") File(target, "${source.name}/info") else
-                        File(target, source.name).listFiles()!!.single { it.isFile }
-                    assertEquals("title=Original", copiedInfo.readText())
+                    assertEquals("title=Original", File(target, "${source.name}/info").readText())
                 }
             }
         } finally {

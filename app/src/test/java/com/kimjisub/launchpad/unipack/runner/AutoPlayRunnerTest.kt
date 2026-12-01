@@ -19,8 +19,8 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * The runner coroutine iterates activeGuides in three places (leaving practice mode, chain
- * mismatch, per-tick expiration) while stop() clears it from the main thread. Each test holds
+ * The runner coroutine iterates activeGuides while leaving practice mode and while expiring guides
+ * (also those held before a chain wait) while stop() clears it from the main thread. Each test holds
  * the runner inside one of those loops, calls stop(), and expects no ConcurrentModificationException.
  * The clock is frozen unless a test advances it, so all guides are activated in the first tick.
  */
@@ -122,10 +122,15 @@ class AutoPlayRunnerTest {
 		}
 	}
 
-	/** The trailing chain-1 guide falls inside the lookahead right after the chain-0 guides. */
+	/**
+	 * The trailing chain-1 guide falls inside the lookahead right after the chain-0 guides. Those stay
+	 * until their own time, so the cleanup before the chain wait is their expiration with the wait pending.
+	 */
 	@Test
 	fun stopDuringChainMismatchCleanup_doesNotThrowConcurrentModification() {
-		assertStopDuringGuideCleanupIsSafe(autoPlayWithGuides(trailingChain = 1))
+		assertStopDuringGuideCleanupIsSafe(autoPlayWithGuides(trailingChain = 1)) {
+			clock.set(AutoPlayRunner.GUIDE_LOOKAHEAD_MS)
+		}
 	}
 
 	@Test
