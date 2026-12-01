@@ -38,6 +38,8 @@ class SystemExitReporterTest {
 	private var pendingCheckpoint = 0L
 	private var history = emptyList<ApplicationExitInfo>()
 	private var backgroundScreen: String? = null
+	private var backgroundProcessStartedAt = 0L
+	private var backgroundBinders = -1
 	private val foreground = mutableMapOf<String, Any>()
 	private val pendingRemovals = mutableListOf<String>()
 
@@ -56,6 +58,8 @@ class SystemExitReporterTest {
 		every { preferences.getBoolean("background_pack_open", false) } returns true
 		every { preferences.getLong("background_since", 0) } returns 12
 		every { preferences.getInt("background_pid", 0) } returns EXIT_PID
+		every { preferences.getLong("background_process_started_at", 0) } answers { backgroundProcessStartedAt }
+		every { preferences.getInt("background_local_binders", -1) } answers { backgroundBinders }
 		every { preferences.contains(match { it != "last_processed_timestamp" }) } answers { firstArg<String>() in foreground }
 		every { preferences.getString("foreground_screen", null) } answers { foreground["foreground_screen"] as String? }
 		every { preferences.getBoolean("foreground_pack_open", false) } answers { foreground["foreground_pack_open"] as Boolean? ?: false }
@@ -213,6 +217,26 @@ class SystemExitReporterTest {
 		assertEquals("8", values["exit_background_ms"])
 	}
 
+	@Test fun freezerExitCarriesTheProcessAgeAndBinderObjectsWhenTheAppLeft() {
+		backgroundScreen = "MainActivity"
+		backgroundProcessStartedAt = 5
+		backgroundBinders = 900
+		val values = reportedKeys(400, reason = 14)
+		assertEquals("7", values["exit_background_process_ms"])
+		assertEquals("900", values["exit_background_binders"])
+	}
+
+	@Test fun backgroundExitWithoutAUsableProcessStartOrBinderObjectsCarriesNeither() {
+		backgroundScreen = "MainActivity"
+		for (startedAt in listOf(0L, 13L)) {
+			backgroundProcessStartedAt = startedAt
+			val values = reportedKeys(400, reason = 14)
+			assertEquals("8", values["exit_background_ms"])
+			assertFalse("exit_background_process_ms" in values)
+			assertFalse("exit_background_binders" in values)
+		}
+	}
+
 	@Test fun perceptibleLowMemoryExitIsReportedWithTheScreenTheAppLeft() {
 		checkpoint = 10
 		backgroundScreen = "PlayActivity"
@@ -286,9 +310,9 @@ class SystemExitReporterTest {
 			"process_started_at" to 11L, "process_started_pid" to EXIT_PID))
 	}
 
-	private fun reportedKeys(importance: Int = 100): Map<String, String> {
+	private fun reportedKeys(importance: Int = 100, reason: Int = 3): Map<String, String> {
 		checkpoint = 10
-		history = listOf(exit(3, 20, importance = importance))
+		history = listOf(exit(reason, 20, importance = importance))
 		val keys = slot<CustomKeysAndValues>()
 		every { crashlytics.recordException(any<Throwable>(), capture(keys)) } returns Unit
 		SystemExitReporter.collect(context)
