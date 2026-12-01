@@ -43,6 +43,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">เชื่อมต่ออุปกรณ์ MIDI</string>
+	<string name="import_unipack">นำเข้า UniPack</string>
 	<string name="store">ร้านค้า</string>
 
 	<!--Setting-->
@@ -419,25 +420,4 @@
 	<string name="first_play_menu_help_desc">เมื่อไม่มีเสียง</string>
 	<string name="first_play_set_title">แสดงคำแนะนำการเล่นครั้งแรกอีกครั้ง</string>
 	<string name="first_play_set_desc">แสดงคำแนะนำอีกครั้ง: ในร้านค้าหากคุณยังไม่มีแพ็ค และเมื่อคุณเปิดแพ็คครั้งถัดไป</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">UniPack ของฉัน</string>
-	<string name="main_hint_pick">เลือกแพ็คเพื่อเล่น</string>
-	<string name="main_hint_selected">เลือกแล้ว · แตะ %1$s เพื่อเริ่ม</string>
-	<string name="main_play_pack">เล่น %1$s</string>
-	<string name="main_sort">เรียงลำดับ</string>
-	<string name="main_import">นำเข้า</string>
-	<string name="main_library_eyebrow">คลังของฉัน</string>
-	<string name="main_library_info">ข้อมูลคลัง</string>
-	<string name="main_library">คลัง</string>
-	<string name="main_selected_eyebrow">UniPack ที่เลือก</string>
-	<string name="main_pack_manage">ข้อมูลและการจัดการแพ็ค</string>
-	<string name="main_pack_info">ข้อมูลแพ็ค</string>
-	<string name="main_close">ปิด</string>
-	<plurals name="main_library_packs">
-		<item quantity="other">UniPack %d รายการ</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="other">เล่นแล้ว %d ครั้ง</item>
-	</plurals>
 </resources>

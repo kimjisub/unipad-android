@@ -60,7 +60,7 @@ class AppUpdateLayoutTest : BaseUITest() {
         try {
             MainActivity.appUpdateSourceForTest = { source }
             launchToMainScreen()
-            device.wait(Until.findObject(By.res("main_search")), 5000L).click()
+            device.findObject(By.desc(str(R.string.transfer_search))).click()
             val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 5000L)
             assertNotNull("search field missing", field)
             field.text = TestUniPack.TITLE
@@ -70,11 +70,10 @@ class AppUpdateLayoutTest : BaseUITest() {
             assertEquals(TestUniPack.TITLE, device.findObject(By.clazz("android.widget.EditText")).text)
             assertFalse(device.hasObject(By.res("app_update_dialog")))
             takeScreenshot("update_ready_during_search")
-            // Back hides the keyboard, then closes the search.
-            closeMainSearchWithBack()
+            device.findObject(By.desc(str(R.string.transfer_search))).click()
             selectTestPack()
             source.emit(UpdateStatus.Failed)
-            val selectionKept = device.hasObject(testPackPlayButton())
+            val selectionKept = device.hasObject(By.res("main_detail_${TestUniPack.FOLDER_NAME}"))
             if (!selectionKept) {
                 takeScreenshot("update-selection-failure")
                 ActivityReadiness.captureState(context, device, "update-selection-failure", "state")
@@ -90,7 +89,7 @@ class AppUpdateLayoutTest : BaseUITest() {
             assertFalse(device.hasObject(By.res("app_update_dialog")))
             device.pressBack()
             assertTrue(waitForMainScreen())
-            clickMainAction(R.string.main_import)
+            device.findObject(By.desc(str(R.string.import_unipack))).click()
             assertTrue("file picker did not open", waitUntil(10000L) { device.currentPackageName != PACKAGE_NAME })
             val picker = device.currentPackageName
             source.emit(UpdateStatus.Downloaded)
@@ -104,25 +103,15 @@ class AppUpdateLayoutTest : BaseUITest() {
 
     @Test fun automaticStatusKeepsKeyboardFocusOnTheUpdateControl() {
         val source = ControlledSource()
-        // Compose reports focus moving without marking every node changed; a kept copy would say the old place.
-        fun fresh() { if (android.os.Build.VERSION.SDK_INT >= 34) ScreenReader.automation().clearCache() }
-        fun control(): androidx.test.uiautomator.UiObject2? {
-            fresh()
-            return device.findObject(By.res("app_update_notice")) ?: device.findObject(By.res("app_update_check"))
-        }
+        fun control() = device.findObject(By.res("app_update_notice"))
+            ?: device.findObject(By.res("app_update_check"))
         try {
             MainActivity.appUpdateSourceForTest = { source }
             launchToMainScreen()
-            val passed = mutableListOf<String>()
             repeat(20) {
-                if (control()?.isFocused != true) {
-                    device.pressKeyCode(android.view.KeyEvent.KEYCODE_TAB)
-                    device.waitForIdle()
-                    fresh()
-                    passed += device.findObject(By.focused(true))?.let { "${it.resourceName ?: it.contentDescription ?: it.className} ${it.visibleBounds}" } ?: "nothing"
-                }
+                if (control()?.isFocused != true) device.pressKeyCode(android.view.KeyEvent.KEYCODE_TAB)
             }
-            assertTrue("could not focus the update control, Tab went through: $passed", control()?.isFocused == true)
+            assertTrue("could not focus the update control", control()?.isFocused == true)
             source.emit(UpdateStatus.Downloaded)
             assertTrue(device.wait(Until.hasObject(noticeSaying(R.string.update_ready_title)), 5000L))
             assertTrue("an automatic result moved keyboard focus", control()?.isFocused == true)
@@ -130,64 +119,29 @@ class AppUpdateLayoutTest : BaseUITest() {
         } finally { MainActivity.appUpdateSourceForTest = null }
     }
 
-    /**
-     * With large text a phone has one list panel; an update to tell about sits between the list and the bar
-     * of common actions without covering either. A tablet runs this as a phone.
-     */
-    @Test fun largeTextUpdateNoticeStaysBetweenListAndActions() {
-        if (context.resources.configuration.smallestScreenWidthDp < 600) checkUpdateNoticeBetweenListAndActions()
-        else DisplaySettings.withPhoneDisplay(device, 1080 to 2400, 420) { checkUpdateNoticeBetweenListAndActions() }
+    /** The information panel only needs to scroll on a phone, so a tablet runs this as a phone. */
+    @Test fun largeTextInformationStaysAboveTheUpdateControl() {
+        if (context.resources.configuration.smallestScreenWidthDp < 600) largeTextInformationStaysAboveUpdateControl()
+        else DisplaySettings.withPhoneDisplay(device, 1080 to 2400, 420) { largeTextInformationStaysAboveUpdateControl() }
     }
 
-    /** On a 640 × 360 dp screen the library scrolls; a pack selected then is still shown from its top. */
-    // Wide enough that a navigation bar and a cutout on the sides still leave room for the side panel.
-    @Test fun selectedPackStartsAtItsTopAfterTheLibraryWasScrolled() = DisplaySettings.withPhoneDisplay(device, 1080 to 2400, 480) {
-        val source = ControlledSource()
-        try {
-            MainActivity.appUpdateSourceForTest = { source }
-            launchToMainScreen()
-            val panel = device.wait(Until.findObject(By.res("main_left_panel")), 5000L)
-            assertNotNull("no side panel on a ${device.displayWidth}x${device.displayHeight} screen", panel)
-            val body = panel!!.findObject(By.scrollable(true))
-            assertNotNull("the library must be taller than its area", body)
-            body.scroll(androidx.test.uiautomator.Direction.DOWN, 1f)
-            device.waitForIdle()
-            findTestPackRow().click()
-            assertTrue("pack was not selected", device.wait(Until.hasObject(By.res("main_play_${TestUniPack.FOLDER_NAME}")), 5000L))
-            device.waitForIdle()
-            takeScreenshot("selected_after_library_scroll")
-            val logo = device.findObject(By.desc(str(R.string.cd_logo))).visibleBounds
-            val label = device.findObject(By.text(str(R.string.main_selected_eyebrow)))
-            assertNotNull("the selected pack's label is scrolled away", label)
-            val height = 16 * 480f / 160f
-            assertTrue("the selected pack's label is cut: ${label!!.visibleBounds}, logo $logo",
-                label.visibleBounds.top >= logo.bottom && label.visibleBounds.height() >= height - 2)
-        } finally { MainActivity.appUpdateSourceForTest = null }
-    }
-
-    private fun checkUpdateNoticeBetweenListAndActions() {
+    private fun largeTextInformationStaysAboveUpdateControl() {
         val originalLanguage = AppLanguage.get()
         val originalScale = device.executeShellCommand("settings get system font_scale").trim()
-        val source = ControlledSource()
         try {
             device.executeShellCommand("settings put system font_scale 2.0")
             AppLanguage.set("en")
-            MainActivity.appUpdateSourceForTest = { source }
+            MainActivity.appUpdateSourceForTest = { ControlledSource() }
             launchToMainScreen()
-            assertFalse("large text kept the side panel", device.hasObject(By.res("main_left_panel")))
-            source.emit(UpdateStatus.Downloaded)
-            val notice = device.wait(Until.findObject(noticeSaying(R.string.update_ready_title)), 5000L)
-            assertNotNull("update notice missing from the one-panel screen", notice)
-            val row = findTestPackRow().visibleBounds
-            // A short list does not scroll, so it is found by its tag.
-            val list = device.findObject(By.res("main_list"))
-            assertNotNull("pack list not found", list)
-            assertTrue("the row is outside the list", list!!.visibleBounds.contains(row.centerX(), row.centerY()))
-            val settings = device.findObject(mainAction(R.string.setting)).visibleBounds
-            takeScreenshot("update_notice_one_panel")
-            val bounds = notice!!.visibleBounds
-            assertTrue("the list extends behind the update notice: ${list.visibleBounds}, $bounds", list.visibleBounds.bottom <= bounds.top)
-            assertTrue("the update notice covers the actions: $bounds, $settings", bounds.bottom <= settings.top)
+            val notice = device.wait(Until.findObject(By.res("app_update_notice")), 5000L)
+            assertNotNull("compact update control missing", notice)
+            val information = device.findObjects(By.scrollable(true))
+                .filter { it.visibleBounds.left < notice.visibleBounds.centerX() }
+                .minByOrNull { it.visibleBounds.left }
+            assertNotNull("large text information is not scrollable", information)
+            takeScreenshot("update_information_above_notice")
+            assertTrue("scrolling information extends behind the update control: ${information!!.visibleBounds}, ${notice.visibleBounds}",
+                information.visibleBounds.bottom <= notice.visibleBounds.top)
         } finally {
             MainActivity.appUpdateSourceForTest = null
             device.executeShellCommand(if (originalScale == "null") "settings delete system font_scale" else "settings put system font_scale $originalScale")
@@ -261,16 +215,12 @@ class AppUpdateLayoutTest : BaseUITest() {
     /** The small update notice itself, not the update choices' title that shares its text. */
     private fun noticeSaying(title: Int) = By.res("app_update_notice").hasDescendant(By.text(str(title)))
 
-    /**
-     * Where the main contents start. With large text an update notice takes room from the list's end,
-     * so only each one's top-left corner must stay.
-     */
-    private fun positions(): List<Pair<Int, Int>> = listOf(
-        By.res("main_search"), By.res("main_sort"), mainAction(R.string.setting),
-        By.res("main_pack_${TestUniPack.FOLDER_NAME}"),
+    private fun positions(): List<Rect> = listOf(
+        By.desc(str(R.string.cd_logo)), By.desc(str(R.string.setting)),
+        By.text(str(R.string.MPT_playCount)), By.res("main_pack_${TestUniPack.FOLDER_NAME}"),
     ).map { selector ->
         val node = device.wait(Until.findObject(selector), 5000L)
         assertNotNull("main content missing: $selector", node)
-        Rect(node.visibleBounds).let { it.left to it.top }
+        Rect(node.visibleBounds)
     }
 }

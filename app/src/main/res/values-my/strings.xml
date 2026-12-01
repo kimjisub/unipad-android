@@ -43,6 +43,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI စက် ချိတ်ဆက်ရန်</string>
+	<string name="import_unipack">UniPack ထည့်သွင်း</string>
 	<string name="store">စတိုး</string>
 
 	<!--Setting-->
@@ -411,25 +412,4 @@
 	<string name="first_play_menu_help_desc">အသံမထွက်သည့်အခါ</string>
 	<string name="first_play_set_title">ပထမဆုံး တီးခတ်ခြင်း လမ်းညွှန်ကို ထပ်ပြရန်</string>
 	<string name="first_play_set_desc">လမ်းညွှန်ကို နောက်တစ်ကြိမ် ပြပါမည်- pack မရှိလျှင် နောက်တစ်ကြိမ် စတိုး ဝင်သည့်အခါ နှင့် နောက်တစ်ကြိမ် pack ဖွင့်သည့်အခါ</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">ကျွန်ုပ်၏ UniPacks</string>
-	<string name="main_hint_pick">တီးရန် pack တစ်ခု ရွေးပါ</string>
-	<string name="main_hint_selected">ရွေးထားသည် · စတင်ရန် %1$s ကို နှိပ်ပါ</string>
-	<string name="main_play_pack">%1$s ဖွင့်ရန်</string>
-	<string name="main_sort">စီရန်</string>
-	<string name="main_import">ထည့်သွင်း</string>
-	<string name="main_library_eyebrow">ကျွန်ုပ်၏ စာကြည့်တိုက်</string>
-	<string name="main_library_info">စာကြည့်တိုက် အချက်အလက်</string>
-	<string name="main_library">စာကြည့်တိုက်</string>
-	<string name="main_selected_eyebrow">ရွေးထားသော UniPack</string>
-	<string name="main_pack_manage">Pack အချက်အလက်နှင့် လုပ်ဆောင်ချက်များ</string>
-	<string name="main_pack_info">Pack အချက်အလက်</string>
-	<string name="main_close">ပိတ်ရန်</string>
-	<plurals name="main_library_packs">
-		<item quantity="other">UniPack %d ခု</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="other">%d ကြိမ် တီးခဲ့သည်</item>
-	</plurals>
 </resources>

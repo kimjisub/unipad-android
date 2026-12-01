@@ -44,6 +44,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">连接 MIDI 设备</string>
+	<string name="import_unipack">导入 UniPack</string>
 	<string name="store">商店</string>
 
 	<!--Setting-->
@@ -421,25 +422,4 @@
 	<string name="first_play_menu_help_desc">没有声音时</string>
 	<string name="first_play_set_title">重新显示首次演奏提示</string>
 	<string name="first_play_set_desc">再显示一次提示：没有包时在商店中显示，下次打开包时也会显示</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">我的 UniPack</string>
-	<string name="main_hint_pick">选择一个包来演奏</string>
-	<string name="main_hint_selected">已选择 · 点击%1$s开始</string>
-	<string name="main_play_pack">演奏 %1$s</string>
-	<string name="main_sort">排序</string>
-	<string name="main_import">导入</string>
-	<string name="main_library_eyebrow">我的资料库</string>
-	<string name="main_library_info">资料库信息</string>
-	<string name="main_library">资料库</string>
-	<string name="main_selected_eyebrow">已选择的 UniPack</string>
-	<string name="main_pack_manage">包信息与管理</string>
-	<string name="main_pack_info">包信息</string>
-	<string name="main_close">关闭</string>
-	<plurals name="main_library_packs">
-		<item quantity="other">%d 个 UniPack</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="other">演奏 %d 次</item>
-	</plurals>
 </resources>
