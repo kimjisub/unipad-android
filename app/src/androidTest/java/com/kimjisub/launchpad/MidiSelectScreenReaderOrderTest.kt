@@ -106,7 +106,7 @@ class MidiSelectScreenReaderOrderTest {
             problem = expected.firstNotNullOfOrNull { want ->
                 val at = (from until stops.size).firstOrNull { want.matches(stops[it]) }
                 if (at == null) "${want.label} missing after item $from" else { from = at + 1; null }
-            } ?: stops.firstOrNull { it.actionable && it.name.isBlank() }?.let { "a control has no name: $it" }
+            } ?: stops.firstOrNull { it.actionable && it.name.isBlank() && !it.labelOutOfView }?.let { "a control has no name: $it" }
             if (problem == null) return stops
             SystemClock.sleep(200)
         } while (SystemClock.uptimeMillis() < deadline)

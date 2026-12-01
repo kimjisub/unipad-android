@@ -22,8 +22,11 @@ import androidx.test.platform.app.InstrumentationRegistry
  * does: before Android 11 and 9 they travel in the node's extras rather than in their own fields.
  */
 object ScreenReaderOrder {
-    /** [tag] is the node's Compose test tag or view id, if it has one. */
-    data class Stop(val name: String, val actionable: Boolean, val tag: String?, val bounds: Rect) {
+    /**
+     * [tag] is the node's Compose test tag or view id, if it has one. [labelOutOfView] is true for an item
+     * with no [name] whose label exists but is not on screen: a list scrolled to a sliver of the item.
+     */
+    data class Stop(val name: String, val actionable: Boolean, val tag: String?, val bounds: Rect, val labelOutOfView: Boolean) {
         override fun toString() = "\"$name\"${if (actionable) " (action)" else ""} ${tag ?: ""} $bounds"
     }
 
@@ -38,7 +41,9 @@ object ScreenReaderOrder {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
         val nodes = items(activeRoot(timeoutMs, automation))
         return ordered(nodes).map { node ->
-            Stop(spokenName(node), isActionable(node), node.viewIdResourceName, Rect().also(node::getBoundsInScreen))
+            val name = spokenName(node)
+            Stop(name, isActionable(node), node.viewIdResourceName, Rect().also(node::getBoundsInScreen),
+                labelOutOfView = name.isBlank() && hasLabelOutOfView(node))
         }
     }
 
@@ -120,6 +125,11 @@ object ScreenReaderOrder {
             ownName(child)?.let { into += it } ?: collectDescendantSpeech(child, into)
             state(child)?.let { into += it }
         }
+    }
+
+    private fun hasLabelOutOfView(node: AccessibilityNodeInfo): Boolean = (0 until node.childCount).any { i ->
+        val child = node.getChild(i)
+        child != null && !isFocusable(child) && (!child.isVisibleToUser && ownName(child) != null || hasLabelOutOfView(child))
     }
 
     private fun ownName(node: AccessibilityNodeInfo): CharSequence? =
