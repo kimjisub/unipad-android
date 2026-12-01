@@ -165,6 +165,24 @@ class StoreDownloadProgressDeviceTest {
         assertEquals("progress went back: $percents", percents.sorted(), percents)
     }
 
+    /** A file replaced by a smaller one after the connection broke installs whole, without the rest of the old one. */
+    @Test fun smallerFileAfterAnInterruptionInstalls() {
+        val zip = packZip(files = 64)
+        val small = packZip(files = 1)
+        assertTrue(small.size < zip.size / 2)
+        openDetail(PackServer(zip, announceSize = true, holdAfter = null, cutAfter = zip.size / 2, replacement = small))
+        startDownload()
+
+        val failed = context.getString(R.string.failed)
+        await("the smaller file was not installed", 60000) {
+            assertTrue("the smaller file was shown as failed", snapshot()?.status.orEmpty() != failed)
+            File(workspace, id).isDirectory
+        }
+
+        assertEquals(listOf("0.bin"), File(workspace, "$id/extra").list().orEmpty().toList())
+        assertEquals(listOf(null, "bytes=${zip.size / 2}-"), server!!.ranges.toList())
+    }
+
     private fun openDetail(packServer: PackServer) {
         server = packServer
         val http = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build().also { client = it }
@@ -248,13 +266,15 @@ class StoreDownloadProgressDeviceTest {
     /**
      * Serves [body] once per request. With [holdAfter], it sends that many bytes, waits long enough for
      * the screen to show progress, sends another chunk and then holds the rest until [release]. With
-     * [cutAfter], the connection of a request for the whole file breaks after that many bytes.
+     * [cutAfter], the connection of a request for the whole file breaks after that many bytes; a
+     * request for the rest is then answered with it, or with all of [replacement], a new version.
      */
     private class PackServer(
         private val body: ByteArray,
         private val announceSize: Boolean,
         private val holdAfter: Int?,
         private val cutAfter: Int? = null,
+        private val replacement: ByteArray? = null,
     ) {
         private val socket = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
         val url = "http://127.0.0.1:${socket.localPort}/"
@@ -277,6 +297,13 @@ class StoreDownloadProgressDeviceTest {
                                 .firstOrNull { it.startsWith("Range: ") }?.removePrefix("Range: ")
                             ranges += range
                             val output = peer.getOutputStream()
+                            if (range != null && replacement != null) {
+                                output.write(("HTTP/1.1 200 OK\r\nContent-Length: ${replacement.size}\r\nAccept-Ranges: bytes\r\n" +
+                                    "ETag: \"new\"\r\nConnection: close\r\n\r\n").toByteArray())
+                                output.write(replacement)
+                                output.flush()
+                                return@use
+                            }
                             if (cutAfter != null) {
                                 val start = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
                                 val status = if (range == null) "200 OK" else

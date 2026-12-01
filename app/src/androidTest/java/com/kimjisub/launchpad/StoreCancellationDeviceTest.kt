@@ -93,8 +93,8 @@ class StoreCancellationDeviceTest {
         val override = module {
             single<FileApi.FileService> {
                 object : FileApi.FileService {
-                    override fun download(url: String, range: String?, ifRange: String?): Call<okhttp3.ResponseBody> {
-                        val call = service.download(url, range, ifRange)
+                    override fun download(url: String, range: String?, ifRange: String?, source: FileApi.Source): Call<okhttp3.ResponseBody> {
+                        val call = service.download(url, range, ifRange, source)
                         return object : Call<okhttp3.ResponseBody> by call {
                             override fun cancel() { call.cancel(); if (url.endsWith("/partial")) cancelled.countDown() }
                         }

@@ -50,8 +50,8 @@ internal class PackDownload(
 		suspend fun onReceived(received: Long, contentLength: Long)
 	}
 
-	/** Where requests go: the address of the first answer once there is one, so a redirect is followed only once. */
-	private var source = url
+	/** Where requests go: a redirect replaces it, so it is followed only once. */
+	private val source = FileApi.Source(url)
 	private var received = 0L
 	private var contentLength = UNKNOWN_LENGTH
 
@@ -83,7 +83,7 @@ internal class PackDownload(
 	private suspend fun receiveOnce(resume: Boolean): Boolean = coroutineScope {
 		receivingBody = false
 		enter(FailureStage.NETWORK)
-		val call = if (resume) FileApi.service.download(source, "bytes=$received-", validator) else FileApi.service.download(source)
+		val call = FileApi.service.download(source.url, "bytes=$received-".takeIf { resume }, validator.takeIf { resume }, source)
 		// Run cancellation on the cancelling thread, even while this IO thread is
 		// blocked in execute/read. Cancelling the call closes its socket immediately.
 		val cancellationWatcher = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
@@ -109,7 +109,6 @@ internal class PackDownload(
 			val partial = response.code() == HTTP_PARTIAL
 			if (!response.isSuccessful || partial && !resume) throw HttpStatusException(response.code(), "HTTP ${response.code()}")
 			currentCoroutineContext().ensureActive()
-			source = response.raw().request.url.toString()
 			if (partial) {
 				contentLength = continuedLength(response, body) ?: return startOver()
 				Log.download("Download resumed at $received of $contentLength bytes")
@@ -126,8 +125,9 @@ internal class PackDownload(
 
 	private suspend fun write(body: ResponseBody, append: Boolean) {
 		enter(FailureStage.FILE)
+		// Since Android 10 only "t" empties a file that already holds an earlier attempt.
 		// A failed openFileDescriptor must throw instead of silently skipping the whole body.
-		val pfd = contentResolver.openFileDescriptor(archive.toUri(), if (append) "wa" else "w")
+		val pfd = contentResolver.openFileDescriptor(archive.toUri(), if (append) "wa" else "wt")
 			?: throw IOException("Could not open ${archive.path} for writing")
 		pfd.use {
 			FileOutputStream(it.fileDescriptor).use { output ->
@@ -148,8 +148,9 @@ internal class PackDownload(
 				}
 			}
 		}
-		// HTTP/2 may end a response before its announced length without an error.
-		if (received < contentLength) {
+		// HTTP/2 may end a response before its announced length without an error, and a part without
+		// a length of its own may be longer than the rest it was asked for.
+		if (contentLength >= 0 && received != contentLength) {
 			enter(FailureStage.NETWORK)
 			throw EOFException("Received $received of $contentLength bytes")
 		}

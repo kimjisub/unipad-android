@@ -49,6 +49,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Collections
@@ -131,15 +132,20 @@ class PackInstallTestEnv {
 			val path = firstArg<File>().path
 			mockk<Uri> { every { this@mockk.path } returns path }
 		}
-		every { resolver.openFileDescriptor(any(), or("w", "wa")) } answers {
-			val stream = FileOutputStream(firstArg<Uri>().path!!, secondArg<String>() == "wa")
+		every { resolver.openFileDescriptor(any(), or("w", or("wa", "wt"))) } answers {
+			val path = firstArg<Uri>().path!!
+			// As on Android 10 and later: "w" alone keeps what the file already holds.
+			val (stream, fd) = when (secondArg<String>()) {
+				"w" -> RandomAccessFile(path, "rw").let { it to it.fd }
+				else -> FileOutputStream(path, secondArg<String>() == "wa").let { it to it.fd }
+			}
 			synchronized(openStreams) { openStreams += stream }
-			mockk<ParcelFileDescriptor>(relaxed = true) { every { fileDescriptor } returns stream.fd }
+			mockk<ParcelFileDescriptor>(relaxed = true) { every { fileDescriptor } returns fd }
 		}
 
 		mockkObject(FileApi)
 		every { FileApi.service } returns object : FileApi.FileService {
-			override fun download(url: String, range: String?, ifRange: String?): Call<ResponseBody> = GatedCall(gate(url))
+			override fun download(url: String, range: String?, ifRange: String?, source: FileApi.Source): Call<ResponseBody> = GatedCall(gate(url))
 		}
 		mockkStatic(DocumentFile::class)
 	}
@@ -157,7 +163,7 @@ class PackInstallTestEnv {
 
 	/** The device refuses to open the download's target file, as with a revoked storage permission. */
 	fun cannotOpenFilesForWriting() {
-		every { resolver.openFileDescriptor(any(), "w") } returns null
+		every { resolver.openFileDescriptor(any(), match<String> { 'w' in it }) } returns null
 	}
 
 	fun gate(url: String): Gate = gates.getOrPut(url) { Gate(url) }

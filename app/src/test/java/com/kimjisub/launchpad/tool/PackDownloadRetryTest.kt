@@ -191,6 +191,51 @@ class PackDownloadRetryTest {
 	}
 
 	@Test
+	fun aSmallerFileReplacesWhatWasReceived() {
+		val small = packZip("Interrupted", files = files - "extra.bin", stored = true)
+		assertTrue(small.size < zip.size / 2)
+		serve(cutWhole(RANGES, ETAG), { response(200, small, RANGES, "ETag" to "\"new\"") })
+
+		val result = download()
+
+		assertNull("${result.error}", result.error)
+		assertEquals(files.filterKeys { it != "extra.bin" }.mapValues { sha256(it.value) }, contentHashes(requireNotNull(result.installedFolder)))
+	}
+
+	@Test
+	fun aRestartedDownloadContinuesFromItsOwnPosition() {
+		// Cut earlier than the first answer, so the file must not keep the longer first part.
+		val cutEarlier: (RecordedRequest) -> MockResponse = {
+			response(200, zip, RANGES, "ETag" to "\"new\"").newBuilder()
+				.body(Buffer().write(zip, 0, zip.size / 4)).setHeader("Content-Length", zip.size)
+				.onResponseEnd(SocketEffect.ShutdownConnection).build()
+		}
+		serve(cutWhole(RANGES, ETAG), cutEarlier, rest("ETag" to "\"new\""))
+
+		assertInstalled(download())
+
+		val (first, second, third) = requests()
+		assertNull(first.headers["Range"])
+		assertTrue("${second.headers}", requireNotNull(second.rangeStart()) > zip.size / 4)
+		assertEquals("bytes=${zip.size / 4}-", third.headers["Range"])
+		assertEquals("\"new\"", third.headers["If-Range"])
+	}
+
+	@Test
+	fun aPartLongerThanTheRestIsNotInstalled() {
+		val tooLong: (RecordedRequest) -> MockResponse = { request ->
+			rest(ETAG)(request).newBuilder()
+				.chunkedBody(Buffer().write(zip, requireNotNull(request.rangeStart()), zip.size - requireNotNull(request.rangeStart())).write(ByteArray(5_000)), 4096)
+				.build()
+		}
+		serve(cutWhole(RANGES, ETAG), tooLong, whole(RANGES, ETAG))
+
+		assertInstalled(download())
+
+		assertEquals(listOf(false, true, false), requests().map { it.headers["Range"] != null })
+	}
+
+	@Test
 	fun aPartThatDoesNotFitIsRefusedAndTheDownloadStartsOver() {
 		val size = zip.size
 		val bad = listOf<(Int) -> MockResponse>(
@@ -365,6 +410,20 @@ class PackDownloadRetryTest {
 	}
 
 	@Test
+	fun aRedirectWhoseTargetDoesNotAnswerIsStillFollowedOnce() {
+		server.dispatcher = object : Dispatcher() {
+			override fun dispatch(request: RecordedRequest): MockResponse =
+				if (request.target == "/stored.zip") dropped(request) else response(302, ByteArray(0), "Location" to "/stored.zip")
+		}
+
+		assertFailedOnce(download(path = "/count?code=pack"), "network")
+
+		val targets = requests().map { it.target }
+		assertEquals("$targets", 1, targets.count { it == "/count?code=pack" })
+		assertEquals(listOf(1_000L, 2_000L, 4_000L), waits)
+	}
+
+	@Test
 	fun anInstalledPackWithTheSameNameIsLeftAlone() {
 		val installed = File(env.workspace, PackInstallTestEnv.PACK_NAME)
 		PackInstallTestEnv.writePack(installed, "Installed")
@@ -382,7 +441,7 @@ class PackDownloadRetryTest {
 	fun anUntrustedCertificateIsNotRetried() {
 		val handshake = SSLHandshakeException("untrusted").apply { initCause(CertificateException("self-signed")) }
 		every { FileApi.service } returns object : FileApi.FileService {
-			override fun download(url: String, range: String?, ifRange: String?) =
+			override fun download(url: String, range: String?, ifRange: String?, source: FileApi.Source) =
 				mockk<Call<ResponseBody>>(relaxed = true) { every { execute() } throws handshake }
 		}
 
