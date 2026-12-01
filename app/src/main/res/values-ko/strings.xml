@@ -43,7 +43,6 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI 장치 연결</string>
-	<string name="import_unipack">유니팩 불러오기</string>
 	<string name="store">스토어</string>
 
 	<!--Setting-->
@@ -502,4 +501,25 @@
     <string name="midi_help_apps_play_body">1. 런치패드 에뮬레이터 같은 상대 앱을 열어 실행해 두세요.\n2. 여기 ‘이 휴대폰의 앱’에서 그 장치를 고르고 포트와 기종을 확인한 뒤 ‘연결’을 누르세요.\n3. 두 앱을 분할 화면으로 나란히 띄우고(최근 앱 화면에서 앱 아이콘을 눌러 분할 화면 선택) UniPad에서 팩을 여세요.\n• UniPad 연주 화면이 보이는 동안에는 다른 창에서 누른 패드도 계속 연주돼요. 홈, 화면 잠금, 다른 전체 화면 앱에서는 소리가 멈춰요.\n• 분할 화면은 휴대폰과 상대 앱이 모두 지원해야 해요. 어느 한쪽이 지원하지 않으면 나란히 놓고 계속 연주할 수 없어요.</string>
     <string name="midi_help_apps_missing">목록에 앱이 없어요</string>
     <string name="midi_help_apps_missing_body">• 상대 앱을 먼저 여세요. 실행 중일 때만 MIDI 장치를 제공하는 앱도 있어요.\n• ‘다시 찾기’를 누르세요. UniPad는 요청할 때만 목록을 읽어요.\n• 블루투스·네트워크 MIDI 장치는 여기 나오지 않아요.</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">내 유니팩</string>
+	<string name="main_hint_pick">팩을 골라 연주하세요</string>
+	<string name="main_hint_selected">선택됨 · %1$s을 눌러 시작하세요</string>
+	<string name="main_play_pack">%1$s 재생</string>
+	<string name="main_sort">정렬</string>
+	<string name="main_import">불러오기</string>
+	<string name="main_library_eyebrow">내 보관함</string>
+	<string name="main_library_info">보관함 정보</string>
+	<string name="main_library">보관함</string>
+	<string name="main_selected_eyebrow">선택한 유니팩</string>
+	<string name="main_pack_manage">팩 정보와 관리</string>
+	<string name="main_pack_info">팩 정보</string>
+	<string name="main_close">닫기</string>
+	<plurals name="main_library_packs">
+		<item quantity="other">유니팩 %d개</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="other">연주 %d회</item>
+	</plurals>
 </resources>

@@ -51,7 +51,12 @@ class NarrowWindowTextTest : BaseUITest() {
             compose.onAllNodes(hasTestTag("main_pack_${TestUniPack.FOLDER_NAME}")).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNode(hasTestTag("main_pack_${TestUniPack.FOLDER_NAME}")).performClick()
-        compose.onNode(hasTestTag("main_detail_${TestUniPack.FOLDER_NAME}")).assertIsDisplayed()
+        compose.onNode(hasTestTag("main_play_${TestUniPack.FOLDER_NAME}")).assertIsDisplayed()
+        // The history is in the pack's information, from the side panel or, in a narrow window, the bar.
+        val manage = compose.onAllNodes(hasText(str(R.string.main_pack_manage)) and hasClickAction()).fetchSemanticsNodes()
+        compose.onNode(hasText(str(if (manage.isNotEmpty()) R.string.main_pack_manage else R.string.main_pack_info)) and hasClickAction())
+            .performClick()
+        compose.onNode(hasTestTag("main_pack_manage")).assertIsDisplayed()
         compose.waitUntil(10000L) {
             compose.onAllNodes(hasText("19/11/2026"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
