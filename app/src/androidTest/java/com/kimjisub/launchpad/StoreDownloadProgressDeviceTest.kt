@@ -157,7 +157,7 @@ class StoreDownloadProgressDeviceTest {
         openDetail(PackServer(packZip(files = 1), announceSize = true, holdAfter = HOLD_AFTER))
         startDownload()
         assertTrue("download never reached the server", server!!.held.await(10, TimeUnit.SECONDS))
-        val percent = Regex(Regex.escape(context.getString(R.string.store_download_progress, 999)).replace("999", """\d+"""))
+        val percent = Regex(context.getString(R.string.store_download_progress, 999).split("999").joinToString("""\d+""") { Regex.escape(it) })
         var seen: Snapshot? = null
         val settled = runCatching {
             compose.waitUntil(5000) {
@@ -251,16 +251,18 @@ class StoreDownloadProgressDeviceTest {
 
     private fun playScreens(): List<PlayActivity> {
         var found = emptyList<PlayActivity>()
-        instrumentation.runOnMainSync {
-            found = listOf(Stage.PRE_ON_CREATE, Stage.CREATED, Stage.STARTED, Stage.RESUMED).flatMap { stage ->
-                ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).filterIsInstance<PlayActivity>()
-            }
-        }
+        instrumentation.runOnMainSync { found = playScreensOnMainThread() }
         return found
     }
 
+    /** The lifecycle registry may only be read on the main thread. */
+    private fun playScreensOnMainThread(): List<PlayActivity> =
+        listOf(Stage.PRE_ON_CREATE, Stage.CREATED, Stage.STARTED, Stage.RESUMED).flatMap { stage ->
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).filterIsInstance<PlayActivity>()
+        }
+
     private fun finishPlayScreens() {
-        instrumentation.runOnMainSync { playScreens().forEach { it.finish() } }
+        instrumentation.runOnMainSync { playScreensOnMainThread().forEach { it.finish() } }
         instrumentation.waitForIdleSync()
     }
 
