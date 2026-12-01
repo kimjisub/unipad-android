@@ -35,7 +35,9 @@ object PackArchive {
 					fileNameInZip = if (isDirectory) "$name/" else name
 					lastModifiedFileTime = file.lastModified()
 					entrySize = size
-					isWriteExtendedLocalFileHeader = false
+					// A stream cannot go back to fill in a compressed entry's header, so its CRC and
+					// sizes follow its data; an empty entry's header is complete as written.
+					isWriteExtendedLocalFileHeader = size != 0L
 					if (size == 0L) compressionMethod = CompressionMethod.STORE
 				})
 				if (!isDirectory) file.inputStream().use { input ->

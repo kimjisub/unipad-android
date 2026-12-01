@@ -16,6 +16,7 @@ import java.util.zip.CRC32
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class PackArchiveTest {
@@ -224,6 +225,29 @@ class PackArchiveTest {
 			it.relativeTo(dir).invariantSeparatorsPath to (if (it.isFile) it.readText() else null)
 		}
 		assertEquals(files(pack), files(File(restored, "Pack")))
+	}
+
+	/**
+	 * A backup ZIP is also opened by tools that read it front to back (Java's ZipInputStream,
+	 * Info-ZIP unzip), which trust each entry's local header instead of the closing directory.
+	 */
+	@Test
+	fun aBackupArchive_readsFrontToBack() {
+		val pack = installedPack()
+		val archive = File(tmp.root, "backup.zip").also { PackArchive.create(pack, it) }
+
+		val read = linkedMapOf<String, String?>()
+		ZipInputStream(archive.inputStream()).use { zip ->
+			while (true) {
+				val entry = zip.nextEntry ?: break
+				read[entry.name] = if (entry.isDirectory) null else zip.readBytes().decodeToString()
+			}
+		}
+		val expected = pack.walkTopDown().associate {
+			val name = "Pack/" + it.relativeTo(pack).invariantSeparatorsPath
+			(if (it.isDirectory) name.trimEnd('/') + "/" else name) to (if (it.isFile) it.readText() else null)
+		}
+		assertEquals(expected, read.toMap())
 	}
 
 	@Test
