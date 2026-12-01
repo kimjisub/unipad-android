@@ -66,14 +66,17 @@ class ConvertedMp3DecodeDeviceTest {
     @Test
     fun packedInputGivesTheSameFramesAsOneFramePerInput() {
         // Only the decoders measured with packed input get it; on any other there is nothing to compare.
-        val decoderName = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_MPEG).run {
+        val (decoderName, component) = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_MPEG).run {
             try {
-                name
+                name to AudioFileDecoder.componentName(this, Build.VERSION.SDK_INT)
             } finally {
                 release()
             }
         }
-        assumeTrue("$decoderName is not a decoder measured with packed input", AudioFileDecoder.packsOn(decoderName))
+        assumeTrue(
+            "$component (created as $decoderName) is not a decoder measured with packed input",
+            AudioFileDecoder.packsOn(component),
+        )
         val work = File(instrumentation.targetContext.cacheDir, "converted-mp3-packed").apply {
             deleteRecursively()
             mkdirs()

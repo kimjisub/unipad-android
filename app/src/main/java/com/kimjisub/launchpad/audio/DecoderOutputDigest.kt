@@ -7,8 +7,14 @@ import java.nio.ShortBuffer
  * can be compared without keeping a second copy of its PCM.
  */
 internal class DecoderOutputDigest {
-	/** Name of the decoder that produced the output. */
+	/** Component name of the decoder that produced the output. */
 	var decoder = ""
+
+	/** The name the decoder was created under, which may be an alias of [decoder]. */
+	var reportedName = ""
+
+	/** [decoder], followed by the name it was created under when that differs, for logs. */
+	val label get() = if (reportedName.isEmpty() || reportedName == decoder) decoder else "$decoder ($reportedName)"
 
 	/** True when the input format can share one input between packets (MP3). */
 	var packable = false

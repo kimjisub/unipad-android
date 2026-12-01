@@ -2,6 +2,7 @@ package com.kimjisub.launchpad.audio
 
 import android.media.MediaCodec
 import android.media.MediaFormat
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.VisibleForTesting
 import com.kimjisub.launchpad.audio.OboeAudioEngine.DecodeInterruptedException
 import com.kimjisub.launchpad.audio.OboeAudioEngine.DecodedAudio
@@ -36,6 +37,7 @@ internal class AudioFileDecoder(
 	private val openSource: (File) -> AudioPacketSource? = ::openAudioPacketSource,
 	private val createCodec: (String) -> MediaCodec = MediaCodec::createDecoderByType,
 	private val pause: (Long) -> Unit = Thread::sleep,
+	private val sdkInt: Int = android.os.Build.VERSION.SDK_INT,
 ) {
 
 	/**
@@ -71,7 +73,7 @@ internal class AudioFileDecoder(
 				mayPack = false
 			} catch (e: DecoderFailure) {
 				if (output.packed && packedInput.put(output.decoder, false) == true) {
-					Log.err("decoder ${output.decoder} failed on packed input, giving it one frame per input from now on: ${file.name}: ${e.cause}")
+					Log.err("decoder ${output.label} failed on packed input, giving it one frame per input from now on: ${file.name}: ${e.cause}")
 				}
 				if (interrupted()) throw DecodeInterruptedException()
 				if (attempt == MAX_ATTEMPTS) {
@@ -110,7 +112,7 @@ internal class AudioFileDecoder(
 		}
 		if (!packed.packed || packed.decoder != unpacked.decoder) return
 		val decidedHere = packedInput.putIfAbsent(unpacked.decoder, same) == null
-		if (decidedHere && !same) Log.err("decoder ${unpacked.decoder} decodes packed input differently, giving it one frame per input: ${file.name}")
+		if (decidedHere && !same) Log.err("decoder ${unpacked.label} decodes packed input differently, giving it one frame per input: ${file.name}")
 	}
 
 	/** Per decoder name: whether it decodes packed MP3 input the same as one frame per input. */
@@ -157,11 +159,13 @@ internal class AudioFileDecoder(
 					codec.start()
 					codec.name
 				}
-				output.decoder = decoderName
-				output.packable = mime == MediaFormat.MIMETYPE_AUDIO_MPEG && packsOn(decoderName)
+				val component = during(DecoderStage.SETUP) { componentName(codec, sdkInt) }
+				output.decoder = component
+				output.reportedName = decoderName
+				output.packable = mime == MediaFormat.MIMETYPE_AUDIO_MPEG && packsOn(component)
 				// Only a decoder still to be checked has its output compared; every other decode skips the cost.
-				val compared = output.takeIf { it.packable && !packedInput.containsKey(decoderName) }
-				val packets = PacketFeed(source, packs = output.packable && packs(decoderName))
+				val compared = output.takeIf { it.packable && !packedInput.containsKey(component) }
+				val packets = PacketFeed(source, packs = output.packable && packs(component))
 
 				// Single growing array instead of chunk list
 				var pcmBuffer: PcmBuffer? = null
@@ -310,8 +314,19 @@ internal class AudioFileDecoder(
 		/** Decoders whose output from packed MP3 input was compared with one frame per input on devices. */
 		private val PACKING_DECODERS = setOf("c2.android.mp3.decoder", "OMX.google.mp3.decoder", "c2.sec.mp3.decoder", "OMX.SEC.mp3.dec")
 
-		/** Whether MP3 input may be packed for the decoder named [decoderName]. */
-		internal fun packsOn(decoderName: String) = decoderName in PACKING_DECODERS
+		/** Whether MP3 input may be packed for the decoder component named [component]. */
+		internal fun packsOn(component: String) = component in PACKING_DECODERS
+
+		/**
+		 * The name of the decoder component behind [codec]. From Android 10 a decoder can be created
+		 * under an alias (`c2.sec.mp3.decoder.mpeg` for `c2.sec.mp3.decoder`), and [PACKING_DECODERS]
+		 * names the components that were measured, not their aliases.
+		 */
+		internal fun componentName(codec: MediaCodec, sdkInt: Int): String =
+			if (namesComponents(sdkInt)) codec.canonicalName else codec.name
+
+		@ChecksSdkIntAtLeast(api = android.os.Build.VERSION_CODES.Q)
+		private fun namesComponents(sdkInt: Int) = sdkInt >= android.os.Build.VERSION_CODES.Q
 
 		// MediaFormat names these keys only from API 30; the extractor sets them on every version.
 		private const val ENCODER_DELAY = "encoder-delay"

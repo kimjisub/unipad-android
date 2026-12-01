@@ -175,6 +175,27 @@ class AudioFileDecoderPackingTest {
 	}
 
 	@Test
+	fun theListNamesDecoderComponentsNotTheAliasesTheyAreCreatedUnder() {
+		val alias = decoder(sdkInt = 29) {
+			FakeDecoder(Behaviour.DECODES_EVERY_FRAME, name = "c2.sec.mp3.decoder.mpeg", component = "c2.sec.mp3.decoder")
+		}
+		alias.decode(file, { false })!!
+		alias.decode(file, { false })!!
+		assertEquals("an alias of a measured component is packed", listOf(UNPACKED, PACKED, PACKED), codecs.map { it.packetsPerInput })
+		assertEquals(mapOf("c2.sec.mp3.decoder" to true), alias.packedInputVerdicts)
+
+		codecs.clear()
+		val listedName = decoder(sdkInt = 29) {
+			FakeDecoder(Behaviour.DECODES_EVERY_FRAME, name = "c2.android.mp3.decoder", component = "c2.vendor.mp3.decoder")
+		}
+		listedName.decode(file, { false })!!
+		val decoded = listedName.decode(file, { false })!!
+		assertArrayEquals(expectedPcm(), decoded.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
+		assertEquals("a measured name on another component is not", listOf(UNPACKED, UNPACKED), codecs.map { it.packetsPerInput })
+		assertTrue(listedName.packedInputVerdicts.isEmpty())
+	}
+
+	@Test
 	fun leadingFramesKeepAnInputEachWhetherTheDecoderPlaysOrDropsThem() {
 		for (behaviour in listOf(Behaviour.DECODES_EVERY_FRAME, Behaviour.DROPS_LEADING_FRAMES)) {
 			codecs.clear()
@@ -248,12 +269,14 @@ class AudioFileDecoderPackingTest {
 		damagedPacket: () -> Int = { -1 },
 		leadingPackets: Int = 0,
 		suspectPacket: () -> Int = { -1 },
+		sdkInt: Int = 0,
 		next: () -> FakeDecoder,
 	) =
 		AudioFileDecoder(
 			openSource = { FakeSource(mime, packetBytes, damagedPacket(), leadingPackets, suspectPacket()) },
 			createCodec = { next().also { codecs += it }.codec },
 			pause = { pauses += it },
+			sdkInt = sdkInt,
 		)
 
 	private fun expectedPcm(from: Int = 0) = ShortArray((PACKETS - from) * SAMPLES_PER_PACKET) { sample(from + it / SAMPLES_PER_PACKET, it % SAMPLES_PER_PACKET) }
@@ -301,7 +324,11 @@ class AudioFileDecoderPackingTest {
 	 * Answers one output per input, holding the PCM of the packets it decoded from that input.
 	 * (`BufferInfo.set` is an empty stub in unit tests, so its fields are written directly.)
 	 */
-	private class FakeDecoder(private val behaviour: Behaviour, private val name: String = "c2.android.mp3.decoder") {
+	private class FakeDecoder(
+		private val behaviour: Behaviour,
+		private val name: String = "c2.android.mp3.decoder",
+		private val component: String = name,
+	) {
 		var released = false
 		val packetsPerInput = mutableListOf<Int>()
 		private val input = ByteBuffer.allocate(INPUT_BYTES)
@@ -311,6 +338,7 @@ class AudioFileDecoderPackingTest {
 
 		val codec: MediaCodec = mockk<MediaCodec>(relaxed = true).also { codec ->
 			every { codec.name } returns name
+			every { codec.canonicalName } returns component
 			every { codec.dequeueInputBuffer(any()) } returns 0
 			every { codec.getInputBuffer(any()) } answers { input.clear(); input }
 			every { codec.queueInputBuffer(any(), any(), any(), any(), any()) } answers {
