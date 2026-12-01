@@ -298,7 +298,7 @@ class MidiSelectScreenTest {
             }
             button(android.R.string.ok).assertIsDisplayed()
         } finally {
-            device.executeShellCommand("settings put system font_scale $originalScale")
+            device.executeShellCommand(if (originalScale == "null") "settings delete system font_scale" else "settings put system font_scale $originalScale")
             compose.activityRule.scenario.onActivity { it.window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
         }
     }
