@@ -7,9 +7,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
+import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -61,13 +63,14 @@ class AudioFileDecoderPackingTest {
 
 	@Test
 	fun otherFormatsKeepOnePacketPerInput() {
-		val decoder = decoder(mime = MediaFormat.MIMETYPE_AUDIO_VORBIS) { FakeDecoder(Behaviour.DECODES_EVERY_FRAME) }
+		val decoder = decoder(mime = MediaFormat.MIMETYPE_AUDIO_VORBIS, sdkInt = 29) { FakeDecoder(Behaviour.DECODES_EVERY_FRAME) }
 
 		decoder.decode(file, { false })!!
 		val decoded = decoder.decode(file, { false })!!
 
 		assertArrayEquals(expectedPcm(), decoded.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
 		assertEquals(listOf(UNPACKED, UNPACKED), codecs.map { it.packetsPerInput })
+		codecs.forEach { verify(exactly = 0) { it.codec.canonicalName } }
 	}
 
 	@Test
@@ -114,7 +117,60 @@ class AudioFileDecoderPackingTest {
 		assertTrue(codecs.all { it.released })
 		assertEquals(listOf(AudioFileDecoder.RETRY_PAUSE_MS), pauses)
 		assertTrue(errors.toString(), errors[0].startsWith("decoder c2.android.mp3.decoder failed on packed input, giving it one frame per input from now on: loop.mp3: java.lang.IllegalStateException"))
-		assertTrue(errors.toString(), errors.contains("decode recovered: loop.mp3 on attempt 2 of 3"))
+		assertTrue("the packed decode is not one of the attempts: $errors", errors.none { it.startsWith("decode recovered") })
+	}
+
+	@Test
+	fun aDecoderThatNeverEndsAPackedFileDecodesItOneFramePerInput() {
+		val decoder = decoder { FakeDecoder(if (codecs.size == 2) Behaviour.STALLS_AFTER_PACKED_INPUT else Behaviour.DECODES_EVERY_FRAME) }
+
+		decoder.decode(file, { false })!!
+		val second = decoder.decode(file, { false })!!
+		val third = decoder.decode(file, { false })!!
+
+		assertArrayEquals(expectedPcm(), second.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
+		assertArrayEquals(expectedPcm(), third.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
+		assertEquals(listOf(UNPACKED, PACKED, PACKED, UNPACKED, UNPACKED), codecs.map { it.packetsPerInput })
+		assertEquals(mapOf("c2.android.mp3.decoder" to false), decoder.packedInputVerdicts)
+		assertTrue(codecs.all { it.released })
+	}
+
+	@Test
+	fun aCheckThatNeverEndsDoesNotApprovePackedInput() {
+		val decoder = decoder { FakeDecoder(Behaviour.STALLS_AFTER_PACKED_INPUT) }
+
+		decoder.decode(file, { false })!!
+		val second = decoder.decode(file, { false })!!
+
+		assertArrayEquals(expectedPcm(), second.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
+		assertEquals(listOf(UNPACKED, PACKED, UNPACKED), codecs.map { it.packetsPerInput })
+		assertEquals(mapOf("c2.android.mp3.decoder" to false), decoder.packedInputVerdicts)
+	}
+
+	@Test
+	fun aFileThatNeverEndsEitherWayIsGivenUpAfterOneDecodeOfEach() {
+		val decoder = decoder { FakeDecoder(if (codecs.size < 2) Behaviour.DECODES_EVERY_FRAME else Behaviour.STALLS) }
+
+		decoder.decode(file, { false })!!
+
+		assertNull(decoder.decode(file, { false }))
+		assertEquals(listOf(UNPACKED, PACKED, PACKED, UNPACKED), codecs.map { it.packetsPerInput })
+		assertTrue(codecs.all { it.released })
+	}
+
+	@Test
+	fun aPackedFailureAfterFailedStartsStillLeavesOneFramePerInputToTry() {
+		val behaviours = listOf(
+			Behaviour.DECODES_EVERY_FRAME, Behaviour.DECODES_EVERY_FRAME,
+			Behaviour.FAILS_TO_START, Behaviour.FAILS_TO_START, Behaviour.FAILS_ON_PACKED_INPUT,
+		)
+		val decoder = decoder { FakeDecoder(behaviours.getOrElse(codecs.size) { Behaviour.DECODES_EVERY_FRAME }) }
+
+		decoder.decode(file, { false })!!
+		val second = decoder.decode(file, { false })!!
+
+		assertArrayEquals(expectedPcm(), second.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
+		assertEquals(UNPACKED, codecs.last().packetsPerInput)
 	}
 
 	@Test
@@ -318,7 +374,7 @@ class AudioFileDecoderPackingTest {
 		override fun close() {}
 	}
 
-	private enum class Behaviour { DECODES_EVERY_FRAME, DROPS_LEADING_FRAMES, DECODES_FIRST_FRAME_ONLY, FAILS_ON_PACKED_INPUT }
+	private enum class Behaviour { DECODES_EVERY_FRAME, DROPS_LEADING_FRAMES, DECODES_FIRST_FRAME_ONLY, FAILS_ON_PACKED_INPUT, STALLS_AFTER_PACKED_INPUT, STALLS, FAILS_TO_START }
 
 	/**
 	 * Answers one output per input, holding the PCM of the packets it decoded from that input.
@@ -334,11 +390,13 @@ class AudioFileDecoderPackingTest {
 		private val input = ByteBuffer.allocate(INPUT_BYTES)
 		private val pending = ArrayDeque<ByteBuffer>()
 		private var endQueued = false
+		private var stalls = behaviour == Behaviour.STALLS
 		private var output: ByteBuffer = ByteBuffer.allocate(0)
 
 		val codec: MediaCodec = mockk<MediaCodec>(relaxed = true).also { codec ->
 			every { codec.name } returns name
 			every { codec.canonicalName } returns component
+			if (behaviour == Behaviour.FAILS_TO_START) every { codec.start() } throws IllegalStateException("start")
 			every { codec.dequeueInputBuffer(any()) } returns 0
 			every { codec.getInputBuffer(any()) } answers { input.clear(); input }
 			every { codec.queueInputBuffer(any(), any(), any(), any(), any()) } answers {
@@ -351,6 +409,7 @@ class AudioFileDecoderPackingTest {
 					val damaged = offsets.any { input.get(it + PAYLOAD_AT + 1).toInt() == 1 }
 					if (behaviour == Behaviour.FAILS_ON_PACKED_INPUT && packets.size > 1) throw IllegalStateException("packed input")
 					packetsPerInput += packets.size
+					if (behaviour == Behaviour.STALLS_AFTER_PACKED_INPUT && packets.size > 1) stalls = true
 					val leading = offsets.any { input.get(it + 4).toInt() != 0 }
 					val decoded = when {
 						behaviour == Behaviour.DROPS_LEADING_FRAMES && leading -> emptyList()
@@ -372,7 +431,7 @@ class AudioFileDecoderPackingTest {
 						info.flags = 0
 						0
 					}
-					endQueued -> {
+					endQueued && !stalls -> {
 						output = ByteBuffer.allocate(0)
 						info.offset = 0
 						info.size = 0

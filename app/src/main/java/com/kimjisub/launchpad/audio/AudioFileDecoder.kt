@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
  * frames promise. One damaged frame can cost a decoder every frame sharing its input, so a file with a
  * frame the open decoder would skip ([MpegFrameCheck]) is decoded one frame per input from its start,
  * and so is a file whose packed output has another length. A decoder that fails while given packed
- * input goes back to one frame per input, and the retry starts unpacked.
+ * input, or never ends it, goes back to one frame per input, and that file gets all its attempts unpacked.
  *
  * Its only state is that verdict per decoder, safe to share, so one instance serves every loading thread.
  */
@@ -72,10 +72,17 @@ internal class AudioFileDecoder(
 				if (interrupted()) throw DecodeInterruptedException()
 				mayPack = false
 			} catch (e: DecoderFailure) {
-				if (output.packed && packedInput.put(output.decoder, false) == true) {
+				if (output.packed) {
+					packedInput[output.decoder] = false
 					Log.err("decoder ${output.label} failed on packed input, giving it one frame per input from now on: ${file.name}: ${e.cause}")
 				}
 				if (interrupted()) throw DecodeInterruptedException()
+				if (output.packed) {
+					// Not an attempt: the file keeps all of them for one frame per input, as without packing.
+					mayPack = false
+					pause(RETRY_PAUSE_MS)
+					continue
+				}
 				if (attempt == MAX_ATTEMPTS) {
 					Log.err("decode failed: ${file.name} (decoder ${e.stage.label} failed on attempt $attempt of $MAX_ATTEMPTS)", e.cause)
 					return null
@@ -159,10 +166,11 @@ internal class AudioFileDecoder(
 					codec.start()
 					codec.name
 				}
-				val component = during(DecoderStage.SETUP) { componentName(codec, sdkInt) }
+				val mpeg = mime == MediaFormat.MIMETYPE_AUDIO_MPEG
+				val component = if (mpeg) during(DecoderStage.SETUP) { componentName(codec, sdkInt) } else decoderName
 				output.decoder = component
 				output.reportedName = decoderName
-				output.packable = mime == MediaFormat.MIMETYPE_AUDIO_MPEG && packsOn(component)
+				output.packable = mpeg && packsOn(component)
 				// Only a decoder still to be checked has its output compared; every other decode skips the cost.
 				val compared = output.takeIf { it.packable && !packedInput.containsKey(component) }
 				val packets = PacketFeed(source, packs = output.packable && packs(component))
@@ -210,6 +218,8 @@ internal class AudioFileDecoder(
 					} else if (outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER) {
 						if (inputDone && ++idleRounds > MAX_IDLE_ROUNDS) {
 							Log.err("decode stalled after EOS: ${file.name}")
+							// One frame per input may still end: only that stall says the file cannot be decoded.
+							if (output.packed) throw DecoderFailure(DecoderStage.IO, IllegalStateException("no end of stream after packed input"))
 							return null
 						}
 					}

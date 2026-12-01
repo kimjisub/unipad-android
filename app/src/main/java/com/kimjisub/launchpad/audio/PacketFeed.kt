@@ -62,7 +62,10 @@ internal class PacketFeed(private val source: AudioPacketSource, val packs: Bool
 		return input.position()
 	}
 
-	/** Call once the decoder has the input [fill] filled: reading on meanwhile overlaps its decoding. */
+	/**
+	 * Call once the decoder has the input [fill] filled. Unpacked, it moves to the next packet, so that
+	 * reading overlaps the decoding; packed, [fill] has already read on and this does nothing.
+	 */
 	fun queued() {
 		if (!packs) source.advance()
 	}

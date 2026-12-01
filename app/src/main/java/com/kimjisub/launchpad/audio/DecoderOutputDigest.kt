@@ -19,8 +19,8 @@ internal class DecoderOutputDigest {
 	/** True when the input format can share one input between packets (MP3). */
 	var packable = false
 
-	/** False when packed input gave another length than its frames promise. */
-	var lengthAsPromised = true
+	/** True once a packed decode ended with the length its frames promise. */
+	var lengthAsPromised = false
 
 	/** True once any input held more than one packet. */
 	var packed = false

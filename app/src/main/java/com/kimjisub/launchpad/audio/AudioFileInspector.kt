@@ -193,17 +193,6 @@ private data class MpegFrame(val rate: Int, val channels: Int, val samples: Int,
         version == other.version && layer == other.layer
 }
 
-/** Samples per channel of one frame, from the version and layer bits of its header. */
-private fun mpegFrameSamples(version: Int, layer: Int) = when { layer == 3 -> 384; layer == 1 && version != 3 -> 576; else -> 1152 }
-
-/** Samples per channel of the frame starting with [header], or 0 when it is not a frame header. */
-internal fun mpegFrameSamples(header: Int): Int {
-    val version = header ushr 19 and 3
-    val layer = header ushr 17 and 3
-    if (header ushr 21 != 0x7ff || version == 1 || layer == 0) return 0
-    return mpegFrameSamples(version, layer)
-}
-
 private fun mpegFrame(d: AudioData, at: Long, end: Long): MpegFrame? {
     if (at < 0 || at > end || end - at < 4) return null
     val h = d.uint(at, 4)
@@ -224,7 +213,7 @@ private fun mpegFrame(d: AudioData, at: Long, end: Long): MpegFrame? {
     }
     val bitrate = rates[bitrateIndex - 1]
     val padding = (h ushr 9 and 1).toInt()
-    val samples = mpegFrameSamples(version, layer)
+    val samples = when { layer == 3 -> 384; layer == 1 && version != 3 -> 576; else -> 1152 }
     val bytes = if (layer == 3) (12_000 * bitrate / rate + padding) * 4
         else (if (samples == 576) 72_000 else 144_000) * bitrate / rate + padding
     return MpegFrame(rate, channels, samples, bytes, version, layer)
