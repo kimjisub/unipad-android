@@ -639,8 +639,8 @@ class AutoPlayRunner(
 							}
 
 						}
-						// The clock was updated this tick: finish at its deadline without another sleep.
-						if (!hasPendingWork()) break
+						// The clock was updated this tick: timed play finishes at its deadline without another sleep.
+						if (!(stepMode && practiceGuide) && !hasPendingWork()) break
 						if (!playmode && (progress < autoPlay.elements.size ||
 							stepMode && practiceGuide && hasPendingStep() || hasPendingDelay())) {
 							wakeSignal.receive()

@@ -46,7 +46,7 @@ class AutoPlayRunnerContinuationTest {
             AutoPlay.Element.On(0, 0, 0, 0), AutoPlay.Element.Off(0, 0, 0),
             AutoPlay.Element.Delay(500), AutoPlay.Element.On(1, 0, 0, 0),
             AutoPlay.Element.Off(1, 0, 0), AutoPlay.Element.Delay(1000),
-        )) {
+        ), step: Boolean = false) {
         val pack = mockk<UniPack>(relaxed = true)
         every { pack.autoPlayTable } returns AutoPlay(elements)
         val listener = mockk<AutoPlayRunner.Listener>(relaxed = true)
@@ -56,6 +56,8 @@ class AutoPlayRunnerContinuationTest {
         runner = AutoPlayRunner(pack, listener, ChainObserver(), eventDispatcher = dispatcher)
         AutoPlayRunner::class.java.getDeclaredField("scope").apply { isAccessible = true }.set(runner, scope)
         runner.practiceGuide = guide
+        runner.stepMode = step
+        if (step) runner.playmode = false
         runner.launch()
         scheduler.runCurrent()
     }
@@ -73,6 +75,16 @@ class AutoPlayRunnerContinuationTest {
         scheduler.runCurrent()
         at(201)
         assertEquals("Already played notes must not be guided again", listOf(1 to 500L), guides)
+    }
+
+    @Test fun leavingAStepPracticeWithoutNotesAtOnceKeepsTheTimedSong() {
+        start(true, arrayListOf(AutoPlay.Element.Delay(1000)), step = true)
+        assertEquals(1, runner.progress)
+        runner.startGuidePlay()
+        at(999)
+        assertEquals(0, ends)
+        at(1000)
+        assertEquals(1, ends)
     }
 
     @Test fun pausingGuideInTheFinalWaitPreservesTheRemainder() {
