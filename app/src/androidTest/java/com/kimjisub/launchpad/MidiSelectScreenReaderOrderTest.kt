@@ -16,6 +16,7 @@ import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import com.kimjisub.launchpad.activity.MidiSelectActivity
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -28,9 +29,9 @@ import org.junit.runners.model.Statement
  * The order TalkBack steps through the Korean selection screen, before and after the help opens:
  * status, help entry, the help (title, close, every question, web guide), then the selected model.
  *
- * Compose links the items in reading order only while a screen reader runs, so TalkBack (in the
- * Google APIs emulator image) is enabled for the test; the order is read from those links with
- * TalkBack's rules ([ScreenReaderOrder]). Its speech is not heard.
+ * Compose links the items in reading order only while a screen reader runs, so TalkBack (Google's in the
+ * emulator image, Samsung's on Galaxy phones; skipped when neither is installed) is enabled for the test;
+ * the order is read from those links with TalkBack's rules ([ScreenReaderOrder]). Its speech is not heard.
  */
 class MidiSelectScreenReaderOrderTest {
     private val compose = createAndroidComposeRule<MidiSelectActivity>()
@@ -53,31 +54,40 @@ class MidiSelectScreenReaderOrderTest {
                 fun restore(key: String, value: String) {
                     device.executeShellCommand(if (value == "null") "settings delete secure $key" else "settings put secure $key $value")
                 }
+                val manager = requireNotNull(instrumentation.targetContext.getSystemService(AccessibilityManager::class.java))
+                // Google's TalkBack on the emulator image, Samsung's own build on Galaxy phones.
+                val talkBack = manager.installedAccessibilityServiceList.map { it.resolveInfo.serviceInfo }
+                    .firstOrNull { it.packageName in TALKBACK_PACKAGES }
+                assumeTrue("No TalkBack installed (looked for ${TALKBACK_PACKAGES.joinToString()})", talkBack != null)
+                val talkBackPackage = talkBack!!.packageName
+                val talkBackService = "$talkBackPackage/${talkBack.name}"
                 // On a fresh image TalkBack's first start asks for notifications over the app.
                 val grantNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    !device.executeShellCommand("dumpsys package $TALKBACK").contains("$NOTIFICATIONS: granted=true")
+                    !device.executeShellCommand("dumpsys package $talkBackPackage").contains("$NOTIFICATIONS: granted=true")
                 try {
-                    if (grantNotifications) device.executeShellCommand("pm grant $TALKBACK $NOTIFICATIONS")
+                    if (grantNotifications) device.executeShellCommand("pm grant $talkBackPackage $NOTIFICATIONS")
                     AppLanguage.set("ko-KR")
                     val services = oldServices.takeUnless { it == "null" || it.isEmpty() }
                         ?.split(':').orEmpty().toMutableSet()
-                    services.add("$TALKBACK/.TalkBackService")
+                    services.add(talkBackService)
                     device.executeShellCommand("settings put secure enabled_accessibility_services ${services.joinToString(":")}")
                     device.executeShellCommand("settings put secure accessibility_enabled 1")
-                    val manager = requireNotNull(instrumentation.targetContext.getSystemService(AccessibilityManager::class.java))
                     val deadline = SystemClock.uptimeMillis() + 20_000L
                     while (manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-                            .none { it.resolveInfo.serviceInfo.packageName == TALKBACK }) {
+                            .none { it.resolveInfo.serviceInfo.packageName == talkBackPackage }) {
                         check(SystemClock.uptimeMillis() < deadline) { "TalkBack did not start" }
                         SystemClock.sleep(100)
                     }
-                    base.evaluate()
+                    closeTalkBackTutorial(talkBackPackage)
+                    // Only items on screen are read here, and a phone shorter than the emulator scrolls the
+                    // selected model out of the left panel; read it at the emulator's display.
+                    DisplaySettings.withPhoneDisplay(device, 1080 to 2400, 420) { base.evaluate() }
                 } finally {
                     restore("enabled_accessibility_services", oldServices)
                     restore("accessibility_enabled", oldEnabled)
                     if (grantNotifications) {
-                        device.executeShellCommand("pm revoke $TALKBACK $NOTIFICATIONS")
-                        device.executeShellCommand("pm clear-permission-flags $TALKBACK $NOTIFICATIONS user-set user-fixed")
+                        device.executeShellCommand("pm revoke $talkBackPackage $NOTIFICATIONS")
+                        device.executeShellCommand("pm clear-permission-flags $talkBackPackage $NOTIFICATIONS user-set user-fixed")
                     }
                     AppLanguage.set(oldLanguage)
                     config.setUiAutomationFlags(oldFlags)
@@ -85,6 +95,24 @@ class MidiSelectScreenReaderOrderTest {
                 }
             }
         }
+    }
+    /**
+     * Samsung's TalkBack opens its tutorial over everything each time it is switched on, until the tutorial
+     * is finished. Back closes it (and a permission request that may follow). Google's emulator build shows
+     * none, which costs only the wait.
+     */
+    private fun closeTalkBackTutorial(talkBackPackage: String) {
+        fun focus() = Regex("mCurrentFocus=Window\\{\\S+ \\S+ ([^/ }]+)")
+            .find(device.executeShellCommand("dumpsys window displays"))?.groupValues?.get(1).orEmpty()
+        val blocking = setOf(talkBackPackage, "com.google.android.permissioncontroller", "com.android.permissioncontroller")
+        val deadline = SystemClock.uptimeMillis() + 5_000L
+        while (SystemClock.uptimeMillis() < deadline && focus() !in blocking) SystemClock.sleep(200)
+        repeat(5) {
+            if (focus() !in blocking) return
+            device.pressBack()
+            SystemClock.sleep(1000)
+        }
+        check(focus() !in blocking) { "TalkBack's tutorial did not close: ${focus()}" }
     }
     @get:Rule val rules: RuleChain = RuleChain.outerRule(Timeout.seconds(180)).around(talkBackInKorean).around(compose)
 
@@ -150,5 +178,5 @@ class MidiSelectScreenReaderOrderTest {
     }
 }
 
-private const val TALKBACK = "com.google.android.marvin.talkback"
+private val TALKBACK_PACKAGES = listOf("com.google.android.marvin.talkback", "com.samsung.android.accessibility.talkback")
 private const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"

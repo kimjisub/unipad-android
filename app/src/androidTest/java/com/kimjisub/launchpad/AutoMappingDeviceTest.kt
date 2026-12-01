@@ -23,8 +23,9 @@ import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class AutoMappingDeviceTest : BaseUITest() {
-    private val confirmation = "Fit the autoplay? Waits will match sound lengths. Your current autoplay will be backed up. Simultaneous pads stay together."
-    private val restoreLabel = "Restore previous autoplay"
+    // Read from resources: the device language (Korean on the test phones) decides what the screen shows.
+    private val confirmation get() = str(R.string.autoMappingConfirm)
+    private val restoreLabel get() = str(R.string.autoPlayRestore)
     private val original = "d 20\non 1 1\non 2 1\nd 50\non 3 1\nd 99\n"
 
     private fun enterPack() {
@@ -52,7 +53,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         takeScreenshot("automapping_confirmation")
         assertTrue("Mapping must ask before changing the pack", device.wait(Until.hasObject(By.text(confirmation)), 5000L))
         assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
-        clickRow("Fit")
+        clickRow(str(R.string.autoMappingApply))
         val file = File(TestUniPack.folder(context), "autoPlay")
         assertTrue("Mapping never saved", waitUntil(30_000L) { file.readText() != original })
         assertTrue("Mapping did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
@@ -64,11 +65,11 @@ class AutoMappingDeviceTest : BaseUITest() {
         openPlayOptions()
         clickRow(restoreLabel)
         takeScreenshot("automapping_restore_confirmation")
-        clickRow("Restore")
+        clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
         assertTrue("Restore did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
         clickRow(restoreLabel)
-        clickRow("Restore")
+        clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Second restore did not swap back", waitUntil(30_000L) { file.readText() == mapped })
         takeScreenshot("automapping_restored_again")
     }
@@ -110,7 +111,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         takeScreenshot("${capturePrefix}_before_restore")
         assertTrue("Legacy backup must enable restore", restoreRow.isEnabled)
         clickRow(restoreLabel)
-        clickRow("Restore")
+        clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Legacy restore did not persist", waitUntil(30_000L) { file.readText() == original })
         assertTrue("Restore did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
         assertFiles(original, mapped)
@@ -119,7 +120,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         openTestPackInPlay()
         openPlayOptions()
         clickRow(restoreLabel)
-        clickRow("Restore")
+        clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Undo did not persist", waitUntil(30_000L) { file.readText() == mapped })
         assertTrue("Undo did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
         assertFiles(mapped, original)
@@ -142,7 +143,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         val vm = screen.vm()
         HeldFirstDurationRead(vm).use { firstRead ->
             clickRow(str(R.string.autoMapping))
-            clickRow("Fit")
+            clickRow(str(R.string.autoMappingApply))
             assertTrue("Mapping did not start reading", firstRead.started.await(30, TimeUnit.SECONDS))
             assertTrue("The input must still be mapping before leaving", screen.onMain { vm.autoMappingActive })
             assertEquals("Mapping must not have saved before leaving", input, file.readText())
@@ -176,8 +177,14 @@ class AutoMappingDeviceTest : BaseUITest() {
             val label = context.applicationInfo.loadLabel(context.packageManager).toString()
             val selector = By.pkg(launcherPackage).text(label)
             if (!screen.has(selector)) {
-                screen.node(By.pkg(launcherPackage).scrollable(true))
-                    .scrollUntil(Direction.DOWN, Until.findObject(selector))
+                val list = device.findObject(By.pkg(launcherPackage).scrollable(true))
+                if (list != null) list.scrollUntil(Direction.DOWN, Until.findObject(selector))
+                // Samsung's One UI Home pages its app drawer sideways and marks nothing scrollable.
+                else for (page in 0 until 10) {
+                    if (screen.has(selector)) break
+                    device.executeShellCommand("input swipe ${width * 9 / 10} ${height / 2} ${width / 10} ${height / 2} 200")
+                    SystemClock.sleep(500)
+                }
             }
             val icon = screen.node(selector)
             takeScreenshot("automapping_launcher_icon")
@@ -211,7 +218,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         val screen = FeatureScreen()
         val vm = screen.vm()
         clickRow(str(R.string.autoMapping))
-        clickRow("Fit")
+        clickRow(str(R.string.autoMappingApply))
         assertTrue("Mapping did not start", waitUntil(30_000L) {
             screen.onMain { vm.autoMappingActive && vm.autoMappingProgress > 0 }
         })
@@ -315,7 +322,7 @@ class AutoMappingDeviceTest : BaseUITest() {
             assertFalse("Cancel started mapping", vm.autoMappingActive || vm.autoPlayBackupAvailable)
         }
         assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
-        assertTrue("No-backup explanation missing", device.wait(Until.hasObject(By.text("No saved backup")), 5000L))
+        assertTrue("No-backup explanation missing", device.wait(Until.hasObject(By.text(str(R.string.autoPlayNoBackup))), 5000L))
         assertTrue("Restore must be disabled", !menuRow(restoreLabel).isEnabled)
         takeScreenshot("automapping_cancelled_no_backup")
     }
