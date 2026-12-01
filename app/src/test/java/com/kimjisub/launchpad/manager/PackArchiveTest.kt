@@ -216,12 +216,11 @@ class PackArchiveTest {
 
 	@Test
 	fun collidingPackDirectories_areNotMistakenForOneWrappedPack() {
-		val dir = extracted(zip(Charsets.UTF_8, linkedMapOf(
+		val archive = zip(Charsets.UTF_8, linkedMapOf(
 			"Pack/info" to packFiles.getValue("info"), "Pack/keySound" to "",
-			"pack/info" to packFiles.getValue("info"), "pack/keySound" to "")))
-		FileManager.removeDoubleFolder(dir.path)
-		assertEquals(2, dir.listFiles()!!.count { it.isDirectory })
-		assertEquals(true, UniPackFolder(dir).load().criticalError)
+			"pack/info" to packFiles.getValue("info"), "pack/keySound" to ""))
+		// Two packs whose folder names differ only in case are still two packs.
+		assertThrows(PackArchive.MultiplePacksException::class.java) { extracted(archive) }
 	}
 
 	@Test
