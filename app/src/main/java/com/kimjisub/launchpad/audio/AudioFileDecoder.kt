@@ -158,7 +158,7 @@ internal class AudioFileDecoder(
 					codec.name
 				}
 				output.decoder = decoderName
-				output.packable = mime == MediaFormat.MIMETYPE_AUDIO_MPEG && decoderName in PACKING_DECODERS
+				output.packable = mime == MediaFormat.MIMETYPE_AUDIO_MPEG && packsOn(decoderName)
 				// Only a decoder still to be checked has its output compared; every other decode skips the cost.
 				val compared = output.takeIf { it.packable && !packedInput.containsKey(decoderName) }
 				val packets = PacketFeed(source, packs = output.packable && packs(decoderName))
@@ -309,6 +309,9 @@ internal class AudioFileDecoder(
 
 		/** Decoders whose output from packed MP3 input was compared with one frame per input on devices. */
 		private val PACKING_DECODERS = setOf("c2.android.mp3.decoder", "OMX.google.mp3.decoder", "c2.sec.mp3.decoder", "OMX.SEC.mp3.dec")
+
+		/** Whether MP3 input may be packed for the decoder named [decoderName]. */
+		internal fun packsOn(decoderName: String) = decoderName in PACKING_DECODERS
 
 		// MediaFormat names these keys only from API 30; the extractor sets them on every version.
 		private const val ENCODER_DELAY = "encoder-delay"

@@ -1,6 +1,8 @@
 package com.kimjisub.launchpad.audio
 
+import android.media.MediaCodec
 import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -8,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -62,6 +65,15 @@ class ConvertedMp3DecodeDeviceTest {
      */
     @Test
     fun packedInputGivesTheSameFramesAsOneFramePerInput() {
+        // Only the decoders measured with packed input get it; on any other there is nothing to compare.
+        val decoderName = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_MPEG).run {
+            try {
+                name
+            } finally {
+                release()
+            }
+        }
+        assumeTrue("$decoderName is not a decoder measured with packed input", AudioFileDecoder.packsOn(decoderName))
         val work = File(instrumentation.targetContext.cacheDir, "converted-mp3-packed").apply {
             deleteRecursively()
             mkdirs()
