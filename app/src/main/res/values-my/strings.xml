@@ -147,7 +147,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Pack ဒေါင်းလုဒ်ဆွဲနေစဉ် ထွက်၍မရပါ</string>
-	<string name="UnableToAccessServer">ဆာဗာသို့ ချိတ်ဆက်၍မရပါ။</string>
 
 	<!--Theme-->
 	<string name="theme">အပြင်အဆင်</string>
@@ -412,4 +411,23 @@
 	<string name="first_play_menu_help_desc">အသံမထွက်သည့်အခါ</string>
 	<string name="first_play_set_title">ပထမဆုံး တီးခတ်ခြင်း လမ်းညွှန်ကို ထပ်ပြရန်</string>
 	<string name="first_play_set_desc">လမ်းညွှန်ကို နောက်တစ်ကြိမ် ပြပါမည်- pack မရှိလျှင် နောက်တစ်ကြိမ် စတိုး ဝင်သည့်အခါ နှင့် နောက်တစ်ကြိမ် pack ဖွင့်သည့်အခါ</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">pack ရယူရန်</string>
+	<string name="first_play_step_open">ဖွင့်ရန်</string>
+	<string name="first_play_store_title">သင်ကြိုက်သော သီချင်းကို ရွေးပါ</string>
+	<string name="first_play_store_body">စာရင်းထဲမှ တစ်ခုကို နှိပ်လျှင် ဤနေရာတွင် ရယူနိုင်ပါသည်။</string>
+	<string name="first_play_store_net">pack များ ရယူရန် အင်တာနက် ချိတ်ဆက်မှု လိုအပ်ပါသည်။</string>
+	<string name="first_play_store_hide">အကြံပြုချက် ဖျောက်ရန်</string>
+	<string name="store_download_progress">ဒေါင်းလုဒ်ဆွဲနေသည် %1$d%%</string>
+	<string name="store_download_progress_unknown">ဒေါင်းလုဒ်ဆွဲနေသည်</string>
+	<string name="store_download_stay">ပြီးဆုံးသည်အထိ ဤမျက်နှာပြင်တွင် ရှိနေပါ</string>
+	<string name="store_done_label">ဒေါင်းလုဒ်ပြီးပါပြီ</string>
+	<string name="store_done_list">ကျွန်ုပ်၏ pack များသို့</string>
+	<string name="store_fail_title">ဒေါင်းလုဒ်ဆွဲ၍ မရပါ</string>
+	<string name="store_fail_body">ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။</string>
+	<string name="store_fail_retry">ထပ်ဒေါင်းလုဒ်ဆွဲရန်</string>
+	<string name="store_fail_file">ဖိုင်မှ ဖွင့်ရန်</string>
+	<string name="store_listfail_title">pack စာရင်းကို ဖွင့်၍ မရပါ</string>
+	<string name="store_listfail_body">အင်တာနက် ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။</string>
+	<string name="store_listfail_retry">ထပ်ကြိုးစားရန်</string>
 </resources>

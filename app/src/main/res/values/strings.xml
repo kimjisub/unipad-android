@@ -170,7 +170,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Can\'t quit while downloading the pack</string>
-	<string name="UnableToAccessServer">Unable to access server.</string>
 
 	<!--Theme-->
 	<string name="theme">Theme</string>
@@ -533,4 +532,24 @@
 	<string name="first_play_menu_help_desc">If there\'s no sound</string>
 	<string name="first_play_set_title">Show first-play tips again</string>
 	<string name="first_play_set_desc">Shows the tips once more: in the Store if you have no packs, and the next time you open a pack</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">Get a pack</string>
+	<string name="first_play_step_open">Open</string>
+	<string name="first_play_store_title">Pick a song you like</string>
+	<string name="first_play_store_body">Tap one in the list to get it here.</string>
+	<string name="first_play_store_net">You need an internet connection to get packs.</string>
+	<string name="first_play_store_hide">Hide tip</string>
+	<string name="store_download_progress">Downloading %1$d%%</string>
+	<string name="store_download_progress_unknown">Downloading</string>
+	<string name="store_download_stay">Please stay on this screen until it finishes</string>
+	<string name="store_done_label">Downloaded</string>
+	<string name="store_done_list">Go to my packs</string>
+	<string name="store_fail_title">Couldn\'t download</string>
+	<string name="store_fail_body">Check your connection and try again.</string>
+	<string name="store_fail_retry">Try again</string>
+	<string name="store_fail_file">Open a file</string>
+	<string name="store_listfail_title">Couldn\'t load the pack list</string>
+	<string name="store_listfail_body">Check your internet connection and try again.</string>
+	<string name="store_listfail_retry">Try again</string>
+	<string name="download_size_format" translatable="false">%1$s / %2$s MB</string>
 </resources>

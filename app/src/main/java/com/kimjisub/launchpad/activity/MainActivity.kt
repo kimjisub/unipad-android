@@ -176,6 +176,11 @@ class MainActivity : BaseActivity() {
 	private var refreshAgain = false
 	// Set from the first play press until the list is back, so a double press opens one play screen.
 	private var playOpening = false
+	/** The Store closed with "Open a file"; the picker opens once this screen is back. */
+	private var filePickerRequested by mutableStateOf(false)
+	private val storeLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+		if (result.resultCode == FBStoreActivity.RESULT_OPEN_FILE) filePickerRequested = true
+	}
 	private var scrollToTopTrigger by mutableIntStateOf(0)
 	private var scrollToCenterIndex by mutableIntStateOf(-1)
 	private var scrollToCenterTrigger by mutableIntStateOf(0)
@@ -285,18 +290,23 @@ class MainActivity : BaseActivity() {
 			UniPadTheme {
 				val packPicker = rememberZipPicker(ActivityResultContracts.OpenDocument(), PACK_ZIP_TYPES, ::importUniPack)
 				ZipFolderDialog(packPicker)
+				val openPackPicker = {
+					if (!packPicker.launch()) {
+						Toast.makeText(this@MainActivity, string.picker_unavailable, Toast.LENGTH_LONG).show()
+					}
+				}
+				LaunchedEffect(filePickerRequested) {
+					if (filePickerRequested) {
+						filePickerRequested = false
+						openPackPicker()
+					}
+				}
 				MainScreen(
 					onSettingsClick = {
 						startActivity(Intent(applicationContext, SettingsActivity::class.java))
 					},
-					onStoreClick = {
-						startActivity(Intent(applicationContext, FBStoreActivity::class.java))
-					},
-					onLoadUniPackClick = {
-						if (!packPicker.launch()) {
-							Toast.makeText(this@MainActivity, string.picker_unavailable, Toast.LENGTH_LONG).show()
-						}
-					},
+					onStoreClick = { openStore(fromGuide = false) },
+					onLoadUniPackClick = openPackPicker,
 					onRestoreClick = {
 						startActivity(
 							Intent(applicationContext, SettingsActivity::class.java).apply {
@@ -450,6 +460,12 @@ class MainActivity : BaseActivity() {
 	}
 
 	private fun pressPlay(item: UniPackItem) = playUniPack(item.unipack.getPathString())
+
+	/** [fromGuide]: from the empty list's "get a pack", where the first-play guide sends a new player. */
+	private fun openStore(fromGuide: Boolean) {
+		storeLauncher.launch(FBStoreActivity.intent(applicationContext, fromGuide))
+		applyOpenTransition()
+	}
 
 	private fun playUniPack(path: String) {
 		if (playOpening) return
@@ -753,7 +769,7 @@ class MainActivity : BaseActivity() {
 									EmptyGuide(onGuideClick = { browse(GET_STARTED_URL) })
 									Spacer(Modifier.size(16.dp))
 									GuidingActions(
-										onStoreClick = onStoreClick,
+										onStoreClick = { openStore(fromGuide = true) },
 										onLoadUniPackClick = onLoadUniPackClick,
 										onRestoreClick = onRestoreClick,
 									)

@@ -155,7 +155,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Tidak bisa keluar saat mengunduh pack</string>
-	<string name="UnableToAccessServer">Tidak dapat mengakses server.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
@@ -420,4 +419,23 @@
 	<string name="first_play_menu_help_desc">Jika tidak ada suara</string>
 	<string name="first_play_set_title">Tampilkan lagi tips bermain pertama</string>
 	<string name="first_play_set_desc">Menampilkan tips sekali lagi: di Toko jika Anda belum punya pack, dan saat berikutnya Anda membuka pack</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">Dapatkan pack</string>
+	<string name="first_play_step_open">Buka</string>
+	<string name="first_play_store_title">Pilih lagu yang kamu suka</string>
+	<string name="first_play_store_body">Ketuk salah satu di daftar untuk mendapatkannya di sini.</string>
+	<string name="first_play_store_net">Perlu koneksi internet untuk mendapatkan pack.</string>
+	<string name="first_play_store_hide">Sembunyikan tips</string>
+	<string name="store_download_progress">Mengunduh %1$d%%</string>
+	<string name="store_download_progress_unknown">Mengunduh</string>
+	<string name="store_download_stay">Tetap di layar ini sampai selesai</string>
+	<string name="store_done_label">Terunduh</string>
+	<string name="store_done_list">Ke pack saya</string>
+	<string name="store_fail_title">Gagal mengunduh</string>
+	<string name="store_fail_body">Periksa koneksi lalu coba lagi.</string>
+	<string name="store_fail_retry">Unduh lagi</string>
+	<string name="store_fail_file">Buka file</string>
+	<string name="store_listfail_title">Tidak dapat memuat daftar pack</string>
+	<string name="store_listfail_body">Periksa koneksi internet lalu coba lagi.</string>
+	<string name="store_listfail_retry">Coba lagi</string>
 </resources>

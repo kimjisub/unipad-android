@@ -156,7 +156,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Pak indirilirken çıkılamaz</string>
-	<string name="UnableToAccessServer">Sunucuya erişilemiyor.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
@@ -421,4 +420,23 @@
 	<string name="first_play_menu_help_desc">Ses gelmezse</string>
 	<string name="first_play_set_title">İlk çalma ipuçlarını yeniden göster</string>
 	<string name="first_play_set_desc">İpuçlarını bir kez daha gösterir: paketiniz yoksa Mağaza\'da ve bir sonraki paket açışınızda</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">Paket al</string>
+	<string name="first_play_step_open">Aç</string>
+	<string name="first_play_store_title">Sevdiğiniz bir şarkı seçin</string>
+	<string name="first_play_store_body">Buraya indirmek için listeden birine dokunun.</string>
+	<string name="first_play_store_net">Paket indirmek için internet bağlantısı gerekir.</string>
+	<string name="first_play_store_hide">İpucunu gizle</string>
+	<string name="store_download_progress">İndiriliyor %%%1$d</string>
+	<string name="store_download_progress_unknown">İndiriliyor</string>
+	<string name="store_download_stay">Bitene kadar lütfen bu ekranda kalın</string>
+	<string name="store_done_label">İndirildi</string>
+	<string name="store_done_list">Paketlerime git</string>
+	<string name="store_fail_title">İndirilemedi</string>
+	<string name="store_fail_body">Bağlantınızı kontrol edip tekrar deneyin.</string>
+	<string name="store_fail_retry">Yeniden indir</string>
+	<string name="store_fail_file">Dosya aç</string>
+	<string name="store_listfail_title">Paket listesi yüklenemedi</string>
+	<string name="store_listfail_body">İnternet bağlantınızı kontrol edip tekrar deneyin.</string>
+	<string name="store_listfail_retry">Tekrar dene</string>
 </resources>

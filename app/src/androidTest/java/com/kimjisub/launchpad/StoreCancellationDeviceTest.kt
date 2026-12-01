@@ -213,7 +213,7 @@ class StoreCancellationDeviceTest {
             screen = ActivityScenario.launch(Intent(context, FBStoreActivity::class.java))
             selectFixture()
             startDownloadWithoutChangingNotificationPermission()
-            val downloaded = hasText(context.getString(R.string.downloaded)) and
+            val downloaded = hasText(context.getString(R.string.store_done_label)) and
                 hasAnyAncestor(hasTestTag("store_detail"))
             compose.waitUntil(10000) {
                 compose.onAllNodes(downloaded)

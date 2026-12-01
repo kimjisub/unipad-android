@@ -157,7 +157,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">No se puede salir mientras se descarga el pack</string>
-	<string name="UnableToAccessServer">No se puede acceder al servidor.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
@@ -422,4 +421,23 @@
 	<string name="first_play_menu_help_desc">Si no hay sonido</string>
 	<string name="first_play_set_title">Volver a mostrar los consejos iniciales</string>
 	<string name="first_play_set_desc">Muestra los consejos una vez más: en la Tienda si no tienes packs, y la próxima vez que abras un pack</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">Consigue un pack</string>
+	<string name="first_play_step_open">Abrir</string>
+	<string name="first_play_store_title">Elige una canción que te guste</string>
+	<string name="first_play_store_body">Toca una en la lista para descargarla aquí.</string>
+	<string name="first_play_store_net">Necesitas conexión a internet para descargar packs.</string>
+	<string name="first_play_store_hide">Ocultar consejo</string>
+	<string name="store_download_progress">Descargando %1$d%%</string>
+	<string name="store_download_progress_unknown">Descargando</string>
+	<string name="store_download_stay">Quédate en esta pantalla hasta que termine</string>
+	<string name="store_done_label">Descargado</string>
+	<string name="store_done_list">Ir a mis packs</string>
+	<string name="store_fail_title">No se pudo descargar</string>
+	<string name="store_fail_body">Revisa tu conexión e inténtalo de nuevo.</string>
+	<string name="store_fail_retry">Volver a descargar</string>
+	<string name="store_fail_file">Abrir un archivo</string>
+	<string name="store_listfail_title">No se pudo cargar la lista de packs</string>
+	<string name="store_listfail_body">Revisa tu conexión a internet e inténtalo de nuevo.</string>
+	<string name="store_listfail_retry">Reintentar</string>
 </resources>

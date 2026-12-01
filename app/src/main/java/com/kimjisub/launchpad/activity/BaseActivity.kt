@@ -98,6 +98,11 @@ open class BaseActivity : AppCompatActivity() {
 
 	override fun startActivity(intent: Intent) {
 		super.startActivity(intent)
+		applyOpenTransition()
+	}
+
+	/** The app's own slide for a screen this one opened; call it after launching one through an activity result. */
+	protected fun applyOpenTransition() {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
 			overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, anim.activity_in, anim.activity_out)
 		} else {

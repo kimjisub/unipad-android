@@ -155,7 +155,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">ไม่สามารถออกขณะกำลังดาวน์โหลด pack</string>
-	<string name="UnableToAccessServer">ไม่สามารถเข้าถึงเซิร์ฟเวอร์</string>
 
 	<!--Theme-->
 	<string name="theme">ธีม</string>
@@ -420,4 +419,23 @@
 	<string name="first_play_menu_help_desc">เมื่อไม่มีเสียง</string>
 	<string name="first_play_set_title">แสดงคำแนะนำการเล่นครั้งแรกอีกครั้ง</string>
 	<string name="first_play_set_desc">แสดงคำแนะนำอีกครั้ง: ในร้านค้าหากคุณยังไม่มีแพ็ค และเมื่อคุณเปิดแพ็คครั้งถัดไป</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">รับแพ็ค</string>
+	<string name="first_play_step_open">เปิด</string>
+	<string name="first_play_store_title">เลือกเพลงที่คุณชอบ</string>
+	<string name="first_play_store_body">แตะเพลงในรายการเพื่อดาวน์โหลดที่นี่</string>
+	<string name="first_play_store_net">ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อดาวน์โหลดแพ็ค</string>
+	<string name="first_play_store_hide">ซ่อนคำแนะนำ</string>
+	<string name="store_download_progress">กำลังดาวน์โหลด %1$d%%</string>
+	<string name="store_download_progress_unknown">กำลังดาวน์โหลด</string>
+	<string name="store_download_stay">โปรดอยู่ที่หน้าจอนี้จนกว่าจะเสร็จ</string>
+	<string name="store_done_label">ดาวน์โหลดแล้ว</string>
+	<string name="store_done_list">ไปที่แพ็คของฉัน</string>
+	<string name="store_fail_title">ดาวน์โหลดไม่สำเร็จ</string>
+	<string name="store_fail_body">ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+	<string name="store_fail_retry">ดาวน์โหลดอีกครั้ง</string>
+	<string name="store_fail_file">เปิดไฟล์</string>
+	<string name="store_listfail_title">โหลดรายการแพ็คไม่ได้</string>
+	<string name="store_listfail_body">ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง</string>
+	<string name="store_listfail_retry">ลองอีกครั้ง</string>
 </resources>
