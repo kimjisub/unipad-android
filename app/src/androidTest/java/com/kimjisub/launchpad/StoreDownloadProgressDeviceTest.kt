@@ -46,6 +46,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.Random
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -143,6 +144,27 @@ class StoreDownloadProgressDeviceTest {
         await("the download did not finish", 60000) { File(workspace, id).isDirectory }
     }
 
+    /** A connection that breaks halfway is continued where it stopped, without showing a failure or less progress. */
+    @Test fun interruptedDownloadContinuesAndInstalls() {
+        val zip = packZip(files = 64)
+        openDetail(PackServer(zip, announceSize = true, holdAfter = null, cutAfter = zip.size / 2))
+        startDownload()
+
+        val percents = mutableListOf<Int>()
+        val failed = context.getString(R.string.failed)
+        await("the download did not continue after the interruption", 60000) {
+            val status = snapshot()?.status.orEmpty()
+            assertTrue("a continued download was shown as failed", status != failed)
+            Regex("""^(\d+)%""").find(status)?.let { percents += it.groupValues[1].toInt() }
+            File(workspace, id).isDirectory
+        }
+        capture("continued")
+
+        assertEquals(TITLE, UniPackFolder(File(workspace, id)).load().title)
+        assertEquals(listOf(null, "bytes=${zip.size / 2}-"), server!!.ranges.toList())
+        assertEquals("progress went back: $percents", percents.sorted(), percents)
+    }
+
     private fun openDetail(packServer: PackServer) {
         server = packServer
         val http = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build().also { client = it }
@@ -225,13 +247,21 @@ class StoreDownloadProgressDeviceTest {
 
     /**
      * Serves [body] once per request. With [holdAfter], it sends that many bytes, waits long enough for
-     * the screen to show progress, sends another chunk and then holds the rest until [release].
+     * the screen to show progress, sends another chunk and then holds the rest until [release]. With
+     * [cutAfter], the connection of a request for the whole file breaks after that many bytes.
      */
-    private class PackServer(private val body: ByteArray, private val announceSize: Boolean, private val holdAfter: Int?) {
+    private class PackServer(
+        private val body: ByteArray,
+        private val announceSize: Boolean,
+        private val holdAfter: Int?,
+        private val cutAfter: Int? = null,
+    ) {
         private val socket = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
         val url = "http://127.0.0.1:${socket.localPort}/"
         val held = CountDownLatch(1)
         val release = CountDownLatch(1)
+        /** The Range header of each request, null for the whole file. */
+        val ranges = CopyOnWriteArrayList<String?>()
         private val workers = Executors.newCachedThreadPool()
 
         init {
@@ -243,8 +273,20 @@ class StoreDownloadProgressDeviceTest {
                             peer.soTimeout = 10000
                             val reader = peer.getInputStream().bufferedReader()
                             reader.readLine()
-                            while (!reader.readLine().isNullOrEmpty()) { /* consume headers */ }
+                            val range = generateSequence { reader.readLine()?.ifEmpty { null } }.toList()
+                                .firstOrNull { it.startsWith("Range: ") }?.removePrefix("Range: ")
+                            ranges += range
                             val output = peer.getOutputStream()
+                            if (cutAfter != null) {
+                                val start = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
+                                val status = if (range == null) "200 OK" else
+                                    "206 Partial Content\r\nContent-Range: bytes $start-${body.size - 1}/${body.size}"
+                                output.write(("HTTP/1.1 $status\r\nContent-Length: ${body.size - start}\r\nAccept-Ranges: bytes\r\n" +
+                                    "ETag: \"pack\"\r\nConnection: close\r\n\r\n").toByteArray())
+                                output.write(body, start, if (range == null) cutAfter else body.size - start)
+                                output.flush()
+                                return@use
+                            }
                             val length = if (announceSize) "Content-Length: ${body.size}\r\n" else ""
                             output.write("HTTP/1.1 200 OK\r\n${length}Connection: close\r\n\r\n".toByteArray())
                             var sent = 0
