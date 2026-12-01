@@ -326,7 +326,7 @@ internal class AudioFileDecoder(
 
 		/**
 		 * The name of the decoder component behind [codec]. From Android 10 a decoder can be created
-		 * under an alias (`c2.sec.mp3.decoder.mpeg` for `c2.sec.mp3.decoder`), and [PACKING_DECODERS]
+		 * under an alias (`OMX.google.mp3.decoder` for `c2.android.mp3.decoder`), and [PACKING_DECODERS]
 		 * names the components that were measured, not their aliases.
 		 */
 		internal fun componentName(codec: MediaCodec, sdkInt: Int): String =

@@ -177,7 +177,7 @@ class AudioFileDecoderPackingTest {
 	@Test
 	fun theListNamesDecoderComponentsNotTheAliasesTheyAreCreatedUnder() {
 		val alias = decoder(sdkInt = 29) {
-			FakeDecoder(Behaviour.DECODES_EVERY_FRAME, name = "c2.sec.mp3.decoder.mpeg", component = "c2.sec.mp3.decoder")
+			FakeDecoder(Behaviour.DECODES_EVERY_FRAME, name = "c2.vendor.mp3.alias", component = "c2.sec.mp3.decoder")
 		}
 		alias.decode(file, { false })!!
 		alias.decode(file, { false })!!
