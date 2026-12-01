@@ -10,7 +10,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -60,12 +59,12 @@ class ConvertedMp3DecodeDeviceTest {
 
     /**
      * The first MP3 a decoder handles is decoded one frame per input and then checked with frames
-     * sharing inputs; once the device's decoder passed, later files are packed. Both must give the
-     * WAV's exact frames, and the packed result must be the unpacked one sample for sample.
+     * sharing inputs; once the device's decoder passed, later files are packed. A decoder that was never
+     * measured with packed input gets no verdict and keeps one frame per input. Either way both decodes
+     * must give the WAV's exact frames and the same samples.
      */
     @Test
     fun packedInputGivesTheSameFramesAsOneFramePerInput() {
-        // Only the decoders measured with packed input get it; on any other there is nothing to compare.
         val (decoderName, component) = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_MPEG).run {
             try {
                 name to AudioFileDecoder.componentName(this, Build.VERSION.SDK_INT)
@@ -73,10 +72,8 @@ class ConvertedMp3DecodeDeviceTest {
                 release()
             }
         }
-        assumeTrue(
-            "$component (created as $decoderName) is not a decoder measured with packed input",
-            AudioFileDecoder.packsOn(component),
-        )
+        val device = "$component (created as $decoderName)"
+        val expectedVerdicts = if (AudioFileDecoder.packsOn(component)) mapOf(component to true) else emptyMap()
         val work = File(instrumentation.targetContext.cacheDir, "converted-mp3-packed").apply {
             deleteRecursively()
             mkdirs()
@@ -86,14 +83,14 @@ class ConvertedMp3DecodeDeviceTest {
             val wav = decodeAsset(work, "pair.wav")
             val mp3 = File(work, "pair.mp3")
             instrumentation.context.assets.open("$FIXTURES/pair.mp3").use { input -> mp3.outputStream().use(input::copyTo) }
-            val unpacked = decoder.decode(mp3, { false }) ?: throw AssertionError("unpacked MP3 did not decode")
-            assertEquals("verdict after the first MP3", 1, decoder.packedInputVerdicts.size)
-            assertTrue("this device's MP3 decoder was refused packed input: ${decoder.packedInputVerdicts}", decoder.packedInputVerdicts.values.single())
-            val packed = decoder.decode(mp3, { false }) ?: throw AssertionError("packed MP3 did not decode")
-            assertEquals("frames", unpacked.numFrames, packed.numFrames)
-            assertTrue("packed PCM differs", unpacked.pcm.copyOf(unpacked.numFrames * unpacked.channels).contentEquals(packed.pcm.copyOf(packed.numFrames * packed.channels)))
-            assertTrue("MP3 has ${packed.numFrames} frames, WAV ${wav.numFrames}", abs(packed.numFrames - wav.numFrames) <= 1)
-            assertEquals("MP3 start against the WAV, in frames", 0, lag(wav, packed))
+            val first = decoder.decode(mp3, { false }) ?: throw AssertionError("first MP3 did not decode on $device")
+            assertEquals("verdicts after the first MP3 on $device", expectedVerdicts, decoder.packedInputVerdicts)
+            val second = decoder.decode(mp3, { false }) ?: throw AssertionError("second MP3 did not decode on $device")
+            assertEquals("verdicts after the second MP3 on $device", expectedVerdicts, decoder.packedInputVerdicts)
+            assertEquals("frames on $device", first.numFrames, second.numFrames)
+            assertTrue("PCM differs on $device", first.pcm.copyOf(first.numFrames * first.channels).contentEquals(second.pcm.copyOf(second.numFrames * second.channels)))
+            assertTrue("MP3 has ${second.numFrames} frames, WAV ${wav.numFrames}", abs(second.numFrames - wav.numFrames) <= 1)
+            assertEquals("MP3 start against the WAV, in frames", 0, lag(wav, second))
         } finally {
             work.deleteRecursively()
         }

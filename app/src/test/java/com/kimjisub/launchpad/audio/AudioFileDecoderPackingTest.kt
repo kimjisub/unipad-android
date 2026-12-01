@@ -4,6 +4,7 @@ import android.media.MediaCodec
 import android.media.MediaFormat
 import com.kimjisub.launchpad.tool.Log
 import io.mockk.every
+import io.mockk.excludeRecords
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
@@ -11,7 +12,6 @@ import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -145,6 +145,45 @@ class AudioFileDecoderPackingTest {
 		assertArrayEquals(expectedPcm(), second.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
 		assertEquals(listOf(UNPACKED, PACKED, UNPACKED), codecs.map { it.packetsPerInput })
 		assertEquals(mapOf("c2.android.mp3.decoder" to false), decoder.packedInputVerdicts)
+	}
+
+	@Test
+	fun aDecoderThatHangsInTheMiddleOfAPackedFileDecodesItOneFramePerInput() {
+		val decoder = decoder { FakeDecoder(if (codecs.size == 2) Behaviour.HANGS_ON_PACKED_INPUT else Behaviour.DECODES_EVERY_FRAME) }
+
+		decoder.decode(file, { false })!!
+		val second = decoder.decode(file, givingUp())!!
+
+		assertArrayEquals(expectedPcm(), second.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
+		assertEquals(listOf(UNPACKED, PACKED, listOf(4), UNPACKED), codecs.map { it.packetsPerInput })
+		assertEquals(mapOf("c2.android.mp3.decoder" to false), decoder.packedInputVerdicts)
+		assertTrue(codecs.all { it.released })
+	}
+
+	@Test
+	fun aCheckThatHangsInTheMiddleEndsAndDoesNotApprovePackedInput() {
+		val decoder = decoder { FakeDecoder(Behaviour.HANGS_ON_PACKED_INPUT) }
+
+		decoder.decode(file, givingUp())!!
+		val second = decoder.decode(file, { false })!!
+
+		assertArrayEquals(expectedPcm(), second.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
+		assertEquals(listOf(UNPACKED, listOf(4), UNPACKED), codecs.map { it.packetsPerInput })
+		assertEquals(mapOf("c2.android.mp3.decoder" to false), decoder.packedInputVerdicts)
+	}
+
+	@Test
+	fun anyOtherErrorOfAPackedDecodeRetriesThatFileOneFramePerInput() {
+		val decoder = decoder { FakeDecoder(if (codecs.size == 2) Behaviour.REFUSES_PACKED_INPUT else Behaviour.DECODES_EVERY_FRAME) }
+
+		decoder.decode(file, { false })!!
+		val second = decoder.decode(file, { false })!!
+		val third = decoder.decode(file, { false })!!
+
+		assertArrayEquals(expectedPcm(), second.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
+		assertArrayEquals(expectedPcm(), third.pcm.copyOf(PACKETS * SAMPLES_PER_PACKET))
+		assertEquals("the decoder was not shown at fault: the next file is packed", listOf(UNPACKED, PACKED, emptyList(), UNPACKED, PACKED), codecs.map { it.packetsPerInput })
+		assertTrue(codecs.all { it.released })
 	}
 
 	@Test
@@ -319,6 +358,12 @@ class AudioFileDecoderPackingTest {
 		assertTrue(errors.toString(), errors.single().startsWith("decode failed: loop.mp3"))
 	}
 
+	/** Leaves the decode after far more polls than any stall limit needs, so a decode that never ends fails the test. */
+	private fun givingUp(): () -> Boolean {
+		var polls = 0
+		return { ++polls > 20_000 }
+	}
+
 	private fun decoder(
 		mime: String = MediaFormat.MIMETYPE_AUDIO_MPEG,
 		packetBytes: Int = PACKET_BYTES,
@@ -374,7 +419,7 @@ class AudioFileDecoderPackingTest {
 		override fun close() {}
 	}
 
-	private enum class Behaviour { DECODES_EVERY_FRAME, DROPS_LEADING_FRAMES, DECODES_FIRST_FRAME_ONLY, FAILS_ON_PACKED_INPUT, STALLS_AFTER_PACKED_INPUT, STALLS, FAILS_TO_START }
+	private enum class Behaviour { DECODES_EVERY_FRAME, DROPS_LEADING_FRAMES, DECODES_FIRST_FRAME_ONLY, FAILS_ON_PACKED_INPUT, STALLS_AFTER_PACKED_INPUT, STALLS, HANGS_ON_PACKED_INPUT, REFUSES_PACKED_INPUT, FAILS_TO_START }
 
 	/**
 	 * Answers one output per input, holding the PCM of the packets it decoded from that input.
@@ -391,13 +436,14 @@ class AudioFileDecoderPackingTest {
 		private val pending = ArrayDeque<ByteBuffer>()
 		private var endQueued = false
 		private var stalls = behaviour == Behaviour.STALLS
+		private var hangs = false
 		private var output: ByteBuffer = ByteBuffer.allocate(0)
 
 		val codec: MediaCodec = mockk<MediaCodec>(relaxed = true).also { codec ->
 			every { codec.name } returns name
 			every { codec.canonicalName } returns component
 			if (behaviour == Behaviour.FAILS_TO_START) every { codec.start() } throws IllegalStateException("start")
-			every { codec.dequeueInputBuffer(any()) } returns 0
+			every { codec.dequeueInputBuffer(any()) } answers { if (hangs) MediaCodec.INFO_TRY_AGAIN_LATER else 0 }
 			every { codec.getInputBuffer(any()) } answers { input.clear(); input }
 			every { codec.queueInputBuffer(any(), any(), any(), any(), any()) } answers {
 				val size = arg<Int>(2)
@@ -408,8 +454,10 @@ class AudioFileDecoderPackingTest {
 					val packets = offsets.map { input.get(it + PAYLOAD_AT).toInt() }
 					val damaged = offsets.any { input.get(it + PAYLOAD_AT + 1).toInt() == 1 }
 					if (behaviour == Behaviour.FAILS_ON_PACKED_INPUT && packets.size > 1) throw IllegalStateException("packed input")
+					if (behaviour == Behaviour.REFUSES_PACKED_INPUT && packets.size > 1) throw IllegalArgumentException("packed input")
 					packetsPerInput += packets.size
 					if (behaviour == Behaviour.STALLS_AFTER_PACKED_INPUT && packets.size > 1) stalls = true
+					if (behaviour == Behaviour.HANGS_ON_PACKED_INPUT && packets.size > 1) hangs = true
 					val leading = offsets.any { input.get(it + 4).toInt() != 0 }
 					val decoded = when {
 						behaviour == Behaviour.DROPS_LEADING_FRAMES && leading -> emptyList()
@@ -422,7 +470,7 @@ class AudioFileDecoderPackingTest {
 			}
 			every { codec.dequeueOutputBuffer(any(), any()) } answers {
 				val info = firstArg<MediaCodec.BufferInfo>()
-				val next = pending.removeFirstOrNull()
+				val next = if (hangs) null else pending.removeFirstOrNull()
 				when {
 					next != null -> {
 						output = next
@@ -443,6 +491,11 @@ class AudioFileDecoderPackingTest {
 			}
 			every { codec.getOutputBuffer(any()) } answers { output }
 			every { codec.release() } answers { released = true }
+			// A stalled decode asks thousands of times, and a recorded call keeps its arguments and stack.
+			excludeRecords {
+				codec.dequeueInputBuffer(any())
+				codec.dequeueOutputBuffer(any(), any())
+			}
 		}
 
 		private fun pcmFor(packets: List<Int>): ByteBuffer {

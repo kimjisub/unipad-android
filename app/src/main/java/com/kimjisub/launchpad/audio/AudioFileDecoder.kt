@@ -30,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
  * frame the open decoder would skip ([MpegFrameCheck]) is decoded one frame per input from its start,
  * and so is a file whose packed output has another length. A decoder that fails while given packed
  * input, or never ends it, goes back to one frame per input, and that file gets all its attempts unpacked.
+ * Any other error of a packed decode only makes that file start over unpacked.
  *
  * Its only state is that verdict per decoder, safe to share, so one instance serves every loading thread.
  */
@@ -94,7 +95,10 @@ internal class AudioFileDecoder(
 				throw e
 			} catch (e: Exception) {
 				Log.err("decode failed: ${file.name}", e)
-				return null
+				if (!output.packed) return null
+				// Perhaps the file's fault, so the decoder keeps its verdict; one frame per input decides.
+				if (interrupted()) throw DecodeInterruptedException()
+				mayPack = false
 			}
 		}
 	}
@@ -192,6 +196,7 @@ internal class AudioFileDecoder(
 						// add a full timeout per output, so only the output waits.
 						val inputIndex = during(DecoderStage.IO) { codec.dequeueInputBuffer(if (packets.packs) 0 else TIMEOUT_US) }
 						if (inputIndex >= 0) {
+							idleRounds = 0
 							val inputBuffer = during(DecoderStage.IO) { codec.getInputBuffer(inputIndex) }!!
 							// Reading stays outside the decoder calls: an extractor state error belongs to the file read, not the decoder.
 							val bytesRead = packets.fill(inputBuffer)
@@ -216,10 +221,12 @@ internal class AudioFileDecoder(
 						if (out.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) channels = out.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
 						channelMask = if (out.containsKey(MediaFormat.KEY_CHANNEL_MASK)) out.getInteger(MediaFormat.KEY_CHANNEL_MASK) else 0
 					} else if (outputIndex == MediaCodec.INFO_TRY_AGAIN_LATER) {
-						if (inputDone && ++idleRounds > MAX_IDLE_ROUNDS) {
-							Log.err("decode stalled after EOS: ${file.name}")
+						// Packed input is this class's own risk, so a decoder that stops taking and giving buffers
+						// in the middle of it is given up too.
+						if ((inputDone || output.packed) && ++idleRounds > MAX_IDLE_ROUNDS) {
+							Log.err("decode stalled ${if (inputDone) "after EOS" else "before its last packet"}: ${file.name}")
 							// One frame per input may still end: only that stall says the file cannot be decoded.
-							if (output.packed) throw DecoderFailure(DecoderStage.IO, IllegalStateException("no end of stream after packed input"))
+							if (output.packed) throw DecoderFailure(DecoderStage.IO, IllegalStateException("no output for packed input"))
 							return null
 						}
 					}
