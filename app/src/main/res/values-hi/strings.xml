@@ -43,7 +43,6 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI डिवाइस कनेक्ट करें</string>
-	<string name="import_unipack">UniPack आयात करें</string>
 	<string name="store">स्टोर</string>
 
 	<!--Setting-->
@@ -419,4 +418,27 @@
 	<string name="first_play_menu_help_desc">जब आवाज़ न आए</string>
 	<string name="first_play_set_title">पहली बार बजाने के सुझाव फिर से दिखाएँ</string>
 	<string name="first_play_set_desc">सुझाव एक बार फिर दिखाता है: पैक न होने पर स्टोर में, और अगली बार पैक खोलने पर</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">मेरे UniPacks</string>
+	<string name="main_hint_pick">बजाने के लिए एक पैक चुनें</string>
+	<string name="main_hint_selected">चुना गया · शुरू करने के लिए %1$s दबाएँ</string>
+	<string name="main_play_pack">%1$s बजाएँ</string>
+	<string name="main_sort">क्रमबद्ध करें</string>
+	<string name="main_import">आयात करें</string>
+	<string name="main_library_eyebrow">मेरी लाइब्रेरी</string>
+	<string name="main_library_info">लाइब्रेरी की जानकारी</string>
+	<string name="main_library">लाइब्रेरी</string>
+	<string name="main_selected_eyebrow">चुना गया UniPack</string>
+	<string name="main_pack_manage">पैक की जानकारी और कार्य</string>
+	<string name="main_pack_info">पैक की जानकारी</string>
+	<string name="main_close">बंद करें</string>
+	<plurals name="main_library_packs">
+		<item quantity="one">%d UniPack</item>
+		<item quantity="other">%d UniPacks</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="one">%d बार बजाया</item>
+		<item quantity="other">%d बार बजाया</item>
+	</plurals>
 </resources>

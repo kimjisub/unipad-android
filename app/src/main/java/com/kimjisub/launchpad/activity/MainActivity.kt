@@ -11,11 +11,10 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,18 +40,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -73,10 +68,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -87,6 +83,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
@@ -108,8 +105,27 @@ import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.compose.ImportProgressDialog
 import com.kimjisub.launchpad.ui.compose.ImportResult
 import com.kimjisub.launchpad.ui.compose.ImportResultDialog
-import com.kimjisub.launchpad.ui.compose.MainPackPanelScreen
-import com.kimjisub.launchpad.ui.compose.MainTotalPanelScreen
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.font.FontWeight
+import com.kimjisub.launchpad.ui.compose.MainLayout
+import com.kimjisub.launchpad.ui.compose.MainLibraryInfoDialog
+import com.kimjisub.launchpad.ui.compose.MainLibrarySummary
+import com.kimjisub.launchpad.ui.compose.MainPackManageDialog
+import com.kimjisub.launchpad.ui.compose.MainPackRow
+import com.kimjisub.launchpad.ui.compose.MainQuickActions
+import com.kimjisub.launchpad.ui.compose.MainSidebar
+import com.kimjisub.launchpad.ui.compose.MainTouchTarget
+import com.kimjisub.launchpad.ui.compose.SelectedPackSummary
+import com.kimjisub.launchpad.ui.compose.SidePanelButton
+import com.kimjisub.launchpad.ui.compose.rememberPackFeatureColumnWidth
 import com.kimjisub.launchpad.ui.compose.SearchField
 import com.kimjisub.launchpad.ui.compose.ZipFolderDialog
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
@@ -151,8 +167,11 @@ import java.io.File
 class MainActivity : BaseActivity() {
 
 	companion object {
-		private const val FLAG_ANIMATION_MS = 500
 		private const val GET_STARTED_URL = "https://unipad.io/docs/get-started"
+
+		private val SEARCH_HEIGHT = 56.dp
+		private val MainHeadingText = Color(0xFFEDF3FC)
+		private val MainHintText = Color(0xFFFFB95E)
 
 		/** The released app. The test build has its own id, no store page and no in-app update. */
 		private const val STORE_APP_ID = "com.kimjisub.launchpad"
@@ -185,6 +204,9 @@ class MainActivity : BaseActivity() {
 	private var deleteTargetItem by mutableStateOf<UniPackItem?>(null)
 	private var deleteFailed by mutableStateOf(false)
 	private var searchOpen by mutableStateOf(false)
+	private var searchFocused by mutableStateOf(false)
+	private var manageOpen by mutableStateOf(false)
+	private var libraryInfoOpen by mutableStateOf(false)
 	private var searchQuery by mutableStateOf("")
 	private var resumed by mutableStateOf(false)
 	private var otherScreens: OtherScreens? = null
@@ -491,12 +513,10 @@ class MainActivity : BaseActivity() {
 
 	private fun updateSearchQuery(query: String) {
 		searchQuery = query
+		// Cleared from outside the field (its clear button, the no-results button), an empty search ends.
+		if (query.isEmpty() && !searchFocused) searchOpen = false
 		scrollToTopTrigger++
 		dropSelectionOutsideResults()
-	}
-
-	private fun toggleSearch() {
-		if (searchOpen) closeSearch() else searchOpen = true
 	}
 
 	private fun closeSearch() {
@@ -555,7 +575,7 @@ class MainActivity : BaseActivity() {
 
 	/** What the person sees is the bare pack list: nothing selected, searched, imported or asked. */
 	private fun listIdle(): Boolean =
-		selectedItem == null && !searchOpen && !importingState &&
+		selectedItem == null && !searchOpen && !manageOpen && !libraryInfoOpen && !importingState &&
 			importResult == null && deleteTargetItem == null && !deleteFailed
 
 	/** The list is in front and nothing else of the app (play screen, file work) is alive. */
@@ -564,6 +584,17 @@ class MainActivity : BaseActivity() {
 
 	private fun canShowAppUpdate(state: AppUpdatePrompter.State? = appUpdate?.state?.value): Boolean =
 		listInFront() && state?.dialog == null
+
+	/**
+	 * The update choices open only over the bare list, and Library info is reachable with a pack selected or a
+	 * search open: asking from there closes the dialog, the search and the selection first.
+	 */
+	private fun checkUpdateFromLibraryInfo(prompter: AppUpdatePrompter) {
+		libraryInfoOpen = false
+		closeSearch()
+		deselect()
+		prompter.openNotice()
+	}
 
 	private fun appUpdateActions(prompter: AppUpdatePrompter) = AppUpdateActions(
 		download = { prompter.dismissDialog(); prompter.download() },
@@ -637,7 +668,6 @@ class MainActivity : BaseActivity() {
 
 	// Compose UI
 
-	@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 	@Composable
 	private fun MainScreen(
 		onSettingsClick: () -> Unit,
@@ -647,11 +677,12 @@ class MainActivity : BaseActivity() {
 		onItemClick: (UniPackItem) -> Unit,
 		onPlayClick: (UniPackItem) -> Unit,
 	) {
-		BackHandler(enabled = searchOpen) {
-			closeSearch()
-		}
+		// The later handler runs first: the search closes before the selection is dropped.
 		BackHandler(enabled = selectedItem != null) {
 			deselect()
+		}
+		BackHandler(enabled = searchOpen) {
+			closeSearch()
 		}
 
 		val updateState = appUpdate?.state?.collectAsState()?.value
@@ -659,9 +690,41 @@ class MainActivity : BaseActivity() {
 		LaunchedEffect(updateSafe) {
 			if (updateSafe) appUpdate?.onListReady()
 		}
+		val prompter = appUpdate
+		val updateNotice: (@Composable () -> Unit)? = if (prompter != null) {
+			{
+				AppUpdateBadge(updateState?.card?.takeIf { listIdle() }, enabled = updateSafe, onClick = prompter::openNotice,
+					checking = updateState?.checking == true)
+			}
+		} else null
 
-		// The keyboard covers the panels rather than squeezing them, but the list's end takes it in so its
-		// last rows can still be scrolled above it.
+		val selected = selectedItem
+		val packVM = selected?.let { item ->
+			remember(MainPackPanelViewModel.key(item.unipack)) {
+				MainPackPanelViewModel.of(this@MainActivity, application, item.unipack)
+			}
+		}
+		if (selected != null && packVM != null && packVM.deleteRequested) {
+			packVM.clearDeleteRequest()
+			manageOpen = false
+			showDeleteConfirmation(selected)
+		}
+		LaunchedEffect(selected?.unipack?.getPathString()) { manageOpen = false }
+		if (manageOpen && packVM != null) {
+			MainPackManageDialog(packVM, onDismiss = { manageOpen = false })
+		}
+		if (libraryInfoOpen) {
+			MainLibraryInfoDialog(
+				vm = totalPanelVM,
+				onDismiss = { libraryInfoOpen = false },
+				onCheckUpdateClick = prompter?.let { { checkUpdateFromLibraryInfo(it) } },
+				checkingUpdate = updateState?.checking == true,
+			)
+		}
+
+		// The keyboard covers the side panel rather than squeezing it, but the list's end takes it in so its
+		// last rows can still be scrolled above it. With one panel the bottom bar would sit under the keyboard,
+		// so it gives way to the search and its results until the keyboard goes.
 		val barsAndCutout = WindowInsets.barsAndCutout
 		val safeBottom = barsAndCutout.only(WindowInsetsSides.Bottom)
 		val listBottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
@@ -671,292 +734,264 @@ class MainActivity : BaseActivity() {
 			derivedStateOf { imeInsets.getBottom(density) > 0 }
 		}
 		val searchKeyboardOpen = searchOpen && keyboardVisible
-		Box(
+		val firstFocus = remember { FocusRequester() }
+		BoxWithConstraints(
 			modifier = Modifier
 				.fillMaxSize()
 				.background(MaterialTheme.colorScheme.background)
-				.semantics { testTagsAsResourceId = true },
+				.semantics { testTagsAsResourceId = true }
+				// Opened or returned to with a keyboard or D-pad, Android gives the window's first control focus
+				// downwards. That would be the search field, whose on-screen keyboard covers the list. A search
+				// with its keyboard already up keeps it, and with one panel the bar holding Store is hidden then.
+				.focusProperties {
+					onEnter = { if (requestedFocusDirection == FocusDirection.Down && !searchKeyboardOpen) firstFocus.requestFocus() }
+				}
+				.focusGroup()
+				.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)),
 		) {
-			// Main two-panel layout
-			Row(
+			val layout = MainLayout.of(maxWidth, density.fontScale)
+			val bottomBar = layout.onePanel && !searchKeyboardOpen
+			// The list's column comes first and reaches the top-left corner, with the side panel drawn over its
+			// start: a screen reader goes through the search, sort and list before the side panel whether it
+			// follows the reading order, the layout order or the position on screen.
+			Box(
 				modifier = Modifier
 					.fillMaxSize()
-					.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)),
+					.padding(start = layout.gap, end = layout.gap),
 			) {
-				// Left panel (weight 2 = 40%)
-				Box(
+				// Each part of the list's column is its own group in reading order: by position alone the
+				// pull-to-refresh indicator, which reaches up over the search row, would read them out of order.
+				Column(
 					modifier = Modifier
-						.weight(2f)
-						.fillMaxHeight()
-						.windowInsetsPadding(safeBottom)
-						.padding(start = 16.dp, top = 16.dp, bottom = 16.dp)
-						.testTag("main_left_panel"),
+						.fillMaxSize()
+						.readingGroup(0f)
+						.padding(start = if (layout.onePanel) 0.dp else layout.sidebarWidth + layout.gap, top = layout.gap),
+					verticalArrangement = Arrangement.spacedBy(8.dp),
 				) {
-					Crossfade(
-						targetState = selectedItem,
-						label = "panel",
-					) { item ->
-						if (item == null) {
-							val prompter = appUpdate
-							val card = updateState?.card?.takeIf { listIdle() }
-							MainTotalPanelScreen(
-								vm = totalPanelVM,
-								onSettingsClick = onSettingsClick,
-								updateNotice = if (prompter != null) {
-									{
-										AppUpdateBadge(card, enabled = updateSafe, onClick = prompter::openNotice,
-											checking = updateState?.checking == true)
-									}
-								} else null,
-								onCheckUpdateClick = prompter?.let { it::checkByHand },
-								checkingUpdate = updateState?.checking == true,
-							)
-						} else {
-							val packVM = remember(MainPackPanelViewModel.key(item.unipack)) {
-								MainPackPanelViewModel.of(this@MainActivity, application, item.unipack)
-							}
-
-							// Handle delete event from VM
-							if (packVM.deleteRequested) {
-								packVM.clearDeleteRequest()
-								showDeleteConfirmation(item)
-							}
-
-							MainPackPanelScreen(vm = packVM, modifier = Modifier.testTag("main_detail_${item.unipack.id}"))
+					if (!layout.onePanel && !searchKeyboardOpen) ListHeading(selected != null)
+					if (unipackList.isNotEmpty()) {
+						Row(
+							modifier = Modifier.readingGroup(1f),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(8.dp),
+						) {
+							MainSearchField(Modifier.weight(1f))
+							SortButton(totalPanelVM, compact = layout.compactSort)
 						}
 					}
+					Box(modifier = Modifier.weight(1f).readingGroup(2f)) {
+						PackList(layout, bottomBar, listBottom, searchKeyboardOpen, onStoreClick, onLoadUniPackClick, onRestoreClick, onItemClick, onPlayClick)
+					}
+					// Without the side panel an update to tell about stays on the main screen; the plain check is in Library.
+					if (bottomBar && updateNotice != null && updateState?.card != null && listIdle()) {
+						Box(Modifier.readingGroup(3f)) { updateNotice() }
+					}
+					if (bottomBar) MainQuickActions(
+						firstLabel = stringResource(if (selected != null) string.main_pack_info else string.main_library),
+						onFirstClick = { if (selected != null) manageOpen = true else libraryInfoOpen = true },
+						onStoreClick = onStoreClick,
+						onImportClick = onLoadUniPackClick,
+						onSettingsClick = onSettingsClick,
+						storeFocus = firstFocus,
+						modifier = Modifier
+							.readingGroup(4f)
+							.windowInsetsPadding(safeBottom)
+							.padding(bottom = 12.dp),
+					)
 				}
-
-				// Right panel (weight 3 = 60%)
-				Box(
+				if (!layout.onePanel) MainSidebar(
+					width = layout.sidebarWidth,
+					onStoreClick = onStoreClick,
+					onImportClick = onLoadUniPackClick,
+					onLibraryInfoClick = { libraryInfoOpen = true },
+					onSettingsClick = onSettingsClick,
+					storeFocus = firstFocus,
 					modifier = Modifier
-						.weight(3f)
-						.fillMaxHeight(),
+						.padding(top = layout.gap)
+						.windowInsetsPadding(safeBottom)
+						.padding(bottom = layout.gap)
+						.testTag("main_left_panel")
+						.readingGroup(1f),
+					bodyKey = selected?.unipack?.id,
+					pinned = updateNotice.takeIf { selected == null },
 				) {
-					PullToRefreshBox(
-						isRefreshing = listBusy,
-						onRefresh = { update() },
-					) {
-						if (unipackList.isEmpty() && !listBusy) {
-							// Empty state; scrolls so the guide stays reachable on short screens
-							BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-								Column(
-									modifier = Modifier
-										.verticalScroll(rememberScrollState())
-										.fillMaxWidth()
-										.heightIn(min = maxHeight)
-										.windowInsetsPadding(listBottom)
-										.padding(horizontal = 16.dp, vertical = 16.dp),
-									horizontalAlignment = Alignment.CenterHorizontally,
-									verticalArrangement = Arrangement.Center,
-								) {
-									EmptyGuide(onGuideClick = { browse(GET_STARTED_URL) })
-									Spacer(Modifier.size(16.dp))
-									GuidingActions(
-										onStoreClick = onStoreClick,
-										onLoadUniPackClick = onLoadUniPackClick,
-										onRestoreClick = onRestoreClick,
-									)
-								}
-							}
-						} else {
-							val listState = rememberResizeLazyListState(scrollToTopTrigger)
-
-							LaunchedEffect(scrollToCenterTrigger) {
-								if (scrollToCenterIndex < 0) return@LaunchedEffect
-								val visibleCount = listState.layoutInfo.visibleItemsInfo.size
-								val targetIndex = maxOf(0, scrollToCenterIndex - visibleCount / 2)
-								listState.animateScrollToItem(targetIndex)
-							}
-
-							Column {
-								if (unipackList.isNotEmpty()) {
-									// Leave room for complete result actions while typing, including large text.
-									if (!searchKeyboardOpen) SortBar(
-										vm = totalPanelVM,
-										searchOpen = searchOpen,
-										onSearchClick = { toggleSearch() },
-										onStoreClick = onStoreClick,
-										onLoadUniPackClick = onLoadUniPackClick,
-									)
-									if (searchOpen) {
-										Row(verticalAlignment = Alignment.CenterVertically) {
-											MainSearchField(Modifier.weight(1f))
-											if (searchKeyboardOpen) MainActions(
-												searchOpen = searchOpen,
-												onSearchClick = { toggleSearch() },
-												onStoreClick = onStoreClick,
-												onLoadUniPackClick = onLoadUniPackClick,
-											)
-										}
-									}
-								}
-
-								if (visibleList.isEmpty() && unipackList.isNotEmpty()) {
-									NoSearchResults(
-										query = searchQuery,
-										onClearClick = { updateSearchQuery("") },
-										bottomInsets = listBottom,
-										modifier = Modifier.weight(1f),
-									)
-								} else LazyColumn(
-									state = listState,
-									contentPadding = PaddingValues(
-										top = 4.dp,
-										bottom = 6.dp + listBottom.asPaddingValues().calculateBottomPadding(),
-									),
-									verticalArrangement = Arrangement.spacedBy(8.dp),
-									modifier = Modifier.weight(1f),
-								) {
-									items(
-										visibleList,
-										key = { it.unipack.getPathString() },
-									) { item ->
-										val isSelected =
-											selectedItem?.unipack?.getPathString() == item.unipack.getPathString()
-										UnipackListItem(
-											item = item,
-											isSelected = isSelected,
-											onItemClick = { onItemClick(item) },
-											onPlayClick = { onPlayClick(item) },
-										)
-									}
-									item(key = "_footer") {
-										GuidingActions(
-											onStoreClick = onStoreClick,
-											onLoadUniPackClick = onLoadUniPackClick,
-											onRestoreClick = onRestoreClick,
-											keyboardOpen = searchKeyboardOpen,
-											modifier = Modifier.padding(
-												horizontal = 16.dp,
-												vertical = 8.dp,
-											),
-										)
-									}
-								}
-							}
-						}
+					Crossfade(targetState = selected, label = "panel") { item ->
+						if (item == null) MainLibrarySummary(vm = totalPanelVM) else SelectedPackSummary(
+							title = packTitle(item),
+							producer = packProducer(item),
+							onManageClick = { manageOpen = true },
+							modifier = Modifier.testTag("main_detail_${item.unipack.id}"),
+						)
 					}
 				}
 			}
-
 		}
 	}
 
-	@OptIn(ExperimentalMaterial3Api::class)
 	@Composable
-	private fun SortBar(
-		vm: MainTotalPanelViewModel,
-		searchOpen: Boolean,
-		onSearchClick: () -> Unit,
-		onStoreClick: () -> Unit,
-		onLoadUniPackClick: () -> Unit,
-	) {
-		val sortMethod = vm.sortMethod
-		val sortOrder = vm.sortOrder
-
+	private fun ListHeading(packSelected: Boolean) {
 		Row(
-			modifier = Modifier
-				.fillMaxWidth()
-				.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
+			modifier = Modifier.fillMaxWidth().readingGroup(0f),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
-			var expanded by remember { mutableStateOf(false) }
-			ExposedDropdownMenuBox(
-				expanded = expanded,
-				onExpandedChange = { expanded = it },
-			) {
-				Row(
-					verticalAlignment = Alignment.CenterVertically,
-					modifier = Modifier
-						.background(
-							MaterialTheme.colorScheme.surfaceContainerHighest,
-							RoundedCornerShape(6.dp),
-						)
-						.focusRing(RoundedCornerShape(6.dp))
-						.clickable { expanded = true }
-						.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)
-						.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-				) {
-					Text(
-						text = vm.sortMethodTitleResList.getOrNull(sortMethod)?.let { stringResource(it) }.orEmpty(),
-						fontSize = 12.sp,
-						color = Gray1,
-					)
-					// sortOrder true reverses each method's natural order: Z to A, newest first.
-					val orderState = stringResource(if (sortOrder) string.sort_descending else string.sort_ascending)
-					Icon(
-						imageVector = if (sortOrder) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-						contentDescription = stringResource(string.sort_order),
-						tint = Gray1,
-						modifier = Modifier
-							.size(18.dp)
-							.focusRing(CircleShape)
-							.semantics { stateDescription = orderState }
-							.clickable(role = Role.Button) { vm.updateSortOrder(!sortOrder) },
-					)
-				}
-				ExposedDropdownMenu(
-					expanded = expanded,
-					onDismissRequest = { expanded = false },
-				) {
-					vm.sortMethodTitleResList.forEachIndexed { index, titleRes ->
-						DropdownMenuItem(
-							text = { Text(stringResource(titleRes), fontSize = 13.sp) },
-							onClick = {
-								vm.updateSortMethod(index)
-								expanded = false
-							},
-						)
-					}
-				}
-			}
-
-			Spacer(Modifier.weight(1f))
-
-			MainActions(searchOpen, onSearchClick, onStoreClick, onLoadUniPackClick)
+			Text(
+				text = stringResource(string.main_heading),
+				fontSize = 16.sp,
+				fontWeight = FontWeight.Bold,
+				color = MainHeadingText,
+				modifier = Modifier.weight(1f).semantics { heading() },
+			)
+			// An empty library has its own guide below; there is nothing to pick yet.
+			if (unipackList.isNotEmpty()) Text(
+				text = if (packSelected) stringResource(string.main_hint_selected, stringResource(string.unipack_play))
+				else stringResource(string.main_hint_pick),
+				fontSize = 12.sp,
+				color = MainHintText,
+				textAlign = TextAlign.End,
+				modifier = Modifier.padding(start = 8.dp),
+			)
 		}
 	}
 
 	@Composable
-	private fun MainActions(
-		searchOpen: Boolean,
-		onSearchClick: () -> Unit,
+	private fun PackList(
+		layout: MainLayout,
+		bottomBar: Boolean,
+		listBottom: WindowInsets,
+		searchKeyboardOpen: Boolean,
 		onStoreClick: () -> Unit,
 		onLoadUniPackClick: () -> Unit,
+		onRestoreClick: () -> Unit,
+		onItemClick: (UniPackItem) -> Unit,
+		onPlayClick: (UniPackItem) -> Unit,
 	) {
-		Row(verticalAlignment = Alignment.CenterVertically) {
-			IconButton(
-				onClick = onSearchClick,
-				modifier = Modifier
-					.focusRing(CircleShape)
-					.size(36.dp)
-					.background(
-						if (searchOpen) SkyBlue.copy(alpha = 0.15f) else Color.Transparent,
-						CircleShape,
+		PullToRefreshBox(
+			isRefreshing = listBusy,
+			onRefresh = { update() },
+		) {
+			if (unipackList.isEmpty() && !listBusy) {
+				// Empty state; scrolls so the guide stays reachable on short screens
+				BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+					Column(
+						modifier = Modifier
+							.verticalScroll(rememberScrollState())
+							.fillMaxWidth()
+							.heightIn(min = maxHeight)
+							.windowInsetsPadding(listBottom)
+							.padding(vertical = 16.dp),
+						horizontalAlignment = Alignment.CenterHorizontally,
+						verticalArrangement = Arrangement.Center,
+					) {
+						EmptyGuide(onGuideClick = { browse(GET_STARTED_URL) })
+						Spacer(Modifier.size(16.dp))
+						GuidingActions(
+							onStoreClick = onStoreClick,
+							onLoadUniPackClick = onLoadUniPackClick,
+							onRestoreClick = onRestoreClick,
+						)
+					}
+				}
+			} else if (visibleList.isEmpty() && unipackList.isNotEmpty()) {
+				NoSearchResults(
+					query = searchQuery,
+					onClearClick = { updateSearchQuery("") },
+					bottomInsets = listBottom,
+				)
+			} else BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+				val listState = rememberResizeLazyListState(scrollToTopTrigger)
+				LaunchedEffect(scrollToCenterTrigger) {
+					if (scrollToCenterIndex < 0) return@LaunchedEffect
+					val visibleCount = listState.layoutInfo.visibleItemsInfo.size
+					val targetIndex = maxOf(0, scrollToCenterIndex - visibleCount / 2)
+					listState.animateScrollToItem(targetIndex)
+				}
+				val featureColumnWidth = rememberPackFeatureColumnWidth(maxWidth)
+				LazyColumn(
+					state = listState,
+					contentPadding = PaddingValues(
+						top = 2.dp,
+						bottom = 8.dp + if (bottomBar) 0.dp else listBottom.asPaddingValues().calculateBottomPadding(),
 					),
+					verticalArrangement = Arrangement.spacedBy(8.dp),
+					modifier = Modifier.fillMaxSize().testTag("main_list"),
+				) {
+					items(
+						visibleList,
+						key = { it.unipack.getPathString() },
+					) { item ->
+						val isSelected =
+							selectedItem?.unipack?.getPathString() == item.unipack.getPathString()
+						UnipackListItem(
+							item = item,
+							isSelected = isSelected,
+							layout = layout,
+							featureColumnWidth = featureColumnWidth,
+							onItemClick = { onItemClick(item) },
+							onPlayClick = { onPlayClick(item) },
+						)
+					}
+					item(key = "_footer") {
+						GuidingActions(
+							onStoreClick = onStoreClick,
+							onLoadUniPackClick = onLoadUniPackClick,
+							onRestoreClick = onRestoreClick,
+							keyboardOpen = searchKeyboardOpen,
+							modifier = Modifier.padding(vertical = 8.dp),
+						)
+					}
+				}
+			}
+		}
+	}
+
+	@Composable
+	private fun SortButton(vm: MainTotalPanelViewModel, compact: Boolean) {
+		val sortOrder = vm.sortOrder
+		val methodName = vm.sortMethodTitleResList.getOrNull(vm.sortMethod)?.let { stringResource(it) }.orEmpty()
+		// sortOrder true reverses each method's natural order: Z to A, newest first.
+		val orderState = stringResource(if (sortOrder) string.sort_descending else string.sort_ascending)
+		val orderName = stringResource(string.sort_order)
+		val description = "${stringResource(string.main_sort)}, $methodName, $orderName, $orderState"
+		var expanded by remember { mutableStateOf(false) }
+		Box {
+			SidePanelButton(
+				text = if (compact) stringResource(string.main_sort) else "$methodName ${if (sortOrder) "↓" else "↑"}",
+				modifier = Modifier
+					.widthIn(min = if (compact) 56.dp else 96.dp)
+					.heightIn(min = SEARCH_HEIGHT)
+					.testTag("main_sort"),
+				contentDescription = description,
+				onClick = { expanded = true },
+			)
+			// The menu is its own window, so it exposes its test tags itself.
+			DropdownMenu(
+				expanded = expanded,
+				onDismissRequest = { expanded = false },
+				modifier = Modifier.semantics { testTagsAsResourceId = true },
 			) {
-				Icon(
-					imageVector = Icons.Filled.Search,
-					contentDescription = stringResource(string.transfer_search),
-					modifier = Modifier.size(20.dp),
-					tint = if (searchOpen) SkyBlue else Gray1,
-				)
-			}
-			IconButton(onClick = onStoreClick, modifier = Modifier.focusRing(CircleShape).size(36.dp)) {
-				Icon(
-					painter = painterResource(R.drawable.baseline_shopping_basket_white_24),
-					contentDescription = stringResource(string.store),
-					modifier = Modifier.size(20.dp),
-					tint = Gray1,
-				)
-			}
-			IconButton(onClick = onLoadUniPackClick, modifier = Modifier.focusRing(CircleShape).size(36.dp)) {
-				Icon(
-					painter = painterResource(R.drawable.baseline_folder_open_white_24),
-					contentDescription = stringResource(string.import_unipack),
-					modifier = Modifier.size(20.dp),
-					tint = Gray1,
+				vm.sortMethodTitleResList.forEachIndexed { index, titleRes ->
+					val current = index == vm.sortMethod
+					DropdownMenuItem(
+						text = { Text(stringResource(titleRes), fontSize = 14.sp, fontWeight = if (current) FontWeight.Bold else null) },
+						trailingIcon = if (current) {
+							{ Icon(Icons.Filled.Check, contentDescription = null) }
+						} else null,
+						onClick = {
+							vm.updateSortMethod(index)
+							expanded = false
+						},
+						modifier = Modifier
+							.heightIn(min = MainTouchTarget)
+							.semantics { selected = current },
+					)
+				}
+				DropdownMenuItem(
+					text = { Text("$orderName: $orderState", fontSize = 14.sp) },
+					onClick = {
+						vm.updateSortOrder(!sortOrder)
+						expanded = false
+					},
+					modifier = Modifier.heightIn(min = MainTouchTarget).testTag("main_sort_order"),
 				)
 			}
 		}
@@ -964,19 +999,26 @@ class MainActivity : BaseActivity() {
 
 	@Composable
 	private fun MainSearchField(modifier: Modifier = Modifier) {
-		val focusRequester = remember { FocusRequester() }
+		val focusManager = LocalFocusManager.current
 		val keyboard = LocalSoftwareKeyboardController.current
 		SearchField(
 			query = searchQuery,
 			onQueryChange = { updateSearchQuery(it) },
 			modifier = modifier
 				.fillMaxWidth()
-				.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
-				.focusRequester(focusRequester),
+				.onFocusChanged {
+					searchFocused = it.isFocused
+					// The field is always on screen: passing through it empty does not leave the search open.
+					if (it.isFocused) searchOpen = true else if (searchQuery.isEmpty()) searchOpen = false
+				}
+				.testTag("main_search"),
 		)
-		LaunchedEffect(Unit) {
-			focusRequester.requestFocus()
-			keyboard?.show()
+		// Closing the search (system back, list emptied) also lets go of the field and its keyboard.
+		LaunchedEffect(searchOpen) {
+			if (!searchOpen && searchFocused) {
+				focusManager.clearFocus()
+				keyboard?.hide()
+			}
 		}
 	}
 
@@ -1134,63 +1176,45 @@ class MainActivity : BaseActivity() {
 		}
 	}
 
+	private fun packTitle(item: UniPackItem): String =
+		if (item.unipack.criticalError) getString(string.errOccur) else item.unipack.displayTitle
+
+	private fun packProducer(item: UniPackItem): String =
+		if (item.unipack.criticalError) item.unipack.getPathString() else item.unipack.producerName
+
 	@Composable
 	private fun UnipackListItem(
 		item: UniPackItem,
 		isSelected: Boolean,
+		layout: MainLayout,
+		featureColumnWidth: Dp,
 		onItemClick: () -> Unit,
 		onPlayClick: () -> Unit,
 	) {
-		val isError = item.unipack.criticalError
-		val defaultColor = if (isError) Red else SkyBlue
-
-		val flagColor by animateColorAsState(
-			targetValue = if (isSelected) Red else defaultColor,
-			animationSpec = tween(FLAG_ANIMATION_MS),
-			label = "flagColor",
-		)
-		val contentOffset by animateDpAsState(
-			targetValue = if (isSelected) 95.dp else 0.dp,
-			animationSpec = tween(FLAG_ANIMATION_MS),
-			label = "contentOffset",
-		)
-
 		// Observe bookmark from LiveData
 		val unipackEnt by item.unipackENT.observeAsState()
-		val isBookmarked = unipackEnt?.bookmark == true
-
-		com.kimjisub.launchpad.ui.compose.UnipackListItem(
-			title = if (isError) stringResource(string.errOccur) else item.unipack.displayTitle,
-			subtitle = if (isError) item.unipack.getPathString() else item.unipack.producerName,
+		MainPackRow(
+			title = packTitle(item),
+			producer = packProducer(item),
 			hasLed = item.unipack.keyLedExist,
 			hasAutoPlay = item.unipack.autoPlayExist,
-			isBookmarked = isBookmarked,
-			flagColor = flagColor,
-			flagWidth = 105.dp,
-			contentStartPadding = 10.dp + contentOffset,
-			flagClickable = isSelected,
-			onFlagClick = onPlayClick,
-			flagContent = {
-				Row(
-					verticalAlignment = Alignment.CenterVertically,
-					horizontalArrangement = Arrangement.Center,
-				) {
-					Icon(
-						imageVector = Icons.Filled.PlayArrow,
-						contentDescription = null,
-						tint = Color.White,
-						modifier = Modifier.size(24.dp),
-					)
-					Text(
-						text = stringResource(string.unipack_play),
-						color = Color.White,
-						fontSize = 13.sp,
-					)
-				}
-			},
+			isError = item.unipack.criticalError,
+			isBookmarked = unipackEnt?.bookmark == true,
+			isSelected = isSelected,
+			featureColumnWidth = featureColumnWidth,
+			titleMaxLines = layout.titleMaxLines,
+			playWidth = layout.playWidth,
 			onClick = onItemClick,
-			modifier = Modifier.testTag("main_pack_${item.unipack.id}"),
+			onPlayClick = onPlayClick,
+			selectModifier = Modifier.testTag("main_pack_${item.unipack.id}"),
+			playModifier = Modifier.testTag("main_play_${item.unipack.id}"),
 		)
 	}
 
+}
+
+/** A part of the screen a screen reader reads as a whole, at [index] among its siblings. */
+private fun Modifier.readingGroup(index: Float): Modifier = semantics {
+	isTraversalGroup = true
+	traversalIndex = index
 }

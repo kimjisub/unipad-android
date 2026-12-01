@@ -43,7 +43,6 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDIデバイスを接続</string>
-	<string name="import_unipack">UniPackをインポート</string>
 	<string name="store">ストア</string>
 
 	<!--Setting-->
@@ -418,4 +417,25 @@
 	<string name="first_play_menu_help_desc">音が出ないとき</string>
 	<string name="first_play_set_title">初めての演奏ガイドをもう一度表示</string>
 	<string name="first_play_set_desc">ガイドをもう一度表示します：パックがないときは次にストアを開いたとき、そして次にパックを開いたとき</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">マイUniPack</string>
+	<string name="main_hint_pick">パックを選んで演奏しましょう</string>
+	<string name="main_hint_selected">選択中 · %1$sを押して開始</string>
+	<string name="main_play_pack">%1$sを演奏</string>
+	<string name="main_sort">並べ替え</string>
+	<string name="main_import">インポート</string>
+	<string name="main_library_eyebrow">マイライブラリ</string>
+	<string name="main_library_info">ライブラリ情報</string>
+	<string name="main_library">ライブラリ</string>
+	<string name="main_selected_eyebrow">選択中のUniPack</string>
+	<string name="main_pack_manage">パック情報と管理</string>
+	<string name="main_pack_info">パック情報</string>
+	<string name="main_close">閉じる</string>
+	<plurals name="main_library_packs">
+		<item quantity="other">UniPack %d個</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="other">演奏 %d回</item>
+	</plurals>
 </resources>

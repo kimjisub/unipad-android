@@ -43,7 +43,6 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI cihazı bağla</string>
-	<string name="import_unipack">UniPack İçe Aktar</string>
 	<string name="store">Mağaza</string>
 
 	<!--Setting-->
@@ -419,4 +418,27 @@
 	<string name="first_play_menu_help_desc">Ses gelmezse</string>
 	<string name="first_play_set_title">İlk çalma ipuçlarını yeniden göster</string>
 	<string name="first_play_set_desc">İpuçlarını bir kez daha gösterir: paketiniz yoksa Mağaza\'da ve bir sonraki paket açışınızda</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">UniPack\'lerim</string>
+	<string name="main_hint_pick">Çalmak için bir paket seçin</string>
+	<string name="main_hint_selected">Seçildi · başlamak için %1$s düğmesine dokunun</string>
+	<string name="main_play_pack">%1$s çal</string>
+	<string name="main_sort">Sırala</string>
+	<string name="main_import">İçe aktar</string>
+	<string name="main_library_eyebrow">Kitaplığım</string>
+	<string name="main_library_info">Kitaplık bilgisi</string>
+	<string name="main_library">Kitaplık</string>
+	<string name="main_selected_eyebrow">Seçilen UniPack</string>
+	<string name="main_pack_manage">Paket bilgisi ve işlemler</string>
+	<string name="main_pack_info">Paket bilgisi</string>
+	<string name="main_close">Kapat</string>
+	<plurals name="main_library_packs">
+		<item quantity="one">%d UniPack</item>
+		<item quantity="other">%d UniPack</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="one">%d kez çalındı</item>
+		<item quantity="other">%d kez çalındı</item>
+	</plurals>
 </resources>

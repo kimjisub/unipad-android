@@ -43,7 +43,6 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">Kết nối thiết bị MIDI</string>
-	<string name="import_unipack">Nhập UniPack</string>
 	<string name="store">Cửa hàng</string>
 
 	<!--Setting-->
@@ -418,4 +417,25 @@
 	<string name="first_play_menu_help_desc">Khi không có âm thanh</string>
 	<string name="first_play_set_title">Hiện lại mẹo chơi lần đầu</string>
 	<string name="first_play_set_desc">Hiện lại các mẹo một lần nữa: trong Cửa hàng nếu bạn chưa có pack, và lần tới khi bạn mở một pack</string>
+
+	<!-- Main screen: list heading, side panel and pack actions -->
+	<string name="main_heading">UniPack của tôi</string>
+	<string name="main_hint_pick">Chọn một pack để chơi</string>
+	<string name="main_hint_selected">Đã chọn · nhấn %1$s để bắt đầu</string>
+	<string name="main_play_pack">Chơi %1$s</string>
+	<string name="main_sort">Sắp xếp</string>
+	<string name="main_import">Nhập</string>
+	<string name="main_library_eyebrow">Thư viện của tôi</string>
+	<string name="main_library_info">Thông tin thư viện</string>
+	<string name="main_library">Thư viện</string>
+	<string name="main_selected_eyebrow">UniPack đã chọn</string>
+	<string name="main_pack_manage">Thông tin và thao tác của pack</string>
+	<string name="main_pack_info">Thông tin pack</string>
+	<string name="main_close">Đóng</string>
+	<plurals name="main_library_packs">
+		<item quantity="other">%d UniPack</item>
+	</plurals>
+	<plurals name="main_library_plays">
+		<item quantity="other">đã chơi %d lần</item>
+	</plurals>
 </resources>

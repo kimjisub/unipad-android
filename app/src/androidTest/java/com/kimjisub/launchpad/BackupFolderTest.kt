@@ -391,7 +391,7 @@ class BackupFolderTest : BaseUITest() {
     @Test
     fun packImportWithoutFilePickerStaysOpen() = withoutFilePicker {
         launchToMainScreen()
-        clickWhenShown(device.wait(Until.findObject(By.desc(str(R.string.import_unipack))), WAIT_MS))
+        clickWhenShown(device.wait(Until.findObject(mainAction(R.string.main_import)), WAIT_MS))
 
         assertStaysOpen()
         assertTrue("Main screen did not stay open", waitForMainScreen())
