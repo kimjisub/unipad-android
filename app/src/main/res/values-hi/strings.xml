@@ -156,7 +156,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">पैक डाउनलोड के दौरान बाहर नहीं निकल सकते</string>
-	<string name="UnableToAccessServer">सर्वर तक पहुंच नहीं हो पा रही।</string>
 
 	<!--Theme-->
 	<string name="theme">थीम</string>
@@ -421,4 +420,23 @@
 	<string name="first_play_menu_help_desc">जब आवाज़ न आए</string>
 	<string name="first_play_set_title">पहली बार बजाने के सुझाव फिर से दिखाएँ</string>
 	<string name="first_play_set_desc">सुझाव एक बार फिर दिखाता है: पैक न होने पर स्टोर में, और अगली बार पैक खोलने पर</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">पैक पाएँ</string>
+	<string name="first_play_step_open">खोलें</string>
+	<string name="first_play_store_title">अपनी पसंद का गाना चुनें</string>
+	<string name="first_play_store_body">सूची में किसी एक पर टैप करें, वह यहीं मिलेगा।</string>
+	<string name="first_play_store_net">पैक पाने के लिए इंटरनेट कनेक्शन चाहिए।</string>
+	<string name="first_play_store_hide">टिप छिपाएँ</string>
+	<string name="store_download_progress">डाउनलोड हो रहा है %1$d%%</string>
+	<string name="store_download_progress_unknown">डाउनलोड हो रहा है</string>
+	<string name="store_download_stay">पूरा होने तक कृपया इसी स्क्रीन पर रहें</string>
+	<string name="store_done_label">डाउनलोड हो गया</string>
+	<string name="store_done_list">मेरे पैक पर जाएँ</string>
+	<string name="store_fail_title">डाउनलोड नहीं हो सका</string>
+	<string name="store_fail_body">कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+	<string name="store_fail_retry">फिर से डाउनलोड करें</string>
+	<string name="store_fail_file">फ़ाइल खोलें</string>
+	<string name="store_listfail_title">पैक सूची लोड नहीं हो सकी</string>
+	<string name="store_listfail_body">इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+	<string name="store_listfail_retry">फिर से कोशिश करें</string>
 </resources>

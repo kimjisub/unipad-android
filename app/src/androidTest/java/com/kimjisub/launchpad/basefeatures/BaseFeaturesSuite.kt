@@ -23,6 +23,7 @@ import org.junit.runners.Suite
     SharedMidiPadTest::class,
     OptionWindowInputTest::class,
     StoreDownloadTest::class,
+    StoreGuideTest::class,
     AppearanceAndInsetsTest::class,
     SearchKeyboardLayoutTest::class,
     SearchWindowReturnTest::class,

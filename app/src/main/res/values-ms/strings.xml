@@ -155,7 +155,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Tidak boleh keluar semasa memuat turun pack</string>
-	<string name="UnableToAccessServer">Tidak dapat mengakses pelayan.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
@@ -420,4 +419,23 @@
 	<string name="first_play_menu_help_desc">Jika tiada bunyi</string>
 	<string name="first_play_set_title">Tunjukkan semula tip main kali pertama</string>
 	<string name="first_play_set_desc">Menunjukkan tip sekali lagi: di Kedai jika anda tiada pack, dan kali seterusnya anda membuka pack</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">Dapatkan pack</string>
+	<string name="first_play_step_open">Buka</string>
+	<string name="first_play_store_title">Pilih lagu yang anda suka</string>
+	<string name="first_play_store_body">Ketik satu dalam senarai untuk mendapatkannya di sini.</string>
+	<string name="first_play_store_net">Sambungan internet diperlukan untuk mendapatkan pack.</string>
+	<string name="first_play_store_hide">Sembunyikan petua</string>
+	<string name="store_download_progress">Memuat turun %1$d%%</string>
+	<string name="store_download_progress_unknown">Memuat turun</string>
+	<string name="store_download_stay">Sila kekal di skrin ini sehingga selesai</string>
+	<string name="store_done_label">Dimuat turun</string>
+	<string name="store_done_list">Ke pack saya</string>
+	<string name="store_fail_title">Gagal memuat turun</string>
+	<string name="store_fail_body">Semak sambungan anda dan cuba lagi.</string>
+	<string name="store_fail_retry">Muat turun semula</string>
+	<string name="store_fail_file">Buka fail</string>
+	<string name="store_listfail_title">Tidak dapat memuatkan senarai pack</string>
+	<string name="store_listfail_body">Semak sambungan internet anda dan cuba lagi.</string>
+	<string name="store_listfail_retry">Cuba lagi</string>
 </resources>

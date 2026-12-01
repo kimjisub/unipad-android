@@ -7,7 +7,8 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * The empty pack list's first-run guide, the first-play tips and the update check are shown to everyone on first launch.
+ * The empty pack list's first-run guide, the first-play tips, the Store's download states and the update check are shown
+ * to everyone on first launch.
  * Every language translates the guide's button names, so it must translate the sentences around them too,
  * or English sentences end up with translated button names inside.
  */
@@ -37,7 +38,7 @@ class FirstRunGuideStringsTest {
 		assertTrue(languages().toString(), "values-ko" in languages() && "values-zh-rCN" in languages())
 		val problems = languages().flatMap { folder ->
 			val local = strings(folder)
-			(GUIDE + UPDATE_CHECK + FIRST_PLAY).mapNotNull { key ->
+			(GUIDE + UPDATE_CHECK + FIRST_PLAY + STORE).mapNotNull { key ->
 				val text = local[key]
 				when {
 					text.isNullOrBlank() -> "$folder: $key missing"
@@ -57,6 +58,18 @@ class FirstRunGuideStringsTest {
 	}
 
 	@Test
+	fun storeCoverageIncludesEveryStoreString() {
+		assertEquals(strings("values").keys.filter { it.startsWith("store_") }.toSet(), STORE.toSet())
+	}
+
+	/** The pack list failure replaced this sentence; a leftover copy in one language would show nowhere. */
+	@Test
+	fun replacedServerSentenceIsGoneFromEveryLanguage() {
+		val leftovers = (languages() + "values").filter { "UnableToAccessServer" in strings(it) }
+		assertTrue(leftovers.toString(), leftovers.isEmpty())
+	}
+
+	@Test
 	fun updateCheckCoverageIncludesEveryUpdateState() {
 		assertEquals(strings("values").keys.filter { it.startsWith("update_") }.toSet(), UPDATE_CHECK.toSet())
 	}
@@ -73,6 +86,14 @@ class FirstRunGuideStringsTest {
 			"first_play_coach_help", "first_play_coach_close", "first_play_help_title", "first_play_help_volume",
 			"first_play_help_output", "first_play_help_silent_pads", "first_play_help_back", "first_play_menu_help",
 			"first_play_menu_help_desc", "first_play_set_title", "first_play_set_desc",
+			"first_play_step_get", "first_play_step_open", "first_play_store_title", "first_play_store_body",
+			"first_play_store_net", "first_play_store_hide",
+		)
+		/** The Store pack card's download, done and failed states and the pack list failure. */
+		val STORE = listOf(
+			"store_download_progress", "store_download_progress_unknown", "store_download_stay", "store_done_label",
+			"store_done_list", "store_fail_title", "store_fail_body", "store_fail_retry", "store_fail_file",
+			"store_listfail_title", "store_listfail_body", "store_listfail_retry",
 		)
 		val UPDATE_CHECK = listOf(
 			"update_check", "update_offer_title", "update_offer_body", "update_download", "update_later",

@@ -156,7 +156,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Kann während des Downloads nicht beendet werden</string>
-	<string name="UnableToAccessServer">Server nicht erreichbar.</string>
 
 	<!--Theme-->
 	<string name="theme">Design</string>
@@ -421,4 +420,23 @@
 	<string name="first_play_menu_help_desc">Wenn kein Ton zu hören ist</string>
 	<string name="first_play_set_title">Tipps zum ersten Spielen erneut zeigen</string>
 	<string name="first_play_set_desc">Zeigt die Tipps noch einmal: im Store, wenn Sie keine Packs haben, und wenn Sie das nächste Mal ein Pack öffnen</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">Pack holen</string>
+	<string name="first_play_step_open">Öffnen</string>
+	<string name="first_play_store_title">Wählen Sie einen Song, der Ihnen gefällt</string>
+	<string name="first_play_store_body">Tippen Sie in der Liste auf einen, um ihn hier zu laden.</string>
+	<string name="first_play_store_net">Zum Laden von Packs ist eine Internetverbindung nötig.</string>
+	<string name="first_play_store_hide">Tipp ausblenden</string>
+	<string name="store_download_progress">Wird geladen: %1$d%%</string>
+	<string name="store_download_progress_unknown">Wird geladen</string>
+	<string name="store_download_stay">Bitte bleiben Sie auf diesem Bildschirm, bis der Download fertig ist</string>
+	<string name="store_done_label">Heruntergeladen</string>
+	<string name="store_done_list">Zu meinen Packs</string>
+	<string name="store_fail_title">Download fehlgeschlagen</string>
+	<string name="store_fail_body">Prüfen Sie die Verbindung und versuchen Sie es erneut.</string>
+	<string name="store_fail_retry">Erneut laden</string>
+	<string name="store_fail_file">Datei öffnen</string>
+	<string name="store_listfail_title">Packliste konnte nicht geladen werden</string>
+	<string name="store_listfail_body">Prüfen Sie die Internetverbindung und versuchen Sie es erneut.</string>
+	<string name="store_listfail_retry">Erneut versuchen</string>
 </resources>

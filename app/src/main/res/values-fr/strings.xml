@@ -157,7 +157,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Impossible de quitter pendant le téléchargement du pack</string>
-	<string name="UnableToAccessServer">Impossible d\'accéder au serveur.</string>
 
 	<!--Theme-->
 	<string name="theme">Thème</string>
@@ -422,4 +421,23 @@
 	<string name="first_play_menu_help_desc">En l\'absence de son</string>
 	<string name="first_play_set_title">Revoir les conseils de première utilisation</string>
 	<string name="first_play_set_desc">Affiche les conseils une fois de plus : dans la Boutique si vous n\'avez aucun pack, et la prochaine fois que vous ouvrez un pack</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">Obtenir un pack</string>
+	<string name="first_play_step_open">Ouvrir</string>
+	<string name="first_play_store_title">Choisissez un morceau qui vous plaît</string>
+	<string name="first_play_store_body">Touchez-en un dans la liste pour l\'obtenir ici.</string>
+	<string name="first_play_store_net">Une connexion Internet est nécessaire pour obtenir des packs.</string>
+	<string name="first_play_store_hide">Masquer l\'astuce</string>
+	<string name="store_download_progress">Téléchargement %1$d%%</string>
+	<string name="store_download_progress_unknown">Téléchargement…</string>
+	<string name="store_download_stay">Restez sur cet écran jusqu\'à la fin du téléchargement</string>
+	<string name="store_done_label">Téléchargé</string>
+	<string name="store_done_list">Aller à mes packs</string>
+	<string name="store_fail_title">Échec du téléchargement</string>
+	<string name="store_fail_body">Vérifiez votre connexion et réessayez.</string>
+	<string name="store_fail_retry">Retélécharger</string>
+	<string name="store_fail_file">Ouvrir un fichier</string>
+	<string name="store_listfail_title">Impossible de charger la liste des packs</string>
+	<string name="store_listfail_body">Vérifiez votre connexion Internet et réessayez.</string>
+	<string name="store_listfail_retry">Réessayer</string>
 </resources>

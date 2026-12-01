@@ -145,7 +145,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Hindi makakalabas habang nagda-download ng pack</string>
-	<string name="UnableToAccessServer">Hindi ma-access ang server.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
@@ -410,4 +409,23 @@
 	<string name="first_play_menu_help_desc">Kapag walang tunog</string>
 	<string name="first_play_set_title">Ipakita muli ang mga tip sa unang pagtugtog</string>
 	<string name="first_play_set_desc">Ipapakita muli ang mga tip: sa Tindahan kung wala kang pack, at sa susunod na magbukas ka ng pack</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">Kumuha ng pack</string>
+	<string name="first_play_step_open">Buksan</string>
+	<string name="first_play_store_title">Pumili ng kantang gusto mo</string>
+	<string name="first_play_store_body">I-tap ang isa sa listahan para makuha ito rito.</string>
+	<string name="first_play_store_net">Kailangan ng koneksyon sa internet para makakuha ng packs.</string>
+	<string name="first_play_store_hide">Itago ang tip</string>
+	<string name="store_download_progress">Nagda-download %1$d%%</string>
+	<string name="store_download_progress_unknown">Nagda-download</string>
+	<string name="store_download_stay">Manatili sa screen na ito hanggang matapos</string>
+	<string name="store_done_label">Na-download na</string>
+	<string name="store_done_list">Pumunta sa aking packs</string>
+	<string name="store_fail_title">Hindi ma-download</string>
+	<string name="store_fail_body">Tingnan ang koneksyon mo at subukang muli.</string>
+	<string name="store_fail_retry">I-download muli</string>
+	<string name="store_fail_file">Magbukas ng file</string>
+	<string name="store_listfail_title">Hindi ma-load ang listahan ng packs</string>
+	<string name="store_listfail_body">Tingnan ang koneksyon mo sa internet at subukang muli.</string>
+	<string name="store_listfail_retry">Subukang muli</string>
 </resources>

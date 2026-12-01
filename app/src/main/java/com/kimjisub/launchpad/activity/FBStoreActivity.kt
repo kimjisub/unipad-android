@@ -1,7 +1,12 @@
 package com.kimjisub.launchpad.activity
 
 import android.Manifest.permission
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
@@ -14,7 +19,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,7 +31,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,7 +38,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
@@ -44,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -55,7 +58,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -71,7 +73,13 @@ import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.UniPackDownloader
 import com.kimjisub.launchpad.tool.splitties.browse
+import com.kimjisub.launchpad.ui.compose.FirstPlayStep
+import com.kimjisub.launchpad.ui.compose.StoreGuideTipContent
+import com.kimjisub.launchpad.ui.compose.StoreListFailure
+import com.kimjisub.launchpad.ui.compose.StoreListLoading
+import com.kimjisub.launchpad.ui.compose.StorePackActions
 import com.kimjisub.launchpad.ui.compose.StorePackPanelContent
+import com.kimjisub.launchpad.ui.compose.StorePackStatus
 import com.kimjisub.launchpad.ui.compose.StoreTotalPanelContent
 import com.kimjisub.launchpad.ui.compose.UnipackListItem
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
@@ -82,7 +90,10 @@ import com.kimjisub.launchpad.ui.theme.Red
 import com.kimjisub.launchpad.ui.theme.SkyBlue
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import com.kimjisub.launchpad.unipack.UniPack
+import com.kimjisub.launchpad.viewmodel.StoreGuideVisit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.google.android.material.snackbar.Snackbar
@@ -99,27 +110,85 @@ class StoreItemState(
 	var storeVO by mutableStateOf(storeVO)
 	var downloaded by mutableStateOf(downloaded)
 	var downloading by mutableStateOf(false)
+	/** Received in full and being unpacked into the library. */
+	var unpacking by mutableStateOf(false)
+	/** The last download of this visit ended without the pack. */
+	var failed by mutableStateOf(false)
 	var isToggle by mutableStateOf(false)
+	/** The list row's short status: percent and size, "Importing", "Downloaded" or "Failed". */
 	var playText by mutableStateOf("")
-	/** Share of the pack received; null while its size is unknown or it is being unpacked. */
-	var downloadFraction by mutableStateOf<Float?>(0f)
+	var percent by mutableStateOf(0)
+	var receivedBytes by mutableLongStateOf(0L)
+	/** 0 while the server has not said how large the pack is. */
+	var totalBytes by mutableLongStateOf(0L)
+	/** The pack's folder in the library once it is there; "Play now" opens it. */
+	var packPath by mutableStateOf<String?>(null)
 	var flagColorOverride by mutableStateOf<Color?>(null)
+
+	val status: StorePackStatus
+		get() = when {
+			downloading && unpacking -> StorePackStatus.Unpacking
+			downloading -> StorePackStatus.Downloading(
+				percent = percent.takeIf { totalBytes > 0 },
+				fraction = UniPackDownloader.fraction(receivedBytes, totalBytes),
+				received = FileManager.byteToMB(receivedBytes),
+				total = if (totalBytes > 0) FileManager.byteToMB(totalBytes) else null,
+			)
+			downloaded -> StorePackStatus.Downloaded(canPlay = packPath != null)
+			failed -> StorePackStatus.Failed
+			else -> StorePackStatus.NotDownloaded
+		}
 }
 
 class FBStoreActivity : BaseActivity() {
 	companion object {
 		private const val DOWNLOAD_BASE_URL = "https://us-central1-unipad-e41ab.cloudfunctions.net/downloadUniPackLegacy"
+
+		/** The visit comes from the empty pack list's "get a pack" button, which the first-play guide leads to. */
+		const val EXTRA_FROM_GUIDE = "fromGuide"
+
+		/** Asks the pack list that opened the Store to open its file picker: the Store's "Open a file". */
+		const val RESULT_OPEN_FILE = Activity.RESULT_FIRST_USER
+
+		private const val STATE_GUIDE_TIP = "guideTip"
+
+		/** How long the list may take to arrive before the Store says it could not load it. */
+		private const val LIST_WAIT_MS = 10_000L
+
+		fun intent(context: Context, fromGuide: Boolean): Intent =
+			Intent(context, FBStoreActivity::class.java).putExtra(EXTRA_FROM_GUIDE, fromGuide)
 	}
 
 	private val catalog: StoreCatalog by inject()
 	private val storeItems = mutableStateListOf<StoreItemState>()
 	private var downloadList: List<UniPackItem> = emptyList()
 	private var requestingNotificationPermission = false
+	private lateinit var guideVisit: StoreGuideVisit
+	private var listFailed by mutableStateOf(false)
+	private var listWait: Job? = null
 
 	// Downloads run whatever the answer; the permission only lets their progress notification show.
 	private val notificationPermissionLauncher = registerForActivityResult(
 		ActivityResultContracts.RequestPermission()
 	) { requestingNotificationPermission = false }
+
+	private val catalogListener = object : StoreCatalog.Listener {
+		override fun onAdded(pack: StoreVO, key: String) {
+			if (storeItems.any { it.key == key }) return
+			val library = libraryPack(pack.code)
+			storeItems.add(0, StoreItemState(pack, library != null, key).apply { packPath = library?.unipack?.getPathString() })
+		}
+
+		override fun onChanged(pack: StoreVO) {
+			val code = pack.code ?: return
+			val item = storeItems.firstOrNull { it.storeVO.code == code } ?: return
+			item.storeVO = pack
+		}
+
+		override fun onCount(count: Long) {
+			p.prevStoreCount = count
+		}
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -128,13 +197,21 @@ class FBStoreActivity : BaseActivity() {
 		// dark, so the navigation bar stays transparent over it instead of taking the light system scrim.
 		enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
 
+		guideVisit = StoreGuideVisit(
+			guide = firstPlayGuide,
+			fromGuide = intent.getBooleanExtra(EXTRA_FROM_GUIDE, false),
+			restoredTip = savedInstanceState?.takeIf { it.containsKey(STATE_GUIDE_TIP) }?.getBoolean(STATE_GUIDE_TIP),
+		)
+
 		lifecycleScope.launch(Dispatchers.IO) {
 			val list = ws.getUnipacks()
 			// Store entries that arrived before this finished were flagged "not downloaded" for good.
 			withContext(Dispatchers.Main) {
 				downloadList = list
 				for (item in storeItems) {
-					item.downloaded = list.any { it.unipack.id == item.storeVO.code }
+					val library = libraryPack(item.storeVO.code) ?: continue
+					item.downloaded = true
+					item.packPath = item.packPath ?: library.unipack.getPathString()
 				}
 			}
 		}
@@ -142,24 +219,18 @@ class FBStoreActivity : BaseActivity() {
 		setContent {
 			UniPadTheme {
 				val selectedItem = storeItems.firstOrNull { it.isToggle }
-				val hasDownloading = storeItems.any { it.downloading }
 
-				// The top arrow and system Back both close the detail first, and the store is not left
-				// mid-download: its downloads run in this screen's scope and would be cancelled.
+				// The top arrow and system Back both close the detail first.
 				val onBack = {
-					if (selectedItem != null) {
-						togglePlay(null)
-					} else if (hasDownloading) {
-						Snackbar.make(findViewById(android.R.id.content), R.string.canNotQuitWhileDownloading, Snackbar.LENGTH_SHORT).show()
-					} else {
-						finish()
-					}
+					if (selectedItem != null) togglePlay(null) else leave()
 				}
 				BackHandler(onBack = onBack)
 
 				StoreScreen(
 					storeItems = storeItems,
 					selectedItem = selectedItem,
+					guideVisit = guideVisit,
+					listFailed = listFailed,
 					onBackClick = onBack,
 					storeCount = storeItems.size,
 					downloadedCount = storeItems.count { it.downloaded },
@@ -169,41 +240,58 @@ class FBStoreActivity : BaseActivity() {
 							startDownload(item)
 						}
 					},
-					onDownloadClick = { item ->
-						if (!item.downloaded && !item.downloading) {
-							startDownload(item)
-						}
+					packActions = { item ->
+						StorePackActions(
+							onDownload = { if (!item.downloaded && !item.downloading) startDownload(item) },
+							onPlayNow = { item.packPath?.let(::playNow) },
+							onMyPacks = { leave() },
+							onOpenFile = ::openFileInPackList,
+							onYoutube = {
+								browse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("UniPad ${item.storeVO.title} ${item.storeVO.producerName}"))
+							},
+						)
 					},
-					onYoutubeClick = {
-						val item = storeItems.firstOrNull { it.isToggle }
-						if (item != null) {
-							browse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("UniPad ${item.storeVO.title} ${item.storeVO.producerName}"))
-						}
-					},
+					onRetryList = ::loadList,
+					onOpenFile = ::openFileInPackList,
 				)
 			}
 		}
 
-		catalog.attach(object : StoreCatalog.Listener {
-			override fun onAdded(pack: StoreVO, key: String) {
-				val isDownloaded = downloadList.any { it.unipack.id == pack.code }
-				if (storeItems.any { it.key == key }) return
-				storeItems.add(0, StoreItemState(pack, isDownloaded, key))
-			}
+		loadList()
+	}
 
-			override fun onChanged(pack: StoreVO) {
-				val code = pack.code ?: return
-				val item = storeItems.firstOrNull { it.storeVO.code == code } ?: return
-				item.storeVO = pack
-			}
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		outState.putBoolean(STATE_GUIDE_TIP, guideVisit.tipVisible)
+	}
 
-			override fun onCount(count: Long) {
-				p.prevStoreCount = count
-			}
-		})
+	private fun libraryPack(code: String?): UniPackItem? =
+		code?.let { downloadList.firstOrNull { item -> item.unipack.id == it } }
+
+	/** Subscribes to the list, again on "Try again"; with no network at all it says so at once. */
+	private fun loadList() {
+		listFailed = false
+		listWait?.cancel()
+		catalog.detach()
+		catalog.attach(catalogListener)
+		if (!isOnline()) {
+			listFailed = true
+			return
+		}
+		listWait = lifecycleScope.launch {
+			delay(LIST_WAIT_MS)
+			listFailed = true
+		}
+	}
+
+	private fun isOnline(): Boolean {
+		val connectivity = getSystemService(ConnectivityManager::class.java) ?: return true
+		val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
+		return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 	}
 
 	private fun togglePlay(target: StoreItemState?) {
+		if (target != null) guideVisit.onPackPicked()
 		for (item in storeItems) {
 			if (target != null && item.storeVO.code == target.storeVO.code)
 				item.isToggle = !item.isToggle
@@ -212,11 +300,38 @@ class FBStoreActivity : BaseActivity() {
 		}
 	}
 
+	/**
+	 * Every way out of the Store. Downloads run in this screen's scope and would be cancelled, so the
+	 * Store is not left while one runs; [then] runs only when it is.
+	 */
+	private fun leave(then: () -> Unit = {}) {
+		if (storeItems.any { it.downloading }) {
+			Snackbar.make(findViewById(android.R.id.content), R.string.canNotQuitWhileDownloading, Snackbar.LENGTH_SHORT).show()
+			return
+		}
+		then()
+		finish()
+	}
+
+	/** Opens the downloaded pack, as the pack list's import result does; Back from playing returns to the pack list. */
+	private fun playNow(path: String) = leave {
+		startActivity(Intent(this, PlayActivity::class.java).putExtra("path", path))
+	}
+
+	/** The pack list owns the file picker and its import result, so it opens the picker once the Store closes. */
+	private fun openFileInPackList() = leave {
+		setResult(RESULT_OPEN_FILE)
+	}
+
 	private fun startDownload(item: StoreItemState) {
 		val itemCode = item.storeVO.code ?: return
 		item.flagColorOverride = Gray1
 		item.playText = "0%"
-		item.downloadFraction = 0f
+		item.percent = 0
+		item.receivedBytes = 0L
+		item.totalBytes = 0L
+		item.unpacking = false
+		item.failed = false
 		item.downloading = true
 
 		UniPackDownloader(
@@ -253,14 +368,16 @@ class FBStoreActivity : BaseActivity() {
 
 				override fun onImportStart(zip: File) {
 					item.playText = getString(R.string.importing)
-					item.downloadFraction = null
+					item.unpacking = true
 					item.flagColorOverride = Orange
 				}
 
 				override fun onInstallComplete(folder: File, unipack: UniPack) {
 					item.playText = getString(R.string.downloaded)
 					item.flagColorOverride = Green
+					item.packPath = folder.path
 					item.downloading = false
+					item.unpacking = false
 					item.downloaded = true
 				}
 
@@ -268,7 +385,9 @@ class FBStoreActivity : BaseActivity() {
 					Log.err("Store download failed", throwable)
 					item.playText = getString(R.string.failed)
 					item.flagColorOverride = Red
+					item.failed = true
 					item.downloading = false
+					item.unpacking = false
 				}
 			},
 			usage = usageAnalytics.packImport(PackImportSource.STORE),
@@ -279,7 +398,9 @@ class FBStoreActivity : BaseActivity() {
 
 	private fun showProgress(item: StoreItemState, percent: Int, downloadedSize: Long, fileSize: Long) {
 		val downloadedMB = FileManager.byteToMB(downloadedSize)
-		item.downloadFraction = UniPackDownloader.fraction(downloadedSize, fileSize)
+		item.percent = percent
+		item.receivedBytes = downloadedSize
+		item.totalBytes = fileSize
 		item.playText = if (fileSize > 0) {
 			getString(R.string.download_progress_format, percent, downloadedMB, FileManager.byteToMB(fileSize))
 		} else {
@@ -304,17 +425,23 @@ class FBStoreActivity : BaseActivity() {
 
 private const val FLAG_ANIMATION_MS = 500
 
+/** What the Store's left panel shows. */
+private enum class LeftPanel { PACK, GUIDE_TIP, SUMMARY }
+
 @Composable
 private fun StoreScreen(
 	storeItems: List<StoreItemState>,
 	selectedItem: StoreItemState?,
+	guideVisit: StoreGuideVisit,
+	listFailed: Boolean,
 	onBackClick: () -> Unit,
 	storeCount: Int,
 	downloadedCount: Int,
 	onItemClick: (StoreItemState) -> Unit,
 	onPlayClick: (StoreItemState) -> Unit,
-	onDownloadClick: (StoreItemState) -> Unit,
-	onYoutubeClick: () -> Unit,
+	packActions: (StoreItemState) -> StorePackActions,
+	onRetryList: () -> Unit,
+	onOpenFile: () -> Unit,
 ) {
 	// The window is edge-to-edge (see onCreate) on every API level.
 	val barsAndCutout = WindowInsets.barsAndCutout
@@ -333,31 +460,39 @@ private fun StoreScreen(
 				.windowInsetsPadding(safeBottom)
 				.padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
 		) {
-			Crossfade(
-				targetState = selectedItem != null,
-				label = "panel",
-			) { showPack ->
-				if (showPack) {
-					val item = storeItems.firstOrNull { it.isToggle }
-					if (item != null) {
-						StorePackPanelContent(
-							title = item.storeVO.title ?: "",
-							subtitle = item.storeVO.producerName ?: "",
-							downloadCount = NumberFormat.getInstance()
-								.format(item.storeVO.downloadCount.toLong()),
-							isLED = item.storeVO.isLED,
-							isAutoPlay = item.storeVO.isAutoPlay,
-							isDownloaded = item.downloaded,
-							isDownloading = item.downloading,
-							downloadProgress = item.downloadFraction,
-							downloadStatusText = item.playText,
-							onDownloadClick = { onDownloadClick(item) },
-							onYoutubeClick = onYoutubeClick,
-							modifier = Modifier.testTag("store_detail"),
-						)
+			val panel = when {
+				selectedItem != null -> LeftPanel.PACK
+				guideVisit.tipVisible -> LeftPanel.GUIDE_TIP
+				else -> LeftPanel.SUMMARY
+			}
+			Crossfade(targetState = panel, label = "panel") { shown ->
+				when (shown) {
+					LeftPanel.PACK -> {
+						val item = storeItems.firstOrNull { it.isToggle }
+						if (item != null) {
+							val status = item.status
+							StorePackPanelContent(
+								title = item.storeVO.title ?: "",
+								subtitle = item.storeVO.producerName ?: "",
+								downloadCount = NumberFormat.getInstance()
+									.format(item.storeVO.downloadCount.toLong()),
+								isLED = item.storeVO.isLED,
+								isAutoPlay = item.storeVO.isAutoPlay,
+								status = status,
+								guideStep = if (!guideVisit.stepsVisible) null
+								else if (status is StorePackStatus.Downloaded) FirstPlayStep.OPEN
+								else FirstPlayStep.GET,
+								actions = packActions(item),
+								modifier = Modifier.testTag("store_detail"),
+							)
+						}
 					}
-				} else {
-					StoreTotalPanelContent(
+					LeftPanel.GUIDE_TIP -> StoreGuideTipContent(
+						showSteps = guideVisit.stepsVisible,
+						onHide = guideVisit::hide,
+						modifier = Modifier.testTag("store_guide_tip"),
+					)
+					LeftPanel.SUMMARY -> StoreTotalPanelContent(
 						version = BuildConfig.VERSION_NAME,
 						storeCount = storeCount,
 						downloadedCount = downloadedCount,
@@ -408,26 +543,9 @@ private fun StoreScreen(
 			}
 
 			if (storeItems.isEmpty()) {
-				Column(
-					modifier = Modifier
-						.weight(1f)
-						.fillMaxWidth(),
-					horizontalAlignment = Alignment.CenterHorizontally,
-					verticalArrangement = Arrangement.Center,
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_error),
-						contentDescription = null,
-						modifier = Modifier.size(80.dp),
-						tint = Gray1,
-					)
-					Spacer(Modifier.height(8.dp))
-					Text(
-						text = stringResource(R.string.UnableToAccessServer),
-						color = Gray1,
-						fontSize = 13.sp,
-					)
-				}
+				val listModifier = Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(safeBottom)
+				if (listFailed) StoreListFailure(onRetry = onRetryList, onOpenFile = onOpenFile, modifier = listModifier)
+				else StoreListLoading(listModifier)
 			} else {
 				LazyColumn(
 					state = rememberResizeLazyListState(),

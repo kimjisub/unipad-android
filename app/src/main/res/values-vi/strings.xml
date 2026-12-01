@@ -155,7 +155,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Không thể thoát khi đang tải pack</string>
-	<string name="UnableToAccessServer">Không thể truy cập máy chủ.</string>
 
 	<!--Theme-->
 	<string name="theme">Giao diện</string>
@@ -420,4 +419,23 @@
 	<string name="first_play_menu_help_desc">Khi không có âm thanh</string>
 	<string name="first_play_set_title">Hiện lại mẹo chơi lần đầu</string>
 	<string name="first_play_set_desc">Hiện lại các mẹo một lần nữa: trong Cửa hàng nếu bạn chưa có pack, và lần tới khi bạn mở một pack</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">Lấy pack</string>
+	<string name="first_play_step_open">Mở</string>
+	<string name="first_play_store_title">Chọn bài bạn thích</string>
+	<string name="first_play_store_body">Chạm vào một bài trong danh sách để tải tại đây.</string>
+	<string name="first_play_store_net">Cần kết nối internet để tải pack.</string>
+	<string name="first_play_store_hide">Ẩn mẹo</string>
+	<string name="store_download_progress">Đang tải %1$d%%</string>
+	<string name="store_download_progress_unknown">Đang tải</string>
+	<string name="store_download_stay">Vui lòng ở lại màn hình này đến khi tải xong</string>
+	<string name="store_done_label">Đã tải xuống</string>
+	<string name="store_done_list">Đến pack của tôi</string>
+	<string name="store_fail_title">Không tải được</string>
+	<string name="store_fail_body">Hãy kiểm tra kết nối và thử lại.</string>
+	<string name="store_fail_retry">Tải lại</string>
+	<string name="store_fail_file">Mở tệp</string>
+	<string name="store_listfail_title">Không tải được danh sách pack</string>
+	<string name="store_listfail_body">Hãy kiểm tra kết nối internet và thử lại.</string>
+	<string name="store_listfail_retry">Thử lại</string>
 </resources>

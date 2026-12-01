@@ -155,7 +155,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">パックのダウンロード中は終了できません</string>
-	<string name="UnableToAccessServer">サーバーにアクセスできません。</string>
 
 	<!--Theme-->
 	<string name="theme">テーマ</string>
@@ -420,4 +419,23 @@
 	<string name="first_play_menu_help_desc">音が出ないとき</string>
 	<string name="first_play_set_title">初めての演奏ガイドをもう一度表示</string>
 	<string name="first_play_set_desc">ガイドをもう一度表示します：パックがないときは次にストアを開いたとき、そして次にパックを開いたとき</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">パックを入手</string>
+	<string name="first_play_step_open">開く</string>
+	<string name="first_play_store_title">好きな曲を選びましょう</string>
+	<string name="first_play_store_body">リストでタップすると、ここでダウンロードできます。</string>
+	<string name="first_play_store_net">パックの入手にはインターネット接続が必要です。</string>
+	<string name="first_play_store_hide">ヒントを閉じる</string>
+	<string name="store_download_progress">ダウンロード中 %1$d%%</string>
+	<string name="store_download_progress_unknown">ダウンロード中</string>
+	<string name="store_download_stay">完了するまでこの画面のままお待ちください</string>
+	<string name="store_done_label">ダウンロードしました</string>
+	<string name="store_done_list">マイパックへ</string>
+	<string name="store_fail_title">ダウンロードできませんでした</string>
+	<string name="store_fail_body">接続を確認して、もう一度お試しください。</string>
+	<string name="store_fail_retry">もう一度ダウンロード</string>
+	<string name="store_fail_file">ファイルから開く</string>
+	<string name="store_listfail_title">パックの一覧を読み込めませんでした</string>
+	<string name="store_listfail_body">インターネット接続を確認して、もう一度お試しください。</string>
+	<string name="store_listfail_retry">再試行</string>
 </resources>

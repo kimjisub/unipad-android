@@ -158,7 +158,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Нельзя выйти во время загрузки пака</string>
-	<string name="UnableToAccessServer">Не удаётся подключиться к серверу.</string>
 
 	<!--Theme-->
 	<string name="theme">Тема</string>
@@ -423,4 +422,23 @@
 	<string name="first_play_menu_help_desc">Если нет звука</string>
 	<string name="first_play_set_title">Снова показать подсказки для первой игры</string>
 	<string name="first_play_set_desc">Покажет подсказки ещё раз: в Магазине, если у вас нет паков, и в следующий раз, когда вы откроете пак</string>
+	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
+	<string name="first_play_step_get">Получить пак</string>
+	<string name="first_play_step_open">Открыть</string>
+	<string name="first_play_store_title">Выберите песню по вкусу</string>
+	<string name="first_play_store_body">Нажмите на неё в списке, чтобы скачать здесь.</string>
+	<string name="first_play_store_net">Чтобы скачивать паки, нужно подключение к интернету.</string>
+	<string name="first_play_store_hide">Скрыть подсказку</string>
+	<string name="store_download_progress">Загрузка %1$d%%</string>
+	<string name="store_download_progress_unknown">Загрузка</string>
+	<string name="store_download_stay">Не уходите с этого экрана до окончания загрузки</string>
+	<string name="store_done_label">Загружено</string>
+	<string name="store_done_list">К моим пакам</string>
+	<string name="store_fail_title">Не удалось скачать</string>
+	<string name="store_fail_body">Проверьте подключение и попробуйте ещё раз.</string>
+	<string name="store_fail_retry">Скачать снова</string>
+	<string name="store_fail_file">Открыть файл</string>
+	<string name="store_listfail_title">Не удалось загрузить список паков</string>
+	<string name="store_listfail_body">Проверьте подключение к интернету и попробуйте ещё раз.</string>
+	<string name="store_listfail_retry">Повторить</string>
 </resources>

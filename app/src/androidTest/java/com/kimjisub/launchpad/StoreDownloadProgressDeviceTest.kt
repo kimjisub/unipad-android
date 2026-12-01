@@ -19,10 +19,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.FBStoreActivity
+import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.api.file.FileApi
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.network.FirebaseStoreCatalog
@@ -52,7 +55,10 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/** The real store screen downloading from a local server: leaving, unknown sizes and unpacking. */
+/**
+ * The real store screen downloading from a local server: leaving, unknown sizes, unpacking, and the
+ * pack card after the download (play now, or try again and open a file) and when the list never comes.
+ */
 @RunWith(AndroidJUnit4::class)
 class StoreDownloadProgressDeviceTest {
     @get:Rule
@@ -70,10 +76,12 @@ class StoreDownloadProgressDeviceTest {
     private var client: OkHttpClient? = null
     private var override: org.koin.core.module.Module? = null
     private var screen: ActivityScenario<FBStoreActivity>? = null
+    private var catalogAttaches = 0
 
     @After
     fun restore() {
         server?.release?.countDown()
+        finishPlayScreens()
         screen?.close()
         server?.close()
         client?.let { it.dispatcher.executorService.shutdown(); it.connectionPool.evictAll() }
@@ -117,11 +125,12 @@ class StoreDownloadProgressDeviceTest {
         val settled = runCatching {
             compose.waitUntil(5000) {
                 seen = snapshot()
-                seen?.status?.matches(Regex("""\d+\.\d\d MB""")) == true && seen?.bar == ProgressBarRangeInfo.Indeterminate
+                seen?.size?.matches(Regex("""\d+\.\d\d MB""")) == true && seen?.bar == ProgressBarRangeInfo.Indeterminate &&
+                    seen?.status == context.getString(R.string.store_download_progress_unknown)
             }
         }.isSuccess
         capture("unknown-size")
-        assertTrue("unknown size showed ${seen?.status?.replace("\n", " | ")} with bar ${seen?.bar}", settled)
+        assertTrue("unknown size showed ${seen?.status} / ${seen?.size} with bar ${seen?.bar}", settled)
 
         server!!.release.countDown()
         await("the download did not finish") { File(workspace, id).isDirectory }
@@ -143,7 +152,121 @@ class StoreDownloadProgressDeviceTest {
         await("the download did not finish", 60000) { File(workspace, id).isDirectory }
     }
 
-    private fun openDetail(packServer: PackServer) {
+    /** A known size shows the percent on the bar and the amount with the reason to stay below it. */
+    @Test fun knownSizeShowsThePercentOnTheBarAndTheAmountBelow() {
+        openDetail(PackServer(packZip(files = 1), announceSize = true, holdAfter = HOLD_AFTER))
+        startDownload()
+        assertTrue("download never reached the server", server!!.held.await(10, TimeUnit.SECONDS))
+        val percent = Regex(context.getString(R.string.store_download_progress, 999).split("999").joinToString("""\d+""") { Regex.escape(it) })
+        var seen: Snapshot? = null
+        val settled = runCatching {
+            compose.waitUntil(5000) {
+                seen = snapshot()
+                seen?.status?.matches(percent) == true && seen?.size?.matches(Regex("""\d+\.\d\d / \d+\.\d\d MB""")) == true &&
+                    seen?.bar is ProgressBarRangeInfo && seen?.bar != ProgressBarRangeInfo.Indeterminate
+            }
+        }.isSuccess
+        detailText(R.string.store_download_stay, substring = true).assertIsDisplayed()
+        capture("known-size")
+        assertTrue("known size showed ${seen?.status} / ${seen?.size} with bar ${seen?.bar}", settled)
+        server!!.release.countDown()
+        await("the download did not finish") { File(workspace, id).isDirectory }
+    }
+
+    /** "Play now" opens the pack just downloaded and closes the Store, so Back from playing returns to the pack list. */
+    @Test fun downloadedPackOpensFromPlayNow() {
+        openDetail(PackServer(packZip(files = 1), announceSize = true, holdAfter = null))
+        startDownload()
+        compose.waitUntil(30000) { detailHas(R.string.importPlayNow) }
+        detailText(R.string.store_done_label).assertIsDisplayed()
+        detailText(R.string.store_done_list).assertIsDisplayed()
+        capture("downloaded")
+        detailText(R.string.importPlayNow).performClick()
+        await("the play screen did not open") { playScreens().isNotEmpty() }
+        val opened = playScreens().single().intent.getStringExtra("path")
+        assertEquals(File(workspace, id).path, opened)
+        await("the Store stayed open behind the play screen") { screen!!.state == Lifecycle.State.DESTROYED }
+    }
+
+    /** A failed download says so in the card and offers trying again and opening a pack file instead. */
+    @Test fun failedDownloadOffersTryAgainAndOpenAFile() {
+        openDetail(PackServer("not a pack".toByteArray(), announceSize = true, holdAfter = null), forResult = true)
+        startDownload()
+        compose.waitUntil(30000) { detailHas(R.string.store_fail_title) }
+        detailText(R.string.store_fail_body).assertIsDisplayed()
+        detailText(R.string.store_fail_retry).assertIsDisplayed()
+        detailText(R.string.store_fail_file).assertIsDisplayed()
+        capture("download-failed")
+        detailText(R.string.store_fail_file).performClick()
+        await("Open a file did not close the Store") { screen!!.state == Lifecycle.State.DESTROYED }
+        assertEquals(FBStoreActivity.RESULT_OPEN_FILE, screen!!.result.resultCode)
+    }
+
+    /** "Try again" after a failure downloads the same pack again and can succeed. */
+    @Test fun tryAgainAfterAFailureDownloadsAgain() {
+        val good = packZip(files = 1)
+        openDetail(PackServer(good, announceSize = true, holdAfter = null, firstBody = "not a pack".toByteArray()))
+        startDownload()
+        compose.waitUntil(30000) { detailHas(R.string.store_fail_retry) }
+        detailText(R.string.store_fail_retry).performClick()
+        compose.waitUntil(30000) { detailHas(R.string.importPlayNow) }
+        assertEquals(TITLE, UniPackFolder(File(workspace, id)).load().title)
+    }
+
+    /** A list that never arrives ends in the failure view, whose "Try again" subscribes again. */
+    @Test fun listThatNeverArrivesOffersTryAgainAndOpenAFile() {
+        override = module {
+            factory<StoreCatalog> {
+                object : StoreCatalog {
+                    override fun attach(listener: StoreCatalog.Listener) { catalogAttaches++ }
+                    override fun detach() {}
+                }
+            }
+        }.also { loadKoinModules(it) }
+        screen = ActivityScenario.launchActivityForResult(Intent(context, FBStoreActivity::class.java))
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithTag("store_list_failure").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        for (text in listOf(R.string.store_listfail_title, R.string.store_listfail_body, R.string.store_listfail_retry, R.string.store_fail_file)) {
+            compose.onNode(hasText(context.getString(text)) and hasAnyAncestor(hasTestTag("store_list_failure"))).assertIsDisplayed()
+        }
+        capture("list-failed")
+        assertEquals(1, catalogAttaches)
+        compose.onNode(hasText(context.getString(R.string.store_listfail_retry))).performClick()
+        await("Try again did not subscribe again") { catalogAttaches == 2 }
+        compose.waitUntil(15000) {
+            compose.onAllNodesWithTag("store_list_failure").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+        compose.onNode(hasText(context.getString(R.string.store_fail_file)) and hasAnyAncestor(hasTestTag("store_list_failure"))).performClick()
+        await("Open a file did not close the Store") { screen!!.state == Lifecycle.State.DESTROYED }
+        assertEquals(FBStoreActivity.RESULT_OPEN_FILE, screen!!.result.resultCode)
+    }
+
+    private fun detailText(id: Int, substring: Boolean = false) =
+        compose.onNode(hasText(context.getString(id), substring = substring) and hasAnyAncestor(hasTestTag("store_detail")), useUnmergedTree = true)
+
+    private fun detailHas(id: Int) = compose.onAllNodes(
+        hasText(context.getString(id)) and hasAnyAncestor(hasTestTag("store_detail")), useUnmergedTree = true,
+    ).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+
+    private fun playScreens(): List<PlayActivity> {
+        var found = emptyList<PlayActivity>()
+        instrumentation.runOnMainSync { found = playScreensOnMainThread() }
+        return found
+    }
+
+    /** The lifecycle registry may only be read on the main thread. */
+    private fun playScreensOnMainThread(): List<PlayActivity> =
+        listOf(Stage.PRE_ON_CREATE, Stage.CREATED, Stage.STARTED, Stage.RESUMED).flatMap { stage ->
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(stage).filterIsInstance<PlayActivity>()
+        }
+
+    private fun finishPlayScreens() {
+        instrumentation.runOnMainSync { playScreensOnMainThread().forEach { it.finish() } }
+        instrumentation.waitForIdleSync()
+    }
+
+    private fun openDetail(packServer: PackServer, forResult: Boolean = false) {
         server = packServer
         val http = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build().also { client = it }
         val service = Retrofit.Builder().baseUrl(packServer.url).client(http).build().create(FileApi.FileService::class.java)
@@ -166,7 +289,8 @@ class StoreDownloadProgressDeviceTest {
             // The first download asks for notification permission; answering it is not what these tests check.
             instrumentation.uiAutomation.grantRuntimePermission(context.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         }
-        screen = ActivityScenario.launch(Intent(context, FBStoreActivity::class.java))
+        val intent = Intent(context, FBStoreActivity::class.java)
+        screen = if (forResult) ActivityScenario.launchActivityForResult(intent) else ActivityScenario.launch(intent)
         compose.waitUntil(10000) {
             compose.onAllNodesWithTag("store_pack_$id").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
@@ -181,7 +305,7 @@ class StoreDownloadProgressDeviceTest {
             .assertIsDisplayed().performClick()
     }
 
-    private data class Snapshot(val status: String?, val bar: ProgressBarRangeInfo?)
+    private data class Snapshot(val status: String?, val size: String?, val bar: ProgressBarRangeInfo?)
 
     /** Status text and bar of the open detail, read in one pass so they belong to the same frame. */
     private fun snapshot(): Snapshot? {
@@ -194,6 +318,7 @@ class StoreDownloadProgressDeviceTest {
             fun tagged(tag: String) = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }?.config
             result = Snapshot(
                 status = tagged("store_download_status")?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text },
+                size = tagged("store_download_note")?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }?.substringBefore(" · "),
                 bar = tagged("store_download_progress")?.getOrNull(SemanticsProperties.ProgressBarRangeInfo),
             )
         }
@@ -224,15 +349,22 @@ class StoreDownloadProgressDeviceTest {
     }.toByteArray()
 
     /**
-     * Serves [body] once per request. With [holdAfter], it sends that many bytes, waits long enough for
-     * the screen to show progress, sends another chunk and then holds the rest until [release].
+     * Serves [body] once per request ([firstBody] instead to the first request, when given). With
+     * [holdAfter], it sends that many bytes, waits long enough for the screen to show progress, sends
+     * another chunk and then holds the rest until [release].
      */
-    private class PackServer(private val body: ByteArray, private val announceSize: Boolean, private val holdAfter: Int?) {
+    private class PackServer(
+        private val body: ByteArray,
+        private val announceSize: Boolean,
+        private val holdAfter: Int?,
+        private val firstBody: ByteArray? = null,
+    ) {
         private val socket = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
         val url = "http://127.0.0.1:${socket.localPort}/"
         val held = CountDownLatch(1)
         val release = CountDownLatch(1)
         private val workers = Executors.newCachedThreadPool()
+        private val requests = java.util.concurrent.atomic.AtomicInteger()
 
         init {
             workers.submit {
@@ -245,18 +377,19 @@ class StoreDownloadProgressDeviceTest {
                             reader.readLine()
                             while (!reader.readLine().isNullOrEmpty()) { /* consume headers */ }
                             val output = peer.getOutputStream()
-                            val length = if (announceSize) "Content-Length: ${body.size}\r\n" else ""
+                            val payload = firstBody?.takeIf { requests.getAndIncrement() == 0 } ?: body
+                            val length = if (announceSize) "Content-Length: ${payload.size}\r\n" else ""
                             output.write("HTTP/1.1 200 OK\r\n${length}Connection: close\r\n\r\n".toByteArray())
                             var sent = 0
                             if (holdAfter != null) {
-                                output.write(body, 0, holdAfter); output.flush()
+                                output.write(payload, 0, holdAfter); output.flush()
                                 SystemClock.sleep(200)
-                                output.write(body, holdAfter, holdAfter); output.flush()
+                                output.write(payload, holdAfter, holdAfter); output.flush()
                                 sent = holdAfter * 2
                                 held.countDown()
                                 check(release.await(30, TimeUnit.SECONDS))
                             }
-                            output.write(body, sent, body.size - sent)
+                            output.write(payload, sent, payload.size - sent)
                             output.flush()
                         }
                     }
