@@ -2,7 +2,6 @@ package com.kimjisub.launchpad
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.UiAutomation
-import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.ui.test.hasClickAction
@@ -61,11 +60,13 @@ class MidiSelectScreenReaderOrderTest {
                 assumeTrue("No TalkBack installed (looked for ${TALKBACK_PACKAGES.joinToString()})", talkBack != null)
                 val talkBackPackage = talkBack!!.packageName
                 val talkBackService = "$talkBackPackage/${talkBack.name}"
-                // On a fresh image TalkBack's first start asks for notifications over the app.
-                val grantNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    !device.executeShellCommand("dumpsys package $talkBackPackage").contains("$NOTIFICATIONS: granted=true")
+                // TalkBack's first start asks over the app for what it has not been granted: notifications on a
+                // fresh Android 13+ image, and on Samsung's build the phone state, asked again after every refusal.
+                // Only runtime permissions it requests on this Android version are listed as granted=false.
+                val packageState = device.executeShellCommand("dumpsys package $talkBackPackage")
+                val grantedForTest = TALKBACK_ASKS_FOR.filter { packageState.contains("$it: granted=false") }
                 try {
-                    if (grantNotifications) device.executeShellCommand("pm grant $talkBackPackage $NOTIFICATIONS")
+                    grantedForTest.forEach { device.executeShellCommand("pm grant $talkBackPackage $it") }
                     AppLanguage.set("ko-KR")
                     val services = oldServices.takeUnless { it == "null" || it.isEmpty() }
                         ?.split(':').orEmpty().toMutableSet()
@@ -85,9 +86,9 @@ class MidiSelectScreenReaderOrderTest {
                 } finally {
                     restore("enabled_accessibility_services", oldServices)
                     restore("accessibility_enabled", oldEnabled)
-                    if (grantNotifications) {
-                        device.executeShellCommand("pm revoke $talkBackPackage $NOTIFICATIONS")
-                        device.executeShellCommand("pm clear-permission-flags $talkBackPackage $NOTIFICATIONS user-set user-fixed")
+                    grantedForTest.forEach {
+                        device.executeShellCommand("pm revoke $talkBackPackage $it")
+                        device.executeShellCommand("pm clear-permission-flags $talkBackPackage $it user-set user-fixed")
                     }
                     AppLanguage.set(oldLanguage)
                     config.setUiAutomationFlags(oldFlags)
@@ -179,4 +180,4 @@ class MidiSelectScreenReaderOrderTest {
 }
 
 private val TALKBACK_PACKAGES = listOf("com.google.android.marvin.talkback", "com.samsung.android.accessibility.talkback")
-private const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
+private val TALKBACK_ASKS_FOR = listOf("android.permission.POST_NOTIFICATIONS", "android.permission.READ_PHONE_STATE")
