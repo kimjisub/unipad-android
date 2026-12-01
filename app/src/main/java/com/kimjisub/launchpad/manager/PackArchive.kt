@@ -64,8 +64,10 @@ object PackArchive {
 	 * zip4j decodes every name with one charset and checks each entry against its central directory
 	 * name, so names are read as ISO-8859-1, which keeps each byte as one char, and decoded names are
 	 * retained alongside portable aliases when shared storage would merge two entries.
+	 *
+	 * A backup may hold any folder, so restoring one passes false for [singlePack].
 	 */
-	fun extract(archive: File, destination: File, beforeFile: () -> Unit = {}) {
+	fun extract(archive: File, destination: File, singlePack: Boolean = true, beforeFile: () -> Unit = {}) {
 		val root = destination.canonicalFile
 		ZipFile(archive).use { zip ->
 			zip.charset = Charsets.ISO_8859_1
@@ -94,7 +96,7 @@ object PackArchive {
 					}
 				}
 			}
-			rejectMultiplePacks(tree)
+			if (singlePack) rejectMultiplePacks(tree)
 			extractChildren(zip, tree, root, root, parameters, beforeFile)
 		}
 	}
