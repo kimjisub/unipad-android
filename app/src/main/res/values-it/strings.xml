@@ -280,6 +280,8 @@
 	<string name="transfer_format_folder">Cartella</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Cerca UniPacks</string>
+	<string name="transfer_pauses_when_away">Se passi a un\'altra app, il trasferimento si mette in pausa e riprende quando torni su UniPad.</string>
+	<string name="transfer_resumed_after_away">Il trasferimento era in pausa mentre eri via e ora riprende.</string>
 	<string name="main_search_no_results">Nessun risultato per “%1$s”</string>
 	<string name="main_search_clear">Cancella ricerca</string>
 	<string name="backup_title">Backup</string>

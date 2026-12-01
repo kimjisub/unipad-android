@@ -281,6 +281,8 @@
 	<string name="transfer_format_folder">Папка</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Поиск UniPacks</string>
+	<string name="transfer_pauses_when_away">Если перейти в другое приложение, перенос приостановится и продолжится, когда вы вернётесь в UniPad.</string>
+	<string name="transfer_resumed_after_away">Перенос был приостановлен, пока вас не было, и теперь продолжается.</string>
 	<string name="main_search_no_results">По запросу «%1$s» ничего не найдено</string>
 	<string name="main_search_clear">Очистить поиск</string>
 	<string name="backup_title">Резервная копия</string>

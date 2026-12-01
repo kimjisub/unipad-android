@@ -279,6 +279,8 @@
 	<string name="transfer_format_folder">फ़ोल्डर</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">UniPacks खोजें</string>
+	<string name="transfer_pauses_when_away">किसी दूसरे ऐप पर जाने पर स्थानांतरण रुक जाता है और UniPad पर लौटने पर आगे जारी रहता है।</string>
+	<string name="transfer_resumed_after_away">आपके दूर रहने के दौरान रुका स्थानांतरण अब जारी है।</string>
 	<string name="main_search_no_results">“%1$s” के लिए कोई परिणाम नहीं</string>
 	<string name="main_search_clear">खोज साफ़ करें</string>
 	<string name="backup_title">बैकअप</string>

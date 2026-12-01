@@ -280,6 +280,8 @@
 	<string name="transfer_format_folder">Pasta</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Buscar UniPacks</string>
+	<string name="transfer_pauses_when_away">Se você mudar para outro app, a transferência pausa e continua quando você voltar ao UniPad.</string>
+	<string name="transfer_resumed_after_away">A transferência ficou pausada enquanto você estava fora e está continuando agora.</string>
 	<string name="main_search_no_results">Nenhum resultado para “%1$s”</string>
 	<string name="main_search_clear">Limpar pesquisa</string>
 	<string name="backup_title">Backup</string>

@@ -268,6 +268,8 @@
 	<string name="transfer_format_folder">Folder</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Maghanap ng UniPacks</string>
+	<string name="transfer_pauses_when_away">Kapag lumipat ka sa ibang app, hihinto muna ang pag-transfer at magpapatuloy pagbalik mo sa UniPad.</string>
+	<string name="transfer_resumed_after_away">Huminto ang pag-transfer habang wala ka at nagpapatuloy na ngayon.</string>
 	<string name="main_search_no_results">Walang resulta para sa “%1$s”</string>
 	<string name="main_search_clear">I-clear ang paghahanap</string>
 	<string name="backup_title">Backup</string>

@@ -270,6 +270,8 @@
 	<string name="transfer_format_folder">ဖိုင်တွဲ</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">UniPacks ရှာရန်</string>
+	<string name="transfer_pauses_when_away">အခြားအက်ပ်သို့ ပြောင်းလျှင် လွှဲပြောင်းခြင်းကို ခဏရပ်ထားပြီး UniPad သို့ ပြန်လာသောအခါ ဆက်လုပ်ပါမည်။</string>
+	<string name="transfer_resumed_after_away">သင်မရှိစဉ် ရပ်ထားသော လွှဲပြောင်းခြင်းကို ယခု ဆက်လုပ်နေပါသည်။</string>
 	<string name="main_search_no_results">“%1$s” အတွက် ရလဒ်မရှိပါ</string>
 	<string name="main_search_clear">ရှာဖွေမှုကို ရှင်းပါ</string>
 	<string name="backup_title">အရန်သိမ်းခြင်း</string>

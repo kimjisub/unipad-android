@@ -16,6 +16,7 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.spyk
 import io.mockk.unmockkAll
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -113,6 +114,26 @@ class SafMigrationDeletionTest(private val route: String) {
         assertEquals(listOf("lower", "upper", "composed", "decomposed"), (0..3).map {
             pack.soundTable!![0][0][it]!!.first().file.readText()
         })
+    }
+
+    @Test fun restoringAZipBackupPausesBeforeEachFileAndKeepsTheBackupUntilThePackIsInPlace() = runBlocking {
+        assumeTrue(route == "zip")
+        val archive = File(tmp.root, "backup.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            for (path in listOf("info", "keySound", "sounds/a.wav")) {
+                zip.putNextEntry(ZipEntry(path)); zip.write(path.toByteArray()); zip.closeEntry()
+            }
+        }
+        every { resolver.openInputStream(any()) } answers { File(firstArg<Uri>().path!!).inputStream() }
+        val pauses = mutableListOf<Pair<Boolean, Boolean>>()
+
+        val result = SafMigrationHelper(context) { pauses += File(target, "backup").exists() to archive.exists() }
+            .transferSafZipToFile(listOf(DocumentFile.fromFile(archive)), target, true) { _, _, _ -> }
+
+        assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), result)
+        assertEquals(List(1 + 3) { false to true }, pauses)
+        assertFalse(archive.exists())
+        assertEquals("sounds/a.wav", File(target, "backup/sounds/a.wav").readText())
     }
 
     @Test fun movingAPackWithAnExistingLinkPreservesTheOtherPack() = runBlocking {
@@ -352,6 +373,107 @@ class SafMigrationDeletionTest(private val route: String) {
         assertEquals(emptyList<String>(), cache.list()!!.toList())
     }
 
+    @Test fun everyPauseLeavesEachPackWholeAtExactlyOneEnd() = runBlocking {
+        val packs = listOf(source, File(workspace, "pack2").apply { mkdir() }).onEach(::writeFourFiles)
+        val pauses = mutableListOf<Map<String, String>>()
+
+        val result = transfer(packs, deleteSource = true) { pauses += packs.associate { it.name to whereIs(it) } }
+
+        assertEquals(SafMigrationHelper.TransferResult(2, 2, 0, 0, emptyList<String>()), result)
+        // One pause before each pack and one before each of its four files.
+        assertEquals(2 + 2 * 4, pauses.size)
+        pauses.forEachIndexed { index, places ->
+            places.forEach { (pack, place) -> assertTrue("pause $index found $pack $place", place in setOf("source", "target")) }
+        }
+        assertEquals("the first pack was not paused inside", 1 + 4, pauses.count { it["pack"] == "source" && it["pack2"] == "source" })
+        packs.forEach { assertEquals("target", whereIs(it)) }
+    }
+
+    @Test fun aHeldTransferWaitsAndThenFinishesFromWhereItStopped() = runBlocking {
+        val packs = listOf(source, File(workspace, "pack2").apply { mkdir() }).onEach(::writeFourFiles)
+        val hold = ScreenHold()
+        val held = CountDownLatch(1)
+        val pauses = AtomicInteger()
+
+        val running = async(Dispatchers.IO) {
+            transfer(packs, deleteSource = true) {
+                // The third pause comes between the first pack's first and second files.
+                if (pauses.incrementAndGet() == 3) {
+                    hold.hold()
+                    held.countDown()
+                }
+                hold.awaitRelease()
+            }
+        }
+        try {
+            assertTrue(held.await(10, TimeUnit.SECONDS))
+            assertNull("the transfer went on while held", withTimeoutOrNull(500) { running.await() })
+            assertEquals(3, pauses.get())
+            packs.forEach { assertEquals("source", whereIs(it)) }
+        } finally {
+            hold.release()
+        }
+
+        assertEquals(SafMigrationHelper.TransferResult(2, 2, 0, 0, emptyList<String>()), running.await())
+        assertEquals(10, pauses.get())
+        packs.forEach { assertEquals("target", whereIs(it)) }
+        assertEquals(listOf("pack", "pack2"), packNamesIn(target))
+        assertEquals(emptyList<String>(), filesIn(cache))
+    }
+
+    @Test fun aTransferCancelledWhileHeldKeepsTheSourceAndLeavesNoPartialPack() = runBlocking {
+        val packs = listOf(source, File(workspace, "pack2").apply { mkdir() }).onEach(::writeFourFiles)
+        val hold = ScreenHold()
+        val held = CountDownLatch(1)
+        val pauses = AtomicInteger()
+
+        val running = async(Dispatchers.IO) {
+            transfer(packs, deleteSource = true) {
+                if (pauses.incrementAndGet() == 3) {
+                    hold.hold()
+                    held.countDown()
+                }
+                hold.awaitRelease()
+            }
+        }
+        assertTrue(held.await(10, TimeUnit.SECONDS))
+        running.cancel()
+        hold.release()
+
+        assertThrows(CancellationException::class.java) { runBlocking { running.await() } }
+        assertEquals(3, pauses.get())
+        packs.forEach { assertEquals("source", whereIs(it)) }
+        assertEquals(emptyList<String>(), packNamesIn(target))
+        assertEquals(emptyList<String>(), filesIn(cache))
+        assertEquals(emptyList<String>(), filesIn(target))
+    }
+
+    private fun writeFourFiles(pack: File) {
+        File(pack, "info").writeText("title=${pack.name}")
+        File(pack, "keySound").writeText("1 1 1 a.wav")
+        File(pack, "sounds").mkdir()
+        File(pack, "sounds/a.wav").writeText("a")
+        File(pack, "sounds/b.wav").writeText("b")
+    }
+
+    /** "source" or "target" where [pack] is whole and the other end has nothing under its name; "both" or "neither" otherwise. */
+    private fun whereIs(pack: File): String {
+        val atSource = File(pack, "sounds/b.wav").isFile
+        val atTarget = pack.name in packNamesIn(target)
+        return when {
+            atSource && !atTarget -> "source"
+            atTarget && !pack.exists() -> "target"
+            atSource -> "both"
+            else -> "neither"
+        }
+    }
+
+    private fun filesIn(dir: File): List<String> = dir.walkTopDown().filter { it.isFile }.map { it.name }.toList()
+
+    /** What the target lists as packs: entries other than staging folders and partial backups. */
+    private fun packNamesIn(dir: File): List<String> =
+        dir.list()!!.filter { !it.startsWith(".") }.map { it.removeSuffix(".zip") }.sorted()
+
     private fun makeReadOnly(dir: File) {
         dir.setWritable(false)
         assumeTrue("needs a file system that enforces permissions",
@@ -372,13 +494,21 @@ class SafMigrationDeletionTest(private val route: String) {
      * Runs the route's transfer. [renamedTo], for backup routes, stands in for the provider's rename:
      * the name it gives an entry instead of the requested one, or null for a refused rename.
      */
-    private suspend fun transfer(deleteSource: Boolean, renamedTo: ((String) -> String?)? = null): SafMigrationHelper.TransferResult {
-        val helper = SafMigrationHelper(context)
+    private suspend fun transfer(deleteSource: Boolean, renamedTo: ((String) -> String?)? = null): SafMigrationHelper.TransferResult =
+        transfer(listOf(source), deleteSource, renamedTo)
+
+    private suspend fun transfer(
+        packs: List<File>,
+        deleteSource: Boolean,
+        renamedTo: ((String) -> String?)? = null,
+        awaitResume: () -> Unit = {},
+    ): SafMigrationHelper.TransferResult {
+        val helper = SafMigrationHelper(context, awaitResume)
         val backupFolder = DocumentFile.fromFile(target).let { if (renamedTo == null) it else renamingFolder(it, renamedTo) }
         return when (route) {
-            "file" -> helper.transferFileToFile(listOf(source), target, deleteSource) { _, _, _ -> }
-            "folder" -> helper.transferFileToSaf(listOf(source), backupFolder, deleteSource) { _, _, _ -> }
-            else -> helper.transferFileToSafZip(listOf(source), backupFolder, deleteSource) { _, _, _ -> }
+            "file" -> helper.transferFileToFile(packs, target, deleteSource) { _, _, _ -> }
+            "folder" -> helper.transferFileToSaf(packs, backupFolder, deleteSource) { _, _, _ -> }
+            else -> helper.transferFileToSafZip(packs, backupFolder, deleteSource) { _, _, _ -> }
         }
     }
 
