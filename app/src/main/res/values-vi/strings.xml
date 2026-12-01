@@ -401,6 +401,22 @@
 	<string name="computer_pad_disconnect">Ngắt kết nối</string>
     <string name="midi_tab_usb">Thiết bị USB</string>
     <string name="midi_tab_apps">Ứng dụng trên điện thoại này</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Chạm vào pad</string>
+	<string name="first_play_coach_title_ring">Chạm vào pad có viền</string>
+	<string name="first_play_coach_title_any">Chạm vào pad bất kỳ</string>
+	<string name="first_play_coach_title_short">Chạm vào một pad</string>
+	<string name="first_play_coach_help">Không có âm thanh?</string>
+	<string name="first_play_coach_close">Đóng</string>
+	<string name="first_play_help_title">Không có âm thanh?</string>
+	<string name="first_play_help_volume">Hãy tăng âm lượng nội dung nghe nhìn của thiết bị.</string>
+	<string name="first_play_help_output">Nếu đang kết nối tai nghe hoặc Bluetooth, âm thanh sẽ phát ở đó.</string>
+	<string name="first_play_help_silent_pads">Một số pad không có âm thanh. Hãy thử pad khác.</string>
+	<string name="first_play_help_back">Quay lại chơi</string>
+	<string name="first_play_menu_help">Trợ giúp khi chơi</string>
+	<string name="first_play_menu_help_desc">Khi không có âm thanh</string>
+	<string name="first_play_set_title">Hiện lại mẹo chơi lần đầu</string>
+	<string name="first_play_set_desc">Hiện lại các mẹo một lần nữa: trong Cửa hàng nếu bạn chưa có pack, và lần tới khi bạn mở một pack</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">UniPack của tôi</string>

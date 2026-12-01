@@ -393,6 +393,22 @@
 	<string name="computer_pad_disconnect">ချိတ်ဆက်မှု ဖြတ်ရန်</string>
     <string name="midi_tab_usb">USB စက်များ</string>
     <string name="midi_tab_apps">ဤဖုန်းရှိ အက်ပ်များ</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">pad ကို နှိပ်ပါ</string>
+	<string name="first_play_coach_title_ring">ဘောင်ပြထားသော pad ကို နှိပ်ကြည့်ပါ</string>
+	<string name="first_play_coach_title_any">မည်သည့် pad ကိုမဆို နှိပ်ကြည့်ပါ</string>
+	<string name="first_play_coach_title_short">pad တစ်ခုကို နှိပ်ကြည့်ပါ</string>
+	<string name="first_play_coach_help">အသံမထွက်ဘူးလား?</string>
+	<string name="first_play_coach_close">ပိတ်ရန်</string>
+	<string name="first_play_help_title">အသံမထွက်ဘူးလား?</string>
+	<string name="first_play_help_volume">စက်ပစ္စည်း၏ မီဒီယာအသံကို မြှင့်ပါ။</string>
+	<string name="first_play_help_output">နားကြပ် သို့မဟုတ် Bluetooth ချိတ်ထားလျှင် အသံသည် ထိုနေရာမှ ထွက်ပါသည်။</string>
+	<string name="first_play_help_silent_pads">အသံမပါသော pad များလည်း ရှိပါသည်။ အခြား pad ကို နှိပ်ကြည့်ပါ။</string>
+	<string name="first_play_help_back">တီးခတ်ခြင်းသို့ ပြန်သွားရန်</string>
+	<string name="first_play_menu_help">တီးခတ်ခြင်း အကူအညီ</string>
+	<string name="first_play_menu_help_desc">အသံမထွက်သည့်အခါ</string>
+	<string name="first_play_set_title">ပထမဆုံး တီးခတ်ခြင်း လမ်းညွှန်ကို ထပ်ပြရန်</string>
+	<string name="first_play_set_desc">လမ်းညွှန်ကို နောက်တစ်ကြိမ် ပြပါမည်- pack မရှိလျှင် နောက်တစ်ကြိမ် စတိုး ဝင်သည့်အခါ နှင့် နောက်တစ်ကြိမ် pack ဖွင့်သည့်အခါ</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">ကျွန်ုပ်၏ UniPacks</string>

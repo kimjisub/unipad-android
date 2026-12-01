@@ -391,6 +391,22 @@
 	<string name="computer_pad_disconnect">Idiskonekta</string>
     <string name="midi_tab_usb">Mga USB device</string>
     <string name="midi_tab_apps">Mga app sa teleponong ito</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">I-tap ang pad</string>
+	<string name="first_play_coach_title_ring">I-tap ang pad na may balangkas</string>
+	<string name="first_play_coach_title_any">I-tap ang kahit anong pad</string>
+	<string name="first_play_coach_title_short">I-tap ang isang pad</string>
+	<string name="first_play_coach_help">Walang tunog?</string>
+	<string name="first_play_coach_close">Isara</string>
+	<string name="first_play_help_title">Walang tunog?</string>
+	<string name="first_play_help_volume">Lakasan ang media volume ng iyong device.</string>
+	<string name="first_play_help_output">Kung may nakakonektang earphones o Bluetooth, doon lalabas ang tunog.</string>
+	<string name="first_play_help_silent_pads">May mga pad na walang tunog. Subukan ang ibang pad.</string>
+	<string name="first_play_help_back">Bumalik sa pagtugtog</string>
+	<string name="first_play_menu_help">Tulong sa pagtugtog</string>
+	<string name="first_play_menu_help_desc">Kapag walang tunog</string>
+	<string name="first_play_set_title">Ipakita muli ang mga tip sa unang pagtugtog</string>
+	<string name="first_play_set_desc">Ipapakita muli ang mga tip: sa Tindahan kung wala kang pack, at sa susunod na magbukas ka ng pack</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">Aking mga UniPack</string>

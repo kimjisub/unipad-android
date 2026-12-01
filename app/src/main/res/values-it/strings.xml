@@ -403,6 +403,22 @@
 	<string name="computer_pad_disconnect">Disconnetti</string>
     <string name="midi_tab_usb">Dispositivi USB</string>
     <string name="midi_tab_apps">App su questo telefono</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Tocca un pad</string>
+	<string name="first_play_coach_title_ring">Tocca il pad contornato</string>
+	<string name="first_play_coach_title_any">Tocca un pad qualsiasi</string>
+	<string name="first_play_coach_title_short">Tocca un pad per iniziare</string>
+	<string name="first_play_coach_help">Nessun suono?</string>
+	<string name="first_play_coach_close">Chiudi</string>
+	<string name="first_play_help_title">Nessun suono?</string>
+	<string name="first_play_help_volume">Alza il volume multimediale del dispositivo.</string>
+	<string name="first_play_help_output">Se sono collegati auricolari o Bluetooth, il suono esce da lì.</string>
+	<string name="first_play_help_silent_pads">Alcuni pad non hanno suono. Prova un altro pad.</string>
+	<string name="first_play_help_back">Torna a suonare</string>
+	<string name="first_play_menu_help">Aiuto per suonare</string>
+	<string name="first_play_menu_help_desc">Se non senti alcun suono</string>
+	<string name="first_play_set_title">Mostra di nuovo i suggerimenti iniziali</string>
+	<string name="first_play_set_desc">Mostra i suggerimenti ancora una volta: nel Negozio se non hai pack e la prossima volta che apri un pack</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">I miei UniPack</string>

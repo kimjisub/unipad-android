@@ -402,6 +402,22 @@
 	<string name="computer_pad_disconnect">डिस्कनेक्ट करें</string>
     <string name="midi_tab_usb">USB डिवाइस</string>
     <string name="midi_tab_apps">इस फ़ोन के ऐप</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">पैड टैप करें</string>
+	<string name="first_play_coach_title_ring">घेरे वाले पैड को टैप करें</string>
+	<string name="first_play_coach_title_any">कोई भी पैड टैप करें</string>
+	<string name="first_play_coach_title_short">एक पैड टैप करें</string>
+	<string name="first_play_coach_help">आवाज़ नहीं आ रही?</string>
+	<string name="first_play_coach_close">बंद करें</string>
+	<string name="first_play_help_title">आवाज़ नहीं आ रही?</string>
+	<string name="first_play_help_volume">अपने डिवाइस का मीडिया वॉल्यूम बढ़ाएँ।</string>
+	<string name="first_play_help_output">अगर ईयरफ़ोन या ब्लूटूथ जुड़ा है, तो आवाज़ वहीं से आती है।</string>
+	<string name="first_play_help_silent_pads">कुछ पैड में आवाज़ नहीं होती। कोई दूसरा पैड टैप करें।</string>
+	<string name="first_play_help_back">बजाने पर लौटें</string>
+	<string name="first_play_menu_help">बजाने में मदद</string>
+	<string name="first_play_menu_help_desc">जब आवाज़ न आए</string>
+	<string name="first_play_set_title">पहली बार बजाने के सुझाव फिर से दिखाएँ</string>
+	<string name="first_play_set_desc">सुझाव एक बार फिर दिखाता है: पैक न होने पर स्टोर में, और अगली बार पैक खोलने पर</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">मेरे UniPacks</string>
