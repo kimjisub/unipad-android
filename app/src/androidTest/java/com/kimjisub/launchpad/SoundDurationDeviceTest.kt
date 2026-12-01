@@ -53,7 +53,7 @@ class SoundDurationDeviceTest : BaseUITest() {
         takeScreenshot("mixed_duration_before")
         val selector = By.text(str(R.string.autoMapping))
         val fitRow = device.wait(Until.findObject(selector), 2000L)
-            ?: device.findObject(By.res("play_options"))?.scrollUntil(Direction.DOWN, Until.findObject(selector))
+            ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, selector)
         checkNotNull(fitRow) { "Fit autoplay row missing" }.click()
         val apply = By.text(str(R.string.autoMappingApply))
         assertTrue("Confirmation missing", device.wait(Until.hasObject(apply), 5000L))

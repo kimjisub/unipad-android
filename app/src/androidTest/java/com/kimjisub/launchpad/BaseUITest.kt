@@ -56,6 +56,7 @@ abstract class BaseUITest {
         const val FILE_PICKER_TIMEOUT = 15000L
         private const val PLAY_FLAG_TAP_DP = 50
         private const val SNACKBAR_TIMEOUT = 5000L
+        private const val STALE_LIST_RETRIES = 5
         // The resource package differs between build types, so match the id alone.
         private val SNACKBAR_TEXT = Pattern.compile(".*:id/snackbar_text")
         private const val SCREENSHOT_DIR = TestCaptures.DIRECTORY
@@ -390,14 +391,32 @@ abstract class BaseUITest {
     private fun findPlayControl(labelRes: Int, selector: androidx.test.uiautomator.BySelector): UiObject2 {
         device.wait(Until.findObject(selector), 1000L)?.let { return it }
         for (direction in listOf(Direction.DOWN, Direction.UP)) {
-            // Reacquire the panel for each search: switches and scrolling recompose its nodes.
-            val found = device.findObject(By.res("play_options"))
-                ?.scrollUntil(direction, Until.findObject(selector))
-            if (found != null) return found
+            // Switches and scrolling recompose the panel's nodes.
+            scrollUntilFound(By.res("play_options"), direction, selector)?.let { return it }
         }
         val row = device.findObject(selector)
         assertNotNull("Play option '${str(labelRes)}' not found", row)
         return row!!
+    }
+
+    /**
+     * Scroll the list [container] finds towards [direction] until [selector] appears, or null at its
+     * end. A redraw can replace the list part-way, leaving the node held for the scroll stale; the
+     * list is then found again and the scroll goes on from where it stopped.
+     */
+    protected fun scrollUntilFound(
+        container: androidx.test.uiautomator.BySelector,
+        direction: Direction,
+        selector: androidx.test.uiautomator.BySelector,
+    ): UiObject2? {
+        repeat(STALE_LIST_RETRIES) {
+            try {
+                return device.findObject(container)?.scrollUntil(direction, Until.findObject(selector))
+            } catch (_: StaleObjectException) {
+                device.findObject(selector)?.let { return it }
+            }
+        }
+        return null
     }
 
     /**

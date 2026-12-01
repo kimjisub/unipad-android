@@ -38,7 +38,7 @@ class AutoMappingDeviceTest : BaseUITest() {
     private fun menuRow(label: String): UiObject2 {
         val selector = By.text(label)
         val row = device.wait(Until.findObject(selector), 2000L)
-            ?: device.findObject(By.res("play_options"))?.scrollUntil(Direction.DOWN, Until.findObject(selector))
+            ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, selector)
         assertNotNull("Menu row missing: $label", row)
         return row!!
     }
@@ -176,15 +176,12 @@ class AutoMappingDeviceTest : BaseUITest() {
             )
             val label = context.applicationInfo.loadLabel(context.packageManager).toString()
             val selector = By.pkg(launcherPackage).text(label)
-            if (!screen.has(selector)) {
-                val list = device.findObject(By.pkg(launcherPackage).scrollable(true))
-                if (list != null) list.scrollUntil(Direction.DOWN, Until.findObject(selector))
-                // Samsung's One UI Home pages its app drawer sideways and marks nothing scrollable.
-                else for (page in 0 until 10) {
-                    if (screen.has(selector)) break
-                    device.executeShellCommand("input swipe ${width * 9 / 10} ${height / 2} ${width / 10} ${height / 2} 200")
-                    SystemClock.sleep(500)
-                }
+            if (!screen.has(selector)) scrollUntilFound(By.pkg(launcherPackage).scrollable(true), Direction.DOWN, selector)
+            // Samsung's One UI Home pages its app drawer sideways, whether or not it marks a list scrollable.
+            for (page in 0 until 10) {
+                if (screen.has(selector)) break
+                device.executeShellCommand("input swipe ${width * 9 / 10} ${height / 2} ${width / 10} ${height / 2} 200")
+                SystemClock.sleep(500)
             }
             val icon = screen.node(selector)
             takeScreenshot("automapping_launcher_icon")
