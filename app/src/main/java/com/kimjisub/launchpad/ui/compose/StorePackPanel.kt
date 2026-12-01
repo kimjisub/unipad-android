@@ -34,11 +34,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +53,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -252,7 +255,7 @@ private fun StatusLine(status: StorePackStatus, spacing: CardSpacing, modifier: 
 		is StorePackStatus.Downloaded -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
 			Icon(Icons.Filled.Check, contentDescription = null, tint = DoneGreen, modifier = Modifier.size(mark))
 			Spacer(Modifier.width(gap))
-			Text(stringResource(R.string.store_done_label), color = DoneGreen, fontSize = 14.sp, lineHeight = spacing.line, letterSpacing = spacing.letters, fontWeight = FontWeight.Bold)
+			WholeWordText(stringResource(R.string.store_done_label), color = DoneGreen, fontSize = 14.sp, lineHeight = spacing.line, letterSpacing = spacing.letters, fontWeight = FontWeight.Bold)
 		}
 		StorePackStatus.Failed -> Row(modifier) {
 			Icon(
@@ -263,7 +266,7 @@ private fun StatusLine(status: StorePackStatus, spacing: CardSpacing, modifier: 
 			)
 			Spacer(Modifier.width(gap))
 			Column {
-				Text(stringResource(R.string.store_fail_title), color = FailRed, fontSize = 14.sp, lineHeight = spacing.line, letterSpacing = spacing.letters, fontWeight = FontWeight.Bold)
+				WholeWordText(stringResource(R.string.store_fail_title), color = FailRed, fontSize = 14.sp, lineHeight = spacing.line, letterSpacing = spacing.letters, fontWeight = FontWeight.Bold)
 				Text(stringResource(R.string.store_fail_body), color = CardSubtext, fontSize = 12.sp, lineHeight = 1.4.em)
 			}
 		}
@@ -338,16 +341,55 @@ private fun ProgressBar(fraction: Float?, label: String) {
 				drawStopIndicator = {},
 			)
 		}
-		Text(
-			text = label,
-			color = CardText,
-			fontSize = 15.sp,
-			fontWeight = FontWeight.Bold,
-			textAlign = TextAlign.Center,
-			modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).testTag("store_download_status"),
-		)
+		Box(Modifier.padding(horizontal = if (isLargeText()) 4.dp else 12.dp, vertical = 8.dp)) {
+			WholeWordText(
+				text = label,
+				color = CardText,
+				fontSize = 15.sp,
+				fontWeight = FontWeight.Bold,
+				textAlign = TextAlign.Center,
+				modifier = Modifier.testTag("store_download_status"),
+			)
+		}
 	}
 }
+
+/** Text that wraps between words only: where its longest word is wider than the room, it is drawn just small enough to fit. */
+@Composable
+private fun WholeWordText(
+	text: String,
+	color: Color,
+	fontSize: TextUnit,
+	modifier: Modifier = Modifier,
+	lineHeight: TextUnit = TextUnit.Unspecified,
+	letterSpacing: TextUnit = TextUnit.Unspecified,
+	fontWeight: FontWeight? = null,
+	textAlign: TextAlign? = null,
+) {
+	val style = LocalTextStyle.current.merge(
+		color = color,
+		fontSize = fontSize,
+		lineHeight = lineHeight,
+		letterSpacing = letterSpacing,
+		fontWeight = fontWeight,
+		textAlign = textAlign ?: TextAlign.Unspecified,
+	)
+	val measurer = rememberTextMeasurer()
+	BoxWithConstraints {
+		// Text is not drawn smaller in exact proportion to its size, so it is measured again a step down until it fits.
+		val fitted = remember(text, style, constraints.maxWidth, LocalDensity.current) {
+			var candidate = style
+			while (candidate.fontSize > MIN_WHOLE_WORD_SIZE && measurer.measure(text, candidate).multiParagraph.minIntrinsicWidth > constraints.maxWidth) {
+				candidate = candidate.copy(fontSize = candidate.fontSize * WHOLE_WORD_STEP)
+			}
+			candidate
+		}
+		Text(text = text, style = fitted, modifier = modifier)
+	}
+}
+
+private val MIN_WHOLE_WORD_SIZE = 9.sp
+private const val WHOLE_WORD_STEP = 0.95f
 
 @Composable
 private fun FilledAction(label: String, container: Color, content: Color, icon: ImageVector?, onClick: () -> Unit) {
@@ -363,7 +405,7 @@ private fun FilledAction(label: String, container: Color, content: Color, icon: 
 			Icon(icon, contentDescription = null, modifier = Modifier.size(textSized(18.sp)))
 			Spacer(Modifier.width(if (isLargeText()) 2.dp else 6.dp))
 		}
-		Text(text = label, fontSize = 15.sp, lineHeight = 1.25.em, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+		WholeWordText(text = label, color = content, fontSize = 15.sp, lineHeight = 1.25.em, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
 	}
 }
 

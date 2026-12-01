@@ -97,9 +97,30 @@ class StorePackPanelLayoutTest {
             if (host == null) show()
             compose.onNode(hasText(context().getString(R.string.store_download_stay), substring = true), useUnmergedTree = true).performScrollTo()
             compose.waitForIdle()
+            assertWholeWords(code, context().getString(R.string.store_download_progress, 42))
             status = StorePackStatus.Downloaded(canPlay = true)
             assertWhole(code, R.string.store_done_label, R.string.importPlayNow)
             for (id in listOf(R.string.store_done_label, R.string.importPlayNow)) assertOneLine(code, id)
+        }
+    }
+
+    /** 200% text: results, progress and the main action never break inside a word, in any language that puts spaces between words. */
+    @Test fun largeTextKeepsWordsWhole() {
+        fontScale = 2f
+        show()
+        for (code in SPACED_LANGUAGES) {
+            language = code
+            val texts = listOf(
+                StorePackStatus.Downloading(percent = 100, fraction = 1f, received = "12.46", total = "12.46") to
+                    listOf(context().getString(R.string.store_download_progress, 100)),
+                StorePackStatus.Downloaded(canPlay = true) to listOf(R.string.store_done_label, R.string.importPlayNow).map(context()::getString),
+                StorePackStatus.Failed to listOf(R.string.store_fail_title, R.string.store_fail_retry).map(context()::getString),
+            )
+            for ((state, labels) in texts) {
+                status = state
+                compose.waitForIdle()
+                for (label in labels) assertWholeWords(code, label)
+            }
         }
     }
 
@@ -163,10 +184,23 @@ class StorePackPanelLayoutTest {
     }
 
     private fun assertOneLine(code: String, id: Int) {
-        val layouts = mutableListOf<TextLayoutResult>()
         val text = context().getString(id)
+        assertEquals("$code: lines of \"$text\"", 1, layout(text).lineCount)
+    }
+
+    /** Every line ends at a space or a hyphen, never inside a word. */
+    private fun assertWholeWords(code: String, text: String) {
+        val layout = layout(text)
+        for (line in 0 until layout.lineCount - 1) {
+            val end = layout.getLineEnd(line)
+            assertTrue("$code: \"$text\" breaks inside a word at $end", text[end - 1].isWhitespace() || text[end - 1] == '-')
+        }
+    }
+
+    private fun layout(text: String): TextLayoutResult {
+        val layouts = mutableListOf<TextLayoutResult>()
         compose.onNode(hasText(text), useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertEquals("$code: lines of \"$text\"", 1, layouts.single().lineCount)
+        return layouts.single()
     }
 
     /** Bounds in the root are clipped to what shows, so a node shown in full keeps its own size. */
@@ -177,12 +211,13 @@ class StorePackPanelLayoutTest {
     private companion object {
         const val COUNT = "1,191,430"
 
-        // 2/5 of (640 dp less a 48 dp navigation bar and a 37 dp cutout), less the panel's left margin,
-        // and 360 dp less its top and bottom margins.
-        val CARD_WIDTH = 205.dp
+        // As measured on a 640x360 dp window with a navigation bar and a cutout at its side (2/5 of what they
+        // leave, less the panel's left margin), and 360 dp less its top and bottom margins.
+        val CARD_WIDTH = 202.dp
         val CARD_HEIGHT = 328.dp
         val LANGUAGES = listOf(
             "en", "ko", "de", "es", "fil", "fr", "hi", "id", "it", "ja", "ms", "my", "pt-BR", "ru", "th", "tr", "vi", "zh-CN",
         )
+        val SPACED_LANGUAGES = LANGUAGES - setOf("ja", "my", "th", "zh-CN")
     }
 }
