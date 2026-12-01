@@ -43,6 +43,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI-Gerät verbinden</string>
+	<string name="import_unipack">UniPack importieren</string>
 	<string name="store">Store</string>
 
 	<!--Setting-->
@@ -420,27 +421,4 @@
 	<string name="first_play_menu_help_desc">Wenn kein Ton zu hören ist</string>
 	<string name="first_play_set_title">Tipps zum ersten Spielen erneut zeigen</string>
 	<string name="first_play_set_desc">Zeigt die Tipps noch einmal: im Store, wenn Sie keine Packs haben, und wenn Sie das nächste Mal ein Pack öffnen</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">Meine UniPacks</string>
-	<string name="main_hint_pick">Wähle ein Pack zum Spielen</string>
-	<string name="main_hint_selected">Ausgewählt · tippe auf %1$s zum Starten</string>
-	<string name="main_play_pack">%1$s spielen</string>
-	<string name="main_sort">Sortieren</string>
-	<string name="main_import">Importieren</string>
-	<string name="main_library_eyebrow">Meine Bibliothek</string>
-	<string name="main_library_info">Bibliotheksinfo</string>
-	<string name="main_library">Bibliothek</string>
-	<string name="main_selected_eyebrow">Ausgewähltes UniPack</string>
-	<string name="main_pack_manage">Pack-Info und Aktionen</string>
-	<string name="main_pack_info">Pack-Info</string>
-	<string name="main_close">Schließen</string>
-	<plurals name="main_library_packs">
-		<item quantity="one">%d UniPack</item>
-		<item quantity="other">%d UniPacks</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="one">%d-mal gespielt</item>
-		<item quantity="other">%d-mal gespielt</item>
-	</plurals>
 </resources>

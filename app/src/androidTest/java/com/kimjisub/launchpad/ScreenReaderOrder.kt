@@ -2,7 +2,6 @@ package com.kimjisub.launchpad
 
 import android.app.UiAutomation
 import android.graphics.Rect
-import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -33,9 +32,6 @@ object ScreenReaderOrder {
      * [automation] connection that does not suppress it.
      */
     fun read(timeoutMs: Long = 5000L, automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation): List<Stop> {
-        // A kept copy of a node keeps its reading link and text until the app reports that node changed,
-        // which Compose may not do for a link or a merged child; from Android 14 the copy can be dropped.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
         val nodes = items(activeRoot(timeoutMs, automation))
         return ordered(nodes).map { node ->
             Stop(spokenName(node), isActionable(node), node.viewIdResourceName, Rect().also(node::getBoundsInScreen))

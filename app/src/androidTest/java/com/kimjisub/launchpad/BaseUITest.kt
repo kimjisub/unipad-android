@@ -54,6 +54,7 @@ abstract class BaseUITest {
         const val PLAY_TIMEOUT = 20000L
         const val ACTIVITY_START_TIMEOUT = 45000L
         const val FILE_PICKER_TIMEOUT = 15000L
+        private const val PLAY_FLAG_TAP_DP = 50
         private const val SNACKBAR_TIMEOUT = 5000L
         // The resource package differs between build types, so match the id alone.
         private val SNACKBAR_TEXT = Pattern.compile(".*:id/snackbar_text")
@@ -241,29 +242,8 @@ abstract class BaseUITest {
         }
     }
 
-    /**
-     * A main screen action that is always on screen: Store, Import, Library info or Settings in the side
-     * panel, or in the bar under the list when large text leaves no room for the panel. They are text
-     * buttons, whose words the accessibility tree keeps on a child of the pressable node.
-     */
-    protected fun mainAction(resId: Int): androidx.test.uiautomator.BySelector =
-        By.pkg(PACKAGE_NAME).clickable(true).hasChild(By.text(str(resId)))
-
-    protected fun clickMainAction(resId: Int) {
-        val button = device.wait(Until.findObject(mainAction(resId)), 5000L)
-        assertNotNull("Main screen action '${str(resId)}' not found", button)
-        button!!.click()
-    }
-
-    /** The sort button above the list; its spoken name holds the current method and order. */
-    protected fun sortButton(): UiObject2 {
-        val button = device.wait(Until.findObject(By.res("main_sort")), 5000L)
-        assertNotNull("Sort button not found", button)
-        return button!!
-    }
-
     protected fun openSettings() {
-        val settingsButton = device.wait(Until.findObject(mainAction(R.string.setting)), 5000L)
+        val settingsButton = device.wait(Until.findObject(By.desc(str(R.string.setting))), 5000L)
         assertNotNull("Could not find the Settings button", settingsButton)
         settingsButton!!.click()
         assertTrue(
@@ -296,8 +276,9 @@ abstract class BaseUITest {
     }
 
     /**
-     * Launch the app and wait until MainActivity's Compose screen is shown, recognised by its
-     * Store / Settings buttons, which stay on screen with or without packs.
+     * Launch the app and wait until MainActivity's Compose screen is shown.
+     * The main screen has no view ids since the Compose rewrite, so it is recognised by the
+     * store / settings content descriptions and the guide chip text.
      */
     protected fun launchToMainScreen(launchIntent: Intent? = null) {
         launchToMainActivity(launchIntent = launchIntent)
@@ -308,8 +289,9 @@ abstract class BaseUITest {
     protected fun waitForMainScreen(timeoutMs: Long = MAIN_TIMEOUT): Boolean =
         waitForAnyElementWithPolling(
             listOf(
-                mainAction(R.string.store),
-                mainAction(R.string.setting),
+                By.pkg(PACKAGE_NAME).desc(str(R.string.store)),
+                By.pkg(PACKAGE_NAME).desc(str(R.string.setting)),
+                By.pkg(PACKAGE_NAME).textContains(str(R.string.guide_download_new)),
             ),
             timeoutMs
         )
@@ -345,70 +327,35 @@ abstract class BaseUITest {
         return current
     }
 
-    /** Whether the resumed main screen's search is open (its field focused or holding a query). */
-    protected fun mainSearchOpen(): Boolean {
-        var open = false
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            val main = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                .filterIsInstance<MainActivity>().singleOrNull() ?: return@runOnMainSync
-            val state = MainActivity::class.java.getDeclaredField("searchOpen\$delegate")
-                .apply { isAccessible = true }.get(main) as androidx.compose.runtime.MutableState<*>
-            open = state.value as Boolean
-        }
-        return open
-    }
-
-    /** Press Back until the main screen's search is closed: the first hides the keyboard when it is up. */
-    protected fun closeMainSearchWithBack(): Int {
-        var presses = 0
-        while (mainSearchOpen()) {
-            assertTrue("Back did not close the search", presses < 3)
-            device.pressBack()
-            presses++
-            waitUntil(1500L) { !mainSearchOpen() }
-        }
-        return presses
-    }
-
-    /** The play button a selected row opens at its start; no row shows one while nothing is selected. */
-    protected fun testPackPlayButton() = By.res("main_play_${TestUniPack.FOLDER_NAME}")
-
-    /** Tap the test pack's row so it is selected and its play button opens. */
+    /** Tap the test pack's row so its detail panel opens and its Play flag slides out. */
     protected fun selectTestPack(): UiObject2 {
         findTestPackRow() // Scroll the exact row into view before attempting to select it.
-        if (!device.hasObject(testPackPlayButton())) {
+        val detail = By.res("main_detail_${TestUniPack.FOLDER_NAME}")
+        if (!device.hasObject(detail)) {
             // The row toggles selection. After one delivered tap, wait for its result rather
-            // than tapping again while Compose is still publishing the selection.
+            // than tapping again while Compose is still publishing the detail panel.
             assertTrue("Could not tap the test pack", clickFresh {
                 device.findObject(By.res("main_pack_${TestUniPack.FOLDER_NAME}"))
             })
         }
-        assertTrue("Selected row has no play button", device.wait(Until.hasObject(testPackPlayButton()), MAIN_TIMEOUT))
+        assertTrue("Pack panel did not open for the test pack", device.wait(Until.hasObject(detail), MAIN_TIMEOUT))
+        assertTrue("Selected pack has no delete control", device.wait(Until.hasObject(By.desc(str(R.string.cd_delete))), 5000L))
         return findTestPackRow()
     }
 
-    /**
-     * Open the selected pack's "Pack info and actions" (bookmark, video, website, details, delete): from the
-     * side panel, or from the bar under the list when large text leaves one panel.
-     */
-    protected fun openTestPackManage() {
-        selectTestPack()
-        assertTrue("Pack info and actions did not open", clickFresh(5000L) {
-            device.findObject(mainAction(R.string.main_pack_manage)) ?: device.findObject(mainAction(R.string.main_pack_info))
-        })
-        assertTrue("Selected pack has no delete control", device.wait(Until.hasObject(By.desc(str(R.string.cd_delete))), 5000L))
-    }
-
-    /** Select the test pack (unless already selected) and press its Play button; returns once the play screen is ready. */
+    /** Select the test pack (unless already selected) and press its Play flag; returns once the play screen is ready. */
     protected fun openTestPackInPlay() {
         pressTestPackPlayFlag()
         assertTrue("Play screen did not open", waitForPlayScreen())
     }
 
-    /** Select the test pack (unless already selected) and press its Play button without waiting for the play screen. */
+    /** Select the test pack (unless already selected) and press its Play flag without waiting for the play screen. */
     protected fun pressTestPackPlayFlag() {
-        selectTestPack()
-        assertTrue("Could not press the play button", clickFresh { device.findObject(testPackPlayButton()) })
+        val row = selectTestPack()
+        Thread.sleep(700) // Play flag slide-in animation (FLAG_ANIMATION_MS = 500)
+        val bounds = row.visibleBounds
+        val flagCenterX = bounds.left + (PLAY_FLAG_TAP_DP * context.resources.displayMetrics.density).toInt()
+        device.click(flagCenterX, bounds.centerY())
     }
 
     /** PlayActivity is ready when its menu button is shown (after the loading overlay). */

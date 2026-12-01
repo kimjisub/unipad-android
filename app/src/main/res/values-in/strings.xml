@@ -43,6 +43,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">Hubungkan perangkat MIDI</string>
+	<string name="import_unipack">Impor UniPack</string>
 	<string name="store">Toko</string>
 
 	<!--Setting-->
@@ -419,25 +420,4 @@
 	<string name="first_play_menu_help_desc">Jika tidak ada suara</string>
 	<string name="first_play_set_title">Tampilkan lagi tips bermain pertama</string>
 	<string name="first_play_set_desc">Menampilkan tips sekali lagi: di Toko jika Anda belum punya pack, dan saat berikutnya Anda membuka pack</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">UniPack saya</string>
-	<string name="main_hint_pick">Pilih pack untuk dimainkan</string>
-	<string name="main_hint_selected">Dipilih · ketuk %1$s untuk mulai</string>
-	<string name="main_play_pack">Mainkan %1$s</string>
-	<string name="main_sort">Urutkan</string>
-	<string name="main_import">Impor</string>
-	<string name="main_library_eyebrow">Pustaka saya</string>
-	<string name="main_library_info">Info pustaka</string>
-	<string name="main_library">Pustaka</string>
-	<string name="main_selected_eyebrow">UniPack terpilih</string>
-	<string name="main_pack_manage">Info dan tindakan pack</string>
-	<string name="main_pack_info">Info pack</string>
-	<string name="main_close">Tutup</string>
-	<plurals name="main_library_packs">
-		<item quantity="other">%d UniPack</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="other">dimainkan %d kali</item>
-	</plurals>
 </resources>

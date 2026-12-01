@@ -43,6 +43,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">Collega dispositivo MIDI</string>
+	<string name="import_unipack">Importa UniPack</string>
 	<string name="store">Negozio</string>
 
 	<!--Setting-->
@@ -421,29 +422,4 @@
 	<string name="first_play_menu_help_desc">Se non senti alcun suono</string>
 	<string name="first_play_set_title">Mostra di nuovo i suggerimenti iniziali</string>
 	<string name="first_play_set_desc">Mostra i suggerimenti ancora una volta: nel Negozio se non hai pack e la prossima volta che apri un pack</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">I miei UniPack</string>
-	<string name="main_hint_pick">Scegli un pack da suonare</string>
-	<string name="main_hint_selected">Selezionato · tocca %1$s per iniziare</string>
-	<string name="main_play_pack">Suona %1$s</string>
-	<string name="main_sort">Ordina</string>
-	<string name="main_import">Importa</string>
-	<string name="main_library_eyebrow">La mia libreria</string>
-	<string name="main_library_info">Info libreria</string>
-	<string name="main_library">Libreria</string>
-	<string name="main_selected_eyebrow">UniPack selezionato</string>
-	<string name="main_pack_manage">Info e azioni del pack</string>
-	<string name="main_pack_info">Info pack</string>
-	<string name="main_close">Chiudi</string>
-	<plurals name="main_library_packs">
-		<item quantity="one">%d UniPack</item>
-		<item quantity="many">%d UniPack</item>
-		<item quantity="other">%d UniPack</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="one">suonato %d volta</item>
-		<item quantity="many">suonato %d volte</item>
-		<item quantity="other">suonato %d volte</item>
-	</plurals>
 </resources>

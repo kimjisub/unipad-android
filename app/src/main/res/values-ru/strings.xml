@@ -43,6 +43,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">Подключить MIDI-устройство</string>
+	<string name="import_unipack">Импорт UniPack</string>
 	<string name="store">Магазин</string>
 
 	<!--Setting-->
@@ -422,31 +423,4 @@
 	<string name="first_play_menu_help_desc">Если нет звука</string>
 	<string name="first_play_set_title">Снова показать подсказки для первой игры</string>
 	<string name="first_play_set_desc">Покажет подсказки ещё раз: в Магазине, если у вас нет паков, и в следующий раз, когда вы откроете пак</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">Мои UniPack</string>
-	<string name="main_hint_pick">Выберите пак для игры</string>
-	<string name="main_hint_selected">Выбрано · нажмите «%1$s», чтобы начать</string>
-	<string name="main_play_pack">Играть: %1$s</string>
-	<string name="main_sort">Сортировка</string>
-	<string name="main_import">Импорт</string>
-	<string name="main_library_eyebrow">Моя библиотека</string>
-	<string name="main_library_info">О библиотеке</string>
-	<string name="main_library">Библиотека</string>
-	<string name="main_selected_eyebrow">Выбранный UniPack</string>
-	<string name="main_pack_manage">Сведения и действия</string>
-	<string name="main_pack_info">Сведения о паке</string>
-	<string name="main_close">Закрыть</string>
-	<plurals name="main_library_packs">
-		<item quantity="one">%d UniPack</item>
-		<item quantity="few">%d UniPack</item>
-		<item quantity="many">%d UniPack</item>
-		<item quantity="other">%d UniPack</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="one">сыграно %d раз</item>
-		<item quantity="few">сыграно %d раза</item>
-		<item quantity="many">сыграно %d раз</item>
-		<item quantity="other">сыграно %d раза</item>
-	</plurals>
 </resources>

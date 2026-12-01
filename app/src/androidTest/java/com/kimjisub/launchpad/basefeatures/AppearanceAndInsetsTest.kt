@@ -148,10 +148,8 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                 screen.launch(MainActivity::class.java)
                 screen.node(By.text(FeatureScreen.TITLE))
                 assertControlsClearOfSideBarAndCutout("main", rotateDisplay) {
-                    screen.node(screen.mainAction(R.string.store))
-                    screen.node(screen.mainAction(R.string.main_import))
-                    screen.node(screen.mainAction(R.string.setting))
-                    screen.node(By.res("main_sort"))
+                    screen.node(By.desc(screen.text(R.string.store)))
+                    screen.node(By.desc(screen.text(R.string.import_unipack)))
                     screen.node(By.res("main_pack_${FeatureScreen.PACK_ID}"))
                 }
             }
@@ -404,7 +402,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
      * Opens a search field with [open] (by default the main screen's) and waits for its keyboard to
      * finish opening; returns the keyboard's top on screen.
      */
-    private fun openSearchKeyboard(open: () -> Unit = { screen.click(By.res("main_search")) }): Int {
+    private fun openSearchKeyboard(open: () -> Unit = { screen.clickDescription(R.string.transfer_search) }): Int {
         open()
         return screen.awaitKeyboardTopOnScreen()
     }

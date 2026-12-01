@@ -1,7 +1,6 @@
 package com.kimjisub.launchpad
 
 import android.content.res.Configuration
-import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -10,9 +9,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.manager.PreferenceAppUpdateStore
@@ -95,32 +91,6 @@ class AppUpdateResultLocalizationTest : BaseUITest() {
             MainActivity.appUpdateSourceForTest = null
             device.executeShellCommand(if (oldScale == "null") "settings delete system font_scale" else "settings put system font_scale $oldScale")
             AppLanguage.set(oldLanguage)
-            awaitScreenSettled()
-        }
-    }
-
-    /**
-     * Restoring the display, font scale and language reaches the open screen a moment later and lays it out
-     * again on the main thread. The test must not end inside that layout: the Compose test environment then
-     * performs its last frame from the test thread, which fails when it finds the main thread measuring.
-     */
-    private fun awaitScreenSettled() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val deadline = SystemClock.uptimeMillis() + 5000L
-        var settledChecks = 0
-        while (settledChecks < 2 && SystemClock.uptimeMillis() < deadline) {
-            instrumentation.waitForIdleSync()
-            var settled = false
-            instrumentation.runOnMainSync {
-                val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()
-                val shown = activity?.resources?.configuration
-                val wanted = context.applicationContext.resources.configuration
-                settled = activity == null || (shown != null && shown.locales == wanted.locales &&
-                    shown.fontScale == wanted.fontScale && shown.densityDpi == wanted.densityDpi &&
-                    !activity.window.decorView.isLayoutRequested)
-            }
-            settledChecks = if (settled) settledChecks + 1 else 0
-            if (settledChecks < 2) SystemClock.sleep(100)
         }
     }
 

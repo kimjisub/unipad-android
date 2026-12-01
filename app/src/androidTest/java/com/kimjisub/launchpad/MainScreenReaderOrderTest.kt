@@ -2,7 +2,6 @@ package com.kimjisub.launchpad
 
 import android.os.Build
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.db.AppDatabase
 import com.kimjisub.launchpad.manager.PreferenceAppUpdateStore
@@ -13,12 +12,8 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * What a screen reader says, item by item, on the pack list: the list heading, search and sort, the pack
- * rows, then the side panel (the library and its update notice in each of its states, or the selected
- * pack) and the actions that stay in place, in English and Korean.
- *
- * Compose links the items in reading order only while a screen reader runs, so TalkBack is on
- * ([ScreenReader]); with it on a tap only moves its focus, so the pack is selected by its click action.
+ * What a screen reader says, item by item, on the pack list: the information panel, the small update
+ * notice in each of its states, the list controls and the pack rows, in English and Korean.
  */
 class MainScreenReaderOrderTest : BaseUITest() {
     @Test fun english() = checkLanguage("en")
@@ -27,22 +22,10 @@ class MainScreenReaderOrderTest : BaseUITest() {
     private class Expected(val label: String, val matches: (String) -> Boolean)
 
     private fun exactly(text: String) = Expected("\"$text\"") { it == text }
+    private fun oneOf(texts: List<String>) = Expected(texts.joinToString(" | ") { "\"$it\"" }) { it in texts }
     private fun pattern(regex: Regex) = Expected("/${regex.pattern}/") { regex.matches(it) }
 
-    /** A plural string with any count in it. */
-    private fun plural(id: Int): Expected {
-        val resources = AppLanguage.localized(context).resources
-        val forms = listOf(1, 2, 5).map { resources.getQuantityString(id, it, it).replace(it.toString(), "%d") }.distinct()
-        return Expected(forms.joinToString(" | ")) { said -> forms.any { Regex(it.split("%d").joinToString("\\d+") { part -> Regex.escape(part) }).matches(said) } }
-    }
-
-    private val row get() = "main_pack_${TestUniPack.FOLDER_NAME}"
-
-    private val automation get() = ScreenReader.automation()
-
-    private fun checkLanguage(language: String) = ScreenReader.with(device) { checkLanguageWithScreenReader(language) }
-
-    private fun checkLanguageWithScreenReader(language: String) {
+    private fun checkLanguage(language: String) {
         val originalLanguage = AppLanguage.get()
         val source = ControlledSource()
         try {
@@ -53,97 +36,37 @@ class MainScreenReaderOrderTest : BaseUITest() {
             MainActivity.appUpdateSourceForTest = { source }
             launchToMainScreen()
             findTestPackRow()
-            checkLibraryOrder("idle", str(R.string.update_check))
+            val controls = panelAndControls(str(R.string.update_check))
+            checkPackRows(awaitOrder("idle", controls).drop(controls.size))
 
             source.answer = UpdateStatus.Available
             resetUpdatePrompts()
             launchToMainScreen()
-            checkLibraryOrder("offer", str(R.string.update_offer_title))
+            awaitOrder("offer", panelAndControls(str(R.string.update_offer_title)))
             for ((status, name) in listOf(
                 UpdateStatus.Downloading(0.4f) to "${str(R.string.update_downloading_title)}, 40%",
                 UpdateStatus.Downloaded to str(R.string.update_ready_title),
                 UpdateStatus.Failed to str(R.string.update_failed),
             )) {
                 source.push(status)
-                checkLibraryOrder(status.toString(), name)
+                awaitOrder(status.toString(), panelAndControls(name))
             }
 
-            clickByAccessibility(row)
+            selectTestPack()
             awaitStops("selected") { stops ->
-                val rowAt = stops.indexOfFirst { it.tag == row }
-                val play = stops.getOrNull(rowAt + 1)
+                val row = stops.indexOfFirst { it.tag == "main_pack_${TestUniPack.FOLDER_NAME}" }
+                val flag = stops.getOrNull(row + 1)
                 when {
-                    rowAt < 0 -> "selected row missing"
-                    // Compose adds the system's word for the selected state after the row's own words.
-                    !stops[rowAt].name.startsWith("${rowName()}, ") -> "the row does not say it is selected"
-                    play?.tag != "main_play_${TestUniPack.FOLDER_NAME}" -> "the selected row's play button is not the next item"
-                    play.name != str(R.string.main_play_pack).format(TestUniPack.TITLE) -> "the play button does not name the pack"
-                    !play.actionable -> "the play button cannot be activated"
+                    row < 0 -> "selected row missing"
+                    flag?.name != str(R.string.unipack_play) -> "the selected row's play flag is not the next item"
+                    !flag.actionable -> "the play flag cannot be activated"
                     else -> null
                 }
-            }
-            val selectedPanel = guideActions() + listOf(
-                exactly(str(R.string.cd_logo)),
-                exactly(str(R.string.main_selected_eyebrow)),
-                exactly(TestUniPack.TITLE),
-                exactly(TestUniPack.PRODUCER),
-                exactly(str(R.string.main_pack_manage)),
-            ) + fixedActions()
-            awaitStops("selected side panel") { stops ->
-                sidePanelMismatch(afterRows(stops.drop(stops.indexOfFirst { it.tag == row } + 2)), selectedPanel)
             }
         } finally {
             MainActivity.appUpdateSourceForTest = null
             AppLanguage.set(originalLanguage)
         }
-    }
-
-    /** Heading, search, sort, the rows and the guide actions after them, then the side panel's library with its [updateName] notice. */
-    private fun checkLibraryOrder(state: String, updateName: String) {
-        val panel = guideActions() + listOf(
-            exactly(str(R.string.cd_logo)),
-            exactly(str(R.string.main_library_eyebrow)),
-            plural(R.plurals.main_library_packs),
-            pattern(Regex("\\d+(\\.\\d+)? ${Regex.escape(str(R.string.mb))} · .*\\d+.*")),
-            exactly(BuildConfig.VERSION_NAME),
-            exactly(updateName),
-        ) + fixedActions()
-        val stops = awaitOrder(state, listControls()) { stops -> sidePanelMismatch(afterRows(stops.drop(listControls().size)), panel) }
-        checkPackRows(stops.drop(listControls().size))
-    }
-
-    private fun afterRows(stops: List<ScreenReaderOrder.Stop>) = stops.dropWhile { it.tag?.startsWith("main_pack_") == true }
-
-    private fun listControls(): List<Expected> = listOf(
-        exactly(str(R.string.main_heading)),
-        exactly(str(R.string.main_hint_pick)),
-        exactly(str(R.string.transfer_search)),
-        Expected("sort button") { it.startsWith("${str(R.string.main_sort)}, ") && it.contains(str(R.string.sort_order)) },
-    )
-
-    /** The guide actions that end the list, read right after its last row. */
-    private fun guideActions(): List<Expected> = listOfNotNull(
-        R.string.guide_download_new, R.string.guide_import_external,
-        R.string.guide_restore_packs.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R },
-    ).map { exactly(str(it)) }
-
-    private fun fixedActions(): List<Expected> =
-        listOf(R.string.store, R.string.main_import, R.string.main_library_info, R.string.setting).map { exactly(str(it)) }
-
-    /** What is wrong with the items read after the last row (the guide actions, then the side panel), or null when they match. */
-    private fun sidePanelMismatch(stops: List<ScreenReaderOrder.Stop>, expected: List<Expected>): String? =
-        expected.indices.firstNotNullOfOrNull { i ->
-            val actual = stops.getOrNull(i)?.name
-            if (actual != null && expected[i].matches(actual)) null
-            else "item ${i + 1} after the rows should be ${expected[i].label}, was ${actual?.let { "\"$it\"" } ?: "missing"}"
-        } ?: if (stops.size != expected.size) "${stops.size - expected.size} more items after Settings" else null
-
-    private fun clickByAccessibility(tag: String) {
-        fun find(node: AccessibilityNodeInfo): AccessibilityNodeInfo? =
-            if (node.viewIdResourceName == tag) node
-            else (0 until node.childCount).firstNotNullOfOrNull { i -> node.getChild(i)?.let(::find) }
-        val node = find(ScreenReaderOrder.activeRoot(automation = automation))
-        assertTrue("No node tagged $tag could be clicked", node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true)
     }
 
     private fun resetUpdatePrompts() {
@@ -152,18 +75,30 @@ class MainScreenReaderOrderTest : BaseUITest() {
         }
     }
 
-    /** Reads until the first items say [expected] and [more] finds nothing wrong, then checks every item has a name. */
-    private fun awaitOrder(
-        state: String,
-        expected: List<Expected>,
-        more: (List<ScreenReaderOrder.Stop>) -> String? = { null },
-    ): List<ScreenReaderOrder.Stop> {
+    /** The information panel top to bottom, then the list controls left to right. */
+    private fun panelAndControls(updateName: String): List<Expected> = listOf(
+        exactly(str(R.string.cd_logo)),
+        exactly(BuildConfig.VERSION_NAME),
+        exactly(str(R.string.MPT_playCount)), pattern(Regex("\\d+")),
+        exactly(str(R.string.MTP_count)), pattern(Regex("\\d+")),
+        exactly(str(R.string.MTP_size)), pattern(Regex("\\d+(\\.\\d+)? ${Regex.escape(str(R.string.mb))}")),
+        exactly(updateName),
+        exactly(str(R.string.setting)),
+        oneOf(listOf(R.string.sort_title, R.string.sort_producer, R.string.sort_download_date).map(::str)),
+        oneOf(listOf(R.string.sort_ascending, R.string.sort_descending).map { "${str(R.string.sort_order)}, ${str(it)}" }),
+        exactly(str(R.string.transfer_search)),
+        exactly(str(R.string.store)),
+        exactly(str(R.string.import_unipack)),
+    )
+
+    /** Reads until the first items say [expected], then checks every item has a name. */
+    private fun awaitOrder(state: String, expected: List<Expected>): List<ScreenReaderOrder.Stop> {
         val stops = awaitStops(state) { stops ->
             expected.indices.firstNotNullOfOrNull { i ->
                 val actual = stops.getOrNull(i)?.name
                 if (actual != null && expected[i].matches(actual)) null
                 else "item ${i + 1} should be ${expected[i].label}, was ${actual?.let { "\"$it\"" } ?: "missing"}"
-            } ?: more(stops)
+            }
         }
         stops.filter { it.actionable && it.name.isBlank() }.forEach {
             fail("$state: a control has no name: $it\n${stops.joinToString("\n")}")
@@ -177,7 +112,7 @@ class MainScreenReaderOrderTest : BaseUITest() {
         var stops: List<ScreenReaderOrder.Stop>
         var problem: String?
         do {
-            stops = ScreenReaderOrder.read(automation = automation)
+            stops = ScreenReaderOrder.read()
             problem = mismatch(stops)
             if (problem == null) return stops
             SystemClock.sleep(200)
@@ -185,16 +120,22 @@ class MainScreenReaderOrderTest : BaseUITest() {
         throw AssertionError("$state: $problem\n${stops.joinToString("\n")}")
     }
 
-    /** What the test pack's row says while it is not selected: title, producer, then only its features. */
-    private fun rowName() = "${TestUniPack.TITLE}, ${TestUniPack.PRODUCER}, ${str(R.string.led).uppercase()}, ${str(R.string.autoPlay)}"
-
-    /** Each row is one item that says the pack's title, producer and only the features it has. */
+    /** Rows say the pack before anything else, then the guide actions follow the last row. */
     private fun checkPackRows(afterControls: List<ScreenReaderOrder.Stop>) {
         val everything = afterControls.joinToString("\n")
         val rows = afterControls.takeWhile { it.tag?.startsWith("main_pack_") == true }
+        val led = str(R.string.option_indicator_format).format(str(R.string.led).uppercase())
+        val autoPlay = str(R.string.option_indicator_format).format(str(R.string.autoPlay).uppercase())
         assertEquals("test pack row:\n$everything",
-            listOf(rowName()),
-            rows.filter { it.tag == row }.map { it.name })
+            listOf("${TestUniPack.TITLE}, ${TestUniPack.PRODUCER}, $led, $autoPlay"),
+            rows.filter { it.tag == "main_pack_${TestUniPack.FOLDER_NAME}" }.map { it.name })
         rows.forEach { assertTrue("a row is not actionable: $it", it.actionable) }
+        val guides = listOfNotNull(
+            str(R.string.guide_download_new), str(R.string.guide_import_external),
+            str(R.string.guide_restore_packs).takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R },
+        )
+        val rest = afterControls.drop(rows.size).map { it.name }
+        assertTrue("after the rows only the guide actions should follow, in order:\n$everything",
+            rest == guides.take(rest.size))
     }
 }
