@@ -50,13 +50,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.VirtualMidiPicker.Lights
 import com.kimjisub.launchpad.midi.VirtualMidiConnection.Failure
 import com.kimjisub.launchpad.midi.VirtualMidiConnection.State
 import com.kimjisub.launchpad.midi.VirtualMidiDevice
+import com.kimjisub.launchpad.ui.compose.WholeWordsText
 
 /** The picks and actions of the "apps on this phone" tab; [VirtualMidiPicker] implements them. */
 internal interface MidiAppActions {
@@ -82,7 +82,6 @@ internal val appHelpQuestions = listOf(
 
 /** Below this width the list and the settings share one scrolling column, list first. */
 private val twoPaneMinWidth = 600.dp
-private val wrapping = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase)
 
 @Composable
 internal fun MidiAppTab(
@@ -103,10 +102,8 @@ internal fun MidiAppTab(
 	val helpButton: @Composable () -> Unit = {
 		val expanded = stringResource(R.string.midi_help_expanded)
 		val collapsed = stringResource(R.string.midi_help_collapsed)
-		TextButton(onClick = { helpOpen = !helpOpen }, modifier = Modifier.heightIn(min = 48.dp)
-			.semantics { stateDescription = if (helpOpen) expanded else collapsed }) {
-			Text(stringResource(R.string.midi_help_title), color = Color(0xFFFFA726))
-		}
+		HelpButton(stringResource(R.string.midi_help_title), { helpOpen = !helpOpen }, Modifier.heightIn(min = 48.dp)
+			.semantics { stateDescription = if (helpOpen) expanded else collapsed }, color = Color(0xFFFFA726))
 	}
 	val list: @Composable ColumnScope.() -> Unit = { AppDeviceList(ui, providerName, actions) }
 	val settings: @Composable ColumnScope.() -> Unit = {
@@ -150,8 +147,8 @@ private fun AppDeviceList(ui: VirtualMidiPicker.Ui, providerName: (String) -> St
 			ui.scanning -> Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
 				verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 				CircularProgressIndicator(Modifier.size(24.dp))
-				Text(stringResource(R.string.midi_apps_searching), Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground,
-					style = MaterialTheme.typography.bodyMedium.copy(lineBreak = wrapping))
+				WholeWordsText(stringResource(R.string.midi_apps_searching), Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground,
+					style = MaterialTheme.typography.bodyMedium)
 				OutlinedButton(onClick = actions::cancelSearch, modifier = Modifier.heightIn(min = 48.dp)) {
 					Text(stringResource(R.string.midi_apps_search_cancel))
 				}
@@ -206,12 +203,12 @@ private fun AppDeviceRow(
 			.padding(horizontal = 12.dp, vertical = 10.dp),
 	) {
 		val name = device.name.ifBlank { device.product }
-		Text(if (ordinal != null) "$name · #$ordinal" else name, color = MaterialTheme.colorScheme.onSurface,
-			style = MaterialTheme.typography.titleSmall.copy(lineBreak = wrapping))
-		if (device.product.isNotBlank() && device.product != name) Text(device.product, color = MaterialTheme.colorScheme.onSurfaceVariant,
-			style = MaterialTheme.typography.bodySmall.copy(lineBreak = wrapping))
-		if (provider.isNotBlank()) Text(stringResource(R.string.midi_apps_provider, provider), color = MaterialTheme.colorScheme.onSurfaceVariant,
-			style = MaterialTheme.typography.bodySmall.copy(lineBreak = wrapping))
+		WholeWordsText(if (ordinal != null) "$name · #$ordinal" else name, color = MaterialTheme.colorScheme.onSurface,
+			style = MaterialTheme.typography.titleSmall)
+		if (device.product.isNotBlank() && device.product != name) WholeWordsText(device.product, color = MaterialTheme.colorScheme.onSurfaceVariant,
+			style = MaterialTheme.typography.bodySmall)
+		if (provider.isNotBlank()) WholeWordsText(stringResource(R.string.midi_apps_provider, provider), color = MaterialTheme.colorScheme.onSurfaceVariant,
+			style = MaterialTheme.typography.bodySmall)
 		Text(stringResource(R.string.midi_apps_device_ports, device.performancePorts.size, device.lightPorts.size),
 			color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 		val badge = when {
@@ -250,13 +247,13 @@ private fun AppStatus(ui: VirtualMidiPicker.Ui, actions: MidiAppActions) {
 					state is State.Failed || state == State.LightUnavailable -> Color(0xFFFFA726)
 					else -> MaterialTheme.colorScheme.onSurfaceVariant
 				}, RoundedCornerShape(4.dp)))
-				Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall.copy(lineBreak = wrapping))
+				WholeWordsText(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
 			}
 			details.forEach {
-				Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall.copy(lineBreak = wrapping))
+				WholeWordsText(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 			}
-			if (ui.usbInUse && !ui.locked) Text(stringResource(R.string.midi_apps_usb_in_use), color = MaterialTheme.colorScheme.tertiary,
-				style = MaterialTheme.typography.bodySmall.copy(lineBreak = wrapping))
+			if (ui.usbInUse && !ui.locked) WholeWordsText(stringResource(R.string.midi_apps_usb_in_use), color = MaterialTheme.colorScheme.tertiary,
+				style = MaterialTheme.typography.bodySmall)
 		}
 		if (state == State.LightUnavailable) TextButton(onClick = actions::cancelConnect, modifier = Modifier.heightIn(min = 48.dp)) {
 			Text(stringResource(R.string.midi_apps_connect_cancel))
@@ -281,8 +278,8 @@ private fun AppSettings(ui: VirtualMidiPicker.Ui, modelNames: List<String>, acti
 			if (ui.available) Notice(stringResource(R.string.midi_apps_pick_device))
 			return@Column
 		}
-		Text(device.name.ifBlank { device.product }, color = MaterialTheme.colorScheme.onBackground,
-			style = MaterialTheme.typography.titleMedium.copy(lineBreak = wrapping))
+		WholeWordsText(device.name.ifBlank { device.product }, color = MaterialTheme.colorScheme.onBackground,
+			style = MaterialTheme.typography.titleMedium)
 		if (device.performancePorts.isEmpty()) {
 			Notice(stringResource(R.string.midi_apps_no_input))
 			return@Column
@@ -318,7 +315,7 @@ private fun ModelPicker(ui: VirtualMidiPicker.Ui, modelNames: List<String>, acti
 	if (ui.model == null) Notice(stringResource(R.string.midi_apps_model_unknown))
 	Box {
 		OutlinedButton(onClick = { open = true }, enabled = !ui.locked, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-			Text(current, style = MaterialTheme.typography.bodyMedium.copy(lineBreak = wrapping))
+			WholeWordsText(current, style = MaterialTheme.typography.bodyMedium)
 		}
 		DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
 			modelNames.indices.forEach { index ->
@@ -351,10 +348,10 @@ private fun AppPrimaryButton(ui: VirtualMidiPicker.Ui, actions: MidiAppActions) 
 @Composable
 private fun SectionTitle(title: Int, direction: Int) {
 	Column(Modifier.fillMaxWidth().padding(top = 8.dp).semantics(mergeDescendants = true) { heading() }) {
-		Text(stringResource(title), Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onBackground,
-			style = MaterialTheme.typography.titleSmall.copy(lineBreak = wrapping))
-		Text(stringResource(direction), Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant,
-			style = MaterialTheme.typography.bodySmall.copy(lineBreak = wrapping))
+		WholeWordsText(stringResource(title), Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onBackground,
+			style = MaterialTheme.typography.titleSmall)
+		WholeWordsText(stringResource(direction), Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant,
+			style = MaterialTheme.typography.bodySmall)
 	}
 }
 
@@ -368,12 +365,12 @@ private fun Choice(text: String, selected: Boolean, enabled: Boolean, onClick: (
 	) {
 		RadioButton(selected = selected, onClick = null, enabled = enabled)
 		Spacer(Modifier.size(8.dp))
-		Text(text, Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground,
-			style = MaterialTheme.typography.bodyMedium.copy(lineBreak = wrapping))
+		WholeWordsText(text, Modifier.weight(1f), color = MaterialTheme.colorScheme.onBackground,
+			style = MaterialTheme.typography.bodyMedium)
 	}
 }
 
 @Composable
 private fun Notice(text: String) {
-	Text(text, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall.copy(lineBreak = wrapping))
+	WholeWordsText(text, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 }
