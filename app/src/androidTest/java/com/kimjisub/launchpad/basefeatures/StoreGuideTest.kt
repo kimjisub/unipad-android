@@ -20,6 +20,7 @@ import org.junit.runner.RunWith
 import org.koin.core.context.loadKoinModules
 import org.koin.core.context.unloadKoinModules
 import java.io.File
+import java.util.regex.Pattern
 
 /**
  * The Store's part of the first-play guide, entered the way a new player does: from the empty pack
@@ -66,7 +67,7 @@ class StoreGuideTest {
         }.commit()
     }
 
-    /** 3-1: shown once on the way in from the empty list; picking a pack hides it but the guide goes on. */
+    /** Shown once on the way in from the empty list; picking a pack hides it but the guide goes on. */
     @Test fun pickTipShowsOnceFromTheEmptyListAndPickingAPackKeepsTheGuide() {
         openStoreFromTheEmptyList()
         screen.node(By.text(screen.text(R.string.first_play_store_title)))
@@ -89,7 +90,7 @@ class StoreGuideTest {
         assertFalse("the tip showed a second time", screen.has(By.text(screen.text(R.string.first_play_store_title))))
     }
 
-    /** 3-1: "Hide tip" ends the whole guide, so the play screen's tip will not show either. */
+    /** "Hide tip" ends the whole guide, so the play screen's tip will not show either. */
     @Test fun hideTipEndsTheGuideSoThePlayTipDoesNotShow() {
         openStoreFromTheEmptyList()
         screen.clickText(R.string.first_play_store_hide)
@@ -102,7 +103,7 @@ class StoreGuideTest {
         assertFalse("the steps stayed on the pack card", screen.has(By.text(screen.text(R.string.first_play_step_get))))
     }
 
-    /** 3: after the download, "Play now" opens that pack, and the guide's first-pad tip follows. */
+    /** After the download, "Play now" opens that pack, and the guide's first-pad tip follows. */
     @Test fun playNowOpensTheDownloadedPackWithTheFirstPadTip() {
         if (Build.VERSION.SDK_INT >= 33) {
             screen.instrumentation.uiAutomation.grantRuntimePermission(screen.context.packageName, Manifest.permission.POST_NOTIFICATIONS)
@@ -122,11 +123,30 @@ class StoreGuideTest {
         screen.capture("store-guide-play-now")
     }
 
-    /** 3-1: with packs, the list's own Store button is not the guide's way in, so no tip (also after a file import). */
+    /** "Open a file" in the Store returns to the list and opens the file picker there, once. */
+    @Test fun openAFileFromTheFailedListOpensThePickerOnTheMainScreen() {
+        network.catalog.silent = true
+        screen.launch(MainActivity::class.java)
+        screen.clickText(R.string.guide_download_new)
+        val openFile = By.text(screen.text(R.string.store_fail_file))
+        assertTrue("the list failure never showed", screen.within(LIST_FAILURE_MS) { screen.has(openFile) })
+        screen.click(openFile)
+        try {
+            screen.node(By.pkg(PICKER))
+            screen.capture("store-guide-open-file")
+        } finally {
+            if (screen.device.hasObject(By.pkg(PICKER))) screen.device.pressBack()
+        }
+        screen.awaitActivity(MainActivity::class.java)
+        screen.node(By.text(screen.text(R.string.guide_download_new)))
+        assertFalse("the picker opened a second time", screen.within(1500) { screen.device.hasObject(By.pkg(PICKER)) })
+    }
+
+    /** With packs, the list's own Store button is not the guide's way in, so no tip (also after a file import). */
     @Test fun storeButtonBesideExistingPacksShowsNoTip() {
         screen.install()
         screen.launch(MainActivity::class.java)
-        screen.clickMainAction(R.string.store)
+        screen.clickDescription(R.string.store)
         screen.node(By.text(screen.text(R.string.STP_downloadedCount)))
         assertFalse("the tip showed outside the guide's way in", screen.has(By.text(screen.text(R.string.first_play_store_title))))
         assertFalse("the tip was used up", guidePrefs.getBoolean("store_tip_shown", false))
@@ -141,5 +161,8 @@ class StoreGuideTest {
     private companion object {
         const val GUIDE_PREFS = "first_play_guide"
         const val STORE_TITLE = "Offline Store Fixture"
+        // The Store gives its list 10 s before saying it failed.
+        const val LIST_FAILURE_MS = 15000L
+        val PICKER: Pattern = Pattern.compile(".*documentsui")
     }
 }

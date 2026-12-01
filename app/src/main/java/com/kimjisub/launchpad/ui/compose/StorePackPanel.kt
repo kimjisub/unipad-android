@@ -159,7 +159,10 @@ fun StorePackPanelContent(
 }
 
 @Composable
-private fun isLargeText() = LocalDensity.current.fontScale >= MainLayout.LARGE_TEXT_SCALE
+private fun isLargeText() = LocalDensity.current.fontScale >= LARGE_TEXT_SCALE
+
+/** From this text size the card scrolls, with the result on top and the next action pinned. */
+private const val LARGE_TEXT_SCALE = 1.5f
 
 /** A card shorter than this (a phone about 360 dp tall) uses [CardSpacing.Short]. */
 private val SHORT_CARD = 340.dp

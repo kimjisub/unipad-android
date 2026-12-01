@@ -41,8 +41,11 @@ class FakeNetwork(zip: ByteArray) {
     class FakeCatalog : StoreCatalog {
         var attached = false
             private set
+        /** The list never arrives. */
+        var silent = false
         override fun attach(listener: StoreCatalog.Listener) {
             attached = true
+            if (silent) return
             listener.onAdded(StoreVO(
                 code = FeatureScreen.STORE_ID, title = "Offline Store Fixture", producerName = "Synthetic",
                 isAutoPlay = true, isLED = true, URL = "https://fixture.invalid/store.zip"
