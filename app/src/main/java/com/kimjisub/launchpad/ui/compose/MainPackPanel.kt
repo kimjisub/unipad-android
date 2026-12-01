@@ -8,9 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +46,35 @@ val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 fun formatDate(date: Date?): String =
 	if (date != null) dateFormat.format(date.toInstant().atZone(ZoneId.systemDefault()).toLocalDate()) else "-"
 
+/**
+ * "Pack info and actions" for the selected pack: bookmark, video, website, file details, storage place,
+ * history and delete, in a dialog over the list. Delete closes it before the confirmation, so cancelling
+ * the deletion returns to the selected pack.
+ */
+@Composable
+fun MainPackManageDialog(vm: MainPackPanelViewModel, onDismiss: () -> Unit) {
+	AppDialog(onDismissRequest = onDismiss) {
+		Surface(
+			shape = RoundedCornerShape(10.dp),
+			color = Color.White,
+		) {
+			Column {
+				MainPackPanelScreen(vm, modifier = Modifier.weight(1f, fill = false).testTag("main_pack_manage"))
+				TextButton(
+					onClick = onDismiss,
+					modifier = Modifier
+						.align(Alignment.End)
+						.padding(end = 8.dp, bottom = 8.dp)
+						.heightIn(min = MainTouchTarget)
+						.focusRing(),
+				) {
+					Text(stringResource(R.string.main_close), color = Color(0xFF1A1A1A))
+				}
+			}
+		}
+	}
+}
+
 @Composable
 fun MainPackPanelScreen(vm: MainPackPanelViewModel, modifier: Modifier = Modifier) {
 	val largeText = LocalDensity.current.fontScale > 1f
@@ -55,14 +86,13 @@ fun MainPackPanelScreen(vm: MainPackPanelViewModel, modifier: Modifier = Modifie
 	val unipack = vm.unipack
 
 	Surface(
-		modifier = modifier.fillMaxSize(),
-		shape = RoundedCornerShape(8.dp),
+		modifier = modifier.fillMaxWidth(),
 		color = Color.White,
 	) {
 		Column(
 			modifier = Modifier
-				.fillMaxSize()
-				.then(if (largeText) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+				.fillMaxWidth()
+				.verticalScroll(rememberScrollState())
 				.padding(16.dp),
 		) {
 			// Header: bookmark + action buttons
@@ -72,16 +102,13 @@ fun MainPackPanelScreen(vm: MainPackPanelViewModel, modifier: Modifier = Modifie
 				onDelete = { vm.delete() },
 			)
 
-			// Title (marquee)
+			// The whole title, wrapped: the list may show only its start on small screens or with large text.
 			Text(
 				text = unipack.displayTitle,
-				fontSize = 16.sp,
-				maxLines = 1,
-				overflow = TextOverflow.Clip,
+				fontSize = 18.sp,
+				fontWeight = FontWeight.Bold,
 				color = Color(0xFF1A1A1A),
-				modifier = Modifier
-					.fillMaxWidth()
-					.basicMarquee(),
+				modifier = Modifier.fillMaxWidth(),
 			)
 
 			// Subtitle + YouTube/Website buttons
@@ -99,11 +126,11 @@ fun MainPackPanelScreen(vm: MainPackPanelViewModel, modifier: Modifier = Modifie
 						.weight(1f)
 						.basicMarquee(),
 				)
-				IconButton(onClick = { vm.youtubeClick() }, modifier = Modifier.focusRing(CircleShape).size(32.dp)) {
+				IconButton(onClick = { vm.youtubeClick() }, modifier = Modifier.focusRing(CircleShape).size(MainTouchTarget)) {
 					Icon(painterResource(R.drawable.ic_youtube_24dp), contentDescription = stringResource(R.string.cd_youtube), tint = Color(0xFF555555))
 				}
 				if (unipack.website != null) {
-					IconButton(onClick = { vm.websiteClick() }, modifier = Modifier.focusRing(CircleShape).size(32.dp)) {
+					IconButton(onClick = { vm.websiteClick() }, modifier = Modifier.focusRing(CircleShape).size(MainTouchTarget)) {
 						Icon(painterResource(R.drawable.ic_web_24dp), contentDescription = stringResource(R.string.cd_website), tint = Color(0xFF555555))
 					}
 				}
@@ -132,10 +159,7 @@ fun MainPackPanelScreen(vm: MainPackPanelViewModel, modifier: Modifier = Modifie
 			Spacer(Modifier.height(8.dp))
 
 			// Two columns by default; larger text uses one column.
-			Column(
-				modifier = if (largeText) Modifier.fillMaxWidth() else Modifier.weight(1f),
-				verticalArrangement = Arrangement.Center,
-			) {
+			Column(modifier = Modifier.fillMaxWidth()) {
 				PropertyRow(largeText) { cellModifier ->
 					PropertyBlock(
 						icon = R.drawable.ic_pad_24dp,
@@ -237,7 +261,7 @@ fun HeaderRow(
 		modifier = Modifier.fillMaxWidth(),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		IconButton(onClick = onBookmarkToggle, modifier = Modifier.focusRing(CircleShape).size(40.dp)) {
+		IconButton(onClick = onBookmarkToggle, modifier = Modifier.focusRing(CircleShape).size(MainTouchTarget)) {
 			Icon(
 				painter = painterResource(
 					if (isBookmarked) R.drawable.ic_bookmark_on else R.drawable.ic_bookmark_off
@@ -247,7 +271,7 @@ fun HeaderRow(
 			)
 		}
 		Spacer(Modifier.weight(1f))
-		IconButton(onClick = onDelete, modifier = Modifier.focusRing(CircleShape).size(40.dp)) {
+		IconButton(onClick = onDelete, modifier = Modifier.focusRing(CircleShape).size(MainTouchTarget)) {
 			Icon(painterResource(R.drawable.ic_delete_24dp), contentDescription = stringResource(R.string.cd_delete), tint = Color(0xFF555555))
 		}
 	}

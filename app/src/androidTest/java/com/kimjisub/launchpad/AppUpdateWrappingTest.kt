@@ -95,12 +95,19 @@ class AppUpdateWrappingTest : BaseUITest() {
                 assertEquals(scale, config.fontScale, 0.01f)
                 println("Geometry: ${device.displayWidth}x${device.displayHeight}, density=$density, scale=$scale, language=$language")
             }
-            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_check))), 10000L))
-            compose.waitUntil(timeoutMillis = 10000L) {
-                device.findObject(By.res("app_update_notice"))?.isEnabled == true
+            // With large text the side panel gives way to one list panel: the plain check moves into Library, and
+            // only an update to tell about stays on the main screen, above the bar of common actions.
+            val onePanel = !device.hasObject(By.res("main_left_panel"))
+            if (!onePanel) {
+                assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_check))), 10000L))
+                compose.waitUntil(timeoutMillis = 10000L) {
+                    device.findObject(By.res("app_update_notice"))?.isEnabled == true
+                }
+                takeScreenshot("${prefix}_check")
+                checkText(R.string.update_check, requireComplete = true)
+            } else {
+                assertFalse("the plain update check stayed on the one-panel screen", device.hasObject(By.res("app_update_notice")))
             }
-            takeScreenshot("${prefix}_check")
-            checkText(R.string.update_check, requireComplete = true)
             source.emit(UpdateStatus.Failed)
             compose.waitForIdle()
             assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_failed))), 10000L))
@@ -108,20 +115,19 @@ class AppUpdateWrappingTest : BaseUITest() {
             // A long status may ellipsize after three lines at the largest font size.
             checkText(R.string.update_failed, requireComplete = scale == 1f)
             val notice = compose.onNode(hasTestTag("app_update_notice")).fetchSemanticsNode().boundsInRoot
-            val settings = device.findObject(By.desc(str(R.string.setting))).visibleBounds
+            val settings = device.findObject(mainAction(R.string.setting)).visibleBounds
             errors.checkSucceeds {
                 assertTrue("update target is below 48dp", notice.height >= 48 * density / 160f - 1)
+                assertTrue("update overlaps settings: notice=$notice settings=$settings", notice.bottom <= settings.top + 1)
                 if (scale == 1f) {
-                    assertTrue("update overlaps settings", notice.right <= settings.left)
-                    assertTrue("default footer exceeds its 48dp minimum", notice.height <= 48 * density / 160f + 1)
-                } else {
-                    // While the app's window is still appearing, the home screen's scrollable
-                    // workspace can be reported too, so only the app's own panel is considered.
-                    val information = device.findObjects(By.pkg(PACKAGE_NAME).scrollable(true))
-                        .filter { it.visibleBounds.left < notice.center.x }.minByOrNull { it.visibleBounds.left }
+                    assertTrue("default notice exceeds its 48dp minimum", notice.height <= 48 * density / 160f + 1)
+                }
+                if (onePanel) {
+                    // A short list does not scroll, so it is found by its tag.
+                    val list = device.findObject(By.res("main_list"))
                     assertTrue(
-                        "information overlaps update: information=${information?.visibleBounds} notice=$notice",
-                        information != null && information.visibleBounds.bottom <= notice.top + 1,
+                        "the list overlaps the update notice: list=${list?.visibleBounds} notice=$notice",
+                        list != null && list.visibleBounds.bottom <= notice.top + 1,
                     )
                 }
                 null

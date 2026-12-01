@@ -1,20 +1,19 @@
 package com.kimjisub.launchpad.basefeatures
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
-import com.kimjisub.launchpad.TestCaptures
-import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.activity.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -26,16 +25,16 @@ import org.junit.runner.RunWith
 class SearchKeyboardLayoutTest : PlaybackScreenTest() {
     @get:Rule val compose = createEmptyComposeRule()
 
-    @Test fun importButtonIsFullyReachableAboveKeyboardAtDefaultFont() = checkImportButton("1.0")
+    @Test fun searchAndResultStayAboveKeyboardAtDefaultFont() = checkSearchWithKeyboard("1.0")
 
-    @Test fun importButtonIsFullyReachableAboveKeyboardAtLargestFont() = checkImportButton("2.0")
+    @Test fun searchAndResultStayAboveKeyboardAtLargestFont() = checkSearchWithKeyboard("2.0")
 
     @Test fun unsetFontScaleIsRestoredAfterSearch() {
         val original = screen.device.executeShellCommand("settings get system font_scale").trim()
         try {
             // Prepare after Compose's test environment starts, so this is the value the test saves.
             screen.device.executeShellCommand("settings delete system font_scale")
-            checkImportButton("2.0", expectedPrevious = "null")
+            checkSearchWithKeyboard("2.0", expectedPrevious = "null")
             val entries = screen.device.executeShellCommand("settings list system")
                 .lineSequence().filter { it.startsWith("font_scale=") }.toList()
             println("font_scale_entries_after_restore=$entries")
@@ -51,7 +50,12 @@ class SearchKeyboardLayoutTest : PlaybackScreenTest() {
         }
     }
 
-    private fun checkImportButton(fontScale: String, expectedPrevious: String? = null) {
+    /**
+     * With the keyboard up the search and its result come first: the field and enough of the matching row
+     * to press stay above the keyboard. Back then hides the keyboard, closes the search and drops the
+     * selection, one step each, without leaving the list.
+     */
+    private fun checkSearchWithKeyboard(fontScale: String, expectedPrevious: String? = null) {
         val previous = screen.device.executeShellCommand("settings get system font_scale").trim()
         println("font_scale_before_test=$previous requested=$fontScale")
         if (expectedPrevious != null) assertEquals("Font scale preparation did not reach the test", expectedPrevious, previous)
@@ -66,75 +70,67 @@ class SearchKeyboardLayoutTest : PlaybackScreenTest() {
             screen.await("Font scale did not reach the activity") {
                 screen.onMain { screen.resumed().resources.configuration.fontScale == fontScale.toFloat() }
             }
-            compose.onNodeWithContentDescription(screen.text(R.string.transfer_search)).performClick()
-            compose.onNode(hasSetTextAction()).performTextInput("Base")
+            val prefix = "search-keyboard-font-${fontScale.replace('.', '-')}"
+            compose.onNode(hasTestTag("main_search")).performClick()
+            compose.onNode(hasSetTextAction()).performTextInput(QUERY)
             compose.waitForIdle()
             val keyboardTop = screen.awaitKeyboardTopOnScreen()
             val windowTop = screen.onMain { screen.bounds(screen.resumed().window.decorView).top }
-            for (description in listOf(R.string.transfer_search, R.string.store, R.string.import_unipack)) {
-                val control = compose.onNode(hasContentDescription(screen.text(description)) and hasClickAction())
-                    .fetchSemanticsNode()
-                assertTrue("Search action ${screen.text(description)} must remain above the keyboard", control.boundsInWindow.bottom + windowTop <= keyboardTop)
-                assertEquals("Search action must remain fully visible", control.size.height.toFloat(), control.boundsInWindow.height, 1f)
-            }
-            val label = screen.text(R.string.guide_import_external)
-            val target = By.clickable(true).hasDescendant(By.text(label))
-            val buttonMatcher = hasText(label) and hasClickAction()
-            val prefix = "search-import-font-${fontScale.replace('.', '-')}"
-            screen.capture("$prefix-before-drag")
-            var previousBounds: android.graphics.Rect? = null
-            for (drag in 1..20) {
-                val field = screen.node(By.focused(true)).visibleBounds
-                val button = compose.onAllNodes(buttonMatcher).fetchSemanticsNodes().singleOrNull()
-                if (button != null && button.boundsInWindow.bottom + windowTop <= keyboardTop &&
-                    button.boundsInWindow.height >= button.size.height - 1f) break
-                val touchSlop = screen.onMain { android.view.ViewConfiguration.get(screen.context).scaledTouchSlop }
-                val clippedAtTop = button != null && button.positionInWindow.y + windowTop < field.bottom + 12
-                val remaining = if (clippedAtTop) field.bottom + 12 - button.positionInWindow.y - windowTop
-                    else (button?.let { it.positionInWindow.y + windowTop + it.size.height } ?: screen.device.displayHeight.toFloat()) - keyboardTop + 8
-                val maxDistance = keyboardTop - field.top - 16
-                assertTrue("No room for a physical drag: field=$field keyboardTop=$keyboardTop touchSlop=$touchSlop", maxDistance >= touchSlop + 12)
-                val distance = (remaining.toInt() + touchSlop).coerceIn(touchSlop + 12, maxDistance)
-                val start = if (clippedAtTop) field.bottom + 8 else keyboardTop - 8
-                val end = if (clippedAtTop) minOf(keyboardTop - 8, start + distance) else start - distance
-                // Start in the results and keep the finger down while passing over the search field.
-                // A long physical drag distinguishes limited gesture travel from a clipped button.
-                screen.device.swipe(field.centerX(), start, field.centerX(), end, 20)
+            val minTarget = 48 * screen.context.resources.displayMetrics.density
+            screen.capture("$prefix-keyboard")
+            val field = compose.onNode(hasTestTag("main_search")).fetchSemanticsNode()
+            assertTrue("The search field must stay above the keyboard", field.boundsInWindow.bottom + windowTop <= keyboardTop)
+            assertEquals("The search field must stay fully visible", field.size.height.toFloat(), field.boundsInWindow.height, 1f)
+            val row = compose.onNode(hasTestTag("main_pack_${FeatureScreen.PACK_ID}")).fetchSemanticsNode()
+            assertTrue("The matching pack must show at least 48dp above the keyboard: ${row.boundsInWindow}, keyboard $keyboardTop",
+                row.boundsInWindow.top + windowTop + minTarget <= keyboardTop)
+            // The list's end, its last guide button, still scrolls fully above the keyboard; with one panel the
+            // bottom bar gives way instead of staying under it.
+            val lastLabel = screen.text(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R)
+                R.string.guide_restore_packs else R.string.guide_import_external)
+            val list = compose.onNode(hasTestTag("main_list"))
+            list.performScrollToNode(hasText(lastLabel))
+            // Scrolling the node into the list's own bounds is not enough: those reach under the keyboard.
+            repeat(4) {
+                list.performTouchInput { swipeUp() }
                 compose.waitForIdle()
-                val bounds = screen.device.findObject(target)?.visibleBounds
-                val scroll = button?.let { node -> generateSequence(node) { it.parent }
-                    .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) } }
-                println("SearchInputTrace current=${screen.device.currentPackageName} focus=${screen.onMain { screen.resumed().window.decorView.hasWindowFocus() }} scroll=${scroll?.value?.invoke()}/${scroll?.maxValue?.invoke()}")
-                println("font=$fontScale drag=$drag from=(${field.centerX()},$start) to=(${field.centerX()},$end) field=$field button=$bounds keyboardTop=$keyboardTop")
-                if (bounds != null && bounds == previousBounds) break
-                previousBounds = bounds
             }
-            screen.capture("$prefix-after-drag")
-            val button = compose.onNode(buttonMatcher).fetchSemanticsNode()
-            val visible = button.boundsInWindow
-            println("font=$fontScale buttonVisible=$visible buttonSize=${button.size} keyboardTop=$keyboardTop")
-            if (visible.bottom + windowTop > keyboardTop || kotlin.math.abs(visible.height - button.size.height) > 1f) {
-                ActivityReadiness.captureState(screen.context, screen.device, "search-input-failure", "state")
-                TestCaptures.save(screen.device, "search-input-failure/input.txt") { it.writeText(screen.device.executeShellCommand("dumpsys input")); true }
-                TestCaptures.save(screen.device, "search-input-failure/windows.txt") { it.writeText(screen.device.executeShellCommand("dumpsys window windows")); true }
+            screen.capture("$prefix-list-end")
+            val lastButton = compose.onNode(hasText(lastLabel) and hasClickAction()).fetchSemanticsNode()
+            assertTrue("The list's last button must scroll above the keyboard: ${lastButton.boundsInWindow}, keyboard $keyboardTop",
+                lastButton.boundsInWindow.bottom + windowTop <= keyboardTop)
+            assertEquals("The list's last button must stay fully visible", lastButton.size.height.toFloat(), lastButton.boundsInWindow.height, 1f)
+            if (!screen.has(By.res("main_left_panel"))) {
+                assertTrue("With one panel the bottom bar must not stay under the keyboard",
+                    compose.onAllNodes(hasText(screen.text(R.string.setting)) and hasClickAction()).fetchSemanticsNodes().isEmpty())
             }
-            assertTrue("Import button bottom $visible must be above keyboard $keyboardTop", visible.bottom + windowTop <= keyboardTop)
-            assertEquals("Import button must retain its full height above the list's top", button.size.height.toFloat(), visible.height, 1f)
-            assertEquals("Import button must retain its full width", button.size.width.toFloat(), visible.width, 1f)
+            list.performScrollToIndex(0)
+            compose.waitForIdle()
+            screen.click(By.res("main_pack_${FeatureScreen.PACK_ID}"))
+            // This rule recomposes only when the test waits for Compose, so a tap from outside it shows after this.
+            compose.waitForIdle()
+            screen.node(By.res("main_play_${FeatureScreen.PACK_ID}"))
+            screen.capture("$prefix-selected")
+
             screen.device.pressBack()
+            screen.await("Back did not hide the keyboard") { screen.keyboardTopOnScreen() >= screen.device.displayHeight }
             compose.waitForIdle()
-            // Dismissing the keyboard returns the sorting/search controls without clearing the query.
-            compose.onNode(hasContentDescription(screen.text(R.string.transfer_search)) and hasClickAction()).assertExists()
-            compose.onNode(hasSetTextAction() and hasText("Base")).assertExists()
+            compose.onNode(hasSetTextAction() and hasText(QUERY)).assertExists()
             screen.capture("$prefix-keyboard-dismissed")
-            screen.node(By.clazz("android.widget.EditText")).click()
-            screen.await("Search keyboard did not reopen") {
-                screen.keyboardTopOnScreen() < screen.device.displayHeight
+
+            screen.device.pressBack()
+            screen.await("Back did not close the search") {
+                compose.onAllNodes(hasSetTextAction() and hasText(QUERY)).fetchSemanticsNodes().isEmpty()
             }
-            compose.onNode(hasContentDescription(screen.text(R.string.transfer_search)) and hasClickAction()).performClick()
             compose.waitForIdle()
-            assertTrue("Search close action must close the field while the keyboard is open",
-                compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty())
+            assertTrue("Closing the search dropped the selection", screen.has(By.res("main_play_${FeatureScreen.PACK_ID}")))
+
+            screen.device.pressBack()
+            screen.await("Back did not drop the selection") {
+                compose.waitForIdle()
+                !screen.has(By.res("main_play_${FeatureScreen.PACK_ID}"))
+            }
+            assertTrue("Back left the list", screen.has(By.res("main_pack_${FeatureScreen.PACK_ID}")))
             screen.capture("$prefix-search-closed")
         } finally {
             restoreFontScale(previous)
@@ -144,5 +140,9 @@ class SearchKeyboardLayoutTest : PlaybackScreenTest() {
     private fun restoreFontScale(previous: String) {
         screen.device.executeShellCommand(if (previous == "null") "settings delete system font_scale"
             else "settings put system font_scale $previous")
+    }
+
+    private companion object {
+        const val QUERY = "Base"
     }
 }
