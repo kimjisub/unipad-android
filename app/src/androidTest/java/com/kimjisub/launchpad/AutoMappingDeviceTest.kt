@@ -43,7 +43,10 @@ class AutoMappingDeviceTest : BaseUITest() {
         return row!!
     }
 
-    private fun clickRow(label: String) = menuRow(label).click()
+    private fun clickRow(label: String) {
+        waitForMessageBarToLeave()
+        menuRow(label).click()
+    }
 
     @Test
     fun confirmingAndRestoringKeepsBothVersionsAcrossReopening() {
@@ -67,7 +70,8 @@ class AutoMappingDeviceTest : BaseUITest() {
         takeScreenshot("automapping_restore_confirmation")
         clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
-        assertTrue("Restore did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
+        // Shown last, over the bottom rows: waiting for it to appear lets the next tap wait for it to leave.
+        assertTrue("Restore did not finish", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
         clickRow(restoreLabel)
         clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Second restore did not swap back", waitUntil(30_000L) { file.readText() == mapped })
