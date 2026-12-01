@@ -11,8 +11,6 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,18 +40,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,7 +73,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -117,7 +110,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
@@ -212,6 +204,7 @@ class MainActivity : BaseActivity() {
 	private var deleteTargetItem by mutableStateOf<UniPackItem?>(null)
 	private var deleteFailed by mutableStateOf(false)
 	private var searchOpen by mutableStateOf(false)
+	private var searchFocused by mutableStateOf(false)
 	private var manageOpen by mutableStateOf(false)
 	private var libraryInfoOpen by mutableStateOf(false)
 	private var searchQuery by mutableStateOf("")
@@ -519,12 +512,10 @@ class MainActivity : BaseActivity() {
 
 	private fun updateSearchQuery(query: String) {
 		searchQuery = query
+		// Cleared from outside the field (its clear button, the no-results button), an empty search ends.
+		if (query.isEmpty() && !searchFocused) searchOpen = false
 		scrollToTopTrigger++
 		dropSelectionOutsideResults()
-	}
-
-	private fun toggleSearch() {
-		if (searchOpen) closeSearch() else searchOpen = true
 	}
 
 	private fun closeSearch() {
@@ -592,6 +583,17 @@ class MainActivity : BaseActivity() {
 
 	private fun canShowAppUpdate(state: AppUpdatePrompter.State? = appUpdate?.state?.value): Boolean =
 		listInFront() && state?.dialog == null
+
+	/**
+	 * The update choices open only over the bare list, and Library info is reachable with a pack selected or a
+	 * search open: asking from there closes the dialog, the search and the selection first.
+	 */
+	private fun checkUpdateFromLibraryInfo(prompter: AppUpdatePrompter) {
+		libraryInfoOpen = false
+		closeSearch()
+		deselect()
+		prompter.openNotice()
+	}
 
 	private fun appUpdateActions(prompter: AppUpdatePrompter) = AppUpdateActions(
 		download = { prompter.dismissDialog(); prompter.download() },
@@ -714,14 +716,14 @@ class MainActivity : BaseActivity() {
 			MainLibraryInfoDialog(
 				vm = totalPanelVM,
 				onDismiss = { libraryInfoOpen = false },
-				// The update choices open only over the bare list, so this closes the dialog first.
-				onCheckUpdateClick = prompter?.let { { libraryInfoOpen = false; it.openNotice() } },
+				onCheckUpdateClick = prompter?.let { { checkUpdateFromLibraryInfo(it) } },
 				checkingUpdate = updateState?.checking == true,
 			)
 		}
 
-		// The keyboard covers the panels rather than squeezing them, but the list's end takes it in so its
-		// last rows can still be scrolled above it.
+		// The keyboard covers the side panel rather than squeezing it, but the list's end takes it in so its
+		// last rows can still be scrolled above it. With one panel the bottom bar would sit under the keyboard,
+		// so it gives way to the search and its results until the keyboard goes.
 		val barsAndCutout = WindowInsets.barsAndCutout
 		val safeBottom = barsAndCutout.only(WindowInsetsSides.Bottom)
 		val listBottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
@@ -738,14 +740,16 @@ class MainActivity : BaseActivity() {
 				.background(MaterialTheme.colorScheme.background)
 				.semantics { testTagsAsResourceId = true }
 				// Opened or returned to with a keyboard or D-pad, Android gives the window's first control focus
-				// downwards. That would be the search field, whose on-screen keyboard covers the list.
+				// downwards. That would be the search field, whose on-screen keyboard covers the list. A search
+				// with its keyboard already up keeps it, and with one panel the bar holding Store is hidden then.
 				.focusProperties {
-					onEnter = { if (requestedFocusDirection == FocusDirection.Down) firstFocus.requestFocus() }
+					onEnter = { if (requestedFocusDirection == FocusDirection.Down && !searchKeyboardOpen) firstFocus.requestFocus() }
 				}
 				.focusGroup()
 				.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)),
 		) {
 			val layout = MainLayout.of(maxWidth, density.fontScale)
+			val bottomBar = layout.onePanel && !searchKeyboardOpen
 			// The list's column comes first and reaches the top-left corner, with the side panel drawn over its
 			// start: a screen reader goes through the search, sort and list before the side panel whether it
 			// follows the reading order, the layout order or the position on screen.
@@ -775,13 +779,13 @@ class MainActivity : BaseActivity() {
 						}
 					}
 					Box(modifier = Modifier.weight(1f).readingGroup(2f)) {
-						PackList(layout, listBottom, searchKeyboardOpen, onStoreClick, onLoadUniPackClick, onRestoreClick, onItemClick, onPlayClick)
+						PackList(layout, bottomBar, listBottom, searchKeyboardOpen, onStoreClick, onLoadUniPackClick, onRestoreClick, onItemClick, onPlayClick)
 					}
 					// Without the side panel an update to tell about stays on the main screen; the plain check is in Library.
-					if (layout.onePanel && updateNotice != null && updateState?.card != null && listIdle()) {
+					if (bottomBar && updateNotice != null && updateState?.card != null && listIdle()) {
 						Box(Modifier.readingGroup(3f)) { updateNotice() }
 					}
-					if (layout.onePanel) MainQuickActions(
+					if (bottomBar) MainQuickActions(
 						firstLabel = stringResource(if (selected != null) string.main_pack_info else string.main_library),
 						onFirstClick = { if (selected != null) manageOpen = true else libraryInfoOpen = true },
 						onStoreClick = onStoreClick,
@@ -851,6 +855,7 @@ class MainActivity : BaseActivity() {
 	@Composable
 	private fun PackList(
 		layout: MainLayout,
+		bottomBar: Boolean,
 		listBottom: WindowInsets,
 		searchKeyboardOpen: Boolean,
 		onStoreClick: () -> Unit,
@@ -904,7 +909,7 @@ class MainActivity : BaseActivity() {
 					state = listState,
 					contentPadding = PaddingValues(
 						top = 2.dp,
-						bottom = 8.dp + if (layout.onePanel) 0.dp else listBottom.asPaddingValues().calculateBottomPadding(),
+						bottom = 8.dp + if (bottomBar) 0.dp else listBottom.asPaddingValues().calculateBottomPadding(),
 					),
 					verticalArrangement = Arrangement.spacedBy(8.dp),
 					modifier = Modifier.fillMaxSize().testTag("main_list"),
@@ -995,14 +1000,13 @@ class MainActivity : BaseActivity() {
 	private fun MainSearchField(modifier: Modifier = Modifier) {
 		val focusManager = LocalFocusManager.current
 		val keyboard = LocalSoftwareKeyboardController.current
-		var focused by remember { mutableStateOf(false) }
 		SearchField(
 			query = searchQuery,
 			onQueryChange = { updateSearchQuery(it) },
 			modifier = modifier
 				.fillMaxWidth()
 				.onFocusChanged {
-					focused = it.isFocused
+					searchFocused = it.isFocused
 					// The field is always on screen: passing through it empty does not leave the search open.
 					if (it.isFocused) searchOpen = true else if (searchQuery.isEmpty()) searchOpen = false
 				}
@@ -1010,7 +1014,7 @@ class MainActivity : BaseActivity() {
 		)
 		// Closing the search (system back, list emptied) also lets go of the field and its keyboard.
 		LaunchedEffect(searchOpen) {
-			if (!searchOpen && focused) {
+			if (!searchOpen && searchFocused) {
 				focusManager.clearFocus()
 				keyboard?.hide()
 			}

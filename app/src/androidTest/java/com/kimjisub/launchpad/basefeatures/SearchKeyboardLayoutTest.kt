@@ -1,13 +1,19 @@
 package com.kimjisub.launchpad.basefeatures
 
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -78,6 +84,28 @@ class SearchKeyboardLayoutTest : PlaybackScreenTest() {
             val row = compose.onNode(hasTestTag("main_pack_${FeatureScreen.PACK_ID}")).fetchSemanticsNode()
             assertTrue("The matching pack must show at least 48dp above the keyboard: ${row.boundsInWindow}, keyboard $keyboardTop",
                 row.boundsInWindow.top + windowTop + minTarget <= keyboardTop)
+            // The list's end, its last guide button, still scrolls fully above the keyboard; with one panel the
+            // bottom bar gives way instead of staying under it.
+            val lastLabel = screen.text(if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R)
+                R.string.guide_restore_packs else R.string.guide_import_external)
+            val list = compose.onNode(hasTestTag("main_list"))
+            list.performScrollToNode(hasText(lastLabel))
+            // Scrolling the node into the list's own bounds is not enough: those reach under the keyboard.
+            repeat(4) {
+                list.performTouchInput { swipeUp() }
+                compose.waitForIdle()
+            }
+            screen.capture("$prefix-list-end")
+            val lastButton = compose.onNode(hasText(lastLabel) and hasClickAction()).fetchSemanticsNode()
+            assertTrue("The list's last button must scroll above the keyboard: ${lastButton.boundsInWindow}, keyboard $keyboardTop",
+                lastButton.boundsInWindow.bottom + windowTop <= keyboardTop)
+            assertEquals("The list's last button must stay fully visible", lastButton.size.height.toFloat(), lastButton.boundsInWindow.height, 1f)
+            if (!screen.has(By.res("main_left_panel"))) {
+                assertTrue("With one panel the bottom bar must not stay under the keyboard",
+                    compose.onAllNodes(hasText(screen.text(R.string.setting)) and hasClickAction()).fetchSemanticsNodes().isEmpty())
+            }
+            list.performScrollToIndex(0)
+            compose.waitForIdle()
             screen.click(By.res("main_pack_${FeatureScreen.PACK_ID}"))
             // This rule recomposes only when the test waits for Compose, so a tap from outside it shows after this.
             compose.waitForIdle()
