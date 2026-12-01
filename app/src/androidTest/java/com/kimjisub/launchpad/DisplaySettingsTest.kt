@@ -1,7 +1,6 @@
 package com.kimjisub.launchpad
 
 import android.content.pm.ActivityInfo
-import android.os.Build
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import com.kimjisub.launchpad.activity.MidiSelectActivity
@@ -82,9 +81,10 @@ class DisplaySettingsTest {
 
     @Test fun thisDevicesDisplayRestoresExistingOverridesEvenWhenTheBlockFails() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            phoneDisplayRestoresOverridesEvenWhenTheBlockFails(device)
-            return phoneDisplayKeepsALockedRotationOrRefuses(device)
+        if (!DisplaySettings.keepsRotationLock) {
+            // The navigation bar rebuilt by the restore would re-lock a rotation locked after it.
+            phoneDisplayKeepsALockedRotationOrRefuses(device)
+            return phoneDisplayRestoresOverridesEvenWhenTheBlockFails(device)
         }
         // A phone's home activity may be portrait-only and ignore the user's rotation lock.
         // Use an unrestricted app window to exercise display rotation in both directions.
@@ -116,7 +116,7 @@ class DisplaySettingsTest {
 
     @Test fun restoresPortraitUserLockWhileTheActivityStillRequiresLandscape() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return rotationLockIsRefusedBeforeAndroid13(device)
+        if (!DisplaySettings.keepsRotationLock) return rotationLockIsRefusedBeforeAndroid15(device)
         val original = DisplaySettings.read(device)
         val (width, height) = original.size
         val shortest = minOf(width, height)
@@ -137,8 +137,9 @@ class DisplaySettingsTest {
     }
 
     /**
-     * Below Android 13 the phone display changes only size and density, and restores both. The
-     * rotation setting found (free or locked to the natural rotation) must survive both exits.
+     * Below Android 15 the phone display changes only size and density, and restores both. The
+     * rotation setting found (free, or below Android 13 also locked to the natural rotation) must
+     * survive both exits.
      */
     private fun phoneDisplayRestoresOverridesEvenWhenTheBlockFails(device: UiDevice) {
         val rotation = rotationSetting(device)
@@ -166,8 +167,8 @@ class DisplaySettingsTest {
     }
 
     /**
-     * Below Android 13, a size or density change makes the navigation bar re-lock a locked rotation
-     * to the natural one, so a lock to another rotation cannot be kept and is refused untouched.
+     * Below Android 15, a size or density change makes the navigation bar re-lock a locked rotation
+     * to another one, so a lock to rotation 1 cannot be kept and is refused untouched.
      */
     private fun phoneDisplayKeepsALockedRotationOrRefuses(device: UiDevice) {
         val saved = rotationSetting(device)
@@ -201,8 +202,8 @@ class DisplaySettingsTest {
         }
     }
 
-    /** Android 12's navigation bar would overwrite the lock, so the helper refuses before changing anything. */
-    private fun rotationLockIsRefusedBeforeAndroid13(device: UiDevice) {
+    /** The navigation bar would overwrite the lock, so the helper refuses before changing anything. */
+    private fun rotationLockIsRefusedBeforeAndroid15(device: UiDevice) {
         val original = DisplaySettings.readMetrics(device)
         val rotation = device.executeShellCommand("wm user-rotation").trim()
         var ran = false
