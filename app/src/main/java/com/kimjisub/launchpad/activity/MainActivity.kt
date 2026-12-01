@@ -95,6 +95,10 @@ import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.ValueEventListener
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.kimjisub.launchpad.ui.compose.ProposalLibraryPanel
+import com.kimjisub.launchpad.ui.compose.ProposalPackPanel
+import com.kimjisub.launchpad.ui.compose.ProposalPackRow
+import com.kimjisub.launchpad.ui.compose.ProposalRail
 import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
 import com.kimjisub.launchpad.BuildConfig
 import com.kimjisub.launchpad.R
@@ -683,54 +687,24 @@ class MainActivity : BaseActivity() {
 					.fillMaxSize()
 					.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)),
 			) {
-				// Left panel (weight 2 = 40%)
-				Box(
-					modifier = Modifier
-						.weight(2f)
-						.fillMaxHeight()
-						.windowInsetsPadding(safeBottom)
-						.padding(start = 16.dp, top = 16.dp, bottom = 16.dp)
-						.testTag("main_left_panel"),
-				) {
-					Crossfade(
-						targetState = selectedItem,
-						label = "panel",
-					) { item ->
-						if (item == null) {
-							val prompter = appUpdate
-							val card = updateState?.card?.takeIf { listIdle() }
-							MainTotalPanelScreen(
-								vm = totalPanelVM,
-								onSettingsClick = onSettingsClick,
-								updateNotice = if (prompter != null) {
-									{
-										AppUpdateBadge(card, enabled = updateSafe, onClick = prompter::openNotice,
-											checking = updateState?.checking == true)
-									}
-								} else null,
-								onCheckUpdateClick = prompter?.let { it::checkByHand },
-								checkingUpdate = updateState?.checking == true,
-							)
-						} else {
-							val packVM = remember(MainPackPanelViewModel.key(item.unipack)) {
-								MainPackPanelViewModel.of(this@MainActivity, application, item.unipack)
-							}
-
-							// Handle delete event from VM
-							if (packVM.deleteRequested) {
-								packVM.clearDeleteRequest()
-								showDeleteConfirmation(item)
-							}
-
-							MainPackPanelScreen(vm = packVM, modifier = Modifier.testTag("main_detail_${item.unipack.id}"))
-						}
-					}
-				}
+				ProposalRail(
+					searchOpen = searchOpen,
+					sortTitles = totalPanelVM.sortMethodTitleResList,
+					sortMethod = totalPanelVM.sortMethod,
+					sortDescending = totalPanelVM.sortOrder,
+					onSearchClick = { toggleSearch() },
+					onSortMethod = { totalPanelVM.updateSortMethod(it) },
+					onSortOrder = { totalPanelVM.updateSortOrder(it) },
+					onStoreClick = onStoreClick,
+					onImportClick = onLoadUniPackClick,
+					onSettingsClick = onSettingsClick,
+					modifier = Modifier.windowInsetsPadding(safeBottom),
+				)
 
 				// Right panel (weight 3 = 60%)
 				Box(
 					modifier = Modifier
-						.weight(3f)
+						.weight(1f)
 						.fillMaxHeight(),
 				) {
 					PullToRefreshBox(
@@ -772,13 +746,6 @@ class MainActivity : BaseActivity() {
 							Column {
 								if (unipackList.isNotEmpty()) {
 									// Leave room for complete result actions while typing, including large text.
-									if (!searchKeyboardOpen) SortBar(
-										vm = totalPanelVM,
-										searchOpen = searchOpen,
-										onSearchClick = { toggleSearch() },
-										onStoreClick = onStoreClick,
-										onLoadUniPackClick = onLoadUniPackClick,
-									)
 									if (searchOpen) {
 										Row(verticalAlignment = Alignment.CenterVertically) {
 											MainSearchField(Modifier.weight(1f))
@@ -805,8 +772,8 @@ class MainActivity : BaseActivity() {
 										top = 4.dp,
 										bottom = 6.dp + listBottom.asPaddingValues().calculateBottomPadding(),
 									),
-									verticalArrangement = Arrangement.spacedBy(8.dp),
-									modifier = Modifier.weight(1f),
+									verticalArrangement = Arrangement.spacedBy(2.dp),
+									modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
 								) {
 									items(
 										visibleList,
@@ -814,11 +781,17 @@ class MainActivity : BaseActivity() {
 									) { item ->
 										val isSelected =
 											selectedItem?.unipack?.getPathString() == item.unipack.getPathString()
-										UnipackListItem(
-											item = item,
-											isSelected = isSelected,
-											onItemClick = { onItemClick(item) },
-											onPlayClick = { onPlayClick(item) },
+										val ent by item.unipackENT.observeAsState()
+										val isError = item.unipack.criticalError
+										ProposalPackRow(
+											title = if (isError) stringResource(string.errOccur) else item.unipack.displayTitle,
+											producer = if (isError) item.unipack.getPathString() else item.unipack.producerName,
+											hasLed = item.unipack.keyLedExist,
+											hasAutoPlay = item.unipack.autoPlayExist,
+											isBookmarked = ent?.bookmark == true,
+											selected = isSelected,
+											onClick = { onItemClick(item) },
+											modifier = Modifier.testTag("main_pack_${item.unipack.id}"),
 										)
 									}
 									item(key = "_footer") {
@@ -835,6 +808,34 @@ class MainActivity : BaseActivity() {
 									}
 								}
 							}
+						}
+					}
+				}
+
+				if (unipackList.isNotEmpty()) Box(
+					modifier = Modifier
+						.weight(0.8f)
+						.fillMaxHeight()
+						.windowInsetsPadding(safeBottom)
+						.padding(top = 12.dp, end = 12.dp, bottom = 12.dp, start = 4.dp)
+						.testTag("main_left_panel"),
+				) {
+					Crossfade(targetState = selectedItem, label = "panel") { item ->
+						if (item == null) {
+							ProposalLibraryPanel(totalPanelVM)
+						} else {
+							val packVM = remember(MainPackPanelViewModel.key(item.unipack)) {
+								MainPackPanelViewModel.of(this@MainActivity, application, item.unipack)
+							}
+							if (packVM.deleteRequested) {
+								packVM.clearDeleteRequest()
+								showDeleteConfirmation(item)
+							}
+							ProposalPackPanel(
+								vm = packVM,
+								onPlayClick = { onPlayClick(item) },
+								modifier = Modifier.testTag("main_detail_${item.unipack.id}"),
+							)
 						}
 					}
 				}
