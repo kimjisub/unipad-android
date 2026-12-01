@@ -794,7 +794,7 @@ class MainActivity : BaseActivity() {
 											isBookmarked = ent?.bookmark == true,
 											selected = isSelected,
 											playInRow = proposalLayout.playInRow && !isError,
-											previewing = proposalLayout == ProposalLayout.ListRightPreview,
+											preview = proposalLayout.preview,
 											onClick = { onItemClick(item) },
 											onPlayClick = { onPlayClick(item) },
 											modifier = Modifier.testTag("main_pack_${item.unipack.id}"),

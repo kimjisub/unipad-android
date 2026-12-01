@@ -107,9 +107,20 @@ enum class ProposalLayout {
 	/** Rail, list, panel; the panel carries Play. */
 	PanelRight,
 
-	/** [ListRight] with the place kept for the pack preview shown; the preview itself does not exist. */
-	ListRightPreview,
+	/** [ListRight] with the place kept for the pack preview, playing; the preview itself does not exist. */
+	PreviewPlaying,
+
+	/** The same place, stopped. */
+	PreviewStopped,
 	;
+
+	/** Null: no preview place; otherwise whether it shows as playing. */
+	val preview: Boolean?
+		get() = when (this) {
+			PreviewPlaying -> true
+			PreviewStopped -> false
+			else -> null
+		}
 
 	val panelFirst get() = this != PanelRight
 	val playInRow get() = this != PanelRight
@@ -355,7 +366,7 @@ fun ProposalPackRow(
 	isBookmarked: Boolean,
 	selected: Boolean,
 	playInRow: Boolean,
-	previewing: Boolean,
+	preview: Boolean?,
 	onClick: () -> Unit,
 	onPlayClick: () -> Unit,
 	modifier: Modifier = Modifier,
@@ -400,13 +411,22 @@ fun ProposalPackRow(
 		}
 		// Only what the pack has; the place stays empty otherwise so the signs line up down the list.
 		RowSign(if (hasLed) R.drawable.sym_lightbulb else null, stringResource(R.string.led))
-		if (selected && previewing && hasAutoPlay) {
-			// Place kept for the pack preview: the autoplay sign becomes "playing", press to stop.
-			Box(Modifier.width(32.dp).height(48.dp), contentAlignment = Alignment.CenterEnd) {
-				Icon(painterResource(R.drawable.sym_graphic_eq), null, Modifier.size(20.dp), tint = ProposalColors.OnSurface)
+		if (selected && preview != null && hasAutoPlay) {
+			// Place kept for the pack preview: the autoplay sign becomes a button, bars while playing.
+			Box(Modifier.padding(start = 4.dp).size(TouchSize), contentAlignment = Alignment.Center) {
+				Box(Modifier.size(36.dp).background(ProposalColors.SurfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
+					Icon(
+						painterResource(if (preview) R.drawable.sym_graphic_eq else R.drawable.sym_autoplay),
+						contentDescription = null,
+						tint = ProposalColors.OnSurface,
+						modifier = Modifier.size(20.dp),
+					)
+				}
 			}
-		} else RowSign(if (hasAutoPlay) R.drawable.sym_autoplay else null, stringResource(R.string.autoPlay))
-		Spacer(Modifier.width(12.dp))
+		} else {
+			RowSign(if (hasAutoPlay) R.drawable.sym_autoplay else null, stringResource(R.string.autoPlay))
+			Spacer(Modifier.width(12.dp))
+		}
 		AnimatedVisibility(
 			visible = selected && playInRow,
 			enter = expandHorizontally(tween(180)) + fadeIn(tween(180)),
@@ -598,6 +618,8 @@ private fun MoreMenu(modifier: Modifier, onDelete: () -> Unit) {
 		DropdownMenu(
 			expanded = open,
 			onDismissRequest = { open = false },
+			// Ends where the button ends, so it stays over the panel instead of covering the list.
+			offset = DpOffset((-64).dp, 0.dp),
 			shape = RoundedCornerShape(12.dp),
 			containerColor = ProposalColors.SurfaceVariant,
 			shadowElevation = 0.dp,
