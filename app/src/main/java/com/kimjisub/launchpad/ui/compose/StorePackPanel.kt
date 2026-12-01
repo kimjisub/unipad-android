@@ -51,6 +51,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -93,9 +95,10 @@ private val MinTouch = 48.dp
 
 /**
  * The Store's pack card. The next action (download, play now, try again, or the progress bar in
- * its place) stays at the bottom where it can always be reached; the details scroll above it. With
- * large text the status moves to the top and the second action to the end of the scroll; on a
- * tablet the card is only as tall as its content, so the action sits right below the details.
+ * its place) and how the pack stands stay at the bottom where they can always be seen; the details
+ * scroll above them. With large text the status moves to the top and the second action to the end
+ * of the scroll; on a tablet the card is only as tall as its content, so the action sits right below
+ * the details, and on a short phone the details close up so that all of it fits without scrolling.
  * [guideStep] draws the first-play guide's steps on top while the guide brought the player here.
  */
 @Composable
@@ -118,33 +121,52 @@ fun StorePackPanelContent(
 			shape = RoundedCornerShape(8.dp),
 			color = Color.White,
 		) {
-			Column(Modifier.padding(16.dp)) {
-				BoxWithConstraints(Modifier.weight(1f, fill = !tablet)) {
-					Column(
-						modifier = Modifier
-							.verticalScroll(rememberScrollState())
-							.heightIn(min = if (tablet) 0.dp else maxHeight),
-						verticalArrangement = Arrangement.SpaceBetween,
-					) {
-						Column {
-							if (largeText) StatusLine(status, Modifier.padding(bottom = 10.dp))
-							if (guideStep != null) {
-								FirstPlayStepRail(guideStep, StepRailColors.OnLight, Modifier.fillMaxWidth())
-								Spacer(Modifier.height(10.dp))
+			BoxWithConstraints {
+				val spacing = if (maxHeight < SHORT_CARD) CardSpacing.Short else CardSpacing.Regular
+				Column(Modifier.padding(horizontal = 16.dp, vertical = spacing.edge)) {
+					BoxWithConstraints(Modifier.weight(1f, fill = !tablet)) {
+						Column(
+							modifier = Modifier
+								.verticalScroll(rememberScrollState())
+								.heightIn(min = if (tablet) 0.dp else maxHeight),
+							verticalArrangement = Arrangement.SpaceBetween,
+						) {
+							Column {
+								if (largeText) StatusLine(status, spacing, Modifier.padding(bottom = spacing.gap))
+								if (guideStep != null) {
+									FirstPlayStepRail(guideStep, StepRailColors.OnLight, Modifier.fillMaxWidth())
+									Spacer(Modifier.height(spacing.gap))
+								}
+								PackDetails(title, subtitle, downloadCount, isLED, isAutoPlay, largeText, spacing, actions.onYoutube)
 							}
-							PackDetails(title, subtitle, downloadCount, isLED, isAutoPlay, largeText, actions.onYoutube)
-						}
-						Column(Modifier.padding(top = 12.dp)) {
-							if (!largeText) StatusLine(status)
-							if (largeText) SecondaryAction(status, actions)
+							if (largeText) Column(Modifier.padding(top = spacing.beforeStatus)) { SecondaryAction(status, actions) }
 						}
 					}
+					if (!largeText) StatusLine(status, spacing, Modifier.padding(top = spacing.beforeStatus))
+					Spacer(Modifier.height(spacing.beforeAction))
+					PrimaryAction(status, actions)
+					if (!largeText) SecondaryAction(status, actions)
 				}
-				PrimaryAction(status, actions)
-				if (!largeText) SecondaryAction(status, actions)
 			}
 		}
 	}
+}
+
+/** A card shorter than this (a phone about 360 dp tall) uses [CardSpacing.Short]. */
+private val SHORT_CARD = 340.dp
+
+/** The card's vertical spacing; [tightLines] also takes the spare room out of single lines of text. */
+private enum class CardSpacing(
+	val edge: Dp,
+	val gap: Dp,
+	val beforeStatus: Dp,
+	val beforeAction: Dp,
+	private val tightLines: Boolean,
+) {
+	Regular(edge = 16.dp, gap = 10.dp, beforeStatus = 12.dp, beforeAction = 8.dp, tightLines = false),
+	Short(edge = 12.dp, gap = 6.dp, beforeStatus = 6.dp, beforeAction = 6.dp, tightLines = true);
+
+	val line: TextUnit get() = if (tightLines) 1.25.em else TextUnit.Unspecified
 }
 
 @Composable
@@ -155,12 +177,14 @@ private fun PackDetails(
 	isLED: Boolean,
 	isAutoPlay: Boolean,
 	largeText: Boolean,
+	spacing: CardSpacing,
 	onYoutube: () -> Unit,
 ) {
 	// A long title scrolls by on one line; with large text it wraps instead, so it can be read without waiting.
 	Text(
 		text = title,
 		fontSize = 16.sp,
+		lineHeight = spacing.line,
 		fontWeight = FontWeight.Bold,
 		maxLines = if (largeText) Int.MAX_VALUE else 1,
 		overflow = TextOverflow.Clip,
@@ -173,6 +197,7 @@ private fun PackDetails(
 		Text(
 			text = subtitle,
 			fontSize = 12.sp,
+			lineHeight = spacing.line,
 			maxLines = if (largeText) Int.MAX_VALUE else 1,
 			overflow = TextOverflow.Clip,
 			color = Color(0xFF666666),
@@ -183,12 +208,12 @@ private fun PackDetails(
 		}
 	}
 
-	Spacer(Modifier.height(10.dp))
+	Spacer(Modifier.height(spacing.gap))
 	FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-		FeatureBadge(label = stringResource(R.string.led).uppercase(), enabled = isLED)
-		FeatureBadge(label = stringResource(R.string.autoPlay).uppercase(), enabled = isAutoPlay)
+		FeatureBadge(label = stringResource(R.string.led).uppercase(), enabled = isLED, line = spacing.line)
+		FeatureBadge(label = stringResource(R.string.autoPlay).uppercase(), enabled = isAutoPlay, line = spacing.line)
 	}
-	Spacer(Modifier.height(10.dp))
+	Spacer(Modifier.height(spacing.gap))
 
 	Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp), color = Color(0xFFF2F2F2)) {
 		FlowRow(
@@ -196,20 +221,20 @@ private fun PackDetails(
 			horizontalArrangement = Arrangement.SpaceBetween,
 			itemVerticalAlignment = Alignment.CenterVertically,
 		) {
-			Text(text = stringResource(R.string.SPP_downloadCount), fontSize = 12.sp, color = Color(0xFF6B6B6B))
-			Text(text = downloadCount, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = CardText)
+			Text(text = stringResource(R.string.SPP_downloadCount), fontSize = 12.sp, lineHeight = spacing.line, color = Color(0xFF6B6B6B))
+			Text(text = downloadCount, fontSize = 14.sp, lineHeight = spacing.line, fontWeight = FontWeight.Bold, color = CardText)
 		}
 	}
 }
 
 /** "Downloaded" or "Couldn't download" with its reason; nothing for the other states. */
 @Composable
-private fun StatusLine(status: StorePackStatus, modifier: Modifier = Modifier) {
+private fun StatusLine(status: StorePackStatus, spacing: CardSpacing, modifier: Modifier = Modifier) {
 	when (status) {
 		is StorePackStatus.Downloaded -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
 			Icon(Icons.Filled.Check, contentDescription = null, tint = DoneGreen, modifier = Modifier.size(textSized(18.sp)))
 			Spacer(Modifier.width(6.dp))
-			Text(stringResource(R.string.store_done_label), color = DoneGreen, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+			Text(stringResource(R.string.store_done_label), color = DoneGreen, fontSize = 14.sp, lineHeight = spacing.line, fontWeight = FontWeight.Bold)
 		}
 		StorePackStatus.Failed -> Row(modifier) {
 			Icon(
@@ -220,7 +245,7 @@ private fun StatusLine(status: StorePackStatus, modifier: Modifier = Modifier) {
 			)
 			Spacer(Modifier.width(6.dp))
 			Column {
-				Text(stringResource(R.string.store_fail_title), color = FailRed, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+				Text(stringResource(R.string.store_fail_title), color = FailRed, fontSize = 14.sp, lineHeight = spacing.line, fontWeight = FontWeight.Bold)
 				Text(stringResource(R.string.store_fail_body), color = CardSubtext, fontSize = 12.sp, lineHeight = 1.4.em)
 			}
 		}
@@ -340,7 +365,7 @@ private fun TextAction(label: String, icon: ImageVector?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FeatureBadge(label: String, enabled: Boolean) {
+private fun FeatureBadge(label: String, enabled: Boolean, line: TextUnit) {
 	val bgColor = if (enabled) Color(0xFFE8F5E9) else Color(0xFFFCE4EC)
 	val dotColor = if (enabled) Color(0xFF4CAF50) else Color(0xFFE91E63)
 	val textColor = if (enabled) Color(0xFF388E3C) else Color(0xFFC2185B)
@@ -363,6 +388,7 @@ private fun FeatureBadge(label: String, enabled: Boolean) {
 			Text(
 				text = label,
 				fontSize = 10.sp,
+				lineHeight = line,
 				fontWeight = FontWeight.Medium,
 				color = textColor,
 			)

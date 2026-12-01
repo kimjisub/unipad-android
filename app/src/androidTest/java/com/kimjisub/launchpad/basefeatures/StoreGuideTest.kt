@@ -40,6 +40,7 @@ class StoreGuideTest {
     fun newInstallWithAnEmptyLibrary() {
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
+        screen.install()
         network = FakeNetwork(screen.zip())
         screen.cleanPacks()
         loadKoinModules(network.module)
