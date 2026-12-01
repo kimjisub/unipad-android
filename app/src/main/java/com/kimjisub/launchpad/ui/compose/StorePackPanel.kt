@@ -241,10 +241,14 @@ private fun PackDetails(
 /** "Downloaded" or "Couldn't download" with its reason; nothing for the other states. */
 @Composable
 private fun StatusLine(status: StorePackStatus, spacing: CardSpacing, modifier: Modifier = Modifier) {
+	// Large text needs the width more than the mark does: "Downloaded" must not break inside the word.
+	val largeText = isLargeText()
+	val mark = textSized(if (largeText) 14.sp else 18.sp)
+	val gap = if (largeText) 4.dp else 6.dp
 	when (status) {
 		is StorePackStatus.Downloaded -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-			Icon(Icons.Filled.Check, contentDescription = null, tint = DoneGreen, modifier = Modifier.size(textSized(18.sp)))
-			Spacer(Modifier.width(6.dp))
+			Icon(Icons.Filled.Check, contentDescription = null, tint = DoneGreen, modifier = Modifier.size(mark))
+			Spacer(Modifier.width(gap))
 			Text(stringResource(R.string.store_done_label), color = DoneGreen, fontSize = 14.sp, lineHeight = spacing.line, letterSpacing = spacing.letters, fontWeight = FontWeight.Bold)
 		}
 		StorePackStatus.Failed -> Row(modifier) {
@@ -252,9 +256,9 @@ private fun StatusLine(status: StorePackStatus, spacing: CardSpacing, modifier: 
 				Icons.Outlined.ErrorOutline,
 				contentDescription = null,
 				tint = FailRed,
-				modifier = Modifier.padding(top = 1.dp).size(textSized(18.sp)),
+				modifier = Modifier.padding(top = 1.dp).size(mark),
 			)
-			Spacer(Modifier.width(6.dp))
+			Spacer(Modifier.width(gap))
 			Column {
 				Text(stringResource(R.string.store_fail_title), color = FailRed, fontSize = 14.sp, lineHeight = spacing.line, letterSpacing = spacing.letters, fontWeight = FontWeight.Bold)
 				Text(stringResource(R.string.store_fail_body), color = CardSubtext, fontSize = 12.sp, lineHeight = 1.4.em)
