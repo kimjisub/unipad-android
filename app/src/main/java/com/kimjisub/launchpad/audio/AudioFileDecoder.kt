@@ -312,7 +312,14 @@ internal class AudioFileDecoder(
 		private const val TIMEOUT_US = 5_000L
 
 		/** Decoders whose output from packed MP3 input was compared with one frame per input on devices. */
-		private val PACKING_DECODERS = setOf("c2.android.mp3.decoder", "OMX.google.mp3.decoder", "c2.sec.mp3.decoder", "OMX.SEC.mp3.dec")
+		private val PACKING_DECODERS = setOf(
+			"c2.android.mp3.decoder",
+			"OMX.google.mp3.decoder",
+			"c2.sec.mp3.decoder",
+			"OMX.SEC.mp3.dec",
+			// Samsung, Android 16: listed under this name, which getCanonicalName() also returns.
+			"c2.sec.mp3.decoder.mpeg",
+		)
 
 		/** Whether MP3 input may be packed for the decoder component named [component]. */
 		internal fun packsOn(component: String) = component in PACKING_DECODERS
