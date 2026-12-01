@@ -497,9 +497,10 @@ def open_play_screen(screen, package, pack, timeout, ready=play_screen_shown, wh
     row = screen.wait(lambda root: find(root, identifier=f"main_pack_{pack}"), timeout, "The local test pack",
                       "missing-pack")
     screen.tap(row)
-    # Selecting a pack exposes its Play control in the row.
-    play = screen.wait(lambda root: find(root, text="Play") or find(root, text="연주"), timeout, "The Play button",
-                       "missing-play")
+    # Selecting a pack exposes its Play control in the row. A row's own Play button is spoken with the pack
+    # title, so it is found by its id; versions before that button show a plain "Play" label.
+    play = screen.wait(lambda root: find(root, identifier=f"main_play_{pack}") or find(root, text="Play")
+                       or find(root, text="연주"), timeout, "The Play button", "missing-play")
     screen.tap(play)
     return screen.wait(ready, timeout, what, name)
 

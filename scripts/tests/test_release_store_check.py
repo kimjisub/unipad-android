@@ -580,6 +580,47 @@ class OpenStoreTest(unittest.TestCase):
         self.assertEqual(device.presses, [(1291, 807)])
 
 
+class PlayButtonScreen:
+    """The library after its pack row is pressed: `play` is the node the row exposes as its Play control."""
+
+    def __init__(self, play):
+        self.row = check.Node("", "main_pack_pack", True, (0, 0, 100, 100))
+        self.play = play
+        self.pressed = []
+
+    def launch(self, package):
+        pass
+
+    def wait(self, predicate, timeout, what, name):
+        root = check.Node("", "", False, (0, 0, 2400, 1080), [self.row] + ([self.play] if self.pressed else []))
+        found = predicate(root)
+        if not found:
+            raise check.CheckFailed(f"{what} not found")
+        return found
+
+    def tap(self, node):
+        self.pressed.append(node)
+
+
+class OpenPlayScreenTest(unittest.TestCase):
+    def test_presses_the_rows_own_play_button_named_after_the_pack(self):
+        play = check.Node("", "main_play_pack", True, (0, 0, 50, 100))
+        screen = PlayButtonScreen(play)
+        self.assertTrue(check.open_play_screen(screen, "app", "pack", 1, ready=lambda root: True))
+        self.assertEqual(screen.pressed, [screen.row, play])
+
+    def test_presses_an_earlier_versions_plain_play_label(self):
+        play = check.Node("Play", "", False, (0, 0, 50, 100))
+        screen = PlayButtonScreen(play)
+        self.assertTrue(check.open_play_screen(screen, "app", "pack", 1, ready=lambda root: True))
+        self.assertEqual(screen.pressed, [screen.row, play])
+
+    def test_another_packs_play_button_is_not_pressed(self):
+        screen = PlayButtonScreen(check.Node("", "main_play_other", True, (0, 0, 50, 100)))
+        with self.assertRaises(check.CheckFailed):
+            check.open_play_screen(screen, "app", "pack", 1, ready=lambda root: True)
+
+
 class VerdictTest(unittest.TestCase):
     def verdict(self, device, list_body, pack=None):
         with tempfile.TemporaryDirectory() as directory:

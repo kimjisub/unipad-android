@@ -170,6 +170,7 @@ class MainActivity : BaseActivity() {
 		private const val GET_STARTED_URL = "https://unipad.io/docs/get-started"
 
 		private val SEARCH_HEIGHT = 56.dp
+		private val KEYBOARD_TOP_GAP = 4.dp
 		private val MainHeadingText = Color(0xFFEDF3FC)
 		private val MainHintText = Color(0xFFFFB95E)
 
@@ -765,7 +766,12 @@ class MainActivity : BaseActivity() {
 					modifier = Modifier
 						.fillMaxSize()
 						.readingGroup(0f)
-						.padding(start = if (layout.onePanel) 0.dp else layout.sidebarWidth + layout.gap, top = layout.gap),
+						// Above the keyboard every row counts: with the largest text a landscape phone keeps only about
+						// 70 dp for the list, so the search moves up to the top edge to fit a whole guide button below it.
+						.padding(
+							start = if (layout.onePanel) 0.dp else layout.sidebarWidth + layout.gap,
+							top = if (searchKeyboardOpen) KEYBOARD_TOP_GAP else layout.gap,
+						),
 					verticalArrangement = Arrangement.spacedBy(8.dp),
 				) {
 					if (!layout.onePanel && !searchKeyboardOpen) ListHeading(selected != null)
@@ -936,7 +942,8 @@ class MainActivity : BaseActivity() {
 							onLoadUniPackClick = onLoadUniPackClick,
 							onRestoreClick = onRestoreClick,
 							keyboardOpen = searchKeyboardOpen,
-							modifier = Modifier.padding(vertical = 8.dp),
+							// The list's own end padding already keeps the last button off the keyboard's edge.
+							modifier = Modifier.padding(top = 8.dp, bottom = if (searchKeyboardOpen) 0.dp else 8.dp),
 						)
 					}
 				}
