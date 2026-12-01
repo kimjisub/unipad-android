@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +37,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,7 +116,11 @@ fun StorePackPanelContent(
 	modifier: Modifier = Modifier,
 ) {
 	val tablet = isTabletScreen()
-	val largeText = LocalDensity.current.fontScale >= MainLayout.LARGE_TEXT_SCALE
+	val largeText = isLargeText()
+	val scroll = rememberScrollState()
+	// With large text the result is at the top, where a reader who scrolled down meanwhile would miss it.
+	val settled = status is StorePackStatus.Downloaded || status is StorePackStatus.Failed
+	LaunchedEffect(settled) { if (settled) scroll.scrollTo(0) }
 	ProvideTabletScale {
 		Surface(
 			modifier = modifier.then(if (tablet) Modifier.fillMaxWidth() else Modifier.fillMaxSize()),
@@ -127,7 +133,7 @@ fun StorePackPanelContent(
 					BoxWithConstraints(Modifier.weight(1f, fill = !tablet)) {
 						Column(
 							modifier = Modifier
-								.verticalScroll(rememberScrollState())
+								.verticalScroll(scroll)
 								.heightIn(min = if (tablet) 0.dp else maxHeight),
 							verticalArrangement = Arrangement.SpaceBetween,
 						) {
@@ -152,6 +158,9 @@ fun StorePackPanelContent(
 	}
 }
 
+@Composable
+private fun isLargeText() = LocalDensity.current.fontScale >= MainLayout.LARGE_TEXT_SCALE
+
 /** A card shorter than this (a phone about 360 dp tall) uses [CardSpacing.Short]. */
 private val SHORT_CARD = 340.dp
 
@@ -161,12 +170,14 @@ private enum class CardSpacing(
 	val gap: Dp,
 	val beforeStatus: Dp,
 	val beforeAction: Dp,
+	val countPadding: PaddingValues,
 	private val tightLines: Boolean,
 ) {
-	Regular(edge = 16.dp, gap = 10.dp, beforeStatus = 12.dp, beforeAction = 8.dp, tightLines = false),
-	Short(edge = 12.dp, gap = 6.dp, beforeStatus = 6.dp, beforeAction = 6.dp, tightLines = true);
+	Regular(16.dp, gap = 10.dp, beforeStatus = 12.dp, beforeAction = 8.dp, PaddingValues(12.dp, 8.dp), tightLines = false),
+	Short(12.dp, gap = 6.dp, beforeStatus = 6.dp, beforeAction = 6.dp, PaddingValues(8.dp, 4.dp), tightLines = true);
 
 	val line: TextUnit get() = if (tightLines) 1.25.em else TextUnit.Unspecified
+	val letters: TextUnit get() = if (tightLines) 0.sp else TextUnit.Unspecified
 }
 
 @Composable
@@ -217,12 +228,12 @@ private fun PackDetails(
 
 	Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(4.dp), color = Color(0xFFF2F2F2)) {
 		FlowRow(
-			modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+			modifier = Modifier.padding(spacing.countPadding),
 			horizontalArrangement = Arrangement.SpaceBetween,
 			itemVerticalAlignment = Alignment.CenterVertically,
 		) {
-			Text(text = stringResource(R.string.SPP_downloadCount), fontSize = 12.sp, lineHeight = spacing.line, color = Color(0xFF6B6B6B))
-			Text(text = downloadCount, fontSize = 14.sp, lineHeight = spacing.line, fontWeight = FontWeight.Bold, color = CardText)
+			Text(text = stringResource(R.string.SPP_downloadCount), fontSize = 12.sp, lineHeight = spacing.line, letterSpacing = spacing.letters, color = Color(0xFF6B6B6B))
+			Text(text = downloadCount, fontSize = 14.sp, lineHeight = spacing.line, letterSpacing = spacing.letters, fontWeight = FontWeight.Bold, color = CardText)
 		}
 	}
 }
@@ -338,12 +349,14 @@ private fun FilledAction(label: String, container: Color, content: Color, icon: 
 		modifier = Modifier.fillMaxWidth().heightIn(min = MinTouch).focusRing(),
 		shape = RoundedCornerShape(8.dp),
 		colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
+		// Large text needs the button's own side padding to stay on one line.
+		contentPadding = if (isLargeText()) PaddingValues(4.dp, 8.dp) else ButtonDefaults.ContentPadding,
 	) {
 		if (icon != null) {
 			Icon(icon, contentDescription = null, modifier = Modifier.size(textSized(18.sp)))
-			Spacer(Modifier.width(6.dp))
+			Spacer(Modifier.width(if (isLargeText()) 2.dp else 6.dp))
 		}
-		Text(text = label, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+		Text(text = label, fontSize = 15.sp, lineHeight = 1.25.em, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
 	}
 }
 
@@ -363,7 +376,7 @@ private fun TextAction(label: String, icon: ImageVector?, onClick: () -> Unit) {
 			Icon(icon, contentDescription = null, tint = CardSubtext, modifier = Modifier.size(textSized(16.sp)))
 			Spacer(Modifier.width(6.dp))
 		}
-		Text(text = label, fontSize = 13.sp, color = Color(0xFF333333), textAlign = TextAlign.Center)
+		Text(text = label, fontSize = 13.sp, lineHeight = 1.25.em, color = Color(0xFF333333), textAlign = TextAlign.Center)
 	}
 }
 

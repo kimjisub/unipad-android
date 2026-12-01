@@ -15,9 +15,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
@@ -29,13 +33,14 @@ import com.kimjisub.launchpad.ui.compose.StorePackActions
 import com.kimjisub.launchpad.ui.compose.StorePackPanelContent
 import com.kimjisub.launchpad.ui.compose.StorePackStatus
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
 
-/** The Store's pack card at the size a 640x360 dp phone gives it, with the first-play steps on top. */
+/** The Store's pack card at the size a 640x360 dp phone with a navigation bar at its side gives it, with the first-play steps on top. */
 @RunWith(AndroidJUnit4::class)
 class StorePackPanelLayoutTest {
     @get:Rule
@@ -45,6 +50,7 @@ class StorePackPanelLayoutTest {
     private var host: ActivityScenario<ThemeActivity>? = null
     private var language by mutableStateOf("en")
     private var status by mutableStateOf<StorePackStatus>(StorePackStatus.Failed)
+    private var fontScale by mutableStateOf(1f)
     private var step by mutableStateOf(FirstPlayStep.GET)
 
     @After fun close() {
@@ -79,6 +85,45 @@ class StorePackPanelLayoutTest {
         }
     }
 
+    /** 200% text: what happened is on top even after scrolling down meanwhile, and "Play now" keeps one line. */
+    @Test fun largeTextResultComesBackToTheTop() {
+        fontScale = 2f
+        step = FirstPlayStep.OPEN
+        for (code in listOf("en", "ko")) {
+            language = code
+            status = StorePackStatus.Downloading(percent = 42, fraction = 0.42f, received = "5.20", total = "12.46")
+            if (host == null) show()
+            compose.onNode(hasText(context().getString(R.string.store_download_stay), substring = true), useUnmergedTree = true).performScrollTo()
+            compose.waitForIdle()
+            status = StorePackStatus.Downloaded(canPlay = true)
+            assertWhole(code, R.string.store_done_label, R.string.importPlayNow)
+        }
+        language = "ko"
+        compose.waitForIdle()
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNode(hasText(context().getString(R.string.importPlayNow)), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals("lines of Play now", 1, layouts.single().lineCount)
+    }
+
+    /** 200% text: the second action is at the end of the scroll and shows in full there. */
+    @Test fun largeTextSecondActionIsReachable() {
+        fontScale = 2f
+        show()
+        for (code in listOf("en", "ko")) {
+            language = code
+            for ((state, second, primary) in listOf(
+                Triple(StorePackStatus.Failed, R.string.store_fail_file, R.string.store_fail_retry),
+                Triple(StorePackStatus.Downloaded(canPlay = true), R.string.store_done_list, R.string.importPlayNow),
+            )) {
+                status = state
+                compose.waitForIdle()
+                compose.onNode(hasText(context().getString(second))).performScrollTo()
+                assertWhole(code, second, primary)
+            }
+        }
+    }
+
     private fun show() {
         host = ActivityScenario.launch(ThemeActivity::class.java).onActivity { it.setContent { Card() } }
     }
@@ -89,7 +134,7 @@ class StorePackPanelLayoutTest {
         CompositionLocalProvider(
             LocalContext provides localized,
             LocalConfiguration provides localized.resources.configuration,
-            LocalDensity provides Density(LocalDensity.current.density, fontScale = 1f),
+            LocalDensity provides Density(LocalDensity.current.density, fontScale = fontScale),
         ) {
             Box(Modifier.requiredSize(CARD_WIDTH, CARD_HEIGHT)) {
                 StorePackPanelContent(
@@ -125,8 +170,9 @@ class StorePackPanelLayoutTest {
     private fun SemanticsNodeInteraction.whole() = shown().height >= size().height - 1f && shown().width >= size().width - 1f
 
     private companion object {
-        // (640 dp x 2/5) less the panel's left margin, and 360 dp less its top and bottom margins.
-        val CARD_WIDTH = 240.dp
+        // 2/5 of (640 dp less a 48 dp navigation bar and a 37 dp cutout), less the panel's left margin,
+        // and 360 dp less its top and bottom margins.
+        val CARD_WIDTH = 205.dp
         val CARD_HEIGHT = 328.dp
         val LANGUAGES = listOf(
             "en", "ko", "de", "es", "fil", "fr", "hi", "id", "it", "ja", "ms", "my", "pt-BR", "ru", "th", "tr", "vi", "zh-CN",
