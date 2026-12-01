@@ -43,6 +43,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">Sambungkan peranti MIDI</string>
+	<string name="import_unipack">Import UniPack</string>
 	<string name="store">Kedai</string>
 
 	<!--Setting-->
@@ -419,25 +420,4 @@
 	<string name="first_play_menu_help_desc">Jika tiada bunyi</string>
 	<string name="first_play_set_title">Tunjukkan semula tip main kali pertama</string>
 	<string name="first_play_set_desc">Menunjukkan tip sekali lagi: di Kedai jika anda tiada pack, dan kali seterusnya anda membuka pack</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">UniPack saya</string>
-	<string name="main_hint_pick">Pilih pack untuk dimainkan</string>
-	<string name="main_hint_selected">Dipilih · ketik %1$s untuk mula</string>
-	<string name="main_play_pack">Main %1$s</string>
-	<string name="main_sort">Isih</string>
-	<string name="main_import">Import</string>
-	<string name="main_library_eyebrow">Pustaka saya</string>
-	<string name="main_library_info">Maklumat pustaka</string>
-	<string name="main_library">Pustaka</string>
-	<string name="main_selected_eyebrow">UniPack dipilih</string>
-	<string name="main_pack_manage">Maklumat dan tindakan pack</string>
-	<string name="main_pack_info">Maklumat pack</string>
-	<string name="main_close">Tutup</string>
-	<plurals name="main_library_packs">
-		<item quantity="other">%d UniPack</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="other">dimainkan %d kali</item>
-	</plurals>
 </resources>

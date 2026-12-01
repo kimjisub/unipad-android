@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
 class SearchWindowReturnTest : PlaybackScreenTest() {
     @Test fun mainStatusBarStaysHiddenAfterSettings() {
         openMain()
-        screen.clickMainAction(R.string.setting)
+        screen.clickDescription(R.string.setting)
         screen.awaitActivity(SettingsActivity::class.java)
         screen.device.pressBack()
         assertStatusBarHidden("main-after-settings", MainActivity::class.java)
@@ -32,7 +32,7 @@ class SearchWindowReturnTest : PlaybackScreenTest() {
 
     @Test fun mainStatusBarStaysHiddenAfterFilePicker() {
         openMain()
-        screen.clickMainAction(R.string.main_import)
+        screen.clickDescription(R.string.import_unipack)
         returnFromFilePicker(MainActivity::class.java)
         assertStatusBarHidden("main-after-file-picker", MainActivity::class.java)
     }
