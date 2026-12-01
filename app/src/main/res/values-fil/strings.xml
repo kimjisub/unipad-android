@@ -82,7 +82,7 @@
 	<string name="fileSize">Laki ng File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Autoplay</string>
 	<string name="guidePlay">Gabay</string>
 	<string name="stepPractice">Hakbang</string>

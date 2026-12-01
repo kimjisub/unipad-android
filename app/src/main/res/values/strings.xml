@@ -82,7 +82,7 @@
 	<string name="fileSize">File Size</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Autoplay</string>
 	<string name="guidePlay">Guide</string>
 	<string name="stepPractice">Step</string>
@@ -249,6 +249,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Website</string>
 	<string name="cd_bookmark">Bookmark</string>
+	<string name="cd_more">More</string>
 	<string name="cd_delete">Delete</string>
 	<string name="cd_logo">UniPad Logo</string>
 	<string name="cd_autoplay_prev">Previous</string>

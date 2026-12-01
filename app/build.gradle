@@ -38,7 +38,7 @@ android {
 		minSdkVersion 24
 		targetSdkVersion 37
 		versionCode = 119
-		versionName = "4.2.0"
+		versionName = "4.3.0"
 		testInstrumentationRunner = "com.kimjisub.launchpad.BrowserTestRunner"
 		vectorDrawables.useSupportLibrary = true
 		// renderscriptTargetApi 19

@@ -82,7 +82,7 @@
 	<string name="fileSize">Kích thước File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Tự động phát</string>
 	<string name="guidePlay">Hướng dẫn</string>
 	<string name="stepPractice">Từng bước</string>

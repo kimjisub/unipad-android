@@ -95,10 +95,12 @@ import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.ValueEventListener
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.kimjisub.launchpad.ui.compose.ProposalLayout
 import com.kimjisub.launchpad.ui.compose.ProposalLibraryPanel
 import com.kimjisub.launchpad.ui.compose.ProposalPackPanel
 import com.kimjisub.launchpad.ui.compose.ProposalPackRow
 import com.kimjisub.launchpad.ui.compose.ProposalRail
+import com.kimjisub.launchpad.ui.compose.ProposalSearchField
 import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
 import com.kimjisub.launchpad.BuildConfig
 import com.kimjisub.launchpad.R
@@ -191,6 +193,8 @@ class MainActivity : BaseActivity() {
 	private var searchOpen by mutableStateOf(false)
 	private var searchQuery by mutableStateOf("")
 	private var resumed by mutableStateOf(false)
+	// Prototype only: the two layouts being compared.
+	private var proposalLayout by mutableStateOf(ProposalLayout.ListRight)
 	private var otherScreens: OtherScreens? = null
 	private var appUpdate: AppUpdatePrompter? = null
 
@@ -698,8 +702,17 @@ class MainActivity : BaseActivity() {
 					onStoreClick = onStoreClick,
 					onImportClick = onLoadUniPackClick,
 					onSettingsClick = onSettingsClick,
+					onLogoLongClick = { proposalLayout = proposalLayout.next() },
 					modifier = Modifier.windowInsetsPadding(safeBottom),
 				)
+
+				val panel: @Composable (Modifier) -> Unit = { panelModifier -> PackPanel(onPlayClick, panelModifier) }
+				val panelModifier = Modifier
+					.weight(0.8f)
+					.fillMaxHeight()
+					.windowInsetsPadding(safeBottom)
+					.padding(top = 12.dp, end = if (proposalLayout.panelFirst) 8.dp else 12.dp, bottom = 12.dp, start = 4.dp)
+				if (proposalLayout.panelFirst && unipackList.isNotEmpty()) panel(panelModifier)
 
 				// Right panel (weight 3 = 60%)
 				Box(
@@ -746,17 +759,7 @@ class MainActivity : BaseActivity() {
 							Column {
 								if (unipackList.isNotEmpty()) {
 									// Leave room for complete result actions while typing, including large text.
-									if (searchOpen) {
-										Row(verticalAlignment = Alignment.CenterVertically) {
-											MainSearchField(Modifier.weight(1f))
-											if (searchKeyboardOpen) MainActions(
-												searchOpen = searchOpen,
-												onSearchClick = { toggleSearch() },
-												onStoreClick = onStoreClick,
-												onLoadUniPackClick = onLoadUniPackClick,
-											)
-										}
-									}
+									if (searchOpen) MainSearchField()
 								}
 
 								if (visibleList.isEmpty() && unipackList.isNotEmpty()) {
@@ -769,11 +772,11 @@ class MainActivity : BaseActivity() {
 								} else LazyColumn(
 									state = listState,
 									contentPadding = PaddingValues(
-										top = 4.dp,
-										bottom = 6.dp + listBottom.asPaddingValues().calculateBottomPadding(),
+										top = if (searchOpen) 4.dp else 12.dp,
+										bottom = 12.dp + listBottom.asPaddingValues().calculateBottomPadding(),
 									),
 									verticalArrangement = Arrangement.spacedBy(2.dp),
-									modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+									modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp),
 								) {
 									items(
 										visibleList,
@@ -790,7 +793,10 @@ class MainActivity : BaseActivity() {
 											hasAutoPlay = item.unipack.autoPlayExist,
 											isBookmarked = ent?.bookmark == true,
 											selected = isSelected,
+											playInRow = proposalLayout.playInRow && !isError,
+											previewing = proposalLayout == ProposalLayout.ListRightPreview,
 											onClick = { onItemClick(item) },
+											onPlayClick = { onPlayClick(item) },
 											modifier = Modifier.testTag("main_pack_${item.unipack.id}"),
 										)
 									}
@@ -812,35 +818,34 @@ class MainActivity : BaseActivity() {
 					}
 				}
 
-				if (unipackList.isNotEmpty()) Box(
-					modifier = Modifier
-						.weight(0.8f)
-						.fillMaxHeight()
-						.windowInsetsPadding(safeBottom)
-						.padding(top = 12.dp, end = 12.dp, bottom = 12.dp, start = 4.dp)
-						.testTag("main_left_panel"),
-				) {
-					Crossfade(targetState = selectedItem, label = "panel") { item ->
-						if (item == null) {
-							ProposalLibraryPanel(totalPanelVM)
-						} else {
-							val packVM = remember(MainPackPanelViewModel.key(item.unipack)) {
-								MainPackPanelViewModel.of(this@MainActivity, application, item.unipack)
-							}
-							if (packVM.deleteRequested) {
-								packVM.clearDeleteRequest()
-								showDeleteConfirmation(item)
-							}
-							ProposalPackPanel(
-								vm = packVM,
-								onPlayClick = { onPlayClick(item) },
-								modifier = Modifier.testTag("main_detail_${item.unipack.id}"),
-							)
-						}
-					}
-				}
+				if (!proposalLayout.panelFirst && unipackList.isNotEmpty()) panel(panelModifier)
 			}
 
+		}
+	}
+
+	@Composable
+	private fun PackPanel(onPlayClick: (UniPackItem) -> Unit, modifier: Modifier) {
+		Box(modifier.testTag("main_left_panel")) {
+			Crossfade(targetState = selectedItem, label = "panel") { item ->
+				if (item == null) {
+					ProposalLibraryPanel(totalPanelVM)
+				} else {
+					val packVM = remember(MainPackPanelViewModel.key(item.unipack)) {
+						MainPackPanelViewModel.of(this@MainActivity, application, item.unipack)
+					}
+					if (packVM.deleteRequested) {
+						packVM.clearDeleteRequest()
+						showDeleteConfirmation(item)
+					}
+					ProposalPackPanel(
+						vm = packVM,
+						showPlay = !proposalLayout.playInRow,
+						onPlayClick = { onPlayClick(item) },
+						modifier = Modifier.testTag("main_detail_${item.unipack.id}"),
+					)
+				}
+			}
 		}
 	}
 
@@ -967,12 +972,12 @@ class MainActivity : BaseActivity() {
 	private fun MainSearchField(modifier: Modifier = Modifier) {
 		val focusRequester = remember { FocusRequester() }
 		val keyboard = LocalSoftwareKeyboardController.current
-		SearchField(
+		ProposalSearchField(
 			query = searchQuery,
 			onQueryChange = { updateSearchQuery(it) },
 			modifier = modifier
 				.fillMaxWidth()
-				.padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
+				.padding(start = 4.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)
 				.focusRequester(focusRequester),
 		)
 		LaunchedEffect(Unit) {

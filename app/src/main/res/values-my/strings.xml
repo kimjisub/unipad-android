@@ -82,7 +82,7 @@
 	<string name="fileSize">ဖိုင်အရွယ်အစား</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">အလိုအလျောက်ဖွင့်</string>
 	<string name="guidePlay">လမ်းညွှန်</string>
 	<string name="stepPractice">အဆင့်</string>

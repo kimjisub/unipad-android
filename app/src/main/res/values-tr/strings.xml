@@ -82,7 +82,7 @@
 	<string name="fileSize">Dosya Boyutu</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Otomatik Oynatma</string>
 	<string name="guidePlay">Rehber</string>
 	<string name="stepPractice">Adım</string>

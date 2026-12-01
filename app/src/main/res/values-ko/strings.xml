@@ -82,7 +82,7 @@
 	<string name="fileSize">용량</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">자동재생</string>
 	<string name="guidePlay">가이드</string>
 	<string name="stepPractice">스텝</string>
@@ -236,6 +236,7 @@
 	<string name="cd_youtube">유튜브</string>
 	<string name="cd_website">웹사이트</string>
 	<string name="cd_bookmark">북마크</string>
+	<string name="cd_more">더보기</string>
 	<string name="cd_delete">삭제</string>
 	<string name="cd_logo">UniPad 로고</string>
 	<string name="cd_autoplay_prev">이전</string>

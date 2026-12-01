@@ -82,7 +82,7 @@
 	<string name="fileSize">ファイルサイズ</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">自動再生</string>
 	<string name="guidePlay">ガイド</string>
 	<string name="stepPractice">ステップ</string>

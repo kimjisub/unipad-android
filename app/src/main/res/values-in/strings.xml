@@ -82,7 +82,7 @@
 	<string name="fileSize">Ukuran File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Putar Otomatis</string>
 	<string name="guidePlay">Panduan</string>
 	<string name="stepPractice">Langkah</string>
