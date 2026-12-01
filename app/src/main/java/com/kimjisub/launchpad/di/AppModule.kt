@@ -7,6 +7,8 @@ import com.kimjisub.launchpad.analytics.UsageEventSink
 import com.kimjisub.launchpad.db.AppDatabase
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.diagnostics.PlayCrashKeys
+import com.kimjisub.launchpad.manager.FirstPlayGuide
+import com.kimjisub.launchpad.manager.PreferenceFirstPlayGuideStore
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.network.FirebaseStoreCatalog
@@ -29,6 +31,14 @@ val appModule = module {
 
 	single {
 		WorkspaceManager(get())
+	}
+
+	single<FirstPlayGuide.Store> {
+		PreferenceFirstPlayGuideStore(get())
+	}
+
+	single {
+		FirstPlayGuide(get())
 	}
 
 	single<UsageEventSink> {

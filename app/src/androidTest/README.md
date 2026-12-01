@@ -342,6 +342,7 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `SettingsTest.testSettingsActivityNavigation` | Settings opens and returns to Main. |
 | `SettingsTest.testSettingsModification` | Tap-order setting changes its switch and preference; category navigation works. |
 | `SettingsTest.testSettingsPersistence` | Changed slide setting survives cleared-task relaunch. |
+| `SettingsTest.showFirstPlayTipsAgainOpensNothingAndChangesNoOtherSetting` | Settings › Play's first row turns both first-play tips back on without opening anything or changing another setting. |
 | `SettingsTest.testInfoRowsFollowDeviceLanguage` | Language/push identifier hints use translated resources. |
 | `SettingsTest.testLanguageRowOpensSystemAppLanguageScreen` | On API 33+ the language row opens the system's language screen for UniPad, which lists Korean and stays open; Back returns to Settings. Below 33 tapping it leaves Settings open. |
 | `SettingsTest.testLinksWithoutHandlingAppKeepSettingsOpen` | Missing URL/mail handlers leave Settings open with an error. |
@@ -354,6 +355,7 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `BackupFolderTest.restoreRefusesAFolderOtherThanUnipad` | Choosing Documents itself from Restore is refused: nothing saved, no permission kept, Grant Access still offered. |
 | `BackupFolderTest.restoreAcceptsTheUnipadFolder` | Opening Unipad in the picker shows the backed-up folder that Documents does not; choosing it from Restore saves it with lasting read/write permission and lists the backed-up folder. |
 | `BackupFolderTest.movesIntoTheConnectedFolderTakeThePackName` | With Documents/Unipad connected from Restore, moves a pack into it as a folder and as a ZIP through the system documents provider: each backup holds exactly the pack's name and contents, and the source is removed. A partial entry a killed export left is not listed for restore and is removed by the next export; another hidden file stays. A pack whose name a file in the folder already holds is not moved: its source stays whole and no partial entry is left. |
+| `BackupFolderTest.aRestoreLeftHalfwayWaitsAndFinishesOnReturn` | Twelve packs of 60 files are moved into Documents/Unipad, then restored to App Storage from the Restore screen, which keeps the display on while the restore runs and lets it turn off again once it ends. Hiding the screen during the restore holds it between files: after the file in progress, nothing more is written for four seconds and some packs are still missing. Coming back shows that the restore is continuing and ends with every pack complete and no partial copy in the staging folder. |
 | `BackupFolderTest.settingsWithoutFolderPickerReportsIt` | With the folder picker disabled, Connect shows a message and Settings stays open; the picker is enabled again after. On Android 10 it checks App Storage and the absence of those settings instead. |
 | `BackupFolderTest.restoreWithoutFolderPickerStaysOpen` | With the folder picker disabled, Grant Access leaves Restore open. |
 | `BackupFolderTest.themeImportWithoutFilePickerStaysOpen` | With the file pickers disabled, theme ZIP import leaves the theme screen open. |

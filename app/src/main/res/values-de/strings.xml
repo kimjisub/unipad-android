@@ -279,6 +279,8 @@
 	<string name="transfer_format_folder">Ordner</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">UniPacks suchen</string>
+	<string name="transfer_pauses_when_away">Wenn du zu einer anderen App wechselst, pausiert die Übertragung und läuft weiter, sobald du zu UniPad zurückkehrst.</string>
+	<string name="transfer_resumed_after_away">Die Übertragung war pausiert, während du weg warst, und läuft jetzt weiter.</string>
 	<string name="main_search_no_results">Keine Ergebnisse für „%1$s“</string>
 	<string name="main_search_clear">Suche löschen</string>
 	<string name="backup_title">Sicherung</string>
@@ -402,6 +404,22 @@
 	<string name="computer_pad_disconnect">Trennen</string>
     <string name="midi_tab_usb">USB-Geräte</string>
     <string name="midi_tab_apps">Apps auf diesem Telefon</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Pad antippen</string>
+	<string name="first_play_coach_title_ring">Tippen Sie auf das umrandete Pad</string>
+	<string name="first_play_coach_title_any">Tippen Sie auf ein beliebiges Pad</string>
+	<string name="first_play_coach_title_short">Tippen Sie auf ein Pad</string>
+	<string name="first_play_coach_help">Kein Ton?</string>
+	<string name="first_play_coach_close">Schließen</string>
+	<string name="first_play_help_title">Kein Ton?</string>
+	<string name="first_play_help_volume">Erhöhen Sie die Medienlautstärke Ihres Geräts.</string>
+	<string name="first_play_help_output">Wenn Kopfhörer oder Bluetooth verbunden sind, kommt der Ton dort heraus.</string>
+	<string name="first_play_help_silent_pads">Manche Pads haben keinen Ton. Probieren Sie ein anderes Pad.</string>
+	<string name="first_play_help_back">Zurück zum Spielen</string>
+	<string name="first_play_menu_help">Hilfe zum Spielen</string>
+	<string name="first_play_menu_help_desc">Wenn kein Ton zu hören ist</string>
+	<string name="first_play_set_title">Tipps zum ersten Spielen erneut zeigen</string>
+	<string name="first_play_set_desc">Zeigt die Tipps noch einmal: im Store, wenn Sie keine Packs haben, und wenn Sie das nächste Mal ein Pack öffnen</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">Meine UniPacks</string>

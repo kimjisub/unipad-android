@@ -55,7 +55,7 @@ class PackInterruptionTest {
 	/** Unpacking stops after `info` and `keySound`, before the sounds, and waits there. */
 	private fun stopUnpackingHalfway() {
 		mockkObject(PackArchive)
-		every { PackArchive.extract(any(), any()) } answers {
+		every { PackArchive.extract(any(), any(), any()) } answers {
 			val target = secondArg<File>().apply { mkdirs() }
 			packFiles("Halfway").filterKeys { it in setOf("info", "keySound") }
 				.forEach { (name, data) -> File(target, name).writeBytes(data) }
@@ -154,7 +154,7 @@ class PackInterruptionTest {
 	@Test
 	fun aFileThatCannotBeCopiedOutOfTheTopFolderFailsTheImport() {
 		mockkObject(PackArchive)
-		every { PackArchive.extract(any(), any()) } answers {
+		every { PackArchive.extract(any(), any(), any()) } answers {
 			callOriginal()
 			val sound = File(secondArg<File>(), "Song/sounds/a.wav")
 			sound.setReadable(false)
@@ -177,7 +177,7 @@ class PackInterruptionTest {
 		writePack(source, "Song")
 		val stopped = AtomicBoolean(false)
 		mockkObject(FileManager)
-		every { FileManager.copyDirectory(any(), any()) } answers {
+		every { FileManager.copyDirectory(any(), any(), any()) } answers {
 			if (firstArg<File>() == source && stopped.compareAndSet(false, true)) {
 				val target = secondArg<File>().apply { mkdirs() }
 				File(source, "info").copyTo(File(target, "info"))

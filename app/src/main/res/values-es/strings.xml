@@ -280,6 +280,8 @@
 	<string name="transfer_format_folder">Carpeta</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Buscar UniPacks</string>
+	<string name="transfer_pauses_when_away">Si cambias a otra app, la transferencia se pausa y continúa cuando vuelves a UniPad.</string>
+	<string name="transfer_resumed_after_away">La transferencia se pausó mientras no estabas y ahora continúa.</string>
 	<string name="main_search_no_results">No hay resultados para «%1$s»</string>
 	<string name="main_search_clear">Borrar búsqueda</string>
 	<string name="backup_title">Respaldo</string>
@@ -403,6 +405,22 @@
 	<string name="computer_pad_disconnect">Desconectar</string>
     <string name="midi_tab_usb">Dispositivos USB</string>
     <string name="midi_tab_apps">Apps de este teléfono</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Toca un pad</string>
+	<string name="first_play_coach_title_ring">Toca el pad marcado</string>
+	<string name="first_play_coach_title_any">Toca cualquier pad</string>
+	<string name="first_play_coach_title_short">Toca un pad para empezar</string>
+	<string name="first_play_coach_help">¿No hay sonido?</string>
+	<string name="first_play_coach_close">Cerrar</string>
+	<string name="first_play_help_title">¿No hay sonido?</string>
+	<string name="first_play_help_volume">Sube el volumen multimedia del dispositivo.</string>
+	<string name="first_play_help_output">Si hay auriculares o Bluetooth conectados, el sonido sale por ahí.</string>
+	<string name="first_play_help_silent_pads">Algunos pads no tienen sonido. Prueba con otro pad.</string>
+	<string name="first_play_help_back">Volver a tocar</string>
+	<string name="first_play_menu_help">Ayuda para tocar</string>
+	<string name="first_play_menu_help_desc">Si no hay sonido</string>
+	<string name="first_play_set_title">Volver a mostrar los consejos iniciales</string>
+	<string name="first_play_set_desc">Muestra los consejos una vez más: en la Tienda si no tienes packs, y la próxima vez que abras un pack</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">Mis UniPacks</string>

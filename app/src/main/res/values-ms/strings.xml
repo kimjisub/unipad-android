@@ -278,6 +278,8 @@
 	<string name="transfer_format_folder">Folder</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Cari UniPacks</string>
+	<string name="transfer_pauses_when_away">Jika anda beralih ke aplikasi lain, pemindahan dijeda dan diteruskan apabila anda kembali ke UniPad.</string>
+	<string name="transfer_resumed_after_away">Pemindahan dijeda semasa anda tiada dan kini diteruskan.</string>
 	<string name="main_search_no_results">Tiada hasil untuk “%1$s”</string>
 	<string name="main_search_clear">Kosongkan carian</string>
 	<string name="backup_title">Sandaran</string>
@@ -401,6 +403,22 @@
 	<string name="computer_pad_disconnect">Putuskan sambungan</string>
     <string name="midi_tab_usb">Peranti USB</string>
     <string name="midi_tab_apps">Apl pada telefon ini</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Ketik pad</string>
+	<string name="first_play_coach_title_ring">Ketik pad yang bergaris</string>
+	<string name="first_play_coach_title_any">Ketik mana-mana pad</string>
+	<string name="first_play_coach_title_short">Ketik satu pad</string>
+	<string name="first_play_coach_help">Tiada bunyi?</string>
+	<string name="first_play_coach_close">Tutup</string>
+	<string name="first_play_help_title">Tiada bunyi?</string>
+	<string name="first_play_help_volume">Kuatkan kelantangan media peranti anda.</string>
+	<string name="first_play_help_output">Jika fon telinga atau Bluetooth disambungkan, bunyi keluar di sana.</string>
+	<string name="first_play_help_silent_pads">Sesetengah pad tiada bunyi. Cuba pad lain.</string>
+	<string name="first_play_help_back">Kembali bermain</string>
+	<string name="first_play_menu_help">Bantuan bermain</string>
+	<string name="first_play_menu_help_desc">Jika tiada bunyi</string>
+	<string name="first_play_set_title">Tunjukkan semula tip main kali pertama</string>
+	<string name="first_play_set_desc">Menunjukkan tip sekali lagi: di Kedai jika anda tiada pack, dan kali seterusnya anda membuka pack</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">UniPack saya</string>

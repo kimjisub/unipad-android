@@ -281,6 +281,8 @@
 	<string name="transfer_format_folder">Папка</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Поиск UniPacks</string>
+	<string name="transfer_pauses_when_away">Если перейти в другое приложение, перенос приостановится и продолжится, когда вы вернётесь в UniPad.</string>
+	<string name="transfer_resumed_after_away">Перенос был приостановлен, пока вас не было, и теперь продолжается.</string>
 	<string name="main_search_no_results">По запросу «%1$s» ничего не найдено</string>
 	<string name="main_search_clear">Очистить поиск</string>
 	<string name="backup_title">Резервная копия</string>
@@ -404,6 +406,22 @@
 	<string name="computer_pad_disconnect">Отключить</string>
     <string name="midi_tab_usb">USB-устройства</string>
     <string name="midi_tab_apps">Приложения на этом телефоне</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Нажать пэд</string>
+	<string name="first_play_coach_title_ring">Нажмите пэд с рамкой</string>
+	<string name="first_play_coach_title_any">Нажмите любой пэд</string>
+	<string name="first_play_coach_title_short">Нажмите на пэд</string>
+	<string name="first_play_coach_help">Нет звука?</string>
+	<string name="first_play_coach_close">Закрыть</string>
+	<string name="first_play_help_title">Нет звука?</string>
+	<string name="first_play_help_volume">Увеличьте громкость мультимедиа на устройстве.</string>
+	<string name="first_play_help_output">Если подключены наушники или Bluetooth, звук идёт туда.</string>
+	<string name="first_play_help_silent_pads">У некоторых пэдов нет звука. Попробуйте другой пэд.</string>
+	<string name="first_play_help_back">Вернуться к игре</string>
+	<string name="first_play_menu_help">Помощь в игре</string>
+	<string name="first_play_menu_help_desc">Если нет звука</string>
+	<string name="first_play_set_title">Снова показать подсказки для первой игры</string>
+	<string name="first_play_set_desc">Покажет подсказки ещё раз: в Магазине, если у вас нет паков, и в следующий раз, когда вы откроете пак</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">Мои UniPack</string>

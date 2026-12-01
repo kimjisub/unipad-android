@@ -293,6 +293,8 @@
 	<string name="transfer_format_folder">Folder</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Search UniPacks</string>
+	<string name="transfer_pauses_when_away">If you switch to another app, the transfer pauses and continues when you come back to UniPad.</string>
+	<string name="transfer_resumed_after_away">The transfer paused while you were away and is continuing now.</string>
 	<string name="main_search_no_results">No results for “%1$s”</string>
 	<string name="main_search_clear">Clear search</string>
 	<string name="backup_title">Backup</string>
@@ -514,6 +516,22 @@
     <string name="midi_help_apps_play_body">1. Open the other app, such as a Launchpad emulator, and keep it running.\n2. Here, under “Apps on this phone”, pick its device, check the ports and the model, then tap “Connect”.\n3. Show both apps side by side in split screen (in Recents, tap the app\'s icon and choose split screen), then open a pack in UniPad.\n• Pads pressed in the other window keep playing while UniPad\'s play screen is visible. Home, locking the phone or another full-screen app stops the sound.\n• Split screen needs support from both your phone and the other app. Where either doesn\'t offer it, UniPad can\'t keep playing beside it.</string>
     <string name="midi_help_apps_missing">The app isn\'t in the list</string>
     <string name="midi_help_apps_missing_body">• Open the other app first. Some apps offer their MIDI device only while they run.\n• Tap “Search again”. UniPad reads the list only when you ask.\n• Bluetooth and network MIDI devices aren\'t listed here.</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Tap a pad</string>
+	<string name="first_play_coach_title_ring">Tap the outlined pad</string>
+	<string name="first_play_coach_title_any">Tap any pad</string>
+	<string name="first_play_coach_title_short">Tap a pad</string>
+	<string name="first_play_coach_help">No sound?</string>
+	<string name="first_play_coach_close">Close</string>
+	<string name="first_play_help_title">No sound?</string>
+	<string name="first_play_help_volume">Turn up your device\'s media volume.</string>
+	<string name="first_play_help_output">If earphones or Bluetooth are connected, the sound plays there.</string>
+	<string name="first_play_help_silent_pads">Some pads have no sound. Try another pad.</string>
+	<string name="first_play_help_back">Back to playing</string>
+	<string name="first_play_menu_help">Playing help</string>
+	<string name="first_play_menu_help_desc">If there\'s no sound</string>
+	<string name="first_play_set_title">Show first-play tips again</string>
+	<string name="first_play_set_desc">Shows the tips once more: in the Store if you have no packs, and the next time you open a pack</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">My UniPacks</string>

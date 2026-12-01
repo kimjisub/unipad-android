@@ -11,6 +11,8 @@ import com.kimjisub.launchpad.diagnostics.BackgroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.ForegroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.InstallSource
 import com.kimjisub.launchpad.diagnostics.SystemExitReporter
+import com.kimjisub.launchpad.manager.FirstPlayGuide
+import com.kimjisub.launchpad.manager.PreferenceFirstPlayGuideStore
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.AppVisibility
 import com.kimjisub.launchpad.manager.NotificationManager
@@ -47,6 +49,8 @@ class BaseApplication : Application() {
 
 	override fun onCreate() {
 		super.onCreate()
+		// Before any other startup work creates the pack folder or database it looks for.
+		FirstPlayGuide(PreferenceFirstPlayGuideStore(this)).recordLaunch { FirstPlayGuide.hasEarlierLaunchRecord(this) }
 		registerActivityLifecycleCallbacks(AppVisibility.process)
 
 		setupStrictMode()

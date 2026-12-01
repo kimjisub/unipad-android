@@ -278,6 +278,8 @@
 	<string name="transfer_format_folder">Folder</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">Cari UniPacks</string>
+	<string name="transfer_pauses_when_away">Jika kamu beralih ke aplikasi lain, transfer dijeda dan dilanjutkan saat kamu kembali ke UniPad.</string>
+	<string name="transfer_resumed_after_away">Transfer dijeda selama kamu pergi dan kini dilanjutkan.</string>
 	<string name="main_search_no_results">Tidak ada hasil untuk “%1$s”</string>
 	<string name="main_search_clear">Hapus pencarian</string>
 	<string name="backup_title">Cadangan</string>
@@ -401,6 +403,22 @@
 	<string name="computer_pad_disconnect">Putuskan</string>
     <string name="midi_tab_usb">Perangkat USB</string>
     <string name="midi_tab_apps">Aplikasi di ponsel ini</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Ketuk pad</string>
+	<string name="first_play_coach_title_ring">Ketuk pad yang diberi garis</string>
+	<string name="first_play_coach_title_any">Ketuk pad mana saja</string>
+	<string name="first_play_coach_title_short">Ketuk sebuah pad</string>
+	<string name="first_play_coach_help">Tidak ada suara?</string>
+	<string name="first_play_coach_close">Tutup</string>
+	<string name="first_play_help_title">Tidak ada suara?</string>
+	<string name="first_play_help_volume">Naikkan volume media perangkat Anda.</string>
+	<string name="first_play_help_output">Jika earphone atau Bluetooth tersambung, suara keluar dari sana.</string>
+	<string name="first_play_help_silent_pads">Beberapa pad tidak bersuara. Coba pad lain.</string>
+	<string name="first_play_help_back">Kembali bermain</string>
+	<string name="first_play_menu_help">Bantuan bermain</string>
+	<string name="first_play_menu_help_desc">Jika tidak ada suara</string>
+	<string name="first_play_set_title">Tampilkan lagi tips bermain pertama</string>
+	<string name="first_play_set_desc">Menampilkan tips sekali lagi: di Toko jika Anda belum punya pack, dan saat berikutnya Anda membuka pack</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">UniPack saya</string>

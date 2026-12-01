@@ -278,6 +278,8 @@
 	<string name="transfer_format_folder">フォルダ</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">UniPacksを検索</string>
+	<string name="transfer_pauses_when_away">ほかのアプリに切り替えると転送は一時停止し、UniPadに戻ると続きから再開します。</string>
+	<string name="transfer_resumed_after_away">離れている間に一時停止していた転送を再開しています。</string>
 	<string name="main_search_no_results">「%1$s」の検索結果はありません</string>
 	<string name="main_search_clear">検索語を消去</string>
 	<string name="backup_title">バックアップ</string>
@@ -401,6 +403,22 @@
 	<string name="computer_pad_disconnect">接続を解除</string>
     <string name="midi_tab_usb">USBデバイス</string>
     <string name="midi_tab_apps">このスマホのアプリ</string>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">パッドをタップ</string>
+	<string name="first_play_coach_title_ring">枠の付いたパッドをタップしてください</string>
+	<string name="first_play_coach_title_any">どれかのパッドをタップしてください</string>
+	<string name="first_play_coach_title_short">パッドをタップしてください</string>
+	<string name="first_play_coach_help">音が出ませんか？</string>
+	<string name="first_play_coach_close">閉じる</string>
+	<string name="first_play_help_title">音が出ませんか？</string>
+	<string name="first_play_help_volume">端末のメディア音量を上げてください。</string>
+	<string name="first_play_help_output">イヤホンや Bluetooth がつながっていると、そちらから音が出ます。</string>
+	<string name="first_play_help_silent_pads">音のないパッドもあります。別のパッドをタップしてください。</string>
+	<string name="first_play_help_back">演奏に戻る</string>
+	<string name="first_play_menu_help">演奏のヘルプ</string>
+	<string name="first_play_menu_help_desc">音が出ないとき</string>
+	<string name="first_play_set_title">初めての演奏ガイドをもう一度表示</string>
+	<string name="first_play_set_desc">ガイドをもう一度表示します：パックがないときは次にストアを開いたとき、そして次にパックを開いたとき</string>
 
 	<!-- Main screen: list heading, side panel and pack actions -->
 	<string name="main_heading">マイUniPack</string>

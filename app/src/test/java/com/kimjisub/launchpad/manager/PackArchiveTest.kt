@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.manager
 
 import com.kimjisub.launchpad.unipack.UniPackFolder
+import net.lingala.zip4j.ZipFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -15,6 +16,7 @@ import java.util.zip.CRC32
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 class PackArchiveTest {
@@ -180,6 +182,72 @@ class PackArchiveTest {
 		assertNull(pack.errorDetail)
 		assertEquals("lower", pack.soundTable!![0][0][0]!!.first().file.readText())
 		assertEquals("upper", pack.soundTable!![0][0][1]!!.first().file.readText())
+	}
+
+	/** An installed pack with a folder, an empty folder, an empty file and a Korean name. */
+	private fun installedPack(): File = tmp.newFolder("Pack").also { pack ->
+		File(pack, "info").writeText(packFiles.getValue("info")!!)
+		File(pack, "keySound").writeText(packFiles.getValue("keySound")!!)
+		File(pack, "sounds").mkdir()
+		File(pack, "sounds/소리.wav").writeText("sound")
+		File(pack, "empty").mkdir()
+		File(pack, "autoPlay").writeText("")
+	}
+
+	private fun headers(archive: File) = ZipFile(archive).use { zip ->
+		zip.fileHeaders.map {
+			listOf(it.fileName, it.isDirectory, it.uncompressedSize, it.compressionMethod, it.crc, it.lastModifiedTime)
+		}.sortedBy { it[0] as String }
+	}
+
+	@Test
+	fun aBackupArchive_holdsTheSameEntriesZip4jAddFolderWrote() {
+		val pack = installedPack()
+		val before = File(tmp.root, "addFolder.zip").also { archive -> ZipFile(archive).use { it.addFolder(pack) } }
+		val now = File(tmp.root, "create.zip").also { PackArchive.create(pack, it) }
+
+		assertEquals(headers(before), headers(now))
+	}
+
+	@Test
+	fun creatingAndExtractingAnArchive_runsTheHookOnceBeforeEachFile() {
+		val pack = installedPack()
+		val archive = File(tmp.root, "backup.zip")
+		var written = 0
+		PackArchive.create(pack, archive) { written++ }
+		val restored = tmp.newFolder("restored")
+		var extracted = 0
+		PackArchive.extract(archive, restored) { extracted++ }
+
+		assertEquals(4, written)
+		assertEquals(4, extracted)
+		fun files(dir: File) = dir.walkTopDown().drop(1).associate {
+			it.relativeTo(dir).invariantSeparatorsPath to (if (it.isFile) it.readText() else null)
+		}
+		assertEquals(files(pack), files(File(restored, "Pack")))
+	}
+
+	/**
+	 * A backup ZIP is also opened by tools that read it front to back (Java's ZipInputStream,
+	 * Info-ZIP unzip), which trust each entry's local header instead of the closing directory.
+	 */
+	@Test
+	fun aBackupArchive_readsFrontToBack() {
+		val pack = installedPack()
+		val archive = File(tmp.root, "backup.zip").also { PackArchive.create(pack, it) }
+
+		val read = linkedMapOf<String, String?>()
+		ZipInputStream(archive.inputStream()).use { zip ->
+			while (true) {
+				val entry = zip.nextEntry ?: break
+				read[entry.name] = if (entry.isDirectory) null else zip.readBytes().decodeToString()
+			}
+		}
+		val expected = pack.walkTopDown().associate {
+			val name = "Pack/" + it.relativeTo(pack).invariantSeparatorsPath
+			(if (it.isDirectory) name.trimEnd('/') + "/" else name) to (if (it.isFile) it.readText() else null)
+		}
+		assertEquals(expected, read.toMap())
 	}
 
 	@Test
