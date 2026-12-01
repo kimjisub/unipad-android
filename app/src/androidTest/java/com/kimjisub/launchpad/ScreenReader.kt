@@ -14,10 +14,9 @@ import androidx.test.uiautomator.UiDevice
  * different packages; the one installed is used.
  */
 internal object ScreenReader {
-    private const val SAMSUNG = "com.samsung.android.accessibility.talkback"
     private val SERVICES = listOf(
         "com.google.android.marvin.talkback" to ".TalkBackService",
-        SAMSUNG to "com.samsung.android.marvin.talkback.TalkBackService",
+        "com.samsung.android.accessibility.talkback" to "com.samsung.android.marvin.talkback.TalkBackService",
     )
     /** What TalkBack asks for over the app when it first starts: notifications, and calls on Samsung phones. */
     private val PERMISSIONS = listOf("android.permission.POST_NOTIFICATIONS", "android.permission.READ_PHONE_STATE")
@@ -60,7 +59,6 @@ internal object ScreenReader {
                 check(SystemClock.uptimeMillis() < deadline) { "TalkBack did not start" }
                 SystemClock.sleep(100)
             }
-            if (talkBack == SAMSUNG) closeTutorial(device)
             return block()
         } finally {
             restore("enabled_accessibility_services", oldServices)
@@ -72,22 +70,5 @@ internal object ScreenReader {
             config.setUiAutomationFlags(oldFlags)
             instrumentation.getUiAutomation(oldFlags)
         }
-    }
-
-    /**
-     * Samsung's TalkBack opens its tutorial over the app each time it is switched on, until the tutorial is
-     * finished; Back closes it. Google's build shows none, so this runs for Samsung's only.
-     */
-    private fun closeTutorial(device: UiDevice) {
-        fun focus() = Regex("mCurrentFocus=Window\\{\\S+ \\S+ ([^/ }]+)")
-            .find(device.executeShellCommand("dumpsys window displays"))?.groupValues?.get(1).orEmpty()
-        val deadline = SystemClock.uptimeMillis() + 5_000L
-        while (SystemClock.uptimeMillis() < deadline && focus() != SAMSUNG) SystemClock.sleep(200)
-        repeat(5) {
-            if (focus() != SAMSUNG) return
-            device.pressBack()
-            SystemClock.sleep(1000)
-        }
-        check(focus() != SAMSUNG) { "TalkBack's tutorial did not close" }
     }
 }
