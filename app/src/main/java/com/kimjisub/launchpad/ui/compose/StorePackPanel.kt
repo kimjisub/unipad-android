@@ -245,7 +245,7 @@ private fun StatusLine(status: StorePackStatus, spacing: CardSpacing, modifier: 
 		is StorePackStatus.Downloaded -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
 			Icon(Icons.Filled.Check, contentDescription = null, tint = DoneGreen, modifier = Modifier.size(textSized(18.sp)))
 			Spacer(Modifier.width(6.dp))
-			Text(stringResource(R.string.store_done_label), color = DoneGreen, fontSize = 14.sp, lineHeight = spacing.line, fontWeight = FontWeight.Bold)
+			Text(stringResource(R.string.store_done_label), color = DoneGreen, fontSize = 14.sp, lineHeight = spacing.line, letterSpacing = spacing.letters, fontWeight = FontWeight.Bold)
 		}
 		StorePackStatus.Failed -> Row(modifier) {
 			Icon(
@@ -256,7 +256,7 @@ private fun StatusLine(status: StorePackStatus, spacing: CardSpacing, modifier: 
 			)
 			Spacer(Modifier.width(6.dp))
 			Column {
-				Text(stringResource(R.string.store_fail_title), color = FailRed, fontSize = 14.sp, lineHeight = spacing.line, fontWeight = FontWeight.Bold)
+				Text(stringResource(R.string.store_fail_title), color = FailRed, fontSize = 14.sp, lineHeight = spacing.line, letterSpacing = spacing.letters, fontWeight = FontWeight.Bold)
 				Text(stringResource(R.string.store_fail_body), color = CardSubtext, fontSize = 12.sp, lineHeight = 1.4.em)
 			}
 		}

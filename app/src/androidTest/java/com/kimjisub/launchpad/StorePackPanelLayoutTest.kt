@@ -63,6 +63,7 @@ class StorePackPanelLayoutTest {
         for (code in listOf("en", "ko")) {
             language = code
             assertWhole(code, R.string.store_fail_title, R.string.store_fail_body, R.string.store_fail_retry, R.string.store_fail_file, R.string.SPP_downloadCount)
+            assertWhole(code, COUNT)
         }
     }
 
@@ -73,6 +74,7 @@ class StorePackPanelLayoutTest {
         for (code in listOf("en", "ko")) {
             language = code
             assertWhole(code, R.string.store_done_label, R.string.importPlayNow, R.string.store_done_list, R.string.SPP_downloadCount)
+            assertWhole(code, COUNT)
         }
     }
 
@@ -85,7 +87,7 @@ class StorePackPanelLayoutTest {
         }
     }
 
-    /** 200% text: what happened is on top even after scrolling down meanwhile, and "Play now" keeps one line. */
+    /** 200% text: what happened is on top even after scrolling down meanwhile, and it and "Play now" keep one line. */
     @Test fun largeTextResultComesBackToTheTop() {
         fontScale = 2f
         step = FirstPlayStep.OPEN
@@ -97,13 +99,8 @@ class StorePackPanelLayoutTest {
             compose.waitForIdle()
             status = StorePackStatus.Downloaded(canPlay = true)
             assertWhole(code, R.string.store_done_label, R.string.importPlayNow)
+            for (id in listOf(R.string.store_done_label, R.string.importPlayNow)) assertOneLine(code, id)
         }
-        language = "ko"
-        compose.waitForIdle()
-        val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNode(hasText(context().getString(R.string.importPlayNow)), useUnmergedTree = true)
-            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertEquals("lines of Play now", 1, layouts.single().lineCount)
     }
 
     /** 200% text: the second action is at the end of the scroll and shows in full there. */
@@ -140,7 +137,7 @@ class StorePackPanelLayoutTest {
                 StorePackPanelContent(
                     title = "Layout fixture",
                     subtitle = "Device test",
-                    downloadCount = "1,191,430",
+                    downloadCount = COUNT,
                     isLED = true,
                     isAutoPlay = true,
                     status = status,
@@ -155,13 +152,21 @@ class StorePackPanelLayoutTest {
         Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) },
     )
 
-    private fun assertWhole(code: String, vararg texts: Int) {
+    private fun assertWhole(code: String, vararg texts: Int) = assertWhole(code, *texts.map { context().getString(it) }.toTypedArray())
+
+    private fun assertWhole(code: String, vararg texts: String) {
         compose.waitForIdle()
-        for (id in texts) {
-            val text = context().getString(id)
+        for (text in texts) {
             val node = compose.onNode(hasText(text), useUnmergedTree = true)
             assertTrue("$code: \"$text\" is cut off: ${node.shown()} of ${node.size()}", node.whole())
         }
+    }
+
+    private fun assertOneLine(code: String, id: Int) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        val text = context().getString(id)
+        compose.onNode(hasText(text), useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals("$code: lines of \"$text\"", 1, layouts.single().lineCount)
     }
 
     /** Bounds in the root are clipped to what shows, so a node shown in full keeps its own size. */
@@ -170,6 +175,8 @@ class StorePackPanelLayoutTest {
     private fun SemanticsNodeInteraction.whole() = shown().height >= size().height - 1f && shown().width >= size().width - 1f
 
     private companion object {
+        const val COUNT = "1,191,430"
+
         // 2/5 of (640 dp less a 48 dp navigation bar and a 37 dp cutout), less the panel's left margin,
         // and 360 dp less its top and bottom margins.
         val CARD_WIDTH = 205.dp
