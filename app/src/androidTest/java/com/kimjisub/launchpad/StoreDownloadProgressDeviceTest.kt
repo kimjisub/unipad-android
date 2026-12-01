@@ -318,7 +318,7 @@ class StoreDownloadProgressDeviceTest {
             fun tagged(tag: String) = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }?.config
             result = Snapshot(
                 status = tagged("store_download_status")?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text },
-                size = tagged("store_download_size")?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text },
+                size = tagged("store_download_note")?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text }?.substringBefore(" · "),
                 bar = tagged("store_download_progress")?.getOrNull(SemanticsProperties.ProgressBarRangeInfo),
             )
         }

@@ -289,10 +289,13 @@ private fun sizeText(status: StorePackStatus.Downloading): String =
 @Composable
 private fun DownloadingNote(size: String?) {
 	val stay = stringResource(R.string.store_download_stay)
-	FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-		if (size != null) Text(size, fontSize = 12.sp, color = CardSubtext, modifier = Modifier.testTag("store_download_size"))
-		Text(if (size != null) " · $stay" else stay, fontSize = 12.sp, lineHeight = 1.4.em, color = CardSubtext)
-	}
+	Text(
+		text = if (size != null) "$size · $stay" else stay,
+		fontSize = 12.sp,
+		lineHeight = 1.4.em,
+		color = CardSubtext,
+		modifier = Modifier.padding(top = 6.dp).testTag("store_download_note"),
+	)
 }
 
 /** The bar takes the download button's place, so the next action never jumps when the download ends. */
