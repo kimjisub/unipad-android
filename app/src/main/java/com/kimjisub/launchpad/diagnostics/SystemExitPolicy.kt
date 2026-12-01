@@ -16,10 +16,14 @@ internal data class SystemExitBatch(val reports: List<SystemExit>, val checkpoin
 /** The screen the app left when it last went to the background; see [BackgroundScreenRecorder]. */
 internal data class BackgroundScreen(val screen: String, val packOpen: Boolean, val since: Long, val pid: Int)
 
-/** The latest resumed screen and the start of its process, persisted independently of background state. */
-/** How far a pack transfer had got when the app left its screen; see [TransferProgressRecorder]. */
+/**
+ * How far a pack transfer had got when the app left its screen; see [TransferProgressRecorder].
+ * [done] counts the packs before the one shown in progress, so it is one short when the app left
+ * just after a pack finished.
+ */
 internal data class TransferProgress(val done: Int, val total: Int, val since: Long, val pid: Int)
 
+/** The latest resumed screen and the start of its process, persisted independently of background state. */
 internal data class ForegroundScreen(
 	val screen: String, val packOpen: Boolean, val since: Long, val pid: Int, val processStartedAt: Long,
 )

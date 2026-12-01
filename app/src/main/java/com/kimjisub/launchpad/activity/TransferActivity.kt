@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -52,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -131,6 +133,12 @@ class TransferActivity : AppCompatActivity() {
 		configureSearchWindowInsets(window)
 
 		setContent {
+			val executing = screenState is TransferState.Executing
+			DisposableEffect(executing) {
+				// A transfer pauses while the screen is off, so the screen stays on while one runs.
+				if (executing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+				onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+			}
 			UniPadTheme {
 				TransferScreen(
 					state = screenState,

@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
+import android.os.Process
 import android.util.Log
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
@@ -19,7 +20,7 @@ internal object SystemExitReporter {
 	private const val TAG = "SystemExitReporter"
 
 	/** Must run on an IO dispatcher: the system history, native crash records and checkpoint use disk. */
-	fun collect(context: Context, sdkInt: Int = Build.VERSION.SDK_INT) {
+	fun collect(context: Context, sdkInt: Int = Build.VERSION.SDK_INT, pid: Int = Process.myPid()) {
 		// Without Firebase the checkpoint stays put, so a later launch reports these exits.
 		val crashlytics = FirebaseServices.crashlytics() ?: return
 		val now = System.currentTimeMillis()
@@ -47,6 +48,9 @@ internal object SystemExitReporter {
 		}
 		preferences.edit(commit = true) {
 			putLong(CHECKPOINT, batch.checkpoint)
+			// An earlier process's transfer record has now described its exit, and a later process
+			// may be given the same pid; a transfer is not running before this process starts one.
+			if (transfer != null && transfer.pid != pid) TransferProgressRecorder.clear(this)
 		}
 	}
 

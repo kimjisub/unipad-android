@@ -25,12 +25,7 @@ internal class TransferProgressRecorder(
 	}
 
 	/** The transfer ended, so a later exit was not during it. */
-	fun finished() = preferences().edit {
-		remove(DONE)
-		remove(TOTAL)
-		remove(SINCE)
-		remove(PID)
-	}
+	fun finished() = preferences().edit { clear(this) }
 
 	private fun preferences() = context.getSharedPreferences(SystemExitReporter.PREFS, Context.MODE_PRIVATE)
 
@@ -39,6 +34,13 @@ internal class TransferProgressRecorder(
 		private const val TOTAL = "transfer_total"
 		private const val SINCE = "transfer_since"
 		private const val PID = "transfer_pid"
+
+		fun clear(editor: SharedPreferences.Editor) {
+			editor.remove(DONE)
+			editor.remove(TOTAL)
+			editor.remove(SINCE)
+			editor.remove(PID)
+		}
 
 		fun read(preferences: SharedPreferences): TransferProgress? {
 			if (!preferences.contains(TOTAL)) return null

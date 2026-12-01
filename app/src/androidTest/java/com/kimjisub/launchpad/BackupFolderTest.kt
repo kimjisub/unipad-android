@@ -3,6 +3,7 @@ package com.kimjisub.launchpad
 import android.content.Intent
 import android.os.Build
 import android.provider.DocumentsContract
+import android.view.WindowManager
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
@@ -317,6 +318,7 @@ class BackupFolderTest : BaseUITest() {
                 clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_start))), WAIT_MS))
                 assertNotNull("The notice about leaving is not shown",
                     device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_pauses_when_away))), WAIT_MS))
+                assertTrue("The screen may turn off and pause the restore", keepsScreenOn(scenario))
 
                 scenario.moveToState(Lifecycle.State.CREATED)
                 // The file in progress may still finish; after that nothing more is written.
@@ -334,6 +336,8 @@ class BackupFolderTest : BaseUITest() {
                 takeScreenshot("restore_continuing_after_return")
                 assertNotNull("The restore did not finish after coming back",
                     device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_done))), HELD_FINISH_MS))
+                device.waitForIdle()
+                assertFalse("The screen is still kept on after the restore", keepsScreenOn(scenario))
             }
 
             names.forEach { name ->
@@ -345,6 +349,12 @@ class BackupFolderTest : BaseUITest() {
             names.forEach { FileManager.deleteDirectory(File(workspace, it)) }
             FileManager.deleteDirectory(File(workspace, BACKED_UP_PACK))
         }
+    }
+
+    private fun keepsScreenOn(scenario: ActivityScenario<TransferActivity>): Boolean {
+        var on = false
+        scenario.onActivity { on = it.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0 }
+        return on
     }
 
     private fun filesUnder(dir: File): List<String> =
