@@ -205,9 +205,6 @@ class FeatureScreen {
         await(message) { !has(apply) }
     }
     fun clickDescription(id: Int) = click(By.desc(text(id)))
-    /** A main screen action that stays in place (Store, Import, Library info, Settings): a text button. */
-    fun mainAction(id: Int): BySelector = By.clickable(true).hasChild(By.text(text(id)))
-    fun clickMainAction(id: Int) = click(mainAction(id))
     fun awaitActivity(type: Class<out Activity>, language: String? = null) {
         ActivityReadiness.await(context, device, 10000, type, language)
     }
@@ -463,23 +460,18 @@ class FeatureScreen {
         val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).singleOrNull()
         activity is PlayActivity && vm().uiLoaded && !vm().soundLoadingActive && !vm().unipackLoading
     }
-    /** Select the library pack, then press the play button its row opens. */
     fun openLibraryPack() {
-        selectLibraryPack()
-        click(By.res("main_play_$PACK_ID"))
-        await("Library pack did not open", ::ready)
-    }
-
-    fun selectLibraryPack() {
-        click(By.res("main_pack_$PACK_ID"))
-        node(By.res("main_play_$PACK_ID"))
-    }
-
-    /** "Pack info and actions" of the selected pack: the side panel's entry, or the bar's with one panel. */
-    fun openSelectedPackManage() {
-        val manage = mainAction(R.string.main_pack_manage)
-        click(if (has(manage)) manage else mainAction(R.string.main_pack_info))
+        fun row(): UiObject2 = device.findObjects(By.text(TITLE)).firstNotNullOfOrNull { title ->
+            var current: UiObject2? = title
+            while (current != null && !current.isClickable) current = current.parent
+            current
+        } ?: throw AssertionError("No clickable pack row")
+        row().click()
         node(By.desc(text(R.string.cd_delete)))
+        SystemClock.sleep(600)
+        val bounds = row().visibleBounds
+        device.click(bounds.left + (50 * context.resources.displayMetrics.density).toInt(), bounds.centerY())
+        await("Library pack did not open", ::ready)
     }
     fun tapPad(index: Int) {
         val bounds = padBounds()[index]

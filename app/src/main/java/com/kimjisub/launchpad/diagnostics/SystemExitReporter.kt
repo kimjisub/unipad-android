@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
+import android.os.Process
 import android.util.Log
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
@@ -19,7 +20,7 @@ internal object SystemExitReporter {
 	private const val TAG = "SystemExitReporter"
 
 	/** Must run on an IO dispatcher: the system history, native crash records and checkpoint use disk. */
-	fun collect(context: Context, sdkInt: Int = Build.VERSION.SDK_INT) {
+	fun collect(context: Context, sdkInt: Int = Build.VERSION.SDK_INT, pid: Int = Process.myPid()) {
 		// Without Firebase the checkpoint stays put, so a later launch reports these exits.
 		val crashlytics = FirebaseServices.crashlytics() ?: return
 		val now = System.currentTimeMillis()
@@ -35,17 +36,21 @@ internal object SystemExitReporter {
 		val batch = SystemExitPolicy.select(history, lastProcessed, now, lmkSupported)
 		val background = BackgroundScreenRecorder.read(preferences)
 		val foreground = ForegroundScreenRecorder.read(preferences)
+		val transfer = TransferProgressRecorder.read(preferences)
 		for (exit in batch.reports) {
 			val nativeTrace = if (exit.reason == SystemExitPolicy.CRASH_NATIVE)
 				nativeTrace(records[history.indexOfFirst { it === exit }], sdkInt) else null
 			val keys = keysFor(exit, lmkSupported, SystemExitPolicy.backgroundScreenAt(exit, background),
-				SystemExitPolicy.foregroundScreenAt(exit, foreground), nativeTrace)
+				SystemExitPolicy.foregroundScreenAt(exit, foreground), SystemExitPolicy.transferAt(exit, transfer), nativeTrace)
 			crashlytics.recordException(exceptionFor(exit), keys)
 			Log.d(TAG, "Recorded system exit reason=${exit.reason} timestamp=${exit.timestamp}" +
 				(nativeTrace?.let { " native=$it" } ?: ""))
 		}
 		preferences.edit(commit = true) {
 			putLong(CHECKPOINT, batch.checkpoint)
+			// An earlier process's transfer record has now described its exit, and a later process
+			// may be given the same pid; a transfer is not running before this process starts one.
+			if (transfer != null && transfer.pid != pid) TransferProgressRecorder.clear(this)
 		}
 	}
 
@@ -64,6 +69,7 @@ internal object SystemExitReporter {
 		lmkSupported: Boolean,
 		background: BackgroundScreen?,
 		foreground: ForegroundScreen?,
+		transfer: TransferProgress?,
 		nativeTrace: NativeCrashTrace?,
 	) = CustomKeysAndValues.Builder()
 		.putInt("exit_reason", exit.reason)
@@ -87,6 +93,10 @@ internal object SystemExitReporter {
 				putBoolean("exit_foreground_pack_open", it.packOpen)
 				putLong("exit_foreground_ms", exit.timestamp - it.since)
 				putLong("exit_process_ms", exit.timestamp - it.processStartedAt)
+			}
+			transfer?.let {
+				putInt("exit_transfer_done", it.done)
+				putInt("exit_transfer_total", it.total)
 			}
 			nativeTrace?.let {
 				putString("native_trace", it.status)

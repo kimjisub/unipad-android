@@ -17,7 +17,7 @@ abstract class AppDatabase : RoomDatabase() {
 	abstract fun unipackDAO(): UnipackDao
 
 	companion object {
-		private const val DATABASE_NAME = "UniPad.db"
+		const val DATABASE_NAME = "UniPad.db"
 
 		// One entry per version step. Bumping the version without adding one here fails MigrationPolicyTest.
 		val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)

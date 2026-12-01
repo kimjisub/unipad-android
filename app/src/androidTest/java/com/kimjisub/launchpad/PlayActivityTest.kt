@@ -418,13 +418,13 @@ class PlayActivityTest : BaseUITest() {
         takeScreenshot("padview_patterns_end")
     }
 
-    /** Former FAB "Load UniPack": now the side panel's Import button, which opens the system file picker. */
+    /** Former FAB "Load UniPack": now the sort bar's Import icon, which opens the system file picker. */
     @Test
     fun testImportOpensPickerAndCancelReturnsToMain() {
         launchToMainScreen()
         takeScreenshot("before_load_unipack")
 
-        clickMainAction(R.string.main_import)
+        device.findObject(By.desc(str(R.string.import_unipack))).click()
         val pickerOpened = device.wait(Until.gone(By.pkg(PACKAGE_NAME)), FILE_PICKER_TIMEOUT)
         if (!pickerOpened) takeScreenshot("file_picker_not_opened")
         assertTrue("File picker did not open", pickerOpened)
@@ -445,7 +445,7 @@ class PlayActivityTest : BaseUITest() {
         launchToMainScreen()
         takeScreenshot("before_reconnect_launchpad")
 
-        clickMainAction(R.string.setting)
+        device.findObject(By.desc(str(R.string.setting))).click()
         val reconnect = device.wait(Until.findObject(By.textStartsWith(str(R.string.midi_connect_title))), 5000L)
         assertNotNull("Reconnect Launchpad not found in settings", reconnect)
         reconnect!!.click()

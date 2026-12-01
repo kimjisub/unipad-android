@@ -44,6 +44,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">连接 MIDI 设备</string>
+	<string name="import_unipack">导入 UniPack</string>
 	<string name="store">商店</string>
 
 	<!--Setting-->
@@ -279,6 +280,8 @@
 	<string name="transfer_format_folder">文件夹</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">搜索 UniPacks</string>
+	<string name="transfer_pauses_when_away">切换到其他应用时，传输会暂停，回到 UniPad 后继续。</string>
+	<string name="transfer_resumed_after_away">离开期间暂停的传输正在继续。</string>
 	<string name="main_search_no_results">没有找到“%1$s”的结果</string>
 	<string name="main_search_clear">清除搜索</string>
 	<string name="backup_title">备份</string>
@@ -403,25 +406,20 @@
 	<string name="computer_pad_disconnect">断开连接</string>
     <string name="midi_tab_usb">USB 设备</string>
     <string name="midi_tab_apps">本机应用</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">我的 UniPack</string>
-	<string name="main_hint_pick">选择一个包来演奏</string>
-	<string name="main_hint_selected">已选择 · 点击%1$s开始</string>
-	<string name="main_play_pack">演奏 %1$s</string>
-	<string name="main_sort">排序</string>
-	<string name="main_import">导入</string>
-	<string name="main_library_eyebrow">我的资料库</string>
-	<string name="main_library_info">资料库信息</string>
-	<string name="main_library">资料库</string>
-	<string name="main_selected_eyebrow">已选择的 UniPack</string>
-	<string name="main_pack_manage">包信息与管理</string>
-	<string name="main_pack_info">包信息</string>
-	<string name="main_close">关闭</string>
-	<plurals name="main_library_packs">
-		<item quantity="other">%d 个 UniPack</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="other">演奏 %d 次</item>
-	</plurals>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">点按打击垫</string>
+	<string name="first_play_coach_title_ring">点按带边框的打击垫</string>
+	<string name="first_play_coach_title_any">点按任意打击垫</string>
+	<string name="first_play_coach_title_short">点按一个打击垫</string>
+	<string name="first_play_coach_help">没有声音？</string>
+	<string name="first_play_coach_close">关闭</string>
+	<string name="first_play_help_title">没有声音？</string>
+	<string name="first_play_help_volume">请调高设备的媒体音量。</string>
+	<string name="first_play_help_output">如果连接了耳机或蓝牙，声音会从那里播放。</string>
+	<string name="first_play_help_silent_pads">有些打击垫没有声音。请试试其他打击垫。</string>
+	<string name="first_play_help_back">返回演奏</string>
+	<string name="first_play_menu_help">演奏帮助</string>
+	<string name="first_play_menu_help_desc">没有声音时</string>
+	<string name="first_play_set_title">重新显示首次演奏提示</string>
+	<string name="first_play_set_desc">再显示一次提示：没有包时在商店中显示，下次打开包时也会显示</string>
 </resources>

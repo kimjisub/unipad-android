@@ -7,7 +7,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * The empty pack list's first-run guide and the update check are shown to everyone on first launch.
+ * The empty pack list's first-run guide, the first-play tips and the update check are shown to everyone on first launch.
  * Every language translates the guide's button names, so it must translate the sentences around them too,
  * or English sentences end up with translated button names inside.
  */
@@ -37,7 +37,7 @@ class FirstRunGuideStringsTest {
 		assertTrue(languages().toString(), "values-ko" in languages() && "values-zh-rCN" in languages())
 		val problems = languages().flatMap { folder ->
 			val local = strings(folder)
-			(GUIDE + UPDATE_CHECK).mapNotNull { key ->
+			(GUIDE + UPDATE_CHECK + FIRST_PLAY).mapNotNull { key ->
 				val text = local[key]
 				when {
 					text.isNullOrBlank() -> "$folder: $key missing"
@@ -52,6 +52,11 @@ class FirstRunGuideStringsTest {
 	}
 
 	@Test
+	fun firstPlayCoverageIncludesEveryFirstPlayString() {
+		assertEquals(strings("values").keys.filter { it.startsWith("first_play_") }.toSet(), FIRST_PLAY.toSet())
+	}
+
+	@Test
 	fun updateCheckCoverageIncludesEveryUpdateState() {
 		assertEquals(strings("values").keys.filter { it.startsWith("update_") }.toSet(), UPDATE_CHECK.toSet())
 	}
@@ -61,6 +66,13 @@ class FirstRunGuideStringsTest {
 		val GUIDE = listOf(
 			"guide_empty_title", "guide_empty_step_get", "guide_empty_step_play", "guide_empty_step_pads",
 			"guide_empty_link", "unipack_play",
+		)
+		/** The first-play guide's tips, the "No sound?" help, the play menu row and the Settings row. */
+		val FIRST_PLAY = listOf(
+			"first_play_step_tap", "first_play_coach_title_ring", "first_play_coach_title_any", "first_play_coach_title_short",
+			"first_play_coach_help", "first_play_coach_close", "first_play_help_title", "first_play_help_volume",
+			"first_play_help_output", "first_play_help_silent_pads", "first_play_help_back", "first_play_menu_help",
+			"first_play_menu_help_desc", "first_play_set_title", "first_play_set_desc",
 		)
 		val UPDATE_CHECK = listOf(
 			"update_check", "update_offer_title", "update_offer_body", "update_download", "update_later",

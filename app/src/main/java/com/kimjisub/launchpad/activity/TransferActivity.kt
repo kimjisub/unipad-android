@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -52,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,17 +65,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.diagnostics.TransferProgressRecorder
 import com.kimjisub.launchpad.manager.BackupFolderAccess
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.tool.SafMigrationHelper
+import com.kimjisub.launchpad.tool.ScreenHold
 import com.kimjisub.launchpad.tool.tryLaunch
 import com.kimjisub.launchpad.ui.compose.SearchField
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
@@ -105,6 +110,10 @@ class TransferActivity : AppCompatActivity() {
 
 	private var screenState by mutableStateOf<TransferState>(TransferState.Loading)
 	private var customTitle by mutableStateOf<String?>(null)
+	private var pausedWhileAway by mutableStateOf(false)
+
+	// A transfer left running behind another app was killed for its CPU use, so it waits for this screen.
+	private val screenHold = ScreenHold()
 
 	private val safPickerLauncher = registerForActivityResult(
 		ActivityResultContracts.OpenDocumentTree()
@@ -124,10 +133,17 @@ class TransferActivity : AppCompatActivity() {
 		configureSearchWindowInsets(window)
 
 		setContent {
+			val executing = screenState is TransferState.Executing
+			DisposableEffect(executing) {
+				// A transfer pauses while the screen is off, so the screen stays on while one runs.
+				if (executing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+				onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+			}
 			UniPadTheme {
 				TransferScreen(
 					state = screenState,
 					customTitle = customTitle,
+					pausedWhileAway = pausedWhileAway,
 					onItemToggle = { index ->
 						val current = screenState as? TransferState.Configuration ?: return@TransferScreen
 						current.items[index] = current.items[index].copy(selected = !current.items[index].selected)
@@ -174,6 +190,28 @@ class TransferActivity : AppCompatActivity() {
 		}
 
 		loadConfiguration()
+	}
+
+	override fun onStart() {
+		super.onStart()
+		screenHold.release()
+	}
+
+	override fun onStop() {
+		super.onStop()
+		screenHold.hold()
+		val executing = screenState as? TransferState.Executing ?: return
+		pausedWhileAway = true
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+			// The pack in progress is not done yet.
+			TransferProgressRecorder(applicationContext).left((executing.current - 1).coerceAtLeast(0), executing.total)
+		}
+	}
+
+	override fun onDestroy() {
+		// The transfer is cancelled with this screen; a worker held at a checkpoint must wake to stop.
+		screenHold.release()
+		super.onDestroy()
 	}
 
 	private fun launchSafPicker() {
@@ -376,9 +414,10 @@ class TransferActivity : AppCompatActivity() {
 		val deleteSource = config.mode == TransferMode.MOVE
 
 		screenState = TransferState.Executing(0, selectedItems.size, "")
+		pausedWhileAway = false
 
 		lifecycleScope.launch {
-			val helper = SafMigrationHelper(this@TransferActivity)
+			val helper = SafMigrationHelper(this@TransferActivity, screenHold::awaitRelease)
 			val result: SafMigrationHelper.TransferResult
 
 			val sourceFiles = selectedItems.mapNotNull { it.file }
@@ -460,6 +499,8 @@ class TransferActivity : AppCompatActivity() {
 			}
 
 			screenState = TransferState.Complete(result)
+		}.invokeOnCompletion {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) TransferProgressRecorder(applicationContext).finished()
 		}
 	}
 
@@ -538,6 +579,7 @@ private val DisabledAlpha = 0.38f
 private fun TransferScreen(
 	state: TransferState,
 	customTitle: String? = null,
+	pausedWhileAway: Boolean,
 	onItemToggle: (Int) -> Unit,
 	onSelectAll: (Boolean) -> Unit,
 	onSelectFiltered: (List<Int>, Boolean) -> Unit,
@@ -584,7 +626,7 @@ private fun TransferScreen(
 					onSourceSelect = onSourceSelect,
 					onGrantBackupAccess = onGrantBackupAccess,
 				)
-				is TransferState.Executing -> ExecutingContent(state)
+				is TransferState.Executing -> ExecutingContent(state, pausedWhileAway)
 				is TransferState.Complete -> CompleteContent(
 					result = state.result,
 					onDone = onDone,
@@ -1049,7 +1091,7 @@ private fun ModeButton(
 // -- Executing --
 
 @Composable
-private fun ExecutingContent(state: TransferState.Executing) {
+private fun ExecutingContent(state: TransferState.Executing, pausedWhileAway: Boolean) {
 	Box(
 		modifier = Modifier.fillMaxSize(),
 		contentAlignment = Alignment.Center,
@@ -1080,6 +1122,15 @@ private fun ExecutingContent(state: TransferState.Executing) {
 					fontSize = 14.sp,
 				)
 			}
+			Spacer(Modifier.height(16.dp))
+			Text(
+				text = stringResource(
+					if (pausedWhileAway) R.string.transfer_resumed_after_away else R.string.transfer_pauses_when_away
+				),
+				color = TextSecondary,
+				fontSize = 12.sp,
+				textAlign = TextAlign.Center,
+			)
 		}
 	}
 }

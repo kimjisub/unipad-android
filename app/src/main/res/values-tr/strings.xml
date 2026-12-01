@@ -43,6 +43,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI cihazı bağla</string>
+	<string name="import_unipack">UniPack İçe Aktar</string>
 	<string name="store">Mağaza</string>
 
 	<!--Setting-->
@@ -279,6 +280,8 @@
 	<string name="transfer_format_folder">Klasör</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">UniPacks Ara</string>
+	<string name="transfer_pauses_when_away">Başka bir uygulamaya geçersen aktarım duraklar ve UniPad\'e döndüğünde kaldığı yerden devam eder.</string>
+	<string name="transfer_resumed_after_away">Sen uzaktayken duraklayan aktarım şimdi devam ediyor.</string>
 	<string name="main_search_no_results">“%1$s” için sonuç bulunamadı</string>
 	<string name="main_search_clear">Aramayı temizle</string>
 	<string name="backup_title">Yedekleme</string>
@@ -402,27 +405,20 @@
 	<string name="computer_pad_disconnect">Bağlantıyı kes</string>
     <string name="midi_tab_usb">USB cihazları</string>
     <string name="midi_tab_apps">Bu telefondaki uygulamalar</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">UniPack\'lerim</string>
-	<string name="main_hint_pick">Çalmak için bir paket seçin</string>
-	<string name="main_hint_selected">Seçildi · başlamak için %1$s düğmesine dokunun</string>
-	<string name="main_play_pack">%1$s çal</string>
-	<string name="main_sort">Sırala</string>
-	<string name="main_import">İçe aktar</string>
-	<string name="main_library_eyebrow">Kitaplığım</string>
-	<string name="main_library_info">Kitaplık bilgisi</string>
-	<string name="main_library">Kitaplık</string>
-	<string name="main_selected_eyebrow">Seçilen UniPack</string>
-	<string name="main_pack_manage">Paket bilgisi ve işlemler</string>
-	<string name="main_pack_info">Paket bilgisi</string>
-	<string name="main_close">Kapat</string>
-	<plurals name="main_library_packs">
-		<item quantity="one">%d UniPack</item>
-		<item quantity="other">%d UniPack</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="one">%d kez çalındı</item>
-		<item quantity="other">%d kez çalındı</item>
-	</plurals>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Pad\'e dokunun</string>
+	<string name="first_play_coach_title_ring">Çerçeveli pad\'e dokunun</string>
+	<string name="first_play_coach_title_any">Herhangi bir pad\'e dokunun</string>
+	<string name="first_play_coach_title_short">Bir pad\'e dokunun</string>
+	<string name="first_play_coach_help">Ses yok mu?</string>
+	<string name="first_play_coach_close">Kapat</string>
+	<string name="first_play_help_title">Ses yok mu?</string>
+	<string name="first_play_help_volume">Cihazınızın medya sesini açın.</string>
+	<string name="first_play_help_output">Kulaklık veya Bluetooth bağlıysa ses oradan gelir.</string>
+	<string name="first_play_help_silent_pads">Bazı padlerde ses yoktur. Başka bir pad\'e dokunun.</string>
+	<string name="first_play_help_back">Çalmaya dön</string>
+	<string name="first_play_menu_help">Çalma yardımı</string>
+	<string name="first_play_menu_help_desc">Ses gelmezse</string>
+	<string name="first_play_set_title">İlk çalma ipuçlarını yeniden göster</string>
+	<string name="first_play_set_desc">İpuçlarını bir kez daha gösterir: paketiniz yoksa Mağaza\'da ve bir sonraki paket açışınızda</string>
 </resources>

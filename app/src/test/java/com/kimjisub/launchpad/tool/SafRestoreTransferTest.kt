@@ -68,6 +68,19 @@ class SafRestoreTransferTest {
 		assertEquals(listOf("pack"), deleted)
 	}
 
+	@Test fun pausesComeBeforeEachFileAndNeverAfterThePackIsInPlace() = runBlocking {
+		val pack = Node.dir("pack", Node.file("info", "title=Original"),
+			Node.dir("sounds", Node.file("s0.wav", "a"), Node.file("s1.wav", "b")))
+		val pauses = mutableListOf<Pair<Boolean, List<String>>>()
+
+		val result = move(pack) { pauses += File(target, "pack").exists() to deleted.toList() }
+
+		assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), result)
+		// Before the pack and before each of its three files, with nothing in place and the backup kept.
+		assertEquals(List(4) { false to emptyList<String>() }, pauses)
+		assertEquals(listOf("pack"), deleted)
+	}
+
 	@Test fun aSubfolderTheBackupFolderCannotListFailsTheMoveAndKeepsTheBackup() = runBlocking {
 		val pack = Node.dir("pack", Node.file("info", "title=Original"),
 			Node.dir("sounds", Node.file("s0.wav", "sound")).apply { listing = Listing.NoCursor })
@@ -134,9 +147,9 @@ class SafRestoreTransferTest {
 		assertEquals(emptyList<String>(), target.list()!!.toList())
 	}
 
-	private suspend fun move(pack: Node): SafMigrationHelper.TransferResult {
+	private suspend fun move(pack: Node, awaitResume: () -> Unit = {}): SafMigrationHelper.TransferResult {
 		installProvider(pack)
-		return SafMigrationHelper(context).transferSafToFile(listOf(pack.document), target, true) { _, _, _ -> }
+		return SafMigrationHelper(context, awaitResume).transferSafToFile(listOf(pack.document), target, true) { _, _, _ -> }
 	}
 
 	private enum class Listing { Complete, NoCursor, Error, Loading }

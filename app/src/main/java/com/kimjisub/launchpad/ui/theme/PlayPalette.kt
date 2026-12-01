@@ -56,6 +56,18 @@ object PlayPalette {
 	/** WCAG AA contrast for icons and marks that stand for a control. */
 	const val MIN_GRAPHIC_CONTRAST = 3f
 
+	/** The first-pad tip's outline and its "No sound?" link: the guide sky blue that guided pads use. */
+	val firstPlayGuide = Color(0xFF4FC3F7)
+
+	/** The tip's step marks (the logo cyan). */
+	val firstPlayStep = Color(0xFF00B8D4)
+
+	/** The tip's close link and other secondary text on the dark play screen. */
+	val firstPlayMuted = Gray1
+
+	/** Behind the tip's text, which has no box of its own, so a light skin background keeps it readable. */
+	val firstPlayTextShadow = Color.Black.copy(alpha = 0.85f)
+
 	/** Dims the play screen behind the open option panel. */
 	val optionScrim = Color.Black.copy(alpha = 0.5f)
 

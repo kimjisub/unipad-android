@@ -17,15 +17,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,11 +38,7 @@ import org.junit.Test
 import org.junit.rules.ErrorCollector
 import org.junit.runner.RunWith
 
-/**
- * Real screens at the phone's default and largest accessibility settings, and on a 640 × 360 screen,
- * restored after each case: a long title and producer stay readable in full where the list shortens them,
- * and the pack's and library's information and their Close buttons are reachable.
- */
+/** Real screens at the phone's default and largest accessibility settings, restored after each case. */
 @RunWith(AndroidJUnit4::class)
 class LargeTextLayoutTest : BaseUITest() {
     @get:Rule val compose = createEmptyComposeRule()
@@ -58,22 +50,14 @@ class LargeTextLayoutTest : BaseUITest() {
     @Test fun koreanLarge420() = checkScreens("ko", 2f, 420)
     @Test fun englishLarge540() = checkScreens("en", 2f, 540)
     @Test fun koreanLarge540() = checkScreens("ko", 2f, 540)
-    @Test fun englishSmallScreen() = checkScreens("en", 1f, 480, SMALL_SCREEN)
-    @Test fun koreanSmallScreenLarge() = checkScreens("ko", 2f, 480, SMALL_SCREEN)
 
-    /** With [display] the whole display is set to that phone size (portrait pixels) at [density]. */
-    private fun checkScreens(language: String, scale: Float, density: Int, display: Pair<Int, Int>? = null) {
-        if (display != null) DisplaySettings.withPhoneDisplay(device, display, density) { checkScreensAt(language, scale, density, display) }
-        else checkScreensAt(language, scale, density, null)
-    }
-
-    private fun checkScreensAt(language: String, scale: Float, density: Int, display: Pair<Int, Int>?) {
+    private fun checkScreens(language: String, scale: Float, density: Int) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val oldLanguage = AppLanguage.get()
         val oldScale = device.executeShellCommand("settings get system font_scale").trim()
         val oldDensity = device.executeShellCommand("wm density")
             .lineSequence().firstOrNull { it.startsWith("Override density:") }?.substringAfter(":")?.trim()
-        val prefix = "large_text_${language}_${scale}_${density}${display?.let { "_${it.first}x${it.second}" }.orEmpty()}"
+        val prefix = "large_text_${language}_${scale}_${density}"
         try {
             TestUniPack.install(context, title = TITLE, producer = PRODUCER)
             seedPackHistory()
@@ -82,7 +66,7 @@ class LargeTextLayoutTest : BaseUITest() {
                 it.setLength(1234L * 1024 * 1024)
             }
             device.executeShellCommand("settings put system font_scale $scale")
-            if (display == null) device.executeShellCommand("wm density $density")
+            device.executeShellCommand("wm density $density")
             AppLanguage.set(language)
             launchMainScreen()
             instrumentation.runOnMainSync {
@@ -96,8 +80,8 @@ class LargeTextLayoutTest : BaseUITest() {
             assertInitialPackLayout(prefix)
             waitForCapacity("1234 ${str(R.string.mb)}")
             takeScreenshot("${prefix}_main")
-            if (scale == 1f && display == null) {
-                assertEquals("Default pack row height changed", 64f * density / 160f,
+            if (scale == 1f) {
+                assertEquals("Default pack row height changed", 60f * density / 160f,
                     compose.onNode(hasTestTag("main_pack_${TestUniPack.FOLDER_NAME}")).fetchSemanticsNode().boundsInRoot.height, 1f)
             }
             val producer = compose.onNode(
@@ -113,13 +97,12 @@ class LargeTextLayoutTest : BaseUITest() {
                 assertTrue("Producer's visible bounds clip its line", producer.fetchSemanticsNode().boundsInRoot.height >= layout.getLineBottom(0) - 1f)
                 null
             }
-            checkLibrary(prefix)
-            checkActions(prefix)
-            checkFooter(prefix)
+            checkTotalPanel(prefix, scale)
             openDetailPanel()
             takeScreenshot("${prefix}_detail")
-            checkSelectedPack(prefix)
+            checkDetailPanel(prefix)
             deselectTestPack(prefix)
+            checkFooter(prefix)
             openSettings()
             takeScreenshot("${prefix}_settings")
             errors.checkSucceeds {
@@ -147,7 +130,7 @@ class LargeTextLayoutTest : BaseUITest() {
         } finally {
             device.executeShellCommand(if (oldScale == "null") "settings delete system font_scale"
                 else "settings put system font_scale $oldScale")
-            if (display == null) device.executeShellCommand("wm density ${oldDensity ?: "reset"}")
+            device.executeShellCommand("wm density ${oldDensity ?: "reset"}")
             AppLanguage.set(oldLanguage)
             TestUniPack.install(context)
         }
@@ -167,10 +150,12 @@ class LargeTextLayoutTest : BaseUITest() {
     /** Check the first UiAutomator bounds before later Compose assertions can change the layout. */
     private fun assertInitialPackLayout(prefix: String) {
         val deadline = android.os.SystemClock.uptimeMillis() + 5000L
-        // Preserve the first bounds even if accessibility publishes the sort button later.
+        // Preserve the first bounds even if accessibility publishes the sort text later.
         val row = findTestPackRow().visibleBounds
+        val sortLabels = listOf(R.string.sort_title, R.string.sort_producer, R.string.sort_download_date)
+            .joinToString("|") { java.util.regex.Pattern.quote(str(it)) }
         // Share the row lookup's existing budget rather than extending the initial read deadline.
-        val sort = device.wait(Until.findObject(By.res("main_sort")),
+        val sort = device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile(sortLabels))),
             (deadline - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L))
         takeScreenshot("${prefix}_initial_pack_layout")
         assertNotNull("Pack row exists but the sort bar is missing: row=$row", sort)
@@ -180,14 +165,15 @@ class LargeTextLayoutTest : BaseUITest() {
         println("Initial pack layout: sort=$sortBounds, row=$row")
     }
 
-    /** Whether large text or a narrow screen left one list panel with its actions in a bar underneath. */
-    private fun onePanel(): Boolean = compose.onAllNodes(hasTestTag("main_left_panel")).fetchSemanticsNodes().isEmpty()
-
     private fun openDetailPanel() {
         compose.onNode(hasTestTag("main_pack_${TestUniPack.FOLDER_NAME}"))
             .performScrollTo().performClick()
-        compose.onNode(hasTestTag("main_play_${TestUniPack.FOLDER_NAME}"))
+        compose.onNode(hasTestTag("main_detail_${TestUniPack.FOLDER_NAME}"))
             .assertIsDisplayed()
+        compose.waitUntil(10000L) {
+            compose.onAllNodes(hasText(str(R.string.measuring)), useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty()
+        }
     }
 
     /**
@@ -216,7 +202,7 @@ class LargeTextLayoutTest : BaseUITest() {
                 click()
             }
             compose.waitForIdle()
-            val detailOpen = compose.onAllNodes(hasTestTag("main_play_${TestUniPack.FOLDER_NAME}"))
+            val detailOpen = compose.onAllNodes(hasTestTag("main_detail_${TestUniPack.FOLDER_NAME}"))
                 .fetchSemanticsNodes().isNotEmpty()
             var mainResumed = false
             instrumentation.runOnMainSync {
@@ -242,15 +228,9 @@ class LargeTextLayoutTest : BaseUITest() {
         }
     }
 
-    /**
-     * Waits until the side panel shows the library's size, which is measured after the list appears. The
-     * one-panel layout shows it only in the library dialog, which [checkLibrary] reads.
-     */
     private fun waitForCapacity(value: String) {
-        if (onePanel()) return
         compose.waitUntil(10000L) {
-            compose.onAllNodes(hasText(value, substring = true) and hasAnyAncestor(hasTestTag("main_left_panel")), useUnmergedTree = true)
-                .fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText(value), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
@@ -267,50 +247,26 @@ class LargeTextLayoutTest : BaseUITest() {
         java.time.LocalDate.of(year, 1, 1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant(),
     )
 
-    /**
-     * The library's numbers and version: in the side panel and behind Library info, or with one panel only
-     * behind the bar's Library button, which opens them in a dialog whose Close button is reachable.
-     */
-    private fun checkLibrary(prefix: String) {
-        if (!onePanel()) {
-            errors.checkSucceeds {
-                compose.onNode(hasContentDescription(str(R.string.cd_logo))).assertIsDisplayed()
-                for (text in listOf(BuildConfig.VERSION_NAME, plural(R.plurals.main_library_packs, 1))) {
-                    val node = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag("main_left_panel")), useUnmergedTree = true)
-                    scrollIfNeeded(node)
-                    assertReadable(node)
-                }
-                null
+    private fun checkTotalPanel(prefix: String, scale: Float) {
+        errors.checkSucceeds {
+            val logo = compose.onNode(hasContentDescription(str(R.string.cd_logo)))
+            val version = compose.onNode(hasText(BuildConfig.VERSION_NAME), useUnmergedTree = true)
+            logo.assertIsDisplayed()
+            assertReadable(version)
+            if (scale > 1f) {
+                assertTrue("Version overlaps logo", version.fetchSemanticsNode().boundsInRoot.top >=
+                    logo.fetchSemanticsNode().boundsInRoot.bottom - 1f)
             }
+            null
         }
-        clickAction(if (onePanel()) R.string.main_library else R.string.main_library_info)
-        val dialog = hasAnyAncestor(hasTestTag("main_library_info"))
         val labels = listOf(str(R.string.MPT_playCount), str(R.string.MTP_count), str(R.string.MTP_size),
-            "0", "1", "1234 ${str(R.string.mb)}", BuildConfig.VERSION_NAME)
+            "0", "1", "1234 ${str(R.string.mb)}")
         for ((index, text) in labels.withIndex()) {
             errors.checkSucceeds {
-                val node = compose.onNode(hasText(text) and dialog, useUnmergedTree = true)
+                val node = compose.onNode(hasText(text), useUnmergedTree = true)
                 scrollIfNeeded(node)
-                takeScreenshot("${prefix}_library_$index")
+                takeScreenshot("${prefix}_total_$index")
                 assertReadable(node)
-                null
-            }
-        }
-        closeDialog("main_library_info")
-    }
-
-    /** Store, Import and Settings in the side panel or the bar, each readable and big enough to press. */
-    private fun checkActions(prefix: String) {
-        val actions = listOf(R.string.store, R.string.main_import, R.string.setting) +
-            if (onePanel()) R.string.main_library else R.string.main_library_info
-        takeScreenshot("${prefix}_actions")
-        for (action in actions) {
-            errors.checkSucceeds {
-                val button = compose.onNode(hasText(str(action)) and hasClickAction())
-                button.assertIsDisplayed()
-                assertTrue("'${str(action)}' is lower than 48dp",
-                    button.fetchSemanticsNode().boundsInRoot.height >= 48 * context.resources.displayMetrics.density - 1f)
-                assertReadable(compose.onNode(hasText(str(action)) and hasAnyAncestor(hasClickAction()), useUnmergedTree = true))
                 null
             }
         }
@@ -328,8 +284,6 @@ class LargeTextLayoutTest : BaseUITest() {
         }
         for (label in labels) {
             errors.checkSucceeds {
-                // The list is lazy: a long row can leave the actions after it not composed until scrolled to.
-                compose.onNode(hasTestTag("main_list")).performScrollToNode(hasText(str(label)))
                 val node = compose.onNode(hasText(str(label)), useUnmergedTree = true)
                 node.performScrollTo()
                 takeScreenshot("${prefix}_footer_${label}")
@@ -337,68 +291,10 @@ class LargeTextLayoutTest : BaseUITest() {
                 null
             }
         }
-        // The checks after this one find the pack's row, which a scrolled lazy list may no longer compose.
-        compose.onNode(hasTestTag("main_list")).performScrollToIndex(0)
     }
-
-    /**
-     * The selected pack's whole title and producer, wrapped in the side panel, then its information and
-     * actions in the dialog it opens; with one panel the bar's Pack info opens that dialog directly.
-     */
-    private fun checkSelectedPack(prefix: String) {
-        if (!onePanel()) {
-            val summary = hasAnyAncestor(hasTestTag("main_detail_${TestUniPack.FOLDER_NAME}"))
-            for (text in listOf(TITLE, PRODUCER)) {
-                errors.checkSucceeds {
-                    val node = compose.onNode(hasText(text) and summary, useUnmergedTree = true)
-                    scrollIfNeeded(node)
-                    assertReadable(node)
-                    null
-                }
-            }
-        }
-        clickAction(if (onePanel()) R.string.main_pack_info else R.string.main_pack_manage)
-        compose.waitUntil(10000L) {
-            compose.onAllNodes(hasText(str(R.string.measuring)), useUnmergedTree = true)
-                .fetchSemanticsNodes().isEmpty()
-        }
-        takeScreenshot("${prefix}_manage")
-        checkDetailPanel(prefix)
-        closeDialog("main_pack_manage")
-    }
-
-    /** Presses an action, scrolling to it first when it sits in a scrolling part of the screen. */
-    private fun clickAction(label: Int) {
-        val matcher = hasText(str(label)) and hasClickAction()
-        val action = compose.onNode(matcher)
-        if (compose.onAllNodes(matcher and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) action.performScrollTo()
-        action.performClick()
-        compose.waitForIdle()
-    }
-
-    /** The dialog's Close button can be scrolled to and pressed, and the dialog then goes away. */
-    private fun closeDialog(tag: String) {
-        errors.checkSucceeds {
-            val close = compose.onNode(hasText(str(R.string.main_close)) and hasClickAction())
-            scrollIfNeeded(close)
-            close.assertIsDisplayed()
-            close.performClick()
-            compose.waitUntil(5000L) { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isEmpty() }
-            null
-        }
-        if (compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()) device.pressBack()
-    }
-
-    private fun plural(id: Int, count: Int) = AppLanguage.localized(context).resources.getQuantityString(id, count, count)
 
     private fun checkDetailPanel(prefix: String) {
-        val panel = hasAnyAncestor(hasTestTag("main_pack_manage"))
-        errors.checkSucceeds {
-            val node = compose.onNode(hasText(TITLE) and panel, useUnmergedTree = true)
-            scrollIfNeeded(node)
-            assertReadable(node)
-            null
-        }
+        val panel = hasAnyAncestor(hasTestTag("main_detail_${TestUniPack.FOLDER_NAME}"))
         for (label in listOf(R.string.MPP_downloadedDate, R.string.MPP_lastPlayed,
             R.string.MPP_padSize, R.string.MPP_chain, R.string.MPP_soundFiles, R.string.MPP_ledEvents)) {
             errors.checkSucceeds {
@@ -440,7 +336,7 @@ class LargeTextLayoutTest : BaseUITest() {
     }
 
     private fun assertReadable(node: SemanticsNodeInteraction) {
-        assertDisplayed(compose, node, if (onePanel()) "main_pack_manage" else "main_left_panel")
+        assertDisplayed(compose, node, "main_left_panel")
         val layouts = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val layout = layouts.single()
@@ -464,7 +360,5 @@ class LargeTextLayoutTest : BaseUITest() {
     companion object {
         private const val TITLE = "A very long performance pack title for larger text checks"
         private const val PRODUCER = "A very long producer name for larger text checks"
-        /** 640 × 360 dp at 480 dpi. */
-        private val SMALL_SCREEN = 1080 to 1920
     }
 }

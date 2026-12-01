@@ -39,6 +39,7 @@ class SystemExitReporterTest {
 	private var history = emptyList<ApplicationExitInfo>()
 	private var backgroundScreen: String? = null
 	private val foreground = mutableMapOf<String, Any>()
+	private val pendingRemovals = mutableListOf<String>()
 
 	@Before fun setUp() {
 		mockkStatic(ActivityManager::class)
@@ -58,10 +59,10 @@ class SystemExitReporterTest {
 		every { preferences.contains(match { it != "last_processed_timestamp" }) } answers { firstArg<String>() in foreground }
 		every { preferences.getString("foreground_screen", null) } answers { foreground["foreground_screen"] as String? }
 		every { preferences.getBoolean("foreground_pack_open", false) } answers { foreground["foreground_pack_open"] as Boolean? ?: false }
-		for (key in listOf("foreground_since", "process_started_at")) {
+		for (key in listOf("foreground_since", "process_started_at", "transfer_since")) {
 			every { preferences.getLong(key, 0) } answers { foreground[key] as Long? ?: 0L }
 		}
-		for (key in listOf("foreground_pid", "process_started_pid")) {
+		for (key in listOf("foreground_pid", "process_started_pid", "transfer_done", "transfer_total", "transfer_pid")) {
 			every { preferences.getInt(key, 0) } answers { foreground[key] as Int? ?: 0 }
 		}
 		every { preferences.edit() } returns editor
@@ -69,7 +70,13 @@ class SystemExitReporterTest {
 			pendingCheckpoint = secondArg()
 			editor
 		}
-		every { editor.commit() } answers { checkpoint = pendingCheckpoint; true }
+		every { editor.remove(any()) } answers { pendingRemovals += firstArg<String>(); editor }
+		every { editor.commit() } answers {
+			checkpoint = pendingCheckpoint
+			pendingRemovals.forEach(foreground::remove)
+			pendingRemovals.clear()
+			true
+		}
 	}
 
 	@After fun tearDown() {
@@ -229,6 +236,48 @@ class SystemExitReporterTest {
 		every { crashlytics.recordException(any<Throwable>(), capture(keys)) } returns Unit
 		SystemExitReporter.collect(context)
 		assertFalse("exit_last_screen" in keys.captured.values())
+	}
+
+	@Test fun anExitAfterLeavingATransferCarriesHowFarItHadGot() {
+		checkpoint = 10
+		backgroundScreen = "TransferActivity"
+		history = listOf(exit(9, 20, "excessive cpu 190070 during 300135 dur=233808 limit=25", importance = 400))
+		val keys = slot<CustomKeysAndValues>()
+		every { crashlytics.recordException(any<Throwable>(), capture(keys)) } returns Unit
+
+		SystemExitReporter.collect(context)
+		assertFalse("exit_transfer_done" in keys.captured.values())
+
+		foreground.putAll(mapOf("transfer_done" to 3, "transfer_total" to 10, "transfer_since" to 12L, "transfer_pid" to EXIT_PID))
+		checkpoint = 10
+		SystemExitReporter.collect(context)
+		val values = keys.captured.values()
+		assertEquals("TransferActivity", values["exit_last_screen"])
+		assertEquals("3", values["exit_transfer_done"])
+		assertEquals("10", values["exit_transfer_total"])
+	}
+
+	@Test fun aTransferRecordIsDroppedOnceAnotherProcessHasReportedItsExit() {
+		val record = mapOf("transfer_done" to 3, "transfer_total" to 10, "transfer_since" to 12L, "transfer_pid" to EXIT_PID)
+		checkpoint = 10
+		history = listOf(exit(9, 20, "excessive cpu 190070 during 300135 dur=233808 limit=25", importance = 400))
+		foreground.putAll(record)
+
+		// The process that left the transfer still runs: its record stays.
+		SystemExitReporter.collect(context, pid = EXIT_PID)
+		assertEquals(record, foreground.filterKeys { it.startsWith("transfer_") })
+
+		// A later process reports the exit, then drops the record so a reused pid cannot match it.
+		val keys = slot<CustomKeysAndValues>()
+		every { crashlytics.recordException(any<Throwable>(), capture(keys)) } returns Unit
+		checkpoint = 10
+		SystemExitReporter.collect(context, pid = EXIT_PID + 1)
+		assertEquals("3", keys.captured.values()["exit_transfer_done"])
+		assertEquals(emptyMap<String, Any>(), foreground.filterKeys { it.startsWith("transfer_") })
+
+		checkpoint = 10
+		SystemExitReporter.collect(context, pid = EXIT_PID + 1)
+		assertFalse("exit_transfer_done" in keys.captured.values())
 	}
 
 	private fun savedForeground() {

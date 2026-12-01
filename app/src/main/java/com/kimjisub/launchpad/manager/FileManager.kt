@@ -259,23 +259,20 @@ object FileManager {
 	fun listEntries(dir: File): Array<File> =
 		dir.listFiles() ?: throw IOException("Could not read the folder ${dir.path}")
 
-	/** Throws unless every folder under [dir] can be listed. */
-	fun requireReadableTree(dir: File) {
-		for (child in listEntries(dir)) if (child.isDirectory) requireReadableTree(child)
-	}
-
 	/**
 	 * Copies [source] to [target], storing sibling names as [PackFileNames.allocate] does: a folder
 	 * on case-sensitive internal storage may hold "a.wav" and "A.wav", which shared storage merges.
+	 * [beforeFile] runs before each file is copied.
 	 */
-	fun copyDirectory(source: File, target: File) {
+	fun copyDirectory(source: File, target: File, beforeFile: () -> Unit = {}) {
 		if (source.isDirectory) {
 			if (!target.isDirectory && !target.mkdirs()) throw IOException("Could not create ${target.path}")
 			val children = PackFileNames.children(source, listEntries(source))
 			val allocation = PackFileNames.allocate(children.map { it.name })
-			for ((child, stored) in children.zip(allocation.stored)) copyDirectory(child.file, File(target, stored))
+			for ((child, stored) in children.zip(allocation.stored)) copyDirectory(child.file, File(target, stored), beforeFile)
 			allocation.manifest?.let { PackFileNames.write(target, it) }
 		} else {
+			beforeFile()
 			source.inputStream().use { input ->
 				FileOutputStream(target).use { output ->
 					val buffer = ByteArray(COPY_BUFFER_SIZE)
@@ -288,17 +285,21 @@ object FileManager {
 		}
 	}
 
-	/** Copies [source] from a backup folder to [target], throwing where any part of it cannot be copied. */
-	fun copyDocumentTreeToFile(context: Context, source: DocumentFile, target: File) =
-		copyDocumentTreeToFile(context, DocumentTree.Entry(source.uri, source.name ?: target.name, source.isDirectory), target)
+	/**
+	 * Copies [source] from a backup folder to [target], throwing where any part of it cannot be copied.
+	 * [beforeFile] runs before each file is copied.
+	 */
+	fun copyDocumentTreeToFile(context: Context, source: DocumentFile, target: File, beforeFile: () -> Unit = {}) =
+		copyDocumentTreeToFile(context, DocumentTree.Entry(source.uri, source.name ?: target.name, source.isDirectory), target, beforeFile)
 
-	private fun copyDocumentTreeToFile(context: Context, source: DocumentTree.Entry, target: File) {
+	private fun copyDocumentTreeToFile(context: Context, source: DocumentTree.Entry, target: File, beforeFile: () -> Unit) {
 		if (source.isDirectory) {
 			if (!target.isDirectory && !target.mkdirs()) throw IOException("Could not create ${target.path}")
 			DocumentTree.list(context, source.uri).forEach { child ->
-				copyDocumentTreeToFile(context, child, File(target, child.name))
+				copyDocumentTreeToFile(context, child, File(target, child.name), beforeFile)
 			}
 		} else {
+			beforeFile()
 			val input = context.contentResolver.openInputStream(source.uri)
 				?: throw IOException("Could not open ${source.name} in the backup folder")
 			input.use { FileOutputStream(target).use { output -> it.copyTo(output, COPY_BUFFER_SIZE) } }
@@ -309,9 +310,10 @@ object FileManager {
 	 * Copies the contents of [source] into the backup folder [target], storing names as
 	 * [copyDirectory] does, and throws unless [target] then holds exactly those entries with the
 	 * same sizes: a provider renames a name it already holds in another case ("END (1).wav") or
-	 * overwrites that entry, and the source must not be deleted then.
+	 * overwrites that entry, and the source must not be deleted then. [beforeFile] runs before each
+	 * file is written.
 	 */
-	fun copyDirectoryToDocumentTree(context: Context, source: File, target: DocumentFile) {
+	fun copyDirectoryToDocumentTree(context: Context, source: File, target: DocumentFile, beforeFile: () -> Unit = {}) {
 		val children = PackFileNames.children(source, listEntries(source))
 		val allocation = PackFileNames.allocate(children.map { it.name })
 		// The size of each file written, by stored name; null for a folder.
@@ -320,9 +322,10 @@ object FileManager {
 			if (child.file.isDirectory) {
 				val dir = target.createDirectory(stored)
 					?: throw IOException("Could not create the folder $stored in ${target.uri}")
-				copyDirectoryToDocumentTree(context, child.file, dir)
+				copyDirectoryToDocumentTree(context, child.file, dir, beforeFile)
 				expected[stored] = null
 			} else {
+				beforeFile()
 				writeDocument(context, target, stored) { output ->
 					child.file.inputStream().use { input -> input.copyTo(output, COPY_BUFFER_SIZE) }
 				}

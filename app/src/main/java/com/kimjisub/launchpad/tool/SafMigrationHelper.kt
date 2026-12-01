@@ -7,9 +7,12 @@ import androidx.documentfile.provider.DocumentFile
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PackStaging
 import com.kimjisub.launchpad.manager.PackArchive
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
-import net.lingala.zip4j.ZipFile
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -27,10 +30,14 @@ import java.util.concurrent.ConcurrentHashMap
  *   under a [PARTIAL_PREFIX] name and renamed once complete ([writeBackup]);
  * - a moved pack's source is deleted only after its copy holds the pack's name, and through
  *   [PackStaging.delete], so a kill while deleting never leaves a half-deleted pack in the list;
- * - temporary archives live in the cache's staging folder, which the next start clears.
+ * - temporary archives live in the cache's staging folder, which the next start clears;
+ * - [awaitResume] runs only where a stop leaves every pack whole at either end: before each pack
+ *   and before each file copied into a staging folder or a partial entry, never between a pack's
+ *   last file and its rename or the deletion of its source.
  */
 class SafMigrationHelper(
 	private val context: Context,
+	private val awaitResume: () -> Unit = {},
 ) {
 
 	data class TransferResult(
@@ -47,6 +54,7 @@ class SafMigrationHelper(
 		deleteSource: Boolean,
 		onProgress: (current: Int, total: Int, name: String) -> Unit,
 	): TransferResult = withContext(Dispatchers.IO) {
+		val checkpoint = resumeCheckpoint()
 		if (!targetDir.exists()) targetDir.mkdirs()
 		if (!targetDir.canWrite()) {
 			return@withContext TransferResult(folders.size, 0, 0, folders.size, listOf("Target directory not writable: ${targetDir.path}"))
@@ -59,6 +67,7 @@ class SafMigrationHelper(
 
 		folders.forEachIndexed { index, folder ->
 			val name = folder.name ?: "unknown"
+			checkpoint()
 			withContext(Dispatchers.Main) {
 				onProgress(index + 1, folders.size, name)
 			}
@@ -68,11 +77,13 @@ class SafMigrationHelper(
 				if (dest.exists()) {
 					skipped++
 				} else {
-					copyThroughStaging(targetDir, dest) { FileManager.copyDocumentTreeToFile(context, folder, it) }
+					copyThroughStaging(targetDir, dest) { FileManager.copyDocumentTreeToFile(context, folder, it, checkpoint) }
 					transferred++
 					if (deleteSource) folder.delete()
 				}
 			} catch (e: Exception) {
+				// A cancelled transfer stops here instead of counting the pack as failed.
+				if (e is CancellationException) throw e
 				failed++
 				errors.add("$name: ${e.message}")
 				Log.err("SAF transfer failed for $name", e)
@@ -88,6 +99,7 @@ class SafMigrationHelper(
 		deleteSource: Boolean,
 		onProgress: (current: Int, total: Int, name: String) -> Unit,
 	): TransferResult = withContext(Dispatchers.IO) {
+		val checkpoint = resumeCheckpoint()
 		var transferred = 0
 		var skipped = 0
 		var failed = 0
@@ -95,6 +107,7 @@ class SafMigrationHelper(
 		removePartialBackups(targetTreeDoc)
 
 		sourceFiles.forEachIndexed { index, folder ->
+			checkpoint()
 			withContext(Dispatchers.Main) {
 				onProgress(index + 1, sourceFiles.size, folder.name)
 			}
@@ -105,12 +118,14 @@ class SafMigrationHelper(
 					skipped++
 				} else {
 					writeBackup(targetTreeDoc, folder.name, partialSuffix = "", create = DocumentFile::createDirectory) { dir ->
-						FileManager.copyDirectoryToDocumentTree(context, folder, dir)
+						FileManager.copyDirectoryToDocumentTree(context, folder, dir, checkpoint)
 					}
 					if (deleteSource) deleteMovedSource(folder)
 					transferred++
 				}
 			} catch (e: Exception) {
+				// A cancelled transfer stops here instead of counting the pack as failed.
+				if (e is CancellationException) throw e
 				failed++
 				errors.add("${folder.name}: ${e.message}")
 				Log.err("SAF transfer failed for ${folder.name}", e)
@@ -126,6 +141,7 @@ class SafMigrationHelper(
 		deleteSource: Boolean,
 		onProgress: (current: Int, total: Int, name: String) -> Unit,
 	): TransferResult = withContext(Dispatchers.IO) {
+		val checkpoint = resumeCheckpoint()
 		var transferred = 0
 		var skipped = 0
 		var failed = 0
@@ -133,6 +149,7 @@ class SafMigrationHelper(
 		removePartialBackups(targetTreeDoc)
 
 		sourceFiles.forEachIndexed { index, folder ->
+			checkpoint()
 			withContext(Dispatchers.Main) {
 				onProgress(index + 1, sourceFiles.size, folder.name)
 			}
@@ -144,9 +161,7 @@ class SafMigrationHelper(
 					skipped++
 				} else {
 					withTempArchive { tempZip ->
-						// zip4j leaves out a folder it cannot list instead of failing.
-						FileManager.requireReadableTree(folder)
-						ZipFile(tempZip).use { it.addFolder(folder) }
+						PackArchive.create(folder, tempZip, checkpoint)
 						writeBackup(targetTreeDoc, zipName, partialSuffix = ".zip", create = { parent, name -> parent.createFile(ZIP_MIME_TYPE, name) }) { doc ->
 							context.contentResolver.openOutputStream(doc.uri)?.use { out ->
 								tempZip.inputStream().use { it.copyTo(out) }
@@ -157,6 +172,8 @@ class SafMigrationHelper(
 					transferred++
 				}
 			} catch (e: Exception) {
+				// A cancelled transfer stops here instead of counting the pack as failed.
+				if (e is CancellationException) throw e
 				failed++
 				errors.add("${folder.name}: ${e.message}")
 				Log.err("SAF ZIP transfer failed for ${folder.name}", e)
@@ -172,6 +189,7 @@ class SafMigrationHelper(
 		deleteSource: Boolean,
 		onProgress: (current: Int, total: Int, name: String) -> Unit,
 	): TransferResult = withContext(Dispatchers.IO) {
+		val checkpoint = resumeCheckpoint()
 		if (!targetDir.exists()) targetDir.mkdirs()
 		if (!targetDir.canWrite()) {
 			return@withContext TransferResult(zipDocFiles.size, 0, 0, zipDocFiles.size, listOf("Target directory not writable: ${targetDir.path}"))
@@ -185,6 +203,7 @@ class SafMigrationHelper(
 		zipDocFiles.forEachIndexed { index, doc ->
 			val zipName = doc.name ?: "unknown.zip"
 			val folderName = zipName.removeSuffix(".zip")
+			checkpoint()
 			withContext(Dispatchers.Main) {
 				onProgress(index + 1, zipDocFiles.size, folderName)
 			}
@@ -199,13 +218,15 @@ class SafMigrationHelper(
 							tempZip.outputStream().use { input.copyTo(it) }
 						} ?: throw IOException("openInputStream returned null")
 						copyThroughStaging(targetDir, dest) { staged ->
-							PackArchive.extract(tempZip, staged)
+							PackArchive.extract(tempZip, staged, checkpoint)
 						}
 					}
 					transferred++
 					if (deleteSource) doc.delete()
 				}
 			} catch (e: Exception) {
+				// A cancelled transfer stops here instead of counting the pack as failed.
+				if (e is CancellationException) throw e
 				failed++
 				errors.add("$folderName: ${e.message}")
 				Log.err("SAF ZIP extract failed for $folderName", e)
@@ -221,6 +242,7 @@ class SafMigrationHelper(
 		deleteSource: Boolean,
 		onProgress: (current: Int, total: Int, name: String) -> Unit,
 	): TransferResult = withContext(Dispatchers.IO) {
+		val checkpoint = resumeCheckpoint()
 		if (!targetDir.exists()) targetDir.mkdirs()
 
 		var transferred = 0
@@ -229,6 +251,7 @@ class SafMigrationHelper(
 		val errors = mutableListOf<String>()
 
 		sourceFiles.forEachIndexed { index, folder ->
+			checkpoint()
 			withContext(Dispatchers.Main) {
 				onProgress(index + 1, sourceFiles.size, folder.name)
 			}
@@ -238,11 +261,13 @@ class SafMigrationHelper(
 				if (dest.exists()) {
 					skipped++
 				} else {
-					copyThroughStaging(targetDir, dest) { FileManager.copyDirectory(folder, it) }
+					copyThroughStaging(targetDir, dest) { FileManager.copyDirectory(folder, it, checkpoint) }
 					if (deleteSource) deleteMovedSource(folder)
 					transferred++
 				}
 			} catch (e: Exception) {
+				// A cancelled transfer stops here instead of counting the pack as failed.
+				if (e is CancellationException) throw e
 				failed++
 				errors.add("${folder.name}: ${e.message}")
 				Log.err("File transfer failed for ${folder.name}", e)
@@ -250,6 +275,15 @@ class SafMigrationHelper(
 		}
 
 		TransferResult(sourceFiles.size, transferred, skipped, failed, errors)
+	}
+
+	/** Waits in [awaitResume], then stops here if the transfer was cancelled meanwhile. */
+	private fun CoroutineScope.resumeCheckpoint(): () -> Unit {
+		val job = coroutineContext.job
+		return {
+			awaitResume()
+			job.ensureActive()
+		}
 	}
 
 	/** Lets [copy] fill a staging folder on [targetDir]'s storage, then renames it to [dest]. */

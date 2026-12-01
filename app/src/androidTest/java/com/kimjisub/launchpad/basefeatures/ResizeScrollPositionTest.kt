@@ -8,8 +8,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToIndex
@@ -39,16 +38,8 @@ import java.io.File
 class ResizeScrollPositionTest : PlaybackScreenTest() {
     @get:Rule val compose = createEmptyComposeRule()
 
-    private companion object {
-        /**
-         * Enough rows to scroll the landscape tablet list, few enough that every row, the list's header
-         * (title, search, sort) and its closing actions fit in the portrait one.
-         */
-        const val LIBRARY_PACKS = 12
-    }
-
     @Test fun libraryKeepsItsFirstVisibleRow() = withTablet {
-        repeat(LIBRARY_PACKS) { index ->
+        repeat(15) { index ->
             val target = File(screen.workspace, "resize-pack-$index")
             screen.pack().copyRecursively(target, overwrite = true)
             File(target, "info").appendText("\ntitle=Resize Pack ${index.toString().padStart(2, '0')}\n")
@@ -59,9 +50,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         val prefs = PreferenceManager(screen.context)
         val originalOrder = prefs.sortOrder
         try {
-            // The sort menu's last item reverses the order.
-            compose.onNode(hasTestTag("main_sort")).performClick()
-            compose.onNode(hasTestTag("main_sort_order")).performClick()
+            compose.onNodeWithContentDescription(screen.text(R.string.sort_order)).performClick()
             compose.waitUntil(timeoutMillis = 10000) { offset() == 0f }
             rotate(portrait = true)
             rotate(portrait = false)
@@ -112,10 +101,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         }
     }
 
-    /** The screen's list: a lazy one where there is one, as the main screen's side panel scrolls too. */
-    private fun scroll() = compose.onAllNodes(hasScrollToIndexAction()).takeIf { it.fetchSemanticsNodes().isNotEmpty() }
-        ?.let { it[it.fetchSemanticsNodes().lastIndex] }
-        ?: compose.onAllNodes(hasScrollAction()).let { it[it.fetchSemanticsNodes().lastIndex] }
+    private fun scroll() = compose.onAllNodes(hasScrollAction()).let { it[it.fetchSemanticsNodes().lastIndex] }
     private fun offset(): Float = scroll().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
     private fun verifyRoundTrips(name: String, lazy: Boolean) {
@@ -133,7 +119,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         println("Resize scroll $name tall: offset=${offset()} max=$tallRange")
         if (name == "library") {
             // Trailing padding can leave a few pixels of range even when every row is visible.
-            assertEquals("All added library rows must be visible in the taller window", LIBRARY_PACKS,
+            assertEquals("All added library rows must be visible in the taller window", 15,
                 visibleTexts().count { it.text.startsWith("Resize Pack") })
             assertTrue("The original pack must also be visible", visibleTexts().any { it.text == FeatureScreen.TITLE })
         }

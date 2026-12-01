@@ -8,7 +8,6 @@ import android.os.SystemClock
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
-import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -45,7 +44,7 @@ internal object ActivityReadiness {
             }
             // An app-owned dialog may have focus while the activity below it stays resumed.
             val focused = state.focused || (state.laidOut &&
-                automation().windows.any { window ->
+                InstrumentationRegistry.getInstrumentation().uiAutomation.windows.any { window ->
                     window.isFocused && window.root?.packageName == context.packageName
                 })
             if (state.laidOut && focused && SystemClock.elapsedRealtime() <= deadline) return
@@ -57,13 +56,6 @@ internal object ActivityReadiness {
                 SystemWindowState.describeNotResponding(device),
         )
     }
-
-    /**
-     * The flags UiDevice connected with: other flags would reconnect UI automation under the test, and a
-     * connection that suppresses accessibility services pauses a screen reader a test has switched on.
-     */
-    private fun automation() =
-        InstrumentationRegistry.getInstrumentation().getUiAutomation(Configurator.getInstance().uiAutomationFlags)
 
     /** A blocked main thread must not extend the launch or screen-readiness deadline. */
     fun <T> onMain(timeoutMillis: Long, block: () -> T): T {
@@ -97,7 +89,7 @@ internal object ActivityReadiness {
             }
         }.getOrElse { "Could not read resumed activity: $it" }
         val focus = runCatching {
-            automation().windows.joinToString("\n") {
+            InstrumentationRegistry.getInstrumentation().uiAutomation.windows.joinToString("\n") {
                 "window=${it.id} focused=${it.isFocused} package=${it.root?.packageName}"
             }
         }.getOrElse { "Could not read focused windows: $it" }

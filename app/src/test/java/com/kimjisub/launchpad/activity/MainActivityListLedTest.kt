@@ -53,6 +53,7 @@ class MainActivityListLedTest {
 		workspace = mockk()
 		every { workspace.migrateOldAppStorageFolder() } just Runs
 		every { activity.ws } returns workspace
+		every { activity.firstPlayGuide } returns mockk(relaxed = true)
 		field("totalPanelVM").set(activity, mockk<MainTotalPanelViewModel>(relaxed = true))
 		mainController = method("getMidiController").invoke(activity) as MidiController
 		driver = mockk(relaxed = true)

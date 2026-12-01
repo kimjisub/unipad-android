@@ -14,6 +14,8 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.google.android.gms.oss.licenses.v2.OssLicensesMenuActivity
+import com.kimjisub.launchpad.manager.FirstPlayGuide
+import com.kimjisub.launchpad.manager.PreferenceFirstPlayGuideStore
 import com.kimjisub.launchpad.manager.PreferenceManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -36,6 +38,8 @@ class SettingsTest : BaseUITest() {
 
     private companion object {
         const val SYSTEM_SETTINGS_PACKAGE = "com.android.settings"
+        const val FIRST_PLAY_GUIDE_PREFS = "first_play_guide"
+        const val MAX_SETTING_SCROLLS = 8
     }
 
     @Test
@@ -74,6 +78,56 @@ class SettingsTest : BaseUITest() {
                 assertEquals(stored, prefs.traceLogClassic)
                 takeScreenshot("tap_order_stored_${stored}_$it")
             }
+        }
+    }
+
+    /**
+     * Settings › Play's first row turns both first-play tips back on. Tapping it opens nothing, leaves
+     * the screen where it was and changes no other setting.
+     */
+    @Test
+    fun showFirstPlayTipsAgainOpensNothingAndChangesNoOtherSetting() {
+        val guidePrefs = context.getSharedPreferences(FIRST_PLAY_GUIDE_PREFS, 0)
+        val savedGuide = guidePrefs.all.toMap()
+        val guide = FirstPlayGuide(PreferenceFirstPlayGuideStore(context))
+        try {
+            assertTrue(
+                "Could not store an ended guide",
+                guidePrefs.edit().clear()
+                    .putString("install", FirstPlayGuide.INSTALL_EXISTING)
+                    .putBoolean("ended", true)
+                    .putBoolean("store_tip_shown", true)
+                    .putBoolean("play_tip_shown", true)
+                    .commit()
+            )
+            assertTrue("The ended guide still offers the play tip", !guide.playTipDue)
+
+            launchToMainScreen()
+            openSettings()
+            val settingsActivity = resumedActivity()
+            val otherSettings = context.getSharedPreferences("data", 0).all.toMap()
+
+            settingRow(R.string.first_play_set_title).click()
+            device.waitForIdle()
+            Thread.sleep(1000L)
+            takeScreenshot("settings_first_play_tips_again")
+
+            assertTrue("The play tip did not come back", waitUntil { guide.playTipDue })
+            assertTrue("The Store tip did not come back for an empty library", guide.storeTipDue(0))
+            assertTrue("A direct press was counted by the Settings row", !guide.directPressCounted)
+            assertEquals("Tapping the row opened another screen", settingsActivity, resumedActivity())
+            assertNotNull("The row left the screen", device.findObject(By.textStartsWith(str(R.string.first_play_set_title))))
+            assertEquals("Tapping the row changed another setting", otherSettings, context.getSharedPreferences("data", 0).all.toMap())
+        } finally {
+            val editor = guidePrefs.edit().clear()
+            savedGuide.forEach { (key, value) ->
+                when (value) {
+                    is String -> editor.putString(key, value)
+                    is Boolean -> editor.putBoolean(key, value)
+                }
+            }
+            // A failed restore must not hide the test's own failure; the next test starts from what is saved.
+            editor.commit()
         }
     }
 
@@ -192,7 +246,7 @@ class SettingsTest : BaseUITest() {
         launchToMainScreen()
         openSettings()
 
-        val content = device.wait(Until.findObject(By.scrollable(true)), 5000L)
+        val content = settingsList()
         assertNotNull("Settings content is not scrollable", content)
         val hint = content!!.scrollUntil(Direction.DOWN, Until.findObject(By.text(str(R.string.tap_to_copy))))
         assertNotNull("Push identifier hint '${str(R.string.tap_to_copy)}' not found", hint)
@@ -221,7 +275,7 @@ class SettingsTest : BaseUITest() {
             launchToMainScreen()
             openSettings()
 
-            val content = device.wait(Until.findObject(By.scrollable(true)), 5000L)
+            val content = settingsList()
             assertNotNull("Settings content is not scrollable", content)
             val row = content!!.scrollUntil(Direction.DOWN, Until.findObject(By.text(str(R.string.language))))
             assertNotNull("Language row not found", row)
@@ -283,7 +337,7 @@ class SettingsTest : BaseUITest() {
             launchToMainScreen()
             openSettings()
 
-            val content = device.wait(Until.findObject(By.scrollable(true)), 5000L)
+            val content = settingsList()
             assertNotNull("Settings content is not scrollable", content)
             val github = content!!.scrollUntil(Direction.DOWN, Until.findObject(By.text(str(R.string.github))))
             assertNotNull("GitHub row not found", github)
@@ -317,7 +371,7 @@ class SettingsTest : BaseUITest() {
         launchToMainScreen()
         openSettings()
 
-        val content = device.wait(Until.findObject(By.scrollable(true)), 5000L)
+        val content = settingsList()
         assertNotNull("Settings content is not scrollable", content)
         val settingsStatusBarVisible = resumedActivityStatusBarVisible()
         val row = content!!.scrollUntil(Direction.DOWN, Until.findObject(By.text(str(R.string.openSourceLicense))))
@@ -372,11 +426,25 @@ class SettingsTest : BaseUITest() {
         )
     }
 
-    /** The title text of a settings row (tapping it toggles the row). */
+    /** The settings list. The category rail on its left is scrollable too, so take the rightmost one. */
+    private fun settingsList(): UiObject2? {
+        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).scrollable(true)), 5000L)
+        return device.findObjects(By.pkg(PACKAGE_NAME).scrollable(true)).maxByOrNull { it.visibleBounds.left }
+    }
+
+    /**
+     * The title text of a settings row (tapping it toggles the row), scrolled into view when it is
+     * below. It scrolls a little at a time and looks after each step: where the list sends no scroll
+     * events, `scrollUntil` swipes several full pages before looking and passes a row in the middle.
+     */
     private fun settingRow(titleRes: Int): UiObject2 {
-        val row = device.wait(Until.findObject(By.textStartsWith(str(titleRes))), 5000L)
-        assertNotNull("Setting '${str(titleRes)}' not found", row)
-        return row!!
+        val selector = By.textStartsWith(str(titleRes))
+        device.wait(Until.findObject(selector), 2000L)?.let { return it }
+        repeat(MAX_SETTING_SCROLLS) {
+            settingsList()?.scroll(Direction.DOWN, 0.3f)
+            device.wait(Until.findObject(selector), 500L)?.let { return it }
+        }
+        throw AssertionError("Setting '${str(titleRes)}' not found")
     }
 
     private fun settingChecked(titleRes: Int): Boolean = isSwitchNextToChecked(settingRow(titleRes))

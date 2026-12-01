@@ -89,6 +89,7 @@ import com.google.android.gms.oss.licenses.v2.OssLicensesMenuActivity
 import com.google.firebase.messaging.FirebaseMessaging
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.manager.BackupFolderAccess
+import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.manager.putClipboard
@@ -111,6 +112,7 @@ class SettingsActivity : AppCompatActivity() {
 
 	private val prefManager: PreferenceManager by inject()
 	private val workspaceManager: WorkspaceManager by inject()
+	private val firstPlayGuide: FirstPlayGuide by inject()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -132,6 +134,7 @@ class SettingsActivity : AppCompatActivity() {
 					highlightBackup = highlightBackup,
 					onBackClick = { finish() },
 					onThemeClick = { start<ThemeActivity>() },
+					onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
 					onGithubClick = { browse("https://github.com/kimjisub/unipad-android") },
 					onOssLicenseClick = { start<OssLicensesMenuActivity>() },
 					onLanguageClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -257,6 +260,7 @@ private fun SettingsScreen(
 	onTransferClick: (sourcePath: String) -> Unit = {},
 	onBackupClick: () -> Unit = {},
 	onRestoreClick: () -> Unit = {},
+	onShowFirstPlayTipsAgain: () -> Unit = {},
 ) {
 	var selectedCategory by remember { mutableStateOf(initialCategory) }
 	var traceLogClassic by remember { mutableStateOf(prefManager.traceLogClassic) }
@@ -295,6 +299,7 @@ private fun SettingsScreen(
 					onLanguageClick = onLanguageClick,
 					onReconnectClick = onReconnectClick,
 					onComputerPadClick = onComputerPadClick,
+					onShowFirstPlayTipsAgain = onShowFirstPlayTipsAgain,
 					traceLogClassic = traceLogClassic,
 					onTraceLogClassicChange = {
 						prefManager.traceLogClassic = it
@@ -510,6 +515,7 @@ private fun InfoContent(
 	onLanguageClick: (() -> Unit)? = null,
 	onReconnectClick: () -> Unit = {},
 	onComputerPadClick: (() -> Unit)? = null,
+	onShowFirstPlayTipsAgain: () -> Unit = {},
 	traceLogClassic: Boolean = true,
 	onTraceLogClassicChange: (Boolean) -> Unit = {},
 	slideMode: Boolean = false,
@@ -548,6 +554,13 @@ private fun InfoContent(
 		SectionLabel(stringResource(R.string.settings_play))
 
 		SettingsCard {
+			// Turns both first-play tips back on for their next chance; opens nothing now.
+			SettingsRow(
+				title = stringResource(R.string.first_play_set_title),
+				subtitle = stringResource(R.string.first_play_set_desc),
+				onClick = onShowFirstPlayTipsAgain,
+			)
+			CardDivider()
 			SettingsRow(
 				title = stringResource(R.string.trace_log_classic),
 				subtitle = stringResource(R.string.trace_log_classic_desc),

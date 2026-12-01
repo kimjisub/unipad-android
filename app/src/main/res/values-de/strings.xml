@@ -43,6 +43,7 @@
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI-Gerät verbinden</string>
+	<string name="import_unipack">UniPack importieren</string>
 	<string name="store">Store</string>
 
 	<!--Setting-->
@@ -279,6 +280,8 @@
 	<string name="transfer_format_folder">Ordner</string>
 	<string name="transfer_format_zip">ZIP</string>
 	<string name="transfer_search">UniPacks suchen</string>
+	<string name="transfer_pauses_when_away">Wenn du zu einer anderen App wechselst, pausiert die Übertragung und läuft weiter, sobald du zu UniPad zurückkehrst.</string>
+	<string name="transfer_resumed_after_away">Die Übertragung war pausiert, während du weg warst, und läuft jetzt weiter.</string>
 	<string name="main_search_no_results">Keine Ergebnisse für „%1$s“</string>
 	<string name="main_search_clear">Suche löschen</string>
 	<string name="backup_title">Sicherung</string>
@@ -402,27 +405,20 @@
 	<string name="computer_pad_disconnect">Trennen</string>
     <string name="midi_tab_usb">USB-Geräte</string>
     <string name="midi_tab_apps">Apps auf diesem Telefon</string>
-
-	<!-- Main screen: list heading, side panel and pack actions -->
-	<string name="main_heading">Meine UniPacks</string>
-	<string name="main_hint_pick">Wähle ein Pack zum Spielen</string>
-	<string name="main_hint_selected">Ausgewählt · tippe auf %1$s zum Starten</string>
-	<string name="main_play_pack">%1$s spielen</string>
-	<string name="main_sort">Sortieren</string>
-	<string name="main_import">Importieren</string>
-	<string name="main_library_eyebrow">Meine Bibliothek</string>
-	<string name="main_library_info">Bibliotheksinfo</string>
-	<string name="main_library">Bibliothek</string>
-	<string name="main_selected_eyebrow">Ausgewähltes UniPack</string>
-	<string name="main_pack_manage">Pack-Info und Aktionen</string>
-	<string name="main_pack_info">Pack-Info</string>
-	<string name="main_close">Schließen</string>
-	<plurals name="main_library_packs">
-		<item quantity="one">%d UniPack</item>
-		<item quantity="other">%d UniPacks</item>
-	</plurals>
-	<plurals name="main_library_plays">
-		<item quantity="one">%d-mal gespielt</item>
-		<item quantity="other">%d-mal gespielt</item>
-	</plurals>
+	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
+	<string name="first_play_step_tap">Pad antippen</string>
+	<string name="first_play_coach_title_ring">Tippen Sie auf das umrandete Pad</string>
+	<string name="first_play_coach_title_any">Tippen Sie auf ein beliebiges Pad</string>
+	<string name="first_play_coach_title_short">Tippen Sie auf ein Pad</string>
+	<string name="first_play_coach_help">Kein Ton?</string>
+	<string name="first_play_coach_close">Schließen</string>
+	<string name="first_play_help_title">Kein Ton?</string>
+	<string name="first_play_help_volume">Erhöhen Sie die Medienlautstärke Ihres Geräts.</string>
+	<string name="first_play_help_output">Wenn Kopfhörer oder Bluetooth verbunden sind, kommt der Ton dort heraus.</string>
+	<string name="first_play_help_silent_pads">Manche Pads haben keinen Ton. Probieren Sie ein anderes Pad.</string>
+	<string name="first_play_help_back">Zurück zum Spielen</string>
+	<string name="first_play_menu_help">Hilfe zum Spielen</string>
+	<string name="first_play_menu_help_desc">Wenn kein Ton zu hören ist</string>
+	<string name="first_play_set_title">Tipps zum ersten Spielen erneut zeigen</string>
+	<string name="first_play_set_desc">Zeigt die Tipps noch einmal: im Store, wenn Sie keine Packs haben, und wenn Sie das nächste Mal ein Pack öffnen</string>
 </resources>
