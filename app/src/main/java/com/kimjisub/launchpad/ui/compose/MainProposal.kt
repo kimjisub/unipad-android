@@ -455,6 +455,16 @@ private fun RowSign(@DrawableRes icon: Int?, name: String) {
 
 // ---- Pack panel
 
+/** "12.93 MB" → "12.9 MB", "128.41 MB" → "128 MB": three digits, so the tile never cuts it. */
+private fun shortSize(size: String): String {
+	val whole = size.takeWhile { it.isDigit() }
+	if (whole.length < 2) return size
+	return when (whole.length) {
+		2 -> size.take(4) + size.substring(5)
+		else -> whole + size.substring(whole.length + 3)
+	}
+}
+
 private class Fact(@param:DrawableRes val icon: Int, val value: String, val name: String)
 
 @Composable
@@ -481,7 +491,7 @@ fun ProposalPackPanel(
 			played.lastOpenedAt?.let { add(Fact(R.drawable.sym_history, dayAgo(it.time), stringResource(R.string.MPP_lastPlayed))) }
 		} else {
 			// Until then the same place says how big it is and when it came.
-			add(Fact(R.drawable.sym_hard_drive, vm.fileSize ?: pending, stringResource(R.string.MPP_fileSize)))
+			add(Fact(R.drawable.sym_hard_drive, vm.fileSize?.let(::shortSize) ?: pending, stringResource(R.string.MPP_fileSize)))
 			ent?.let { add(Fact(R.drawable.sym_download, dayAgo(it.createdAt.time), stringResource(R.string.MPP_downloadedDate))) }
 		}
 	}
