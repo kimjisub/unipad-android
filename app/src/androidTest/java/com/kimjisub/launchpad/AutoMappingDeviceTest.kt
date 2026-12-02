@@ -9,7 +9,9 @@ import com.kimjisub.launchpad.activity.SplashActivity
 import com.kimjisub.launchpad.manager.AppVisibility
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Condition
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
@@ -180,12 +182,21 @@ class AutoMappingDeviceTest : BaseUITest() {
             )
             val label = context.applicationInfo.loadLabel(context.packageManager).toString()
             val selector = By.pkg(launcherPackage).text(label)
-            if (!screen.has(selector)) scrollUntilFound(By.pkg(launcherPackage).scrollable(true), Direction.DOWN, selector)
-            // Samsung's One UI Home pages its app drawer sideways, whether or not it marks a list scrollable.
-            for (page in 0 until 10) {
-                if (screen.has(selector)) break
-                device.executeShellCommand("input swipe ${width * 9 / 10} ${height / 2} ${width / 10} ${height / 2} 200")
-                SystemClock.sleep(500)
+            val drawerList = By.pkg(launcherPackage).scrollable(true)
+            // The drawer opens with an animation: wait for the icon or a list to scroll before looking further.
+            device.wait(Condition<UiDevice, Boolean> { it.hasObject(selector) || it.hasObject(drawerList) }, 10_000L)
+            if (!screen.has(selector) && device.hasObject(drawerList)) scrollUntilFound(drawerList, Direction.DOWN, selector)
+            // Samsung's One UI Home pages its app drawer sideways, whether or not it marks a list scrollable, and
+            // reopens it on the page last shown: page back to the first page, then forward to the last.
+            fun pageTexts() = device.findObjects(By.pkg(launcherPackage)).mapNotNull { runCatching { it.text }.getOrNull() }.toSet()
+            pages@ for (fromX in listOf(width / 10, width * 9 / 10)) {
+                for (page in 0 until 10) {
+                    if (screen.has(selector)) break@pages
+                    val before = pageTexts()
+                    device.executeShellCommand("input swipe $fromX ${height / 2} ${width - fromX} ${height / 2} 200")
+                    SystemClock.sleep(500)
+                    if (pageTexts() == before) break
+                }
             }
             val icon = screen.node(selector)
             takeScreenshot("automapping_launcher_icon")
