@@ -30,10 +30,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
@@ -50,9 +52,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,6 +65,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -103,10 +107,10 @@ fun MainLibraryPanel(
 					.fillMaxWidth(),
 				verticalArrangement = Arrangement.spacedBy(8.dp),
 			) {
+				// Top-aligned, so the update notice below can change its height without moving anything.
 				Column(
-					Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp),
+					Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
 					horizontalAlignment = Alignment.CenterHorizontally,
-					verticalArrangement = Arrangement.Center,
 				) {
 					Image(
 						painter = painterResource(R.drawable.logo_unipad_text_dark),
@@ -121,23 +125,18 @@ fun MainLibraryPanel(
 						color = if (vm.premium) Orange else MaterialTheme.colorScheme.onSurfaceVariant,
 					)
 				}
-				Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					FactTile(
+				FactGrid(
+					listOf(
 						Fact(R.drawable.sym_library_music, vm.unipackCount?.toString() ?: "-", stringResource(R.string.MTP_count)),
-						52.dp, Modifier.weight(1f),
-					)
-					FactTile(
 						Fact(
 							R.drawable.sym_hard_drive,
 							vm.unipackCapacity?.let { "$it ${stringResource(R.string.mb)}" } ?: "-",
 							stringResource(R.string.MTP_size),
 						),
-						52.dp, Modifier.weight(1f),
-					)
-				}
-				FactTile(
-					Fact(R.drawable.sym_play_arrow, openCount.toString(), stringResource(R.string.MPT_playCount)),
-					52.dp, Modifier.fillMaxWidth(),
+						Fact(R.drawable.sym_play_arrow, openCount.toString(), stringResource(R.string.MPT_playCount)),
+					),
+					52.dp,
+					stretchLast = true,
 				)
 			}
 		}
@@ -312,19 +311,34 @@ private fun FeatureName(@DrawableRes icon: Int, name: String) {
 	}
 }
 
-/** Two columns of facts, each [height] tall. */
+/**
+ * Facts two to a row, each [height] tall, or one to a row when any value would not fit half the width
+ * (large text, a narrow window), so a value is never cut. With [stretchLast] an odd last fact takes
+ * the whole row.
+ */
 @Composable
-private fun FactGrid(facts: List<Fact>, height: Dp) {
+private fun FactGrid(facts: List<Fact>, height: Dp, stretchLast: Boolean = false) {
 	val gap = 8.dp
-	Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-		facts.chunked(2).forEach { row ->
-			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-				row.forEach { FactTile(it, height, Modifier.weight(1f)) }
-				if (row.size == 1) Spacer(Modifier.weight(1f))
+	val measurer = rememberTextMeasurer()
+	val style = LocalTextStyle.current.copy(fontSize = FactValueSize)
+	BoxWithConstraints(Modifier.fillMaxWidth()) {
+		val room = with(LocalDensity.current) { ((maxWidth - gap) / 2 - FactChrome).toPx() }
+		val perRow = if (facts.all { measurer.measure(it.value, style, softWrap = false, maxLines = 1).size.width <= room }) 2 else 1
+		Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+			facts.chunked(perRow).forEach { row ->
+				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+					row.forEach { FactTile(it, height, Modifier.weight(1f)) }
+					if (row.size < perRow && !stretchLast) Spacer(Modifier.weight(1f))
+				}
 			}
 		}
 	}
 }
+
+/** A fact's value size, and the width its tile takes besides the value: padding, icon and gap. */
+private val FactValueSize = 17.sp
+private val FactValueMinSize = 12.sp
+private val FactChrome = 14.dp * 2 + 22.dp + 12.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -347,11 +361,13 @@ private fun FactTile(fact: Fact, height: Dp, modifier: Modifier) {
 				Spacer(Modifier.width(12.dp))
 				Text(
 					fact.value,
-					fontSize = 17.sp,
 					color = MaterialTheme.colorScheme.onSurface,
 					maxLines = 1,
 					softWrap = false,
 					overflow = TextOverflow.Ellipsis,
+					// Shrinks only when even a whole row is too narrow (very large text in a narrow panel),
+					// which is better than cutting the value.
+					autoSize = TextAutoSize.StepBased(minFontSize = FactValueMinSize, maxFontSize = FactValueSize),
 				)
 			}
 		}

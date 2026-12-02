@@ -96,6 +96,8 @@ fun MainPackRow(
 			Text(
 				text = title,
 				fontSize = 15.sp,
+				// Own line heights: the theme's 24sp would make the row taller than 56dp, fitting fewer rows.
+				lineHeight = 20.sp,
 				color = colors.onSurface,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
@@ -103,6 +105,7 @@ fun MainPackRow(
 			Text(
 				text = producer,
 				fontSize = 12.sp,
+				lineHeight = 16.sp,
 				color = colors.onSurfaceVariant,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,

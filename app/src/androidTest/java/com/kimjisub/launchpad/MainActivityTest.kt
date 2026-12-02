@@ -481,7 +481,8 @@ class MainActivityTest : BaseUITest() {
         var chosen: String? = null
         waitUntil(3000L) {
             chosen = titles.firstOrNull { title ->
-                device.findObject(By.text(title))?.let { clickableAncestor(it).isSelected } == true
+                // Compose gives a selected item that is not a tab to accessibility as checked.
+                device.findObject(By.text(title))?.let { clickableAncestor(it).run { isSelected || isChecked } } == true
             }
             chosen != null
         }
