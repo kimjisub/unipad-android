@@ -203,9 +203,10 @@ class AutoMappingDeviceTest : BaseUITest() {
             val drawerList = By.pkg(launcherPackage).scrollable(true)
             // The drawer opens with an animation: wait for the icon or a list to scroll before looking further.
             device.wait(Condition<UiDevice, Boolean> { it.hasObject(selector) || it.hasObject(drawerList) }, 10_000L)
-            if (!screen.has(selector) && device.hasObject(drawerList)) scrollUntilFound(drawerList, Direction.DOWN, selector)
-            // Samsung's One UI Home pages its app drawer sideways, whether or not it marks a list scrollable, and
-            // reopens it on the page last shown: page back to the first page, then forward to the last.
+            // Samsung's One UI Home pages its app drawer sideways and reopens it on the page last shown: page back
+            // to the first page, then forward to the last. Paging comes first because its pager may be marked
+            // scrollable, and scrolling it down swipes up, which closes the drawer (Galaxy S10e, Android 12).
+            // A drawer that does not page leaves the names unchanged and stops after one swipe each way.
             pages@ for (fromX in listOf(width / 10, width * 9 / 10)) {
                 for (page in 0 until 10) {
                     if (screen.has(selector)) break@pages
@@ -215,6 +216,7 @@ class AutoMappingDeviceTest : BaseUITest() {
                     if (launcherTexts() == before) break
                 }
             }
+            if (!screen.has(selector) && device.hasObject(drawerList)) scrollUntilFound(drawerList, Direction.DOWN, selector)
             val icon = screen.node(selector)
             takeScreenshot("automapping_launcher_icon")
             icon.click()
@@ -353,6 +355,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
         // On a short screen (Galaxy S10e) the restore row ends the visible menu and its explanation is below it.
         val noBackup = By.text(str(R.string.autoPlayNoBackup))
+        takeScreenshot("automapping_cancelled_menu")
         assertNotNull(
             "No-backup explanation missing",
             device.wait(Until.findObject(noBackup), 5000L) ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, noBackup),
