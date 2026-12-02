@@ -2,17 +2,20 @@ package com.kimjisub.launchpad
 
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import android.app.Instrumentation
 import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.hardware.usb.UsbManager
 import android.os.Build
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
@@ -69,6 +72,16 @@ class MidiSelectScreenTest {
     private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private fun str(id: Int) = compose.activity.getString(id)
     private fun button(id: Int) = compose.onNode(hasText(str(id)) and hasClickAction())
+
+    /**
+     * A device card, scrolled into view. The device grid is lazy: on a short window a card below the
+     * fold is not composed until the grid scrolls to it.
+     */
+    private fun deviceCard(id: Int): SemanticsNodeInteraction {
+        val card = hasText(str(id)) and hasClickAction()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(card)
+        return compose.onNode(card)
+    }
     private fun capture(name: String) {
         compose.waitForIdle()
         assertTrue(TestCaptures.screenshot(device, "midi/midi-$name.png"))
@@ -122,7 +135,7 @@ class MidiSelectScreenTest {
             }
             capture("input-en")
             // A virtual connection keeps its own layout: the pick neither applies nor claims firmware.
-            button(R.string.midi_lp_pro_cfw).performScrollTo().performClick()
+            deviceCard(R.string.midi_lp_pro_cfw).performClick()
             compose.waitForIdle()
             compose.onNodeWithText(str(R.string.midi_source_auto)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(str(R.string.midi_source_manual)).assertDoesNotExist()
@@ -318,7 +331,7 @@ class MidiSelectScreenTest {
     @Test fun selectedModelSurvivesRecreationAndBackground() {
         val original = MidiConnection.driver
         try {
-            button(R.string.midi_lp_mini_mk3).performScrollTo().performClick()
+            deviceCard(R.string.midi_lp_mini_mk3).performClick()
             val chosen = MidiConnection.driver
             assertTrue(chosen is LaunchpadMiniMK3)
             compose.activityRule.scenario.recreate()
@@ -326,7 +339,7 @@ class MidiSelectScreenTest {
             compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
             compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
             assertSame(chosen, MidiConnection.driver)
-            button(R.string.midi_lp_mini_mk3).performScrollTo().performClick()
+            deviceCard(R.string.midi_lp_mini_mk3).performClick()
             assertSame("reselecting must keep the driver", chosen, MidiConnection.driver)
             capture("selection-restored")
         } finally { compose.runOnIdle { MidiConnection.driver = original } }
@@ -388,7 +401,7 @@ class MidiSelectScreenTest {
         assertKeyboardState()
         capture("unknown-$language")
 
-        button(R.string.midi_lp_mini_mk3).performScrollTo().performClick()
+        deviceCard(R.string.midi_lp_mini_mk3).performClick()
         fun assertChosenState() {
             compose.onNodeWithText(str(R.string.midi_status_connected).format("USB Piano 42")).assertIsDisplayed()
             compose.onNodeWithText(str(R.string.midi_status_wait)).assertIsDisplayed()
@@ -407,7 +420,7 @@ class MidiSelectScreenTest {
         capture("unknown-chosen-reopened-$language")
 
         // Picking the keyboard again returns to it for this connection.
-        button(R.string.midi_master_keyboard).performScrollTo().performClick()
+        deviceCard(R.string.midi_master_keyboard).performClick()
         assertKeyboardState()
 
         // Plugging it in again starts from detection.
