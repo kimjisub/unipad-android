@@ -38,15 +38,40 @@ import java.io.File
 class ResizeScrollPositionTest : PlaybackScreenTest() {
     @get:Rule val compose = createEmptyComposeRule()
 
+    /**
+     * The library must scroll in the wide window and fit whole in the tall one, so that returning to
+     * the wide window has to restore a position the tall one could not keep. How many rows the tall
+     * window holds depends on the system: on Android 13 it keeps the taskbar in gesture navigation and
+     * leaves the camera cutout edge black, about two rows fewer than on Android 15. So the rows the tall
+     * window holds are counted first and the fixture is cut to them, up to [LIBRARY_PACKS].
+     */
     @Test fun libraryKeepsItsFirstVisibleRow() = withTablet {
-        repeat(15) { index ->
+        repeat(LIBRARY_PACKS) { index ->
             val target = File(screen.workspace, "resize-pack-$index")
             screen.pack().copyRecursively(target, overwrite = true)
             File(target, "info").appendText("\ntitle=Resize Pack ${index.toString().padStart(2, '0')}\n")
         }
         screen.launch(MainActivity::class.java)
         screen.node(By.textStartsWith("Resize Pack"))
-        verifyRoundTrips("library", lazy = true)
+        rotate(portrait = true)
+        // Counted at the list's end: at its start, rows behind the bottom padding that keeps the last
+        // row above the navigation bar still lie inside the list's bounds. One row is the original pack.
+        scroll().performScrollToIndex(LIBRARY_PACKS)
+        val fit = minOf(LIBRARY_PACKS, wholeRows("main_pack_") - 1)
+        rotate(portrait = false)
+        println("Resize scroll library: the tall window holds ${fit + 1} whole rows")
+        if (fit < LIBRARY_PACKS) {
+            // close() also removes the original pack, so it is installed again with the rows that stay.
+            screen.close()
+            (fit until LIBRARY_PACKS).forEach { index ->
+                File(screen.workspace, "resize-pack-$index").deleteRecursively()
+                screen.repo.delete("resize-pack-$index")
+            }
+            screen.install()
+            screen.launch(MainActivity::class.java)
+            screen.node(By.textStartsWith("Resize Pack"))
+        }
+        verifyRoundTrips("library", lazy = true, libraryPacks = fit)
         val prefs = PreferenceManager(screen.context)
         val originalOrder = prefs.sortOrder
         try {
@@ -104,9 +129,9 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
     private fun scroll() = compose.onAllNodes(hasScrollAction()).let { it[it.fetchSemanticsNodes().lastIndex] }
     private fun offset(): Float = scroll().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
-    private fun verifyRoundTrips(name: String, lazy: Boolean) {
+    private fun verifyRoundTrips(name: String, lazy: Boolean, libraryPacks: Int = 0) {
         compose.waitForIdle()
-        if (lazy) scroll().performScrollToIndex(if (name == "store") 22 else 12)
+        if (lazy) scroll().performScrollToIndex(if (name == "store") 22 else minOf(12, libraryPacks))
         else repeat(4) { scroll().performTouchInput { swipeUp() } }
         compose.waitForIdle()
         val before = offset()
@@ -119,7 +144,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         println("Resize scroll $name tall: offset=${offset()} max=$tallRange")
         if (name == "library") {
             // Trailing padding can leave a few pixels of range even when every row is visible.
-            assertEquals("All added library rows must be visible in the taller window", 15,
+            assertEquals("All added library rows must be visible in the taller window", libraryPacks,
                 visibleTexts().count { it.text.startsWith("Resize Pack") })
             assertTrue("The original pack must also be visible", visibleTexts().any { it.text == FeatureScreen.TITLE })
         }
@@ -148,6 +173,21 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
                 VisibleText(node.boundsInWindow, node.config[SemanticsProperties.Text].joinToString { it.text })
             }.filter { it.bounds.width > 0 && it.bounds.height > 0 &&
                 it.bounds.left >= bounds.left && it.bounds.top >= bounds.top && it.bounds.bottom <= bounds.bottom }
+    }
+
+    /**
+     * Rows whose whole height lies inside the list, read through their [prefix] test tags. A row's
+     * boundsInWindow is clipped to the list, so a row cut off at its edge would pass as whole; its
+     * unclipped position and size are compared instead.
+     */
+    private fun wholeRows(prefix: String): Int {
+        compose.waitForIdle()
+        val bounds = scroll().fetchSemanticsNode().boundsInWindow
+        val matcher = SemanticsMatcher("pack row") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true }
+        return compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().count {
+            val top = it.positionInWindow.y
+            it.size.height > 0 && top >= bounds.top && top + it.size.height <= bounds.bottom
+        }
     }
 
     private fun firstVisibleRow(name: String, lazy: Boolean): String {
@@ -194,5 +234,9 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
             screen.device.executeShellCommand("wm density $density")
             screen.device.unfreezeRotation()
         }
+    }
+
+    private companion object {
+        const val LIBRARY_PACKS = 15
     }
 }
