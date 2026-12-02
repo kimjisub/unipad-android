@@ -16,7 +16,6 @@ import io.mockk.unmockkStatic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -41,6 +40,8 @@ class PlayActivityViewModelLedTest {
 
 	private val main = FakeMainDispatcher()
 	private val clock = AtomicLong(1000)
+	private val workers = LedTestWorkers()
+	@Volatile private var clockRead: () -> Long = { clock.get() }
 	private lateinit var vm: PlayActivityViewModel
 	private lateinit var runner: LedRunner
 	private val loopMethod = LedRunner::class.java.getDeclaredMethod("loop").apply { isAccessible = true }
@@ -54,7 +55,7 @@ class PlayActivityViewModelLedTest {
 	fun setUp() {
 		Dispatchers.setMain(main)
 		mockkStatic(SystemClock::class)
-		every { SystemClock.elapsedRealtime() } answers { clock.get() }
+		every { SystemClock.elapsedRealtime() } answers { clockRead() }
 		vm = PlayActivityViewModel(mockk<UnipackRepository>(), UsageAnalytics { _, _ -> })
 		vm.channelManager = ChannelManager(8, 8)
 		vm.chain.range = 0 until 4
@@ -63,13 +64,20 @@ class PlayActivityViewModelLedTest {
 
 	@After
 	fun tearDown() {
-		runner.stop()
-		unmockkStatic(SystemClock::class)
-		Dispatchers.resetMain()
+		try {
+			if (::runner.isInitialized) runner.stop()
+		} finally {
+			try {
+				workers.finish { main.runAll() }
+			} finally {
+				unmockkStatic(SystemClock::class)
+				Dispatchers.resetMain()
+			}
+		}
 	}
 
 	private inner class FakeActivity : PlayActivityViewModel.UiCallback {
-		private val lifecycleScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+		private val lifecycleScope = CoroutineScope(workers.scope.coroutineContext + Dispatchers.Main.immediate)
 
 		override fun setLedPad(x: Int, y: Int) {
 			if (Thread.currentThread() !== main.mainThread || Thread.holdsLock(runner)) callsOffMainOrUnderLock++
@@ -99,6 +107,8 @@ class PlayActivityViewModelLedTest {
 		every { unipack.ledGet(any(), any(), any()) } answers { animationFor(secondArg(), thirdArg()) }
 		vm.unipack = unipack
 		runner = LedRunner(unipack, vm.ledRunnerListener, vm.chain, loopDelay)
+		// Keep the real dispatcher, but own every launch even after stop() clears its current job.
+		LedRunner::class.java.getDeclaredField("scope").apply { isAccessible = true }.set(runner, workers.scope)
 		vm.ledRunner = runner
 		runner.launch()
 		Thread.sleep(150)
@@ -107,7 +117,7 @@ class PlayActivityViewModelLedTest {
 	/** Runs one runner tick on its own thread, as the runner's coroutine does. */
 	private fun tickOnRunnerThread(t: Long) {
 		clock.set(t)
-		Thread { loopMethod.invoke(runner) }.apply { start() }.join()
+		workers.startThread { loopMethod.invoke(runner) }.join()
 	}
 
 	private fun pressOnRunnerThread(x: Int, y: Int) {
@@ -315,7 +325,7 @@ class PlayActivityViewModelLedTest {
 		pressOnRunnerThread(1, 1)
 		val computing = CountDownLatch(1)
 		val release = CountDownLatch(1)
-		every { SystemClock.elapsedRealtime() } answers {
+		clockRead = {
 			if (Thread.currentThread().name == "tick") {
 				computing.countDown()
 				release.await()
@@ -323,9 +333,9 @@ class PlayActivityViewModelLedTest {
 			clock.get()
 		}
 		clock.set(clock.get() + 4)
-		val tick = Thread({ loopMethod.invoke(runner) }, "tick").apply { start() }
+		val tick = workers.startThread("tick") { loopMethod.invoke(runner) }
 		computing.await()
-		Thread { Thread.sleep(100); release.countDown() }.start()
+		workers.startThread("release-tick") { Thread.sleep(100); release.countDown() }
 
 		leaveScreen()
 		tick.join()
@@ -336,10 +346,12 @@ class PlayActivityViewModelLedTest {
 
 	@Test
 	fun leavingTheScreenWhileTheLoopRuns_neverLightsAPadAfterTheReset() {
+		// Install the clock behavior before any worker can read it; restubbing a running static mock
+		// briefly publishes an answer slot with no answer, which can fail a concurrent tick.
+		clockRead = { clock.incrementAndGet() }
 		setUpRunner(loopDelay = 1L) { _, _ ->
 			LedAnimation(arrayListOf(LedEvent.On(1, 1), LedEvent.Delay(1), LedEvent.Off(1, 1), LedEvent.On(2, 2)), 0, 0)
 		}
-		every { SystemClock.elapsedRealtime() } answers { clock.incrementAndGet() }
 		vm.scbLed.setCheckedSilently(true)
 		repeat(30) { round ->
 			vm.screenVisible = true
