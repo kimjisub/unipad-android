@@ -7,6 +7,7 @@ import com.kimjisub.launchpad.manager.ChannelManager.Channel
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import com.kimjisub.launchpad.unipack.runner.LedRunner
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
+import io.mockk.Called
 import io.mockk.clearMocks
 import io.mockk.every
 import io.mockk.excludeRecords
@@ -132,7 +133,10 @@ class PlayActivityViewModelStepToAutoPlayTest(
             } finally {
                 try {
                     // Release answers and invocation histories before the next parameterized case.
-                    fixtureMocks.forEach { clearMocks(it) }
+                    fixtureMocks.forEach { mock ->
+                        clearMocks(mock)
+                        verify { mock wasNot Called }
+                    }
                 } finally {
                     unmockkStatic(SystemClock::class)
                     Dispatchers.resetMain()
