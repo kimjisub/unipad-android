@@ -281,6 +281,10 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 - Main's pack row/detail use `main_pack_<folder>` / `main_detail_<folder>` semantics tags,
   exported as resource IDs for the shared UI Automator helper. Selection waits for the exact
   pack detail and retries a refreshed row only while that detail is absent.
+- `SoundDurationDeviceTest` and `AutoMappingDeviceTest` resolve confirmation, fit, restore and
+  missing-backup text through `BaseUITest.str` and the app's string resources. They keep the
+  device/app language unchanged, including on Korean phones; autoplay file and backup
+  assertions are identical in every language.
 - Settings, Theme and other Play controls use translated text/content descriptions. Old FAB and `fragment_panel` IDs are gone. Back in Play opens/closes the option
   panel; Quit returns to Main.
 - `StoreTest` uses `createEmptyComposeRule` with the activity's real semantics tree. Tags
