@@ -284,7 +284,8 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 - `SoundDurationDeviceTest` and `AutoMappingDeviceTest` resolve confirmation, fit, restore and
   missing-backup text through `BaseUITest.str` and the app's string resources. They keep the
   device/app language unchanged, including on Korean phones; autoplay file and backup
-  assertions are identical in every language.
+  assertions are identical in every language. Mapping menu clicks wait for save/restore
+  message bars to leave the bottom rows before tapping, including when restoring twice.
 - Settings, Theme and other Play controls use translated text/content descriptions. Old FAB and `fragment_panel` IDs are gone. Back in Play opens/closes the option
   panel; Quit returns to Main.
 - `StoreTest` uses `createEmptyComposeRule` with the activity's real semantics tree. Tags

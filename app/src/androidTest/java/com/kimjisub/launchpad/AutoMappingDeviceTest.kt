@@ -20,6 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class AutoMappingDeviceTest : BaseUITest() {
@@ -42,7 +43,13 @@ class AutoMappingDeviceTest : BaseUITest() {
         return row!!
     }
 
-    private fun clickRow(label: String) = menuRow(label).click()
+    private fun clickRow(label: String) {
+        // Save/restore notices cover the bottom menu rows and can take the next tap.
+        assertTrue("Notice still covers control: $label", device.wait(
+            Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 5000L,
+        ))
+        menuRow(label).click()
+    }
 
     @Test
     fun confirmingAndRestoringKeepsBothVersionsAcrossReopening() {
