@@ -22,10 +22,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class AutoMappingDeviceTest : BaseUITest() {
-    // Read from resources: the device language (Korean on the test phones) decides what the screen shows.
     private val confirmation get() = str(R.string.autoMappingConfirm)
     private val restoreLabel get() = str(R.string.autoPlayRestore)
     private val original = "d 20\non 1 1\non 2 1\nd 50\non 3 1\nd 99\n"
@@ -46,7 +46,10 @@ class AutoMappingDeviceTest : BaseUITest() {
     }
 
     private fun clickRow(label: String) {
-        waitForMessageBarToLeave()
+        // Save/restore notices cover the bottom menu rows and can take the next tap.
+        assertTrue("Notice still covers control: $label", device.wait(
+            Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 5000L,
+        ))
         menuRow(label).click()
     }
 

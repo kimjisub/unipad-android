@@ -55,9 +55,8 @@ class SoundDurationDeviceTest : BaseUITest() {
         val fitRow = device.wait(Until.findObject(selector), 2000L)
             ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, selector)
         checkNotNull(fitRow) { "Fit autoplay row missing" }.click()
-        val apply = By.text(str(R.string.autoMappingApply))
-        assertTrue("Confirmation missing", device.wait(Until.hasObject(apply), 5000L))
-        device.findObject(apply).click()
+        assertTrue("Confirmation missing", device.wait(Until.hasObject(By.text(str(R.string.autoMappingApply))), 5000L))
+        device.findObject(By.text(str(R.string.autoMappingApply))).click()
         val screen = FeatureScreen()
         assertTrue("Mapping did not save", waitUntil(30_000L) {
             file.readText() != original && screen.onMain { !screen.vm().autoMappingActive }

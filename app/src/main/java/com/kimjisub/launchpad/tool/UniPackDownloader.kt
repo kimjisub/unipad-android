@@ -2,11 +2,9 @@ package com.kimjisub.launchpad.tool
 
 import android.os.SystemClock
 import android.content.Context
-import androidx.core.net.toUri
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.analytics.FailureStage
 import com.kimjisub.launchpad.analytics.PackImportReport
-import com.kimjisub.launchpad.api.file.FileApi
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PackArchive
 import com.kimjisub.launchpad.manager.PackStaging
@@ -15,15 +13,12 @@ import com.kimjisub.launchpad.unipack.UniPackFolder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 
 class UniPackDownloader(
@@ -37,9 +32,10 @@ class UniPackDownloader(
 	private var listener: Listener,
 	private val usage: PackImportReport,
 	scope: CoroutineScope,
+	/** Waits before a broken connection is tried again; tests replace it. */
+	waitBeforeRetry: suspend (Long) -> Unit = { delay(it) },
 ) {
 	companion object {
-		private const val DOWNLOAD_BUFFER_SIZE = 1024
 		private const val PROGRESS_UPDATE_INTERVAL_MS = 20
 		private const val PERCENT_MULTIPLIER = 100
 		private const val ARCHIVE_NAME = "download.zip"
@@ -74,7 +70,6 @@ class UniPackDownloader(
 			var download: File? = null
 			var staged: File? = null
 			var claimedFolder: File? = null
-			var cancellationWatcher: Job? = null
 			// What the download was doing when it failed: the same I/O error is a broken connection while
 			// the response is read and a storage problem while the file is written.
 			var stage = FailureStage.FILE
@@ -86,89 +81,39 @@ class UniPackDownloader(
 				download = downloadFolder
 				val unipackFile = File(downloadFolder, ARCHIVE_NAME)
 
-				stage = FailureStage.NETWORK
-				val call = FileApi.service.download(url)
-				// Run cancellation on the cancelling thread, even while this IO thread is
-				// blocked in execute/read. Cancelling the call closes its socket immediately.
-				cancellationWatcher = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
-					try {
-						awaitCancellation()
-					} finally {
-						call.cancel()
-					}
-				}
-				val response = call.execute()
-				val responseBody = response.body()
-				?: throw HttpStatusException(response.code(), "Empty response body (HTTP ${response.code()})")
-				if (!response.isSuccessful) {
-					responseBody.close()
-					throw HttpStatusException(response.code(), "HTTP ${response.code()}")
-				}
-				responseBody.use { body ->
-					ensureActive()
-					val contentLength = responseBody.contentLength()
-					// -1 (chunked) or 0 with no pre-known size gave Infinity% below
-					val fileSize = contentLength.coerceAtLeast(preKnownFileSize).coerceAtLeast(0L)
-					withContext(Dispatchers.Main) {
-						onGetFileSize(
-							fileSize,
-							contentLength,
-							preKnownFileSize
-						)
+				PackDownload(url, unipackFile, contentResolver, waitBeforeRetry, object : PackDownload.Listener {
+					private var prevPercent = -1
+					private var prevMillis = 0L
+
+					override fun onStage(newStage: FailureStage) {
+						stage = newStage
 					}
 
-					// responseBody.use: a failed openFileDescriptor used to skip the whole block silently
-					// and leak the HTTP body; now it throws and the body is always closed.
-					stage = FailureStage.FILE
-					val pfd = contentResolver.openFileDescriptor(unipackFile.toUri(), "w")
-						?: throw IOException("Could not open ${unipackFile.path} for writing")
-					pfd.use {
-						FileOutputStream(it.fileDescriptor).use { outputStream ->
-							body.byteStream().use { inputStream ->
-								val buf = ByteArray(DOWNLOAD_BUFFER_SIZE)
-								var downloadedSize = 0L
-								var n: Int
-								var prevPercent = -1
-								var prevMillis = SystemClock.elapsedRealtime()
-								while (true) {
-									ensureActive()
-									stage = FailureStage.NETWORK
-									n = inputStream.read(buf)
-									ensureActive()
-									stage = FailureStage.FILE
-									if (n == -1)
-										break
+					override suspend fun onStart(contentLength: Long) {
+						withContext(Dispatchers.Main) {
+							onGetFileSize(fileSize(contentLength), contentLength, preKnownFileSize)
+						}
+						prevMillis = SystemClock.elapsedRealtime()
+					}
 
-									outputStream.write(buf, 0, n)
-									downloadedSize += n.toLong()
-									val millis = SystemClock.elapsedRealtime()
-									if (millis - prevMillis > PROGRESS_UPDATE_INTERVAL_MS) {
-										val percent = fraction(downloadedSize, fileSize)?.let { (it * PERCENT_MULTIPLIER).toInt() } ?: -1
-										withContext(Dispatchers.Main) {
-											onDownloadProgress(
-												percent,
-												downloadedSize,
-												fileSize
-											)
-										}
-										prevMillis = millis
+					override suspend fun onReceived(received: Long, contentLength: Long) {
+						val millis = SystemClock.elapsedRealtime()
+						if (millis - prevMillis <= PROGRESS_UPDATE_INTERVAL_MS) return
+						val fileSize = fileSize(contentLength)
+						val percent = fraction(received, fileSize)?.let { (it * PERCENT_MULTIPLIER).toInt() } ?: -1
+						withContext(Dispatchers.Main) { onDownloadProgress(percent, received, fileSize) }
+						prevMillis = millis
 
-										if (prevPercent != percent) {
-											withContext(Dispatchers.Main) {
-												onDownloadProgressPercent(
-													percent,
-													downloadedSize,
-													fileSize
-												)
-											}
-											prevPercent = percent
-										}
-									}
-								}
-							}
+						if (prevPercent != percent) {
+							withContext(Dispatchers.Main) { onDownloadProgressPercent(percent, received, fileSize) }
+							prevPercent = percent
 						}
 					}
-				}
+
+					// -1 (chunked) or 0 with no pre-known size gave Infinity%
+					private fun fileSize(contentLength: Long) =
+						contentLength.coerceAtLeast(preKnownFileSize).coerceAtLeast(0L)
+				}).receive()
 
 				withContext(Dispatchers.Main) { onImportStart(unipackFile) }
 
@@ -220,7 +165,6 @@ class UniPackDownloader(
 				usage.failed(e, stage)
 				withContext(Dispatchers.Main) { onException(e) }
 			} finally {
-				cancellationWatcher?.cancel()
 				notification.cancelProgress()
 				// No suspending callbacks here: cancellation or a failing listener cannot skip
 				// cleanup. Successful installation already released its folder above.

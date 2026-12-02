@@ -124,7 +124,7 @@ class PackFailureNotificationDeviceTest {
         titles += title
         val result = Result()
         UniPackDownloader(context, title, url, { root }, "download", listener = result,
-            usage = UsageAnalytics { _, _ -> }.packImport(PackImportSource.STORE), scope = scope)
+            usage = UsageAnalytics { _, _ -> }.packImport(PackImportSource.STORE), scope = scope, waitBeforeRetry = {})
         awaitFailure(result)
         server.finish()
         return result
@@ -211,7 +211,7 @@ class PackFailureNotificationDeviceTest {
             " ongoing=${notification.flags and Notification.FLAG_ONGOING_EVENT != 0}" +
             " progressMax=${notification.extras.getInt(Notification.EXTRA_PROGRESS_MAX)}"
 
-    /** Answers one HTTP request on a local port: [respond] runs once the request has been read. */
+    /** Answers one HTTP request on a local port: [respond] runs once the request has been read, and retries are refused. */
     private class OneShotServer(respond: (Socket) -> Unit) : AutoCloseable {
         private val server = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).apply {
             soTimeout = TIMEOUT_MS.toInt()
@@ -227,6 +227,8 @@ class PackFailureNotificationDeviceTest {
                 }
             } catch (e: Exception) {
                 failure = e
+            } finally {
+                server.close()
             }
         }
         val url = "http://127.0.0.1:${server.localPort}"

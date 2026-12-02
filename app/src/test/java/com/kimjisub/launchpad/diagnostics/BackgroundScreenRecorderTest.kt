@@ -23,7 +23,9 @@ class BackgroundScreenRecorderTest {
 	private val editor = mockk<SharedPreferences.Editor>()
 	private val context = mockk<Context>()
 	private var clock = 100L
-	private val recorder = BackgroundScreenRecorder(context, PackScreen::class.java, pid = 7) { clock }
+	private var binders = 23
+	private val recorder = BackgroundScreenRecorder(context, PackScreen::class.java, pid = 7, processStartedAt = 40,
+		localBinders = { binders }) { clock }
 
 	@Before fun setUp() {
 		every { context.getSharedPreferences(SystemExitReporter.PREFS, Context.MODE_PRIVATE) } returns preferences
@@ -58,6 +60,27 @@ class BackgroundScreenRecorderTest {
 		assertFalse(record.packOpen)
 		assertEquals(250L, record.since)
 		assertEquals(7, record.pid)
+	}
+
+	@Test fun leavingRecordsTheProcessStartAndItsBinderObjectsAtThatMoment() {
+		val screen = screen()
+		recorder.onActivityStarted(screen)
+		binders = 900
+		recorder.onActivityStopped(screen)
+		binders = 1
+
+		val record = BackgroundScreenRecorder.read(preferences)!!
+		assertEquals(40L, record.processStartedAt)
+		assertEquals(900, record.localBinders)
+	}
+
+	@Test fun aRecordAnOlderVersionSavedHasNoProcessStartOrBinderObjects() {
+		saved.putAll(mapOf("background_screen" to "MainActivity", "background_pack_open" to false,
+			"background_since" to 100L, "background_pid" to 7))
+
+		val record = BackgroundScreenRecorder.read(preferences)!!
+		assertNull(record.processStartedAt)
+		assertNull(record.localBinders)
 	}
 
 	@Test fun aPackScreenStillAliveBehindAnotherCounts() {

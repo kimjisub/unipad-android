@@ -13,8 +13,14 @@ internal data class SystemExit(
 
 internal data class SystemExitBatch(val reports: List<SystemExit>, val checkpoint: Long)
 
-/** The screen the app left when it last went to the background; see [BackgroundScreenRecorder]. */
-internal data class BackgroundScreen(val screen: String, val packOpen: Boolean, val since: Long, val pid: Int)
+/**
+ * The screen the app left when it last went to the background; see [BackgroundScreenRecorder].
+ * [processStartedAt] and [localBinders] are missing from a record an older version saved.
+ */
+internal data class BackgroundScreen(
+	val screen: String, val packOpen: Boolean, val since: Long, val pid: Int,
+	val processStartedAt: Long? = null, val localBinders: Int? = null,
+)
 
 /**
  * How far a pack transfer had got when the app left its screen; see [TransferProgressRecorder].

@@ -361,13 +361,15 @@ internal fun MidiSelectScreen(
 					Text(stringResource(R.string.midi_usb_virtual_active, it), color = MaterialTheme.colorScheme.tertiary,
 						style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp).semantics { traversalIndex = 0.5f })
 				}
-				androidx.compose.material3.TextButton(
+				HelpButton(
+					stringResource(R.string.midi_help_title),
 					onClick = toggleHelp,
 					modifier = Modifier.semantics {
 						traversalIndex = 1f
 						stateDescription = if (helpOpen) expandedDescription else collapsedDescription
 					},
-				) { Text(stringResource(R.string.midi_help_title), color = Color(0xFFFFA726)) }
+					color = Color(0xFFFFA726),
+				)
 
 
 				// With two pads connected, picking a model below needs to know which

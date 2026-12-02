@@ -16,14 +16,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
+/** When this process started, on the clock the system's exit records use. */
+internal fun processStartedAt(): Long =
+	System.currentTimeMillis() - (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
+
 /** Saves screen transitions for the next launch's system exit report, without disk work during play. */
 @RequiresApi(Build.VERSION_CODES.R)
 internal class ForegroundScreenRecorder(
 	private val context: Context,
 	private val packScreen: Class<out Activity>,
 	private val pid: Int = Process.myPid(),
-	private val processStartedAt: Long = System.currentTimeMillis() -
-		(SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()),
+	private val processStartedAt: Long = processStartedAt(),
 	private val now: () -> Long = System::currentTimeMillis,
 ) : Application.ActivityLifecycleCallbacks {
 	private val packScreens = mutableSetOf<Activity>()

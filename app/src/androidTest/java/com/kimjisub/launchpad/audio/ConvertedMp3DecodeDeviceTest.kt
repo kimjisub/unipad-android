@@ -1,6 +1,8 @@
 package com.kimjisub.launchpad.audio
 
+import android.media.MediaCodec
 import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -50,6 +52,45 @@ class ConvertedMp3DecodeDeviceTest {
             assertTrue("MP3 has ${mp3.numFrames} frames, WAV ${wav.numFrames}", abs(mp3.numFrames - wav.numFrames) <= 1)
             assertEquals("MP3 start against the WAV, in frames", 0, lag(wav, mp3))
             exportListedSounds(work)
+        } finally {
+            work.deleteRecursively()
+        }
+    }
+
+    /**
+     * The first MP3 a decoder handles is decoded one frame per input and then checked with frames
+     * sharing inputs; once the device's decoder passed, later files are packed. A decoder that was never
+     * measured with packed input gets no verdict and keeps one frame per input. Either way both decodes
+     * must give the WAV's exact frames and the same samples.
+     */
+    @Test
+    fun packedInputGivesTheSameFramesAsOneFramePerInput() {
+        val (decoderName, component) = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_MPEG).run {
+            try {
+                name to AudioFileDecoder.componentName(this, Build.VERSION.SDK_INT)
+            } finally {
+                release()
+            }
+        }
+        val device = "$component (created as $decoderName)"
+        val expectedVerdicts = if (AudioFileDecoder.packsOn(component)) mapOf(component to true) else emptyMap()
+        val work = File(instrumentation.targetContext.cacheDir, "converted-mp3-packed").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        try {
+            val decoder = AudioFileDecoder()
+            val wav = decodeAsset(work, "pair.wav")
+            val mp3 = File(work, "pair.mp3")
+            instrumentation.context.assets.open("$FIXTURES/pair.mp3").use { input -> mp3.outputStream().use(input::copyTo) }
+            val first = decoder.decode(mp3, { false }) ?: throw AssertionError("first MP3 did not decode on $device")
+            assertEquals("verdicts after the first MP3 on $device", expectedVerdicts, decoder.packedInputVerdicts)
+            val second = decoder.decode(mp3, { false }) ?: throw AssertionError("second MP3 did not decode on $device")
+            assertEquals("verdicts after the second MP3 on $device", expectedVerdicts, decoder.packedInputVerdicts)
+            assertEquals("frames on $device", first.numFrames, second.numFrames)
+            assertTrue("PCM differs on $device", first.pcm.copyOf(first.numFrames * first.channels).contentEquals(second.pcm.copyOf(second.numFrames * second.channels)))
+            assertTrue("MP3 has ${second.numFrames} frames, WAV ${wav.numFrames}", abs(second.numFrames - wav.numFrames) <= 1)
+            assertEquals("MP3 start against the WAV, in frames", 0, lag(wav, second))
         } finally {
             work.deleteRecursively()
         }
