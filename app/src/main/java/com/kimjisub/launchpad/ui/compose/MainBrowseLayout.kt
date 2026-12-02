@@ -15,8 +15,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Below this width the information panel goes under the list instead of beside it. */
-internal val MainStackedBelow = 600.dp
+/**
+ * Below this width the information panel goes under the list instead of beside it. The width is
+ * what is left beside the navigation bar: a 640x360 phone keeps 592dp, where the panel beside the
+ * list shows twice the rows it leaves under it, while split windows (546dp on a fold, about 410dp
+ * on a phone) are narrower.
+ */
+internal val MainStackedBelow = 560.dp
 
 internal fun mainPanelUnderList(width: Dp) = width < MainStackedBelow
 

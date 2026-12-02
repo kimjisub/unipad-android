@@ -9,11 +9,14 @@ import org.junit.Test
 /** Where the information panel goes, and how much room it keeps for the title and Play. */
 class MainBrowseLayoutTest {
 	@Test
-	fun panelGoesUnderTheListOnlyBelow600dp() {
+	fun panelGoesUnderTheListOnlyInSplitWindows() {
+		// A phone's half of a split screen and a fold's.
 		assertTrue(mainPanelUnderList(411.dp))
-		assertTrue(mainPanelUnderList(599.dp))
-		assertFalse(mainPanelUnderList(600.dp))
-		// A 640x360 phone keeps the panel beside the list.
+		assertTrue(mainPanelUnderList(546.dp))
+		assertTrue(mainPanelUnderList(559.dp))
+		assertFalse(mainPanelUnderList(560.dp))
+		// A 640x360 phone keeps 592dp beside its navigation bar, and the panel beside the list.
+		assertFalse(mainPanelUnderList(592.dp))
 		assertFalse(mainPanelUnderList(640.dp))
 	}
 
