@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -85,6 +86,7 @@ import com.kimjisub.launchpad.ui.compose.MainBrowseLayout
 import com.kimjisub.launchpad.ui.compose.MainLibraryPanel
 import com.kimjisub.launchpad.ui.compose.MainPackInfoPanel
 import com.kimjisub.launchpad.ui.compose.MainPackRow
+import com.kimjisub.launchpad.ui.compose.tabToPlay
 import com.kimjisub.launchpad.ui.compose.MainRail
 import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
 import com.kimjisub.launchpad.BuildConfig
@@ -670,6 +672,8 @@ class MainActivity : BaseActivity() {
 			derivedStateOf { imeInsets.getBottom(density) > 0 }
 		}
 		val searchKeyboardOpen = searchOpen && keyboardVisible
+		// Tab from the chosen row goes straight to Play in the panel, not through the rest of the list.
+		val playFocus = remember { FocusRequester() }
 		val guidingActions: @Composable (Modifier) -> Unit = { modifier ->
 			GuidingActions(
 				onStoreClick = onStoreClick,
@@ -760,12 +764,17 @@ class MainActivity : BaseActivity() {
 								packVM.clearDeleteRequest()
 								showDeleteConfirmation(item)
 							}
-							MainPackInfoPanel(vm = packVM, modifier = Modifier.testTag("main_detail_${item.unipack.id}"))
+							MainPackInfoPanel(
+								vm = packVM,
+								onPlayClick = { onPlayClick(item) },
+								playFocus = playFocus,
+								modifier = Modifier.testTag("main_detail_${item.unipack.id}"),
+							)
 						}
 					}
 				},
-				list = { modifier ->
-					PackList(listBottom, searchKeyboardOpen, guidingActions, onItemClick, onPlayClick, modifier)
+				list = { modifier, reachesBottom ->
+					PackList(listBottom.takeIf { reachesBottom }, searchKeyboardOpen, guidingActions, onItemClick, playFocus, modifier)
 				},
 			)
 		}
@@ -774,11 +783,11 @@ class MainActivity : BaseActivity() {
 	@OptIn(ExperimentalMaterial3Api::class)
 	@Composable
 	private fun PackList(
-		listBottom: WindowInsets,
+		listBottom: WindowInsets?,
 		searchKeyboardOpen: Boolean,
 		guidingActions: @Composable (Modifier) -> Unit,
 		onItemClick: (UniPackItem) -> Unit,
-		onPlayClick: (UniPackItem) -> Unit,
+		playFocus: FocusRequester,
 		modifier: Modifier,
 	) {
 		PullToRefreshBox(isRefreshing = listBusy, onRefresh = { update() }, modifier = modifier) {
@@ -797,14 +806,14 @@ class MainActivity : BaseActivity() {
 					NoSearchResults(
 						query = searchQuery,
 						onClearClick = { updateSearchQuery("") },
-						bottomInsets = listBottom,
+						bottomInsets = listBottom ?: WindowInsets(0),
 						modifier = Modifier.weight(1f),
 					)
 				} else LazyColumn(
 					state = listState,
 					contentPadding = PaddingValues(
 						top = if (searchOpen) 4.dp else 12.dp,
-						bottom = 12.dp + listBottom.asPaddingValues().calculateBottomPadding(),
+						bottom = 12.dp + (listBottom?.asPaddingValues()?.calculateBottomPadding() ?: 0.dp),
 					),
 					verticalArrangement = Arrangement.spacedBy(2.dp),
 					modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp),
@@ -815,6 +824,7 @@ class MainActivity : BaseActivity() {
 					) { item ->
 						val ent by item.unipackENT.observeAsState()
 						val isError = item.unipack.criticalError
+						val selected = selectedItem?.unipack?.getPathString() == item.unipack.getPathString()
 						MainPackRow(
 							title = if (isError) stringResource(string.errOccur) else item.unipack.displayTitle,
 							producer = if (isError) item.unipack.getPathString() else item.unipack.producerName,
@@ -822,10 +832,11 @@ class MainActivity : BaseActivity() {
 							hasAutoPlay = item.unipack.autoPlayExist,
 							isBookmarked = ent?.bookmark == true,
 							isError = isError,
-							selected = selectedItem?.unipack?.getPathString() == item.unipack.getPathString(),
+							selected = selected,
 							onClick = { onItemClick(item) },
-							onPlayClick = { onPlayClick(item) },
-							modifier = Modifier.testTag("main_pack_${item.unipack.id}"),
+							modifier = Modifier
+								.testTag("main_pack_${item.unipack.id}")
+								.then(if (selected) Modifier.onPreviewKeyEvent { tabToPlay(it, playFocus) } else Modifier),
 						)
 					}
 					item(key = "_footer") {

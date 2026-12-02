@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
@@ -14,18 +15,30 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Below this width the information panel goes above the list instead of beside it. */
+/** Below this width the information panel goes under the list instead of beside it. */
 internal val MainStackedBelow = 600.dp
 
-internal fun mainPanelAboveList(width: Dp) = width < MainStackedBelow
+internal fun mainPanelUnderList(width: Dp) = width < MainStackedBelow
 
 /**
- * The main screen with packs: the tool rail on the left, then the information panel and the pack
- * list. A narrow window (split screen, a phone held upright) puts the panel above the list; there,
- * while the search keyboard is up, the panel steps aside so the results keep the room left.
+ * How tall the panel under the list is: two fifths of the window, but never so little that the
+ * pack's title and the Play button no longer fit together, nor more than [MainStackedPanelMax] of it.
+ */
+internal fun mainStackedPanelHeight(height: Dp): Dp =
+	maxOf(height * 0.4f, minOf(MainStackedPanelMin, height * MainStackedPanelMax))
+
+private val MainStackedPanelMin = 200.dp
+private const val MainStackedPanelMax = 0.55f
+
+/**
+ * The main screen with packs: the tool rail on the left, the pack list in the middle and the
+ * information panel, with Play, on the right. A narrow window (split screen, a phone held upright)
+ * puts the panel under the list; there, while the search keyboard is up, the panel steps aside so the
+ * results keep the room left.
  *
- * [bottomInsets] keep the rail and a side panel above the navigation bar; the list takes the bottom
- * inset in its own padding so its last rows can scroll above it.
+ * [bottomInsets] keep the rail and the panel above the navigation bar. The list is told whether it
+ * reaches the bottom of the window, where it takes the bottom inset in its own padding so its last
+ * rows can scroll above it.
  */
 @Composable
 fun MainBrowseLayout(
@@ -33,30 +46,33 @@ fun MainBrowseLayout(
 	searchKeyboardOpen: Boolean,
 	rail: @Composable (Modifier) -> Unit,
 	panel: @Composable (Modifier) -> Unit,
-	list: @Composable (Modifier) -> Unit,
+	list: @Composable (modifier: Modifier, reachesBottom: Boolean) -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	BoxWithConstraints(modifier.fillMaxSize()) {
-		val panelAbove = mainPanelAboveList(maxWidth)
+		val panelUnder = mainPanelUnderList(maxWidth)
+		val stackedPanelHeight = mainStackedPanelHeight(maxHeight)
 		Row(Modifier.fillMaxSize()) {
 			rail(Modifier.windowInsetsPadding(bottomInsets))
-			if (!panelAbove) {
+			if (!panelUnder) {
+				list(Modifier.weight(1f).fillMaxHeight(), true)
 				panel(
 					Modifier
 						.weight(0.8f)
 						.fillMaxHeight()
 						.windowInsetsPadding(bottomInsets)
-						.padding(start = 4.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+						.padding(start = 4.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
 				)
-				list(Modifier.weight(1f).fillMaxHeight())
 			} else Column(Modifier.weight(1f).fillMaxHeight()) {
-				if (!searchKeyboardOpen) panel(
+				val showPanel = !searchKeyboardOpen
+				list(Modifier.weight(1f).fillMaxWidth(), !showPanel)
+				if (showPanel) panel(
 					Modifier
-						.weight(2f)
 						.fillMaxWidth()
-						.padding(start = 4.dp, top = 12.dp, end = 12.dp, bottom = 4.dp),
+						.height(stackedPanelHeight)
+						.windowInsetsPadding(bottomInsets)
+						.padding(start = 4.dp, top = 4.dp, end = 12.dp, bottom = 12.dp),
 				)
-				list(Modifier.weight(3f).fillMaxWidth())
 			}
 		}
 	}

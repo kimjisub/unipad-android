@@ -12,8 +12,9 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 /**
- * What a screen reader says, item by item, on the pack list: the tool rail, the information panel
- * with the small update notice in each of its states, and the pack rows, in English and Korean.
+ * What a screen reader says, item by item, on the pack list: the tool rail, the pack rows, then the
+ * information panel with the small update notice in each of its states and, once a pack is chosen,
+ * Play as the panel's last item, in English and Korean.
  */
 class MainScreenReaderOrderTest : BaseUITest() {
     @Test fun english() = checkLanguage("en")
@@ -36,33 +37,35 @@ class MainScreenReaderOrderTest : BaseUITest() {
             MainActivity.appUpdateSourceForTest = { source }
             launchToMainScreen()
             findTestPackRow()
-            val controls = railAndPanel(str(R.string.update_check))
-            checkPackRows(awaitOrder("idle", controls).drop(controls.size))
+            checkPackRows(awaitOrder("idle", str(R.string.update_check)))
 
             source.answer = UpdateStatus.Available
             resetUpdatePrompts()
             launchToMainScreen()
-            awaitOrder("offer", railAndPanel(str(R.string.update_offer_title)))
+            awaitOrder("offer", str(R.string.update_offer_title))
             for ((status, name) in listOf(
                 UpdateStatus.Downloading(0.4f) to "${str(R.string.update_downloading_title)}, 40%",
                 UpdateStatus.Downloaded to str(R.string.update_ready_title),
                 UpdateStatus.Failed to str(R.string.update_failed),
             )) {
                 source.push(status)
-                awaitOrder(status.toString(), railAndPanel(name))
+                awaitOrder(status.toString(), name)
             }
 
             selectTestPack()
             awaitStops("selected") { stops ->
                 val row = stops.indexOfFirst { it.tag == "main_pack_${TestUniPack.FOLDER_NAME}" }
                 val unselected = "${TestUniPack.TITLE}, ${TestUniPack.PRODUCER}, ${str(R.string.led)}, ${str(R.string.autoPlay)}"
-                val play = stops.getOrNull(row + 1)
+                val title = stops.indexOfFirst { it.name == TestUniPack.TITLE }
+                val play = stops.indexOfFirst { it.name == str(R.string.unipack_play) }
                 when {
                     row < 0 -> "selected row missing"
                     // Compose adds its own word for the selected state after the row's name.
                     !stops[row].name.startsWith("$unselected, ") -> "the chosen row does not say it is selected"
-                    play?.name != str(R.string.unipack_play) -> "the chosen row's Play button is not the next item"
-                    !play.actionable -> "the Play button cannot be activated"
+                    title <= row -> "the pack's panel does not follow the list"
+                    play < 0 -> "the panel has no Play button"
+                    play != stops.lastIndex -> "Play is not the panel's last item"
+                    !stops[play].actionable -> "the Play button cannot be activated"
                     else -> null
                 }
             }
@@ -78,9 +81,10 @@ class MainScreenReaderOrderTest : BaseUITest() {
         }
     }
 
-    /** The rail top to bottom, then the information panel top to bottom with the update notice last. */
-    private fun railAndPanel(updateName: String): List<Expected> {
-        fun q(id: Int) = Regex.escape(str(id))
+    private fun q(id: Int) = Regex.escape(str(id))
+
+    /** The rail top to bottom. */
+    private fun rail(): List<Expected> {
         val sorts = listOf(R.string.sort_title, R.string.sort_producer, R.string.sort_download_date).joinToString("|", transform = ::q)
         val orders = listOf(R.string.sort_ascending, R.string.sort_descending).joinToString("|", transform = ::q)
         return listOf(
@@ -89,28 +93,42 @@ class MainScreenReaderOrderTest : BaseUITest() {
             exactly(str(R.string.store)),
             exactly(str(R.string.import_unipack)),
             exactly(str(R.string.setting)),
-            exactly(str(R.string.cd_logo)),
-            exactly(BuildConfig.VERSION_NAME),
-            pattern(Regex("${q(R.string.MTP_count)} \\d+")),
-            pattern(Regex("${q(R.string.MTP_size)} \\d+ ${q(R.string.mb)}")),
-            pattern(Regex("${q(R.string.MPT_playCount)} \\d+")),
-            exactly(updateName),
         )
     }
 
-    /** Reads until the first items say [expected], then checks every item has a name. */
-    private fun awaitOrder(state: String, expected: List<Expected>): List<ScreenReaderOrder.Stop> {
+    /** The information panel before a pack is chosen, top to bottom with the update notice last. */
+    private fun libraryPanel(updateName: String): List<Expected> = listOf(
+        exactly(str(R.string.cd_logo)),
+        exactly(BuildConfig.VERSION_NAME),
+        pattern(Regex("${q(R.string.MTP_count)} \\d+")),
+        pattern(Regex("${q(R.string.MTP_size)} \\d+ ${q(R.string.mb)}")),
+        pattern(Regex("${q(R.string.MPT_playCount)} \\d+")),
+        exactly(updateName),
+    )
+
+    private fun mismatch(stops: List<ScreenReaderOrder.Stop>, from: Int, expected: List<Expected>, part: String): String? =
+        expected.indices.firstNotNullOfOrNull { i ->
+            val actual = stops.getOrNull(from + i)?.name
+            if (actual != null && expected[i].matches(actual)) null
+            else "$part item ${i + 1} should be ${expected[i].label}, was ${actual?.let { "\"$it\"" } ?: "missing"}"
+        }
+
+    /**
+     * Reads until the rail comes first and the library panel, ending in [updateName], comes last, then
+     * checks every item has a name. Returns what lies between them: the rows and the guide actions.
+     */
+    private fun awaitOrder(state: String, updateName: String): List<ScreenReaderOrder.Stop> {
+        val rail = rail()
+        val panel = libraryPanel(updateName)
         val stops = awaitStops(state) { stops ->
-            expected.indices.firstNotNullOfOrNull { i ->
-                val actual = stops.getOrNull(i)?.name
-                if (actual != null && expected[i].matches(actual)) null
-                else "item ${i + 1} should be ${expected[i].label}, was ${actual?.let { "\"$it\"" } ?: "missing"}"
-            }
+            mismatch(stops, 0, rail, "rail")
+                ?: if (stops.size < rail.size + panel.size) "too few items"
+                else mismatch(stops, stops.size - panel.size, panel, "panel")
         }
         stops.filter { it.actionable && it.name.isBlank() }.forEach {
             fail("$state: a control has no name: $it\n${stops.joinToString("\n")}")
         }
-        return stops
+        return stops.subList(rail.size, stops.size - panel.size)
     }
 
     /** Reads until [mismatch] finds nothing wrong, as the screen may still be settling. */

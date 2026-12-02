@@ -45,9 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -140,10 +143,17 @@ fun MainLibraryPanel(
 	}
 }
 
+/**
+ * The chosen pack: its title, what it has, its facts and, at the bottom right, the orange Play button
+ * that opens it. The facts scroll when the panel is short; the buttons at the bottom always show.
+ * [playFocus] lets the chosen row hand keyboard focus straight to Play.
+ */
 @Composable
 fun MainPackInfoPanel(
 	vm: MainPackPanelViewModel,
+	onPlayClick: () -> Unit,
 	modifier: Modifier = Modifier,
+	playFocus: FocusRequester? = null,
 ) {
 	val ent by vm.unipackEnt.observeAsState()
 	val unipack = vm.unipack
@@ -161,46 +171,52 @@ fun MainPackInfoPanel(
 		ent?.let { add(Fact(R.drawable.sym_download, dayAgo(it.createdAt), stringResource(R.string.MPP_downloadedDate))) }
 	}
 	PanelSurface(modifier) {
-		Row(verticalAlignment = Alignment.Top) {
-			Column(Modifier.weight(1f)) {
+		BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+			// Short windows and large text scroll the facts rather than push Play off the panel.
+			val tileHeight = factTileHeight(maxHeight, (facts.size + 1) / 2)
+			Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+				Row(verticalAlignment = Alignment.Top) {
+					Column(Modifier.weight(1f)) {
+						Text(
+							text = unipack.displayTitle,
+							fontSize = 18.sp,
+							lineHeight = 23.sp,
+							fontWeight = FontWeight.Medium,
+							color = MaterialTheme.colorScheme.onSurface,
+							maxLines = 2,
+							overflow = TextOverflow.Ellipsis,
+						)
+						Text(
+							text = unipack.producerName,
+							fontSize = 13.sp,
+							color = MaterialTheme.colorScheme.onSurfaceVariant,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis,
+						)
+					}
+					// The 48dp button hangs into the panel's padding, so its dots line up with the title.
+					MoreMenu(Modifier.offset(x = 12.dp, y = (-10).dp), onDelete = { vm.delete() })
+				}
+				if (unipack.keyLedExist || unipack.autoPlayExist) {
+					Spacer(Modifier.height(8.dp))
+					Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+						if (unipack.keyLedExist) FeatureName(R.drawable.sym_lightbulb, stringResource(R.string.led))
+						if (unipack.autoPlayExist) FeatureName(R.drawable.sym_autoplay, stringResource(R.string.autoPlay))
+					}
+				}
+				Spacer(Modifier.height(12.dp))
+				FactGrid(facts, tileHeight)
+				Spacer(Modifier.height(8.dp))
+				// Where the pack is kept, for finding it in a file manager.
 				Text(
-					text = unipack.displayTitle,
-					fontSize = 18.sp,
-					lineHeight = 23.sp,
-					fontWeight = FontWeight.Medium,
-					color = MaterialTheme.colorScheme.onSurface,
-					maxLines = 2,
-					overflow = TextOverflow.Ellipsis,
-				)
-				Text(
-					text = unipack.producerName,
-					fontSize = 13.sp,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					text = unipack.getPathString(),
+					fontSize = 11.sp,
 					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
+					overflow = TextOverflow.Clip,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					modifier = Modifier.fillMaxWidth().basicMarquee(),
 				)
 			}
-			// The 48dp button hangs into the panel's padding, so its dots line up with the title.
-			MoreMenu(Modifier.offset(x = 12.dp, y = (-10).dp), onDelete = { vm.delete() })
-		}
-		if (unipack.keyLedExist || unipack.autoPlayExist) {
-			Spacer(Modifier.height(8.dp))
-			Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-				if (unipack.keyLedExist) FeatureName(R.drawable.sym_lightbulb, stringResource(R.string.led))
-				if (unipack.autoPlayExist) FeatureName(R.drawable.sym_autoplay, stringResource(R.string.autoPlay))
-			}
-		}
-		Spacer(Modifier.height(12.dp))
-		FactGrid(facts, Modifier.weight(1f).fillMaxWidth()) {
-			// Where the pack is kept, for finding it in a file manager.
-			Text(
-				text = unipack.getPathString(),
-				fontSize = 11.sp,
-				maxLines = 1,
-				overflow = TextOverflow.Clip,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-				modifier = Modifier.fillMaxWidth().basicMarquee(),
-			)
 		}
 		Spacer(Modifier.height(8.dp))
 		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -214,9 +230,35 @@ fun MainPackInfoPanel(
 			if (unipack.website != null) {
 				PanelButton(R.drawable.sym_language, stringResource(R.string.cd_website)) { vm.websiteClick() }
 			}
+			Spacer(Modifier.weight(1f))
+			Box(
+				Modifier
+					.size(MainPlaySize)
+					.then(if (playFocus != null) Modifier.focusRequester(playFocus) else Modifier)
+					.focusRing(CircleShape)
+					.clip(CircleShape)
+					.clickable(role = Role.Button, onClick = onPlayClick)
+					.testTag("main_play"),
+			) { PlayCircle(MainPlaySize, 36.dp) }
 		}
 	}
 }
+
+/** The Play button's size: the largest control on the main screen. */
+internal val MainPlaySize = 64.dp
+
+/**
+ * How tall each fact is: the rows share what the panel leaves after the title (about [HeaderGuess]),
+ * between a compact and a roomy height. When that is not enough the facts scroll.
+ */
+internal fun factTileHeight(panelHeight: Dp, rows: Int): Dp {
+	if (rows <= 0) return FactMinHeight
+	val gap = 8.dp
+	return ((panelHeight - HeaderGuess - gap * rows) / rows).coerceIn(FactMinHeight, 64.dp)
+}
+
+private val FactMinHeight = 44.dp
+private val HeaderGuess = 96.dp
 
 /** "12.93 MB" → "12.9 MB", "128.41 MB" → "128 MB": three digits, so a narrow tile does not cut it. */
 internal fun shortSize(size: String): String {
@@ -267,24 +309,16 @@ private fun FeatureName(@DrawableRes icon: Int, name: String) {
 	}
 }
 
-/** Two columns that take the height the panel leaves, and scroll when it is not enough. */
+/** Two columns of facts, each [height] tall. */
 @Composable
-private fun FactGrid(facts: List<Fact>, modifier: Modifier, footer: @Composable () -> Unit) {
-	BoxWithConstraints(modifier) {
-		val rows = facts.chunked(2)
-		val gap = 8.dp
-		val height = ((maxHeight - gap * rows.size) / rows.size).coerceIn(40.dp, 64.dp)
-		Column(
-			Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-			verticalArrangement = Arrangement.spacedBy(gap),
-		) {
-			rows.forEach { row ->
-				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-					row.forEach { FactTile(it, height, Modifier.weight(1f)) }
-					if (row.size == 1) Spacer(Modifier.weight(1f))
-				}
+private fun FactGrid(facts: List<Fact>, height: Dp) {
+	val gap = 8.dp
+	Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+		facts.chunked(2).forEach { row ->
+			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+				row.forEach { FactTile(it, height, Modifier.weight(1f)) }
+				if (row.size == 1) Spacer(Modifier.weight(1f))
 			}
-			footer()
 		}
 	}
 }
