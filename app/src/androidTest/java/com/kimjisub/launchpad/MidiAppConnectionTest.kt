@@ -296,7 +296,7 @@ class MidiAppConnectionTest {
 			text(str(R.string.midi_apps_connected, "Virtual MIDI fixture")).reach().assertIsDisplayed()
 			capture("ko-narrow-large-connected")
 		} finally {
-			device.executeShellCommand("settings put system font_scale $originalScale")
+			device.executeShellCommand(if (originalScale == "null") "settings delete system font_scale" else "settings put system font_scale $originalScale")
 			compose.activityRule.scenario.onActivity { it.window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
 		}
 	}
