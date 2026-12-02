@@ -229,9 +229,13 @@ class FontScaleCapTest {
             val system = Density(app)
             for (sp in SIZES) {
                 val expected = with(system) { sp.sp.toPx() }
-                for (key in listOf("screen_font_$sp", "dialog_font_$sp", "popup_font_$sp", "view_$sp")) {
+                for (key in listOf("screen_font_$sp", "dialog_font_$sp", "popup_font_$sp")) {
                     assertEquals("$key at $scale", expected, sizes.getValue(key), 0.01f)
                 }
+                // Below Android 14 views scale linearly while Compose brings its own non-linear table,
+                // so a view is compared with the system's view size.
+                val view = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp.toFloat(), app.resources.displayMetrics)
+                assertEquals("view_$sp at $scale", view, sizes.getValue("view_$sp"), 0.01f)
             }
         } else {
             for ((key, value) in atCap) assertEquals("$key at $scale", value, sizes.getValue(key), 0.01f)
