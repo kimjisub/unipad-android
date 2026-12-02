@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
@@ -105,10 +106,17 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         }
     }
 
-    private fun scroll() = compose.onAllNodes(hasScrollAction()).let { it[it.fetchSemanticsNodes().lastIndex] }
+    /** Whether the screen under check scrolls a lazy list, which is then the only list it scrolls. */
+    private var lazyList = false
+
+    // The main screen also scrolls its tool rail and its information panel; only the pack list
+    // scrolls to an index.
+    private fun scroll() = compose.onAllNodes(if (lazyList) hasScrollToIndexAction() else hasScrollAction())
+        .let { it[it.fetchSemanticsNodes().lastIndex] }
     private fun offset(): Float = scroll().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
     private fun verifyRoundTrips(name: String, lazy: Boolean) {
+        lazyList = lazy
         compose.waitForIdle()
         if (lazy) scroll().performScrollToIndex(if (name == "store") 22 else 12)
         else repeat(4) { scroll().performTouchInput { swipeUp() } }
