@@ -594,8 +594,11 @@ abstract class BaseUITest {
         try {
             node.assertIsDisplayed()
         } catch (e: AssertionError) {
+            // Read the state before the screenshot: the shell capture takes about a second, long
+            // enough for a passing change of layout to be over by the time it is read.
+            val state = displayState(compose, node, panelTag)
             takeScreenshot("not_displayed_${System.currentTimeMillis()}")
-            throw AssertionError("${e.message}\n${displayState(compose, node, panelTag)}", e)
+            throw AssertionError("${e.message}\n$state", e)
         }
     }
 
