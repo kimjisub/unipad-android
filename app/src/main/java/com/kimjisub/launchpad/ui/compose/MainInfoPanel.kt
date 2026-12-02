@@ -8,6 +8,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +51,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -327,15 +330,17 @@ private fun FactGrid(facts: List<Fact>, height: Dp) {
 @Composable
 private fun FactTile(fact: Fact, height: Dp, modifier: Modifier) {
 	Box(modifier) {
-		NamedOnLongPress(fact.name, TooltipAnchorPosition.Above) {
+		NamedOnLongPress(fact.name, TooltipAnchorPosition.Above) { showName ->
 			Row(
 				modifier = Modifier
 					.fillMaxWidth()
 					.heightIn(min = height)
 					.background(MaterialTheme.colorScheme.surfaceContainerHighest, MainRowShape)
+					.pointerInput(showName) { detectTapGestures(onLongPress = { showName() }) }
 					.padding(horizontal = 14.dp)
-					// Read as one item, name first; the value stays text so its layout can be checked.
-					.semantics(mergeDescendants = true) { contentDescription = "${fact.name} ${fact.value}" },
+					// Read as one item, "name, value": the screen reader says the name, then the value's
+					// text. The value stays text so its layout can be checked.
+					.semantics(mergeDescendants = true) { contentDescription = fact.name },
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				Icon(painterResource(fact.icon), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -402,14 +407,20 @@ private fun PanelButton(
 	val interaction = remember { MutableInteractionSource() }
 	val pressed by interaction.collectIsPressedAsState()
 	val colors = MaterialTheme.colorScheme
-	NamedOnLongPress(label, TooltipAnchorPosition.Above) {
+	NamedOnLongPress(label, TooltipAnchorPosition.Above) { showName ->
 		Box(
 			Modifier
 				.size(MainTouchSize)
 				.focusRing(CircleShape)
 				.clip(CircleShape)
 				.background(if (pressed || open) colors.surfaceVariant else Color.Transparent)
-				.clickable(interaction, ripple(color = colors.onSurface), role = Role.Button, onClick = onClick)
+				.combinedClickable(
+					interactionSource = interaction,
+					indication = ripple(color = colors.onSurface),
+					role = Role.Button,
+					onLongClick = showName,
+					onClick = onClick,
+				)
 				.semantics {
 					contentDescription = label
 					if (on) selected = true

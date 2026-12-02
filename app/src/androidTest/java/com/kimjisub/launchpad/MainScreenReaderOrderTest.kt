@@ -100,9 +100,9 @@ class MainScreenReaderOrderTest : BaseUITest() {
     private fun libraryPanel(updateName: String): List<Expected> = listOf(
         exactly(str(R.string.cd_logo)),
         exactly(BuildConfig.VERSION_NAME),
-        pattern(Regex("${q(R.string.MTP_count)} \\d+")),
-        pattern(Regex("${q(R.string.MTP_size)} \\d+ ${q(R.string.mb)}")),
-        pattern(Regex("${q(R.string.MPT_playCount)} \\d+")),
+        pattern(Regex("${q(R.string.MTP_count)}, \\d+")),
+        pattern(Regex("${q(R.string.MTP_size)}, \\d+ ${q(R.string.mb)}")),
+        pattern(Regex("${q(R.string.MPT_playCount)}, \\d+")),
         exactly(updateName),
     )
 

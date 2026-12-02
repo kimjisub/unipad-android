@@ -218,7 +218,7 @@ class AppUpdateLayoutTest : BaseUITest() {
 
     private fun positions(): List<Rect> = listOf(
         By.desc(str(R.string.cd_logo)), By.desc(str(R.string.setting)),
-        By.descStartsWith(str(R.string.MPT_playCount) + " "), By.res("main_pack_${TestUniPack.FOLDER_NAME}"),
+        By.desc(str(R.string.MPT_playCount)), By.res("main_pack_${TestUniPack.FOLDER_NAME}"),
     ).map { selector ->
         val node = device.wait(Until.findObject(selector), 5000L)
         assertNotNull("main content missing: $selector", node)

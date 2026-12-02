@@ -258,7 +258,7 @@ class LargeTextLayoutTest : BaseUITest() {
         val facts = listOf(R.string.MPT_playCount to "0", R.string.MTP_count to "1", R.string.MTP_size to "1234 ${str(R.string.mb)}")
         for ((index, fact) in facts.withIndex()) {
             errors.checkSucceeds {
-                compose.onNode(hasContentDescription("${str(fact.first)} ${fact.second}")).assertExists()
+                compose.onNode(hasContentDescription(str(fact.first)) and hasText(fact.second)).assertExists()
                 val node = compose.onNode(hasText(fact.second) and hasAnyAncestor(hasTestTag("main_info_panel")), useUnmergedTree = true)
                 scrollIfNeeded(node)
                 takeScreenshot("${prefix}_total_$index")
@@ -303,7 +303,7 @@ class LargeTextLayoutTest : BaseUITest() {
         )
         for ((index, fact) in facts.withIndex()) {
             errors.checkSucceeds {
-                compose.onNode(hasContentDescription("${str(fact.first)} ${fact.second}") and panel).assertExists()
+                compose.onNode((hasContentDescription(str(fact.first)) and hasText(fact.second)) and panel).assertExists()
                 val node = compose.onNode(hasText(fact.second) and panel, useUnmergedTree = true)
                 scrollIfNeeded(node)
                 takeScreenshot("${prefix}_property_$index")
