@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.midi
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.view.View
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -158,12 +159,20 @@ class ComputerPadLayoutTest {
 	}
 
 	/**
-	 * Runs [block] upright on a 540 x 1200 dp phone display, so a [PHONE_WIDTH] x [PHONE_HEIGHT] window
-	 * fits whatever phone the test runs on: a phone on its side, or one narrower than 400 dp, would
-	 * otherwise clamp the window and lock the pads.
+	 * Runs [block] where a [PHONE_WIDTH] x [PHONE_HEIGHT] window fits. A phone on its side, or one
+	 * narrower than 400 dp, would clamp the window and lock the pads, so there it runs upright on a
+	 * 540 x 1200 dp phone display. A screen that already has the room (a tablet, which does not turn
+	 * for the app) is used as it is.
 	 */
 	private fun onUprightPhone(block: () -> Unit) {
-		turn(landscape = false)
+		var room = 0f to 0f
+		scenario.onActivity {
+			val content = it.findViewById<View>(android.R.id.content)
+			val density = it.resources.displayMetrics.density
+			room = content.width / density to content.height / density
+		}
+		println("ComputerPadLayoutTest screen room ${room.first} x ${room.second} dp")
+		if (room.first >= PHONE_WIDTH && room.second >= PHONE_HEIGHT) return block()
 		val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 		DisplaySettings.withPhoneDisplay(device, 1080 to 2400, 320) {
 			turn(landscape = false)
