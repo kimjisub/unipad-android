@@ -177,25 +177,30 @@ class AutoMappingDeviceTest : BaseUITest() {
             // Swipe across the display, not that child's bounds, with one device-timed gesture.
             val width = device.displayWidth
             val height = device.displayHeight
-            device.executeShellCommand(
-                "input swipe ${width / 2} ${height * 9 / 10} ${width / 2} ${height / 4} 150",
-            )
             val label = context.applicationInfo.loadLabel(context.packageManager).toString()
             val selector = By.pkg(launcherPackage).text(label)
+            fun launcherTexts() = device.findObjects(By.pkg(launcherPackage)).mapNotNull { runCatching { it.text }.getOrNull() }.toSet()
+            // A swipe that starts on One UI's dock can leave the home screen in place (Galaxy S10e, Android 12):
+            // the drawer is open once the launcher shows other names or the icon. Retry from higher up.
+            val home = launcherTexts()
+            val drawerOpened = listOf(height * 9 / 10, height * 3 / 4, height * 3 / 4).any { fromY ->
+                device.executeShellCommand("input swipe ${width / 2} $fromY ${width / 2} ${height / 4} 150")
+                device.wait(Condition<UiDevice, Boolean> { it.hasObject(selector) || launcherTexts() != home }, 3_000L)
+            }
+            assertTrue("The app drawer did not open: ${launcherTexts()}", drawerOpened)
             val drawerList = By.pkg(launcherPackage).scrollable(true)
             // The drawer opens with an animation: wait for the icon or a list to scroll before looking further.
             device.wait(Condition<UiDevice, Boolean> { it.hasObject(selector) || it.hasObject(drawerList) }, 10_000L)
             if (!screen.has(selector) && device.hasObject(drawerList)) scrollUntilFound(drawerList, Direction.DOWN, selector)
             // Samsung's One UI Home pages its app drawer sideways, whether or not it marks a list scrollable, and
             // reopens it on the page last shown: page back to the first page, then forward to the last.
-            fun pageTexts() = device.findObjects(By.pkg(launcherPackage)).mapNotNull { runCatching { it.text }.getOrNull() }.toSet()
             pages@ for (fromX in listOf(width / 10, width * 9 / 10)) {
                 for (page in 0 until 10) {
                     if (screen.has(selector)) break@pages
-                    val before = pageTexts()
+                    val before = launcherTexts()
                     device.executeShellCommand("input swipe $fromX ${height / 2} ${width - fromX} ${height / 2} 200")
                     SystemClock.sleep(500)
-                    if (pageTexts() == before) break
+                    if (launcherTexts() == before) break
                 }
             }
             val icon = screen.node(selector)
