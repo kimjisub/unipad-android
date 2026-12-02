@@ -180,12 +180,24 @@ class AutoMappingDeviceTest : BaseUITest() {
             val label = context.applicationInfo.loadLabel(context.packageManager).toString()
             val selector = By.pkg(launcherPackage).text(label)
             fun launcherTexts() = device.findObjects(By.pkg(launcherPackage)).mapNotNull { runCatching { it.text }.getOrNull() }.toSet()
+            // The names once they stop changing: the home screen is still filling in when the launcher first shows.
+            fun settledTexts(): Set<String> {
+                var last = launcherTexts()
+                repeat(10) {
+                    SystemClock.sleep(300)
+                    val now = launcherTexts()
+                    if (now == last) return now
+                    last = now
+                }
+                return last
+            }
             // A swipe that starts on One UI's dock can leave the home screen in place (Galaxy S10e, Android 12):
-            // the drawer is open once the launcher shows other names or the icon. Retry from higher up.
-            val home = launcherTexts()
+            // the drawer is open once the launcher settles on other names or shows the icon. Retry from higher up.
+            val home = settledTexts()
             val drawerOpened = listOf(height * 9 / 10, height * 3 / 4, height * 3 / 4).any { fromY ->
                 device.executeShellCommand("input swipe ${width / 2} $fromY ${width / 2} ${height / 4} 150")
-                device.wait(Condition<UiDevice, Boolean> { it.hasObject(selector) || launcherTexts() != home }, 3_000L)
+                device.wait(Condition<UiDevice, Boolean> { it.hasObject(selector) || launcherTexts() != home }, 3_000L) &&
+                    (screen.has(selector) || settledTexts() != home)
             }
             assertTrue("The app drawer did not open: ${launcherTexts()}", drawerOpened)
             val drawerList = By.pkg(launcherPackage).scrollable(true)
@@ -339,7 +351,12 @@ class AutoMappingDeviceTest : BaseUITest() {
             assertFalse("Cancel started mapping", vm.autoMappingActive || vm.autoPlayBackupAvailable)
         }
         assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
-        assertTrue("No-backup explanation missing", device.wait(Until.hasObject(By.text(str(R.string.autoPlayNoBackup))), 5000L))
+        // On a short screen (Galaxy S10e) the restore row ends the visible menu and its explanation is below it.
+        val noBackup = By.text(str(R.string.autoPlayNoBackup))
+        assertNotNull(
+            "No-backup explanation missing",
+            device.wait(Until.findObject(noBackup), 5000L) ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, noBackup),
+        )
         assertTrue("Restore must be disabled", !menuRow(restoreLabel).isEnabled)
         takeScreenshot("automapping_cancelled_no_backup")
     }
