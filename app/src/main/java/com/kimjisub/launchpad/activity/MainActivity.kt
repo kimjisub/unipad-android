@@ -252,6 +252,9 @@ class MainActivity : BaseActivity() {
 		}
 	}
 
+	// Recreating the screen would cancel an import or a delete in progress.
+	override fun fontScaleRecreateBlocked() = importingState || deletingPack
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		configureSearchWindowInsets(window)

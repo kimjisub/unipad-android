@@ -27,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.Locale
+import com.kimjisub.launchpad.activity.cappedFontScale
 
 @RunWith(AndroidJUnit4::class)
 class AppearanceAndInsetsTest : PlaybackScreenTest() {
@@ -337,7 +338,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                         safe != null && safe.bottom < activity.windowManager.maximumWindowMetrics.bounds.bottom
                     }
                 }
-                assertEquals(LARGEST_FONT_SCALE.toFloat(), screen.onMain { screen.resumed().resources.configuration.fontScale })
+                assertEquals(cappedFontScale(LARGEST_FONT_SCALE.toFloat()), screen.onMain { screen.resumed().resources.configuration.fontScale })
                 scrollToEnd(guide)
                 screen.node(By.clickable(true).hasDescendant(By.text(screen.text(R.string.guide_import_external))))
                 val controls = screen.freshControls()

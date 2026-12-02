@@ -47,6 +47,8 @@ import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
+import com.kimjisub.launchpad.activity.cappedFontScale
+import kotlin.math.abs
 
 /** Run at 2400 x 1080, density 420, font scales 1 and 2, in English and Korean. */
 class MidiSelectScreenTest {
@@ -260,7 +262,8 @@ class MidiSelectScreenTest {
         val originalScale = device.executeShellCommand("settings get system font_scale").trim()
         try {
             device.executeShellCommand("settings put system font_scale 2.0")
-            compose.waitUntil(10000) { compose.activity.resources.configuration.fontScale >= 1.99f }
+            // The screen is recreated at the app's cap; the phone keeps its 2.0 setting.
+            compose.waitUntil(10000) { abs(compose.activity.resources.configuration.fontScale - cappedFontScale(2f)) < 0.01f }
             compose.activityRule.scenario.onActivity { activity ->
                 val density = activity.resources.displayMetrics.density
                 activity.window.setLayout((640 * density).toInt(), (360 * density).toInt())
