@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiObject2
 import com.kimjisub.design.view.ChainView
 import com.kimjisub.design.view.PadView
@@ -443,14 +444,30 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         // consume a drag near the bottom edge. Start in the middle and scroll to the same list end.
         list.setGestureMarginsPercentage(0.1f, 0.1f, 0.1f, 0.5f)
         // Compose may report no scroll event before reaching the end. Check the rendered rows instead.
-        var rows = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+        var rows = rowBounds(list)
         for (drag in 1..MAX_DRAGS) {
             list.scroll(Direction.DOWN, 1f)
             screen.instrumentation.waitForIdleSync()
-            val moved = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+            val moved = rowBounds(list)
             if (moved == rows) break
             rows = moved
         }
+    }
+
+    /**
+     * Bounds of the list's rows. A row the list recycles between being found and being measured goes
+     * stale (seen on Android 13 after a scroll), so the rows are found again; a list that keeps
+     * changing still fails after a few reads.
+     */
+    private fun rowBounds(list: UiObject2): List<android.graphics.Rect> {
+        repeat(STALE_ROW_READS - 1) {
+            try {
+                return list.findObjects(By.clickable(true)).map { it.visibleBounds }
+            } catch (_: StaleObjectException) {
+                screen.instrumentation.waitForIdleSync()
+            }
+        }
+        return list.findObjects(By.clickable(true)).map { it.visibleBounds }
     }
 
     /**
@@ -585,6 +602,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         const val NO_MATCH = "zz-no-pack-matches"
         const val LARGEST_FONT_SCALE = "2.0"
         const val MAX_DRAGS = 20
+        const val STALE_ROW_READS = 3
         const val TRANSFER_FOLDER_PREFIX = "insets-pack-"
         const val DRAG_MARGIN_PX = 8
         const val DRAG_STEPS = 20
