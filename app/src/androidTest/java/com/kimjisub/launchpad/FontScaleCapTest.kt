@@ -214,8 +214,11 @@ class FontScaleCapTest {
     private fun Samples(window: String, sizes: MutableMap<String, Float>) {
         for (sp in SIZES) {
             Text("Aa가", fontSize = sp.sp, onTextLayout = { layout: TextLayoutResult ->
-                sizes["${window}_font_$sp"] = with(layout.layoutInput.density) { layout.layoutInput.style.fontSize.toPx() }
-                sizes["${window}_line_$sp"] = layout.size.height.toFloat()
+                // A dialog's first pass can lay text out before the window has a size; only a drawn line counts.
+                if (layout.size.height > 0) {
+                    sizes["${window}_font_$sp"] = with(layout.layoutInput.density) { layout.layoutInput.style.fontSize.toPx() }
+                    sizes["${window}_line_$sp"] = layout.size.height.toFloat()
+                }
             })
         }
     }
