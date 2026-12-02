@@ -337,7 +337,7 @@ private fun FactGrid(facts: List<Fact>, height: Dp, stretchLast: Boolean = false
 
 /** A fact's value size, and the width its tile takes besides the value: padding, icon and gap. */
 private val FactValueSize = 17.sp
-private val FactValueMinSize = 12.sp
+private val FactValueMinSize = 10.sp
 private val FactChrome = 14.dp * 2 + 22.dp + 12.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
