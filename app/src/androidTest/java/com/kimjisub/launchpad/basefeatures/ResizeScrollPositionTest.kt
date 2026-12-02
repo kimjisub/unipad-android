@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -50,8 +51,11 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         val prefs = PreferenceManager(screen.context)
         val originalOrder = prefs.sortOrder
         try {
+            // Choosing the sort in use again turns its direction around.
+            val sortNames = listOf(R.string.sort_title, R.string.sort_producer, R.string.sort_download_date)
             compose.onNodeWithContentDescription(screen.text(R.string.sort_order)).performClick()
-            compose.waitUntil(timeoutMillis = 10000) { offset() == 0f }
+            compose.onNode(hasText(screen.text(sortNames[prefs.sortMethod.coerceIn(sortNames.indices)]))).performClick()
+            compose.waitUntil(timeoutMillis = 10000) { prefs.sortOrder != originalOrder && offset() == 0f }
             rotate(portrait = true)
             rotate(portrait = false)
             assertEquals("Sorting must clear the old resize position", 0f, offset(), 0.02f)

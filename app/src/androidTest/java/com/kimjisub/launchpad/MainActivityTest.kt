@@ -86,32 +86,26 @@ class MainActivityTest : BaseUITest() {
             )
 
             for ((index, title) in titles.withIndex()) {
-                sortAnchor(titles).click()
-                val option = device.wait(Until.findObject(By.text(title).clickable(true)), 3000L)
-                    ?: device.wait(Until.findObject(By.text(title)), 1000L)
-                assertNotNull("Sort option '$title' not in the dropdown", option)
-                option!!.click()
+                chooseSort(title)
                 assertTrue(
                     "Sort method did not change to '$title'",
                     waitUntil { prefs.sortMethod == index }
                 )
-                assertTrue(
-                    "Sort bar does not show '$title'",
-                    device.wait(Until.hasObject(By.text(title)), 3000L)
-                )
+                assertEquals("The menu does not mark '$title' as chosen", title, chosenSortName(titles))
+                device.pressBack()
                 takeScreenshot("sort_by_$index")
             }
 
-            // Order toggle: the arrow icon inside the sort anchor
+            // Choosing the sort in use again turns its direction around, and closes the menu.
             val orderBefore = prefs.sortOrder
-            sortOrderArrow(titles).click()
+            chooseSort(titles.last())
             assertTrue("Sort order did not toggle", waitUntil { prefs.sortOrder != orderBefore })
-            closeSortDropdown(titles)
+            assertTrue("Sort menu stayed open", waitUntil { titles.none { device.hasObject(By.text(it)) } })
             takeScreenshot("sort_order_changed")
 
-            sortOrderArrow(titles).click()
+            chooseSort(titles.last())
             assertTrue("Sort order did not toggle back", waitUntil { prefs.sortOrder == orderBefore })
-            closeSortDropdown(titles)
+            assertEquals("Turning the direction changed the sort", titles.size - 1, prefs.sortMethod)
             takeScreenshot("sort_order_restored")
 
             assertTrue("Main screen lost after sorting", waitForMainScreen(3000L))
@@ -134,10 +128,9 @@ class MainActivityTest : BaseUITest() {
             try {
                 prefs.sortMethod = 2
                 launchToMainScreen()
-                assertTrue(
-                    "Sort bar does not show '${str(R.string.sort_download_date)}'",
-                    device.wait(Until.hasObject(By.text(str(R.string.sort_download_date))), 5000L)
-                )
+                val titles = listOf(R.string.sort_title, R.string.sort_producer, R.string.sort_download_date).map(::str)
+                assertEquals("Sort menu does not choose the download date", titles[2], chosenSortName(titles))
+                device.pressBack()
             } finally {
                 prefs.sortMethod = originalMethod
             }
@@ -151,27 +144,23 @@ class MainActivityTest : BaseUITest() {
             AppLanguage.set("en")
             prefs.sortMethod = 2
             launchToMainScreen()
-            assertTrue("Sort bar does not show '${english[2]}'", device.wait(Until.hasObject(By.text(english[2])), 5000L))
+            assertEquals("Sort menu does not choose '${english[2]}'", english[2], chosenSortName(english))
+            device.pressBack()
 
             AppLanguage.set("ko")
             assertTrue(
-                "Sort bar still shows '${english[2]}' after switching to Korean",
-                device.wait(Until.hasObject(By.text(korean[2])), 10000L)
+                "Sort button is not named in Korean after switching",
+                device.wait(Until.hasObject(By.desc(strIn(Locale.KOREAN, R.string.sort_order))), 10000L)
             )
-            sortAnchor(korean).click()
-            assertTrue(
-                "Sort list is not in Korean",
-                waitUntil(3000L) { korean.all { device.hasObject(By.text(it)) } }
-            )
+            assertEquals("Sort list is not in Korean", korean[2], chosenSortName(korean))
             takeScreenshot("sort_names_korean_without_relaunch")
             device.pressBack()
 
             launchToMainActivity()
-            assertTrue(
-                "Sort bar is not Korean after a relaunch",
-                device.wait(Until.hasObject(By.text(korean[2])), 10000L)
-            )
+            assertTrue("Main screen did not appear", waitForMainScreen())
+            assertEquals("Sort list is not Korean after a relaunch", korean[2], chosenSortName(korean))
             takeScreenshot("sort_names_korean_after_relaunch")
+            device.pressBack()
         } finally {
             AppLanguage.set(originalLocales)
             prefs.sortMethod = originalMethod
@@ -311,7 +300,7 @@ class MainActivityTest : BaseUITest() {
 
     private fun confirmDeleteOfTestPack(accept: Boolean) {
         selectTestPack()
-        device.findObject(By.desc(str(R.string.cd_delete))).click()
+        deleteSelectedPack()
         assertTrue(
             "Delete confirmation dialog did not appear",
             device.wait(Until.hasObject(By.text(str(R.string.doYouWantToDeleteUniPack))), 5000L)
@@ -475,36 +464,27 @@ class MainActivityTest : BaseUITest() {
      * Tapping the order arrow currently also expands the sort dropdown (reported separately as an
      * app issue). Close it so the next lookup finds the anchor, not a dropdown item.
      */
-    private fun closeSortDropdown(titles: List<String>) {
-        if (titles.count { device.hasObject(By.text(it)) } > 1) {
-            device.pressBack()
-            assertTrue("Sort dropdown did not close", waitUntil { titles.count { device.hasObject(By.text(it)) } == 1 })
-        }
+    /** Open the rail's sort menu; it lists every sort choice. */
+    private fun openSortMenu(titles: List<String>) {
+        assertTrue("Sort button not found", clickFresh { device.findObject(By.desc(str(R.string.sort_order))) })
+        assertTrue("Sort menu did not open", waitUntil(3000L) { titles.all { device.hasObject(By.text(it)) } })
     }
 
-    /**
-     * The order arrow drawn after the sort title. It has no description, so it is the clickable
-     * whose center lies on the title's row and past the title's right edge (before Store).
-     */
-    private fun sortOrderArrow(titles: List<String>): UiObject2 {
-        var arrow: UiObject2? = null
-        waitUntil {
-            val title = titles.firstNotNullOfOrNull { device.findObject(By.text(it)) } ?: return@waitUntil false
-            val t = title.visibleBounds
-            arrow = device.findObjects(By.pkg(PACKAGE_NAME).clickable(true)).firstOrNull {
-                val b = it.visibleBounds
-                b.centerY() in t.top..t.bottom && b.centerX() > t.right && b.centerX() < t.right + t.height() * 2
+    private fun chooseSort(title: String) {
+        openSortMenu(listOf(title))
+        assertTrue("Sort choice '$title' could not be tapped", clickFresh { device.findObject(By.text(title)) })
+    }
+
+    /** Opens the sort menu and returns the name of the choice it marks as in use; the menu stays open. */
+    private fun chosenSortName(titles: List<String>): String? {
+        openSortMenu(titles)
+        var chosen: String? = null
+        waitUntil(3000L) {
+            chosen = titles.firstOrNull { title ->
+                device.findObject(By.text(title))?.let { clickableAncestor(it).isSelected } == true
             }
-            arrow != null
+            chosen != null
         }
-        assertNotNull("Sort order arrow not found", arrow)
-        return arrow!!
-    }
-
-    /** The clickable sort dropdown anchor in the sort bar (shows the current method). */
-    private fun sortAnchor(titles: List<String>): UiObject2 {
-        val anchor = titles.firstNotNullOfOrNull { device.wait(Until.findObject(By.text(it)), 1000L) }
-        assertNotNull("Sort dropdown not found", anchor)
-        return clickableAncestor(anchor!!)
+        return chosen
     }
 }

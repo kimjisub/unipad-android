@@ -135,8 +135,9 @@ class AppUpdateLayoutTest : BaseUITest() {
             launchToMainScreen()
             val notice = device.wait(Until.findObject(By.res("app_update_notice")), 5000L)
             assertNotNull("compact update control missing", notice)
+            // The panel's own scrolling part, above the notice; the rail beside it scrolls too.
             val information = device.findObjects(By.scrollable(true))
-                .filter { it.visibleBounds.left < notice.visibleBounds.centerX() }
+                .filter { it.visibleBounds.left < notice.visibleBounds.centerX() && it.visibleBounds.right > notice.visibleBounds.centerX() }
                 .minByOrNull { it.visibleBounds.left }
             assertNotNull("large text information is not scrollable", information)
             takeScreenshot("update_information_above_notice")
@@ -217,7 +218,7 @@ class AppUpdateLayoutTest : BaseUITest() {
 
     private fun positions(): List<Rect> = listOf(
         By.desc(str(R.string.cd_logo)), By.desc(str(R.string.setting)),
-        By.text(str(R.string.MPT_playCount)), By.res("main_pack_${TestUniPack.FOLDER_NAME}"),
+        By.descStartsWith(str(R.string.MPT_playCount) + " "), By.res("main_pack_${TestUniPack.FOLDER_NAME}"),
     ).map { selector ->
         val node = device.wait(Until.findObject(selector), 5000L)
         assertNotNull("main content missing: $selector", node)

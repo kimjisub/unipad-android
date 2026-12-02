@@ -467,10 +467,9 @@ class FeatureScreen {
             current
         } ?: throw AssertionError("No clickable pack row")
         row().click()
-        node(By.desc(text(R.string.cd_delete)))
-        SystemClock.sleep(600)
-        val bounds = row().visibleBounds
-        device.click(bounds.left + (50 * context.resources.displayMetrics.density).toInt(), bounds.centerY())
+        node(By.desc(text(R.string.cd_more)))
+        SystemClock.sleep(400) // Play slides in at the chosen row's end
+        click(By.res("main_play"))
         await("Library pack did not open", ::ready)
     }
     fun tapPad(index: Int) {

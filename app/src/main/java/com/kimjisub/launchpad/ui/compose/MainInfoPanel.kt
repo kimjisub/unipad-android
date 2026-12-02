@@ -1,0 +1,393 @@
+package com.kimjisub.launchpad.ui.compose
+
+import android.icu.text.DisplayContext
+import android.icu.text.RelativeDateTimeFormatter
+import android.icu.util.ULocale
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ui.theme.Orange
+import com.kimjisub.launchpad.viewmodel.MainPackPanelViewModel
+import com.kimjisub.launchpad.viewmodel.MainTotalPanelViewModel
+import java.text.DateFormat
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import java.util.Date
+import java.util.Locale
+
+/**
+ * The information panel beside the pack list. Before a pack is chosen it describes the library
+ * (logo, version, pack count, storage used, plays) and holds the app update notice; once a pack is
+ * chosen it describes that pack. Each fact is an icon and its value; its name is read by a screen
+ * reader and shown on long press.
+ */
+@Composable
+fun MainLibraryPanel(
+	vm: MainTotalPanelViewModel,
+	modifier: Modifier = Modifier,
+	updateNotice: (@Composable () -> Unit)? = null,
+	onCheckUpdateClick: (() -> Unit)? = null,
+	checkingUpdate: Boolean = false,
+) {
+	val openCount by vm.openCount.observeAsState(0L)
+	PanelSurface(modifier) {
+		BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+			// Short windows and large text scroll rather than squeeze the facts.
+			Column(
+				Modifier
+					.verticalScroll(rememberScrollState())
+					.heightIn(min = maxHeight)
+					.fillMaxWidth(),
+				verticalArrangement = Arrangement.spacedBy(8.dp),
+			) {
+				Column(
+					Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp),
+					horizontalAlignment = Alignment.CenterHorizontally,
+					verticalArrangement = Arrangement.Center,
+				) {
+					Image(
+						painter = painterResource(R.drawable.logo_unipad_text_dark),
+						contentDescription = stringResource(R.string.cd_logo),
+						modifier = Modifier.width(172.dp).height(44.dp),
+						contentScale = ContentScale.Fit,
+					)
+					Spacer(Modifier.height(8.dp))
+					Text(
+						vm.version,
+						fontSize = 13.sp,
+						color = if (vm.premium) Orange else MaterialTheme.colorScheme.onSurfaceVariant,
+					)
+				}
+				Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+					FactTile(
+						Fact(R.drawable.sym_library_music, vm.unipackCount?.toString() ?: "-", stringResource(R.string.MTP_count)),
+						52.dp, Modifier.weight(1f),
+					)
+					FactTile(
+						Fact(
+							R.drawable.sym_hard_drive,
+							vm.unipackCapacity?.let { "$it ${stringResource(R.string.mb)}" } ?: "-",
+							stringResource(R.string.MTP_size),
+						),
+						52.dp, Modifier.weight(1f),
+					)
+				}
+				FactTile(
+					Fact(R.drawable.sym_play_arrow, openCount.toString(), stringResource(R.string.MPT_playCount)),
+					52.dp, Modifier.fillMaxWidth(),
+				)
+			}
+		}
+		// Settings moved to the rail, so the update notice has the panel's whole width to itself.
+		UpdateControl(updateNotice, onCheckUpdateClick, checkingUpdate, endSpace = 0.dp)
+	}
+}
+
+@Composable
+fun MainPackInfoPanel(
+	vm: MainPackPanelViewModel,
+	modifier: Modifier = Modifier,
+) {
+	val ent by vm.unipackEnt.observeAsState()
+	val unipack = vm.unipack
+	val pending = stringResource(if (vm.countsUnknown) R.string.unknownCount else R.string.measuring)
+	val facts = buildList {
+		add(Fact(R.drawable.sym_apps, "${unipack.buttonX}×${unipack.buttonY}", stringResource(R.string.MPP_padSize)))
+		add(Fact(R.drawable.sym_link, unipack.chain.toString(), stringResource(R.string.MPP_chain)))
+		add(Fact(R.drawable.sym_music_note, vm.soundCount?.toString() ?: pending, stringResource(R.string.MPP_soundFiles)))
+		if (unipack.keyLedExist) {
+			add(Fact(R.drawable.sym_lightbulb, vm.ledCount?.toString() ?: pending, stringResource(R.string.MPP_ledEvents)))
+		}
+		add(Fact(R.drawable.sym_play_arrow, (ent?.openCount ?: 0L).toString(), stringResource(R.string.MPP_playCount)))
+		ent?.lastOpenedAt?.let { add(Fact(R.drawable.sym_history, dayAgo(it), stringResource(R.string.MPP_lastPlayed))) }
+		add(Fact(R.drawable.sym_hard_drive, vm.fileSize?.let(::shortSize) ?: pending, stringResource(R.string.MPP_fileSize)))
+		ent?.let { add(Fact(R.drawable.sym_download, dayAgo(it.createdAt), stringResource(R.string.MPP_downloadedDate))) }
+	}
+	PanelSurface(modifier) {
+		Row(verticalAlignment = Alignment.Top) {
+			Column(Modifier.weight(1f)) {
+				Text(
+					text = unipack.displayTitle,
+					fontSize = 18.sp,
+					lineHeight = 23.sp,
+					fontWeight = FontWeight.Medium,
+					color = MaterialTheme.colorScheme.onSurface,
+					maxLines = 2,
+					overflow = TextOverflow.Ellipsis,
+				)
+				Text(
+					text = unipack.producerName,
+					fontSize = 13.sp,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+				)
+			}
+			// The 48dp button hangs into the panel's padding, so its dots line up with the title.
+			MoreMenu(Modifier.offset(x = 12.dp, y = (-10).dp), onDelete = { vm.delete() })
+		}
+		if (unipack.keyLedExist || unipack.autoPlayExist) {
+			Spacer(Modifier.height(8.dp))
+			Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+				if (unipack.keyLedExist) FeatureName(R.drawable.sym_lightbulb, stringResource(R.string.led))
+				if (unipack.autoPlayExist) FeatureName(R.drawable.sym_autoplay, stringResource(R.string.autoPlay))
+			}
+		}
+		Spacer(Modifier.height(12.dp))
+		FactGrid(facts, Modifier.weight(1f).fillMaxWidth()) {
+			// Where the pack is kept, for finding it in a file manager.
+			Text(
+				text = unipack.getPathString(),
+				fontSize = 11.sp,
+				maxLines = 1,
+				overflow = TextOverflow.Clip,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				modifier = Modifier.fillMaxWidth().basicMarquee(),
+			)
+		}
+		Spacer(Modifier.height(8.dp))
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			val bookmarked = ent?.bookmark == true
+			PanelButton(
+				if (bookmarked) R.drawable.sym_bookmark_fill1 else R.drawable.sym_bookmark,
+				stringResource(R.string.cd_bookmark),
+				on = bookmarked,
+			) { vm.bookmarkToggle() }
+			PanelButton(R.drawable.ic_youtube_24dp, stringResource(R.string.cd_youtube)) { vm.youtubeClick() }
+			if (unipack.website != null) {
+				PanelButton(R.drawable.sym_language, stringResource(R.string.cd_website)) { vm.websiteClick() }
+			}
+		}
+	}
+}
+
+/** "12.93 MB" → "12.9 MB", "128.41 MB" → "128 MB": three digits, so a narrow tile does not cut it. */
+internal fun shortSize(size: String): String {
+	val whole = size.takeWhile { it.isDigit() }
+	if (whole.length < 2 || size.getOrNull(whole.length) != '.') return size
+	val fraction = size.drop(whole.length + 1).takeWhile { it.isDigit() }
+	val rest = size.drop(whole.length + 1 + fraction.length)
+	return when (whole.length) {
+		2 -> whole + "." + fraction.take(1) + rest
+		else -> whole + rest
+	}
+}
+
+/**
+ * "Today", "Yesterday", "3 days ago", then the date: says what it is without a label. Written in the
+ * screen's language, which below Android 13 can differ from the device's.
+ */
+@Composable
+private fun dayAgo(date: Date): String {
+	val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+	return remember(date, locale) { relativeDay(date, locale) }
+}
+
+private fun relativeDay(date: Date, locale: Locale): String {
+	val zone = ZoneId.systemDefault()
+	val days = ChronoUnit.DAYS.between(date.toInstant().atZone(zone).toLocalDate(), LocalDate.now(zone))
+	if (days !in 0..6) return DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(date)
+	val formatter = RelativeDateTimeFormatter.getInstance(
+		ULocale.forLocale(locale), null, RelativeDateTimeFormatter.Style.LONG,
+		DisplayContext.CAPITALIZATION_FOR_BEGINNING_OF_SENTENCE,
+	)
+	return when (days) {
+		0L -> formatter.format(RelativeDateTimeFormatter.Direction.THIS, RelativeDateTimeFormatter.AbsoluteUnit.DAY)
+		1L -> formatter.format(RelativeDateTimeFormatter.Direction.LAST, RelativeDateTimeFormatter.AbsoluteUnit.DAY)
+		else -> formatter.format(days.toDouble(), RelativeDateTimeFormatter.Direction.LAST, RelativeDateTimeFormatter.RelativeUnit.DAYS)
+	}
+}
+
+private class Fact(@param:DrawableRes val icon: Int, val value: String, val name: String)
+
+/** The words for the row's signs, once on the screen. */
+@Composable
+private fun FeatureName(@DrawableRes icon: Int, name: String) {
+	Row(verticalAlignment = Alignment.CenterVertically) {
+		Icon(painterResource(icon), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+		Spacer(Modifier.width(6.dp))
+		Text(name, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+	}
+}
+
+/** Two columns that take the height the panel leaves, and scroll when it is not enough. */
+@Composable
+private fun FactGrid(facts: List<Fact>, modifier: Modifier, footer: @Composable () -> Unit) {
+	BoxWithConstraints(modifier) {
+		val rows = facts.chunked(2)
+		val gap = 8.dp
+		val height = ((maxHeight - gap * rows.size) / rows.size).coerceIn(40.dp, 64.dp)
+		Column(
+			Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+			verticalArrangement = Arrangement.spacedBy(gap),
+		) {
+			rows.forEach { row ->
+				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+					row.forEach { FactTile(it, height, Modifier.weight(1f)) }
+					if (row.size == 1) Spacer(Modifier.weight(1f))
+				}
+			}
+			footer()
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FactTile(fact: Fact, height: Dp, modifier: Modifier) {
+	Box(modifier) {
+		NamedOnLongPress(fact.name, TooltipAnchorPosition.Above) {
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.heightIn(min = height)
+					.background(MaterialTheme.colorScheme.surfaceContainerHighest, MainRowShape)
+					.padding(horizontal = 14.dp)
+					// Read as one item, name first; the value stays text so its layout can be checked.
+					.semantics(mergeDescendants = true) { contentDescription = "${fact.name} ${fact.value}" },
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				Icon(painterResource(fact.icon), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+				Spacer(Modifier.width(12.dp))
+				Text(
+					fact.value,
+					fontSize = 17.sp,
+					color = MaterialTheme.colorScheme.onSurface,
+					maxLines = 1,
+					softWrap = false,
+					overflow = TextOverflow.Ellipsis,
+				)
+			}
+		}
+	}
+}
+
+/** Things done to the pack less often than playing it; deleting asks first, as before. */
+@Composable
+private fun MoreMenu(modifier: Modifier, onDelete: () -> Unit) {
+	var open by remember { mutableStateOf(false) }
+	Box(modifier) {
+		PanelButton(R.drawable.sym_more_vert, stringResource(R.string.cd_more), open = open) { open = true }
+		DropdownMenu(
+			expanded = open,
+			onDismissRequest = { open = false },
+			// Ends where the button ends, so it stays over the panel instead of covering the list.
+			offset = DpOffset((-64).dp, 0.dp),
+			shape = RoundedCornerShape(12.dp),
+			containerColor = MaterialTheme.colorScheme.surfaceVariant,
+			shadowElevation = 0.dp,
+			tonalElevation = 0.dp,
+		) {
+			MainMenuRow(R.drawable.sym_delete, stringResource(R.string.cd_delete)) {
+				open = false
+				onDelete()
+			}
+		}
+	}
+}
+
+@Composable
+private fun PanelSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+	Column(
+		modifier = modifier
+			.fillMaxSize()
+			.background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+			// Read as one group, after the rail and before the list.
+			.semantics { isTraversalGroup = true }
+			.padding(16.dp),
+		content = content,
+	)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PanelButton(
+	@DrawableRes icon: Int,
+	label: String,
+	on: Boolean = false,
+	open: Boolean = false,
+	onClick: () -> Unit,
+) {
+	val interaction = remember { MutableInteractionSource() }
+	val pressed by interaction.collectIsPressedAsState()
+	val colors = MaterialTheme.colorScheme
+	NamedOnLongPress(label, TooltipAnchorPosition.Above) {
+		Box(
+			Modifier
+				.size(MainTouchSize)
+				.focusRing(CircleShape)
+				.clip(CircleShape)
+				.background(if (pressed || open) colors.surfaceVariant else Color.Transparent)
+				.clickable(interaction, ripple(color = colors.onSurface), role = Role.Button, onClick = onClick)
+				.semantics {
+					contentDescription = label
+					if (on) selected = true
+				},
+			contentAlignment = Alignment.Center,
+		) {
+			Icon(
+				painterResource(icon),
+				null,
+				Modifier.size(24.dp),
+				tint = if (on) colors.onSurface else colors.onSurfaceVariant,
+			)
+		}
+	}
+}

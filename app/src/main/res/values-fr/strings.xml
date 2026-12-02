@@ -82,7 +82,7 @@
 	<string name="fileSize">Taille du fichier</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Lecture automatique</string>
 	<string name="guidePlay">Guide</string>
 	<string name="stepPractice">Étape</string>
@@ -211,7 +211,7 @@
 	<string name="MPP_padSize">Taille du Pad</string>
 	<string name="MPP_chain">Chaîne</string>
 	<string name="MPP_soundFiles">Fichiers audio</string>
-	<string name="MPP_ledEvents">Événements Led</string>
+	<string name="MPP_ledEvents">Événements LED</string>
 	<string name="MPP_fileSize">Taille du fichier</string>
 	<string name="MPP_playCount">Nombre de lectures</string>
 	<string name="MPP_downloadedDate">Date de téléchargement</string>
@@ -231,6 +231,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Site Web</string>
 	<string name="cd_bookmark">Signet</string>
+	<string name="cd_more">Plus d\'options</string>
 	<string name="cd_delete">Supprimer</string>
 	<string name="cd_logo">Logo UniPad</string>
 	<string name="cd_autoplay_prev">Précédent</string>

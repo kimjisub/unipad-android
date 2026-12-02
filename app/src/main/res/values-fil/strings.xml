@@ -82,7 +82,7 @@
 	<string name="fileSize">Laki ng File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Autoplay</string>
 	<string name="guidePlay">Gabay</string>
 	<string name="stepPractice">Hakbang</string>
@@ -199,7 +199,7 @@
 	<string name="MPP_padSize">Laki ng Pad</string>
 	<string name="MPP_chain">Chain</string>
 	<string name="MPP_soundFiles">Mga Sound file</string>
-	<string name="MPP_ledEvents">Mga Led Event</string>
+	<string name="MPP_ledEvents">Mga LED Event</string>
 	<string name="MPP_fileSize">Laki ng File</string>
 	<string name="MPP_playCount">Bilang ng Paglalaro</string>
 	<string name="MPP_downloadedDate">Petsa ng Download</string>
@@ -219,6 +219,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Website</string>
 	<string name="cd_bookmark">Bookmark</string>
+	<string name="cd_more">Higit pang opsyon</string>
 	<string name="cd_delete">Tanggalin</string>
 	<string name="cd_logo">Logo ng UniPad</string>
 	<string name="cd_autoplay_prev">Nakaraan</string>
