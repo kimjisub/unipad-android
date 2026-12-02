@@ -280,7 +280,7 @@ internal fun shortSize(size: String): String {
  */
 @Composable
 private fun dayAgo(date: Date): String {
-	val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+	val locale: Locale = LocalConfiguration.current.locales[0]
 	return remember(date, locale) { relativeDay(date, locale) }
 }
 
