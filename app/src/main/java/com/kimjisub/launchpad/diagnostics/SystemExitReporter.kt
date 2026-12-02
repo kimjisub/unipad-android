@@ -87,6 +87,9 @@ internal object SystemExitReporter {
 				putString("exit_last_screen", it.screen)
 				putBoolean("exit_pack_open", it.packOpen)
 				putLong("exit_background_ms", exit.timestamp - it.since)
+				// A clock set back since the process started leaves no usable age.
+				it.processStartedAt?.takeIf { started -> started <= it.since }?.let { started -> putLong("exit_background_process_ms", it.since - started) }
+				it.localBinders?.let { count -> putInt("exit_background_binders", count) }
 			}
 			foreground?.let {
 				putString("exit_foreground_screen", it.screen)
