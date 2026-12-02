@@ -8,9 +8,11 @@ import com.kimjisub.launchpad.unipack.UniPackFolder
 import com.kimjisub.launchpad.unipack.runner.LedRunner
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import io.mockk.every
+import io.mockk.excludeRecords
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,6 +56,8 @@ class PlayActivityViewModelStepToAutoPlayTest(
         Dispatchers.setMain(dispatcher)
         mockkStatic(SystemClock::class)
         every { SystemClock.elapsedRealtime() } answers { scheduler.currentTime }
+        // The clock supplies time; keeping one MockK invocation per runner tick is unnecessary.
+        excludeRecords { SystemClock.elapsedRealtime() }
         val folder = tmp.newFolder()
         File(folder, "info").writeText("title=Step transition\nproducerName=Test\nbuttonX=8\nbuttonY=8\nchain=2\nsquareButton=true\n")
         File(folder, "sounds").mkdir()
@@ -117,8 +121,13 @@ class PlayActivityViewModelStepToAutoPlayTest(
         clearPlayViewModel(if (::vm.isInitialized) vm else null, drain = { scheduler.runCurrent() }) {
             scheduler.runCurrent()
             scope.cancel()
-            unmockkStatic(SystemClock::class)
-            Dispatchers.resetMain()
+            try {
+                // Guard against retaining clock calls as virtual time advances in each case.
+                verify(exactly = 0) { SystemClock.elapsedRealtime() }
+            } finally {
+                unmockkStatic(SystemClock::class)
+                Dispatchers.resetMain()
+            }
         }
     }
 
