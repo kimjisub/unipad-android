@@ -433,7 +433,14 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			}
 			screen.await("The play screen was not docked") { screen.onMain { play.isInMultiWindowMode } }
 			// Opened before them, the other app's window would be covered by those recents.
-			screen.await("The recents did not take the other half") { screen.onMain { !play.hasWindowFocus() } }
+			// Android 7 can reuse an already-visible, empty recents window without taking focus
+			// from the docked play screen. Wait for that window too, rather than requiring a new
+			// focus change on every split; the pad window must still take focus once it opens.
+			screen.await("The recents did not take the other half") {
+				screen.onMain { !play.hasWindowFocus() } ||
+					(Build.VERSION.SDK_INT < Build.VERSION_CODES.P &&
+						screen.device.hasObject(By.res("com.android.systemui", "recents_view")))
+			}
 			screen.device.waitForIdle()
 			if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
 				screen.device.executeShellCommand("am start --stack $FULL_SCREEN_STACK -f ${pad.flags} -n ${pad.component!!.flattenToShortString()}")
@@ -443,7 +450,8 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			}
 		}
 		screen.await("The play screen did not share the display with the other app") {
-			screen.onMain { play.isInMultiWindowMode && !play.isDestroyed } && screen.device.hasObject(By.desc(PAD))
+			screen.onMain { play.isInMultiWindowMode && !play.isDestroyed && !play.hasWindowFocus() } &&
+				screen.device.hasObject(By.desc(PAD))
 		}
 		screen.device.waitForIdle()
 		screen.capture("virtual-midi-split-entered")
