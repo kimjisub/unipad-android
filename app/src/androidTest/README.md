@@ -60,6 +60,14 @@ so no other test reports are queued. The test's default path checks that automat
 The real Store list and one real download are checked on the release candidate instead, by
 `scripts/release_store_check.py`.
 
+`scripts/ci-connected-tests.sh` saves `accelerometer_rotation` and `user_rotation` as found,
+without normalizing them. Its exit handler restores both after instrumentation has stopped,
+including when a test fails; absent settings are deleted again. `device-settings.json` records
+the initial values, the values before restoration and the read-back. A failed write or a read-back
+that differs fails the run. This final guard also covers rotation written by instrumentation's
+own disconnect after JUnit cleanup. `MidiSelectScreenTest` additionally restores the two
+preferences after each screen fixture, outside Activity and locale cleanup.
+
 `AudioOutputInterruptionTest` delivers `ACTION_AUDIO_BECOMING_NOISY` directly to the play
 screen's receiver on the main thread; Android protects this system broadcast from app/shell
 senders, and the test fails if the play screen no longer has that receiver. With a one-shot, a

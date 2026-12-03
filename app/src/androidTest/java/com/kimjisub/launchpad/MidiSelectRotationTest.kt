@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad
 
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
@@ -34,7 +35,9 @@ class MidiSelectRotationTest {
     ) {
         val original = settings()
         try {
-            restore(expected)
+            // Reading the preference must not connect UiAutomation before the screen opens:
+            // that would change the rotation its eventual disconnect restores.
+            if (original != expected) restore(expected)
             val fixture = MidiSelectScreenTest()
             val body = object : Statement() {
                 override fun evaluate() {
@@ -61,9 +64,11 @@ class MidiSelectRotationTest {
         }
     }
 
-    private fun settings() =
-        device.executeShellCommand("settings get system accelerometer_rotation").trim() to
-            device.executeShellCommand("settings get system user_rotation").trim()
+    private fun settings(): Pair<String, String> {
+        val resolver = InstrumentationRegistry.getInstrumentation().targetContext.contentResolver
+        return (Settings.System.getString(resolver, Settings.System.ACCELEROMETER_ROTATION) ?: "null") to
+            (Settings.System.getString(resolver, Settings.System.USER_ROTATION) ?: "null")
+    }
 
     private fun restore(values: Pair<String, String>) {
         for ((name, value) in listOf("accelerometer_rotation" to values.first, "user_rotation" to values.second)) {

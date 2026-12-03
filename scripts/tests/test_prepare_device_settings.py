@@ -18,6 +18,8 @@ class DeviceSettingsTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         device = settings.DeviceSettings("adb", "borrowed-device", directory.name)
         values = dict(values or {f"{ns}.{key}": "1.0" for ns, key in settings.SETTINGS})
+        values.setdefault("system.accelerometer_rotation", "0")
+        values.setdefault("system.user_rotation", "0")
         values.update({f"display.{name}": "" for name in settings.DISPLAY_OVERRIDES})
         values.update({f"display.{name}": value for name, value in (overrides or {}).items()})
         physical = {"size": "1080x2400", "density": "420"}
@@ -35,8 +37,11 @@ class DeviceSettingsTest(unittest.TestCase):
             if args[:2] == ("shell", "settings"):
                 key = ".".join(args[3:5])
                 if args[2] == "get":
-                    return values[key]
-                values[key] = args[5]
+                    return values.get(key, "null")
+                if args[2] == "delete":
+                    values.pop(key, None)
+                else:
+                    values[key] = args[5]
                 return ""
             return "INSTRUMENTATION_RESULT: stream=fontScale=1.0\nDEVICE_SETTINGS_READY\n\nINSTRUMENTATION_CODE: -1"
 
@@ -149,6 +154,67 @@ class DeviceSettingsTest(unittest.TestCase):
         with self.assertRaises(subprocess.TimeoutExpired):
             device.finish()
         self.assertIn("final_error", json.loads(device.path.read_text()))
+
+    def test_rotation_is_preserved_instead_of_normalized_and_restored_after_instrumentation(self):
+        device, values, calls = self.device()
+        values["system.user_rotation"] = "2"
+        device.prepare()
+        self.assertEqual(values["system.user_rotation"], "2")
+        self.assertFalse(any(args[2] == "put" for args in calls))
+        values["system.user_rotation"] = "3"
+        device.finish()
+        self.assertEqual(values["system.user_rotation"], "2")
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["rotation_before"]["user_rotation"], "2")
+        self.assertEqual(record["rotation_before_restore"]["user_rotation"], "3")
+        self.assertEqual(record["rotation_restore_status"], "restored")
+
+    def test_enabled_auto_rotation_keeps_its_saved_angle_too(self):
+        device, values, _ = self.device()
+        values.update({"system.accelerometer_rotation": "1", "system.user_rotation": "2"})
+        device.prepare()
+        values.update({"system.accelerometer_rotation": "0", "system.user_rotation": "3"})
+        device.finish()
+        self.assertEqual((values["system.accelerometer_rotation"], values["system.user_rotation"]), ("1", "2"))
+
+    def test_absent_rotation_settings_are_deleted_after_instrumentation(self):
+        device, values, calls = self.device()
+        values.pop("system.accelerometer_rotation")
+        values.pop("system.user_rotation")
+        device.prepare()
+        values.update({"system.accelerometer_rotation": "0", "system.user_rotation": "3"})
+        device.finish()
+        self.assertNotIn("system.accelerometer_rotation", values)
+        self.assertNotIn("system.user_rotation", values)
+        self.assertIn(("shell", "settings", "delete", "system", "user_rotation"), calls)
+
+    def test_one_failed_rotation_write_does_not_skip_the_other_restore(self):
+        device, values, _ = self.device()
+        device.prepare()
+        values.update({"system.accelerometer_rotation": "1", "system.user_rotation": "3"})
+        adb = device.adb
+
+        def failing(*args, **kwargs):
+            if args[:5] == ("shell", "settings", "put", "system", "accelerometer_rotation"):
+                raise subprocess.CalledProcessError(1, "adb")
+            return adb(*args, **kwargs)
+
+        device.adb = failing
+        with self.assertRaises(subprocess.CalledProcessError):
+            device.finish()
+        self.assertEqual(values["system.user_rotation"], "0")
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["rotation_restore_status"], "failed")
+        self.assertTrue(record["rotation_restore_errors"])
+
+    def test_a_rotation_write_that_does_not_apply_fails_the_run(self):
+        device, values, _ = self.device()
+        device.prepare()
+        values["system.user_rotation"] = "3"
+        adb = device.adb
+        device.adb = lambda *args, **kwargs: "" if args[:3] == ("shell", "settings", "put") else adb(*args, **kwargs)
+        with self.assertRaisesRegex(RuntimeError, "Rotation settings were not restored"):
+            device.finish()
 
 
 if __name__ == "__main__":
