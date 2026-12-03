@@ -6,7 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.compose.runtime.MutableState
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -339,6 +339,7 @@ class FontScaleWorkStateTest {
         assertTrue(message, check())
     }
     private fun capture(name: String) {
+        compose.waitForIdle()
         assertTrue("Screenshot was not saved", TestCaptures.screenshot(device, "font-work-state/$name.png"))
     }
     private companion object { const val WAIT = 15_000L }
