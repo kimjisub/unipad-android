@@ -455,19 +455,26 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     /**
-     * Bounds of the list's rows. A row the list recycles between being found and being measured goes
-     * stale (seen on Android 13 after a scroll), so the rows are found again; a list that keeps
-     * changing still fails after a few reads.
+     * A drag can keep recycling rows after the main looper first becomes idle. Accept the bounds
+     * only once two reads agree; a stale row invalidates the whole snapshot. This uses the same
+     * readiness deadline as the other screen checks and still fails if the rows never settle.
      */
     private fun rowBounds(list: UiObject2): List<android.graphics.Rect> {
-        repeat(STALE_ROW_READS - 1) {
+        var previous: List<android.graphics.Rect>? = null
+        var settled: List<android.graphics.Rect>? = null
+        screen.await("Scrollable list rows did not settle after a drag") {
             try {
-                return list.findObjects(By.clickable(true)).map { it.visibleBounds }
+                val bounds = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+                val unchanged = bounds == previous
+                previous = bounds
+                if (unchanged) settled = bounds
+                unchanged
             } catch (_: StaleObjectException) {
-                screen.instrumentation.waitForIdleSync()
+                previous = null
+                false
             }
         }
-        return list.findObjects(By.clickable(true)).map { it.visibleBounds }
+        return checkNotNull(settled)
     }
 
     /**
@@ -602,7 +609,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         const val NO_MATCH = "zz-no-pack-matches"
         const val LARGEST_FONT_SCALE = "2.0"
         const val MAX_DRAGS = 20
-        const val STALE_ROW_READS = 3
         const val TRANSFER_FOLDER_PREFIX = "insets-pack-"
         const val DRAG_MARGIN_PX = 8
         const val DRAG_STEPS = 20
