@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -26,6 +27,9 @@ import com.kimjisub.launchpad.midi.PeripheralDevice
 import com.kimjisub.launchpad.midi.PeripheralMidiAccess
 import com.kimjisub.launchpad.midi.UsbPeripheralConnection
 import com.kimjisub.launchpad.ui.compose.ImportResult
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -89,10 +93,12 @@ class FontScaleWorkStateTest {
         })
         val workspace = WorkspaceManager(context).downloadWorkspace.file
         val existing = workspace.listFiles().orEmpty().toSet()
+        var activityWork: Job? = null
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 val original = screen(scenario)
                 scenario.onActivity {
+                    activityWork = it.lifecycleScope.coroutineContext[Job]
                     MainActivity::class.java.getDeclaredMethod("importUniPack", Uri::class.java).apply { isAccessible = true }.invoke(it, uri)
                 }
                 await("Provider never reached $hold") { context.contentResolver.call(uri, "status", null, null)!!.getBoolean("waiting") }
@@ -133,6 +139,9 @@ class FontScaleWorkStateTest {
             }
         } finally {
             context.contentResolver.call(uri, "release", null, null)
+            // Closing the screen cancels its scope, but a provider call or synchronous file copy
+            // can still finish on IO. Drain it before inspecting folders or starting another case.
+            runBlocking { withTimeout(30_000L) { activityWork?.join() } }
             cleanup += workspace.listFiles().orEmpty().filter { it !in existing && it.name.startsWith("font-scale-import") }
         }
     }
