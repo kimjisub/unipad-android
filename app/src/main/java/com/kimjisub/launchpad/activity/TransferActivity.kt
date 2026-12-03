@@ -127,10 +127,9 @@ class TransferActivity : FontCappedActivity() {
 		}
 	}
 
-	// Recreating the screen would cancel the transfer, or replace its result with the configuration
-	// step; the cap then applies on the next screen.
-	override fun fontScaleRecreateBlocked() =
-		screenState is TransferState.Executing || screenState is TransferState.Complete
+	// Loading, the user's preparation choices, the running transfer and its result all belong to
+	// this screen. Keep them until it closes; the next screen applies the cap.
+	override fun fontScaleRecreateBlocked() = true
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)

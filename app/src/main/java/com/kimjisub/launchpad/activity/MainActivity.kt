@@ -252,8 +252,9 @@ class MainActivity : BaseActivity() {
 		}
 	}
 
-	// Recreating the screen would cancel an import or a delete in progress.
-	override fun fontScaleRecreateBlocked() = importingState || deletingPack
+	// Keep both the work and its result until the user closes the result dialog.
+	override fun fontScaleRecreateBlocked() =
+		importingState || deletingPack || importResult != null || deleteFailed
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
