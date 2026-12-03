@@ -150,6 +150,8 @@ import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.ui.compose.LogoLedImage
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
+import com.kimjisub.launchpad.ui.compose.ChallengeForm
+import com.kimjisub.launchpad.ui.compose.SectionChallengeOverlay
 import com.kimjisub.launchpad.ui.compose.FirstPlayTipForm
 import com.kimjisub.launchpad.ui.compose.FirstPlayTipOutline
 import com.kimjisub.launchpad.ui.compose.FirstPlayTipText
@@ -311,7 +313,11 @@ class PlayActivity : BaseActivity() {
 			val seq = vm.traceLogSequence[chain]
 			val buttonX = vm.unipack.buttonX
 			val buttonY = vm.unipack.buttonY
-			if (p.traceLogClassic) {
+			// The challenge's marks are numbers on pads too; the trace comes back with free play.
+			if (vm.challenge.active) {
+				clearClassicTraceLog()
+				traceLogOverlayView?.setData(emptyList(), buttonX, buttonY)
+			} else if (p.traceLogClassic) {
 				traceLogOverlayView?.setData(emptyList(), buttonX, buttonY)
 				renderClassicTraceLog(chain, seq)
 			} else {
@@ -351,6 +357,8 @@ class PlayActivity : BaseActivity() {
 		}
 
 		override fun cancelPadTouches() = padTouch.cancel()
+
+		override fun closeScreen() = finish()
 
 		override fun onRequestRelayout() {
 			layoutArea?.let { area ->
@@ -395,7 +403,9 @@ class PlayActivity : BaseActivity() {
 		setContent {
 			PlayTheme {
 				BackHandler(enabled = true) {
-					if (vm.isOptionWindowVisible) {
+					if (vm.challenge.active) {
+						vm.challenge.back()
+					} else if (vm.isOptionWindowVisible) {
 						vm.toggleOptionWindow(false)
 					} else {
 						vm.toggleOptionWindow(true)
@@ -685,6 +695,13 @@ class PlayActivity : BaseActivity() {
 		}
 		// The open menu covers the chain buttons, so Tab must not reach them behind it.
 		LaunchedEffect(vm.isOptionWindowVisible) { setChainsFocusable(!vm.isOptionWindowVisible) }
+		// A finger dragged onto the target is not a new press, and the target itself speaks for the pads.
+		LaunchedEffect(vm.challenge.active, startReady) {
+			applySlideMode()
+			padsContainer?.importantForAccessibility =
+				if (vm.challenge.active) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+		}
+		var challengeSpace by remember { mutableStateOf<ChallengeSpace?>(null) }
 
 		Box(modifier = Modifier.fillMaxSize().acceptEveryTouch()) {
 			// Background - always visible
@@ -755,7 +772,7 @@ class PlayActivity : BaseActivity() {
 								} },
 								modifier = Modifier.wrapContentSize()
 							)
-							if (!vm.isOptionWindowVisible && vm.optionViewVisible) {
+							if (!vm.isOptionWindowVisible && vm.optionViewVisible && !vm.challenge.active) {
 								ChromeColumn()
 							} else {
 								Spacer(modifier = Modifier.size(0.dp))
@@ -783,8 +800,9 @@ class PlayActivity : BaseActivity() {
 							// The outline waits for the words that explain it: none before a form is chosen or when none fits.
 							var tipForm by remember { mutableStateOf<FirstPlayTipForm?>(null) }
 							val tipWords = tipForm == FirstPlayTipForm.FULL || tipForm == FirstPlayTipForm.SHORT
-							if (tip.visible && tip.target != null && tipWords) FirstPlayTipOutline() else Spacer(Modifier.size(0.dp))
-							if (tip.visible) {
+							val tipVisible = tip.visible && !vm.challenge.active
+							if (tipVisible && tip.target != null && tipWords) FirstPlayTipOutline() else Spacer(Modifier.size(0.dp))
+							if (tipVisible) {
 								FirstPlayTipText(
 									outlined = tip.target != null,
 									onHelp = { vm.soundHelpVisible = true },
@@ -877,6 +895,23 @@ class PlayActivity : BaseActivity() {
 						val tipPlaceable = measurables[10].measure(
 							Constraints(maxWidth = (tipRight - tipLeft).coerceAtLeast(0), maxHeight = constraints.maxHeight)
 						)
+						val padBounds = IntRect(IntOffset(padX, padY), IntSize(padPlaceable.width, padPlaceable.height))
+						if (vm.challenge.active) {
+							val gap = CHALLENGE_GAP.roundToPx()
+							val left = IntRect((leftInsetPx - paddingPx).coerceAtLeast(0), 0, (tipRight + tipGap - gap).coerceAtLeast(0), constraints.maxHeight)
+							val above = listOfNotNull(
+								padBounds,
+								IntRect(topPos, IntSize(topPlaceable.width, topPlaceable.height)).takeIf { chainSides.top },
+							).filter { it.width > 0 && it.height > 0 }.minOfOrNull { it.top } ?: 0
+							val top = IntRect(0, 0, constraints.maxWidth, (above - gap).coerceAtLeast(0))
+							val form = ChallengeForm.choose(left.width.coerceAtLeast(0).toDp(), top.height.toDp())
+							val space = ChallengeSpace(padBounds, when (form) {
+								ChallengeForm.TOP -> top
+								ChallengeForm.SIDE -> left.copy(left = (left.right - CHALLENGE_MAX_WIDTH.roundToPx()).coerceAtLeast(left.left))
+								else -> left
+							}, form)
+							if (space != challengeSpace) challengeSpace = space
+						}
 						layout(constraints.maxWidth, constraints.maxHeight) {
 							padPlaceable.place(padX, padY)
 							overlayPlaceable.place(padX, padY)
@@ -893,6 +928,12 @@ class PlayActivity : BaseActivity() {
 							)
 							if (tipRight > tipLeft) tipPlaceable.place(tipLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
 						}
+					}
+					challengeSpace?.let { space ->
+						SectionChallengeOverlay(
+							vm.challenge, vm.unipack.displayTitle, vm.unipack.buttonX, vm.unipack.buttonY,
+							pads = space.pads, free = space.free, form = space.form,
+						)
 					}
 				}
 				AnimatedVisibility(visible = vm.isOptionWindowVisible, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
@@ -916,7 +957,7 @@ class PlayActivity : BaseActivity() {
 			}
 
 			// Loading overlay (unipack parsing or sound loading)
-			if (vm.unipackLoading || vm.soundLoadingActive) {
+			if ((vm.unipackLoading || vm.soundLoadingActive) && !vm.challenge.active) {
 				Box(
 					modifier = Modifier.fillMaxSize(),
 					contentAlignment = Alignment.Center,
@@ -1145,6 +1186,8 @@ class PlayActivity : BaseActivity() {
 			PlayingHelpRow(textColor, sectionColor, tint)
 			Spacer(modifier = Modifier.height(8.dp))
 
+			if (vm.challenge.offered != null) ChallengeRow(autoMappingColors, textColor)
+
 			// PLAY MODE — top of Performance (most frequently changed during a session)
 			if (vm.scbAutoPlay.visible && !vm.scbAutoPlay.locked) {
 				SectionTitle(string.play_section_play_mode, sectionColor)
@@ -1205,6 +1248,25 @@ class PlayActivity : BaseActivity() {
 			}
 			Text("→", color = secondaryColor, fontSize = 13.sp)
 		}
+	}
+
+	/** Only in the menu of a pack with a listed section. */
+	@Composable
+	private fun ChallengeRow(colors: AutoMappingColors, textColor: Color) {
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.heightIn(min = 48.dp)
+				.focusRing()
+				.clickable(enabled = !vm.autoMappingActive, role = Role.Button) { vm.challenge.open() }
+				.testTag("play_challenge")
+				.padding(horizontal = 24.dp, vertical = 8.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			Text(stringResource(string.challenge_menu), color = textColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+			Text("→", color = colors.arrow, fontSize = 13.sp)
+		}
+		Spacer(modifier = Modifier.height(8.dp))
 	}
 
 	@Composable
@@ -1398,7 +1460,7 @@ class PlayActivity : BaseActivity() {
 			setupPads(buttonSize.x, buttonSize.y)
 			setupChains(buttonSize.chain)
 			padTouch.setGrid(vm.unipack.buttonX, vm.unipack.buttonY)
-			padTouch.slide = p.slideMode
+			applySlideMode()
 			theme?.traceLog?.let { traceLogOverlayView?.setTraceColor(it) }
 			// A recreated activity keeps the retained trace log and redraws LEDs lit before it was rebuilt.
 			if (vm.isTraceLogSequenceInitialized) uiCallback.updateTraceLogOverlay() else vm.traceLogInit()
@@ -1585,15 +1647,21 @@ class PlayActivity : BaseActivity() {
 		override fun onAttach() {
 			// A USB device connecting to a screen paused beside another app follows the USB rules.
 			inputHold.reevaluate()
+			vm.challenge.otherInput()
 			if (!inputHold.receiving) return
 			redrawAllLaunchpadLeds(); vm.chainBtnsRefresh(); vm.refreshWatermark()
 		}
 		override fun onDetach() {
 			vm.releaseControllerPads()
+			vm.challenge.otherInput()
 			inputHold.reevaluate()
 		}
 		override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) = vm.controllerPadTouch(x, y, upDown)
 		override fun onFunctionKeyTouch(f: Int, upDown: Boolean) {
+			if (vm.challenge.active) {
+				if (upDown) vm.challenge.otherInput()
+				return
+			}
 			if (upDown) {
 				if (!vm.isOptionWindowVisible) {
 					when (f) {
@@ -1666,7 +1734,11 @@ class PlayActivity : BaseActivity() {
 		if (!audioFocus.request()) vm.interruptPlayback()
 		inputHold.onResume()
 		// The setting may have changed in SettingsActivity while this activity sat in the back stack.
-		padTouch.slide = p.slideMode
+		applySlideMode()
+	}
+
+	private fun applySlideMode() {
+		padTouch.slide = p.slideMode && !vm.challenge.active
 	}
 
 	override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -1721,6 +1793,13 @@ class PlayActivity : BaseActivity() {
 }
 
 private val PLAY_AREA_PADDING = 8.dp
+/** Between the section challenge's panel and the pads, and the widest the panel gets beside them. */
+private val CHALLENGE_GAP = 12.dp
+private val CHALLENGE_MAX_WIDTH = 280.dp
+
+/** Where the section challenge draws: the pad grid and the free space beside or above it. */
+private data class ChallengeSpace(val pads: IntRect, val free: IntRect, val form: ChallengeForm)
+
 /** Between the first-pad tip and the screen edge, and between it and the pads. */
 private val FIRST_PLAY_TIP_GAP = 16.dp
 // Right-hand column for Menu, the AutoPlay transport and its vertical progress.

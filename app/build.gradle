@@ -161,6 +161,14 @@ android {
 				} else {
 					exclude '**/StorePackLedTimingTest*'
 				}
+				// Choosing listed sections reads real pack archives, which stay out of the repository too.
+				def sectionPacks = project.findProperty('sectionPacks')
+				if (sectionPacks) {
+					systemProperty 'sections.packs', rootProject.file(sectionPacks).absolutePath
+					outputs.upToDateWhen { false }
+				} else {
+					exclude '**/StorePackSectionSurveyTest*'
+				}
 			}
 		}
 		animationsDisabled = true
