@@ -1,16 +1,21 @@
 package com.kimjisub.launchpad
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
+import com.kimjisub.launchpad.activity.PlayActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,6 +25,37 @@ import java.io.File
 /** Notices must leave the menu usable before their normal timeout expires. */
 @RunWith(AndroidJUnit4::class)
 class PlayNoticeDeviceTest : BaseUITest() {
+    private data class NoticeSnapshot(val bounds: Rect, val complete: Boolean, val liveRegion: Int, val details: String)
+
+    private fun screenBounds(view: View): Rect {
+        val location = IntArray(2)
+        view.getLocationOnScreen(location)
+        return Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
+    }
+
+    private fun openNoticePack() {
+        // The pack-list helper taps the left-hand Play flag; that belongs on the right in RTL.
+        // These checks start at the play screen, independently of the pack list's layout.
+        launchApp(Intent(context, PlayActivity::class.java)
+            .putExtra("path", TestUniPack.folder(context).path)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        assertTrue("Play screen did not open", waitForPlayScreen())
+    }
+
+    private fun openNoticeMenu() {
+        val screen = FeatureScreen()
+        val vm = screen.vm()
+        if (!screen.onMain { vm.isOptionWindowVisible }) device.pressBack()
+        var previous: Rect? = null
+        assertTrue("Menu did not finish opening", waitUntil(5000L) {
+            val panel = device.findObject(By.res("play_options"))
+            val bounds = panel?.visibleBounds
+            val stable = bounds != null && !bounds.isEmpty && bounds == previous
+            previous = bounds?.let(::Rect)
+            stable && screen.onMain { vm.isOptionWindowVisible }
+        })
+    }
+
     /** Wait for the notice's entrance too: a tap before it arrives would miss the regression. */
     private fun readyNotice(activity: Activity, expected: String? = null): TextView? {
         val text = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text) ?: return null
@@ -53,8 +89,8 @@ class PlayNoticeDeviceTest : BaseUITest() {
     @Test
     fun everySharedNoticeLeavesTheMenuClear() {
         launchToMainScreen()
-        openTestPackInPlay()
-        openPlayOptions()
+        openNoticePack()
+        openNoticeMenu()
         val screen = FeatureScreen()
         val vm = screen.vm()
         val activity = screen.resumed()
@@ -71,7 +107,7 @@ class PlayNoticeDeviceTest : BaseUITest() {
             })
             val bar = screen.onMain {
                 val text = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
-                Rect().also { (text.parent.parent as View).getGlobalVisibleRect(it) }
+                screenBounds(text.parent.parent as View)
             }
             val currentPanel = device.findObject(By.res("play_options")).visibleBounds
             assertTrue("Shared notice overlaps menu: $expected, $bar, $currentPanel", bar.right <= panel.left ||
@@ -88,8 +124,8 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 device.executeShellCommand("settings put system font_scale $scale")
                 AppLanguage.set(language)
                 launchToMainScreen()
-                openTestPackInPlay()
-                openPlayOptions()
+                openNoticePack()
+                openNoticeMenu()
                 val screen = FeatureScreen()
                 val activity = screen.resumed()
                 val vm = screen.vm()
@@ -102,19 +138,23 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 val result = screen.onMain {
                     val text = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
                     val bar = text.parent.parent as View
-                    val bounds = Rect().also { bar.getGlobalVisibleRect(it) }
+                    val bounds = screenBounds(bar)
                     val layout = text.layout
                     val complete = layout != null && layout.lineCount > 0 && (0 until layout.lineCount).all { layout.getEllipsisCount(it) == 0 } &&
                         layout.getLineEnd(layout.lineCount - 1) >= text.length() &&
                         layout.getLineBottom(layout.lineCount - 1) <= text.height - text.compoundPaddingTop - text.compoundPaddingBottom
-                    Triple(bounds, complete, bar.accessibilityLiveRegion)
+                    val params = bar.layoutParams as ViewGroup.MarginLayoutParams
+                    val root = activity.findViewById<View>(android.R.id.content)
+                    val insets = ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                    NoticeSnapshot(bounds, complete, bar.accessibilityLiveRegion,
+                        "root=${screenBounds(root)} margins=${params.leftMargin},${params.rightMargin},${params.bottomMargin} gravity=${(params as? FrameLayout.LayoutParams)?.gravity} insets=$insets")
                 }
                 takeScreenshot("play_notice_$name")
-                println("Notice $name: panel=$panel bar=${result.first} complete=${result.second} liveRegion=${result.third} navigation=${device.executeShellCommand("settings get secure navigation_mode").trim()}")
-                assertTrue("Notice covers the menu: $result, $panel", result.first.right <= panelBefore.left ||
-                    result.first.left >= panelBefore.right || panel.bottom <= result.first.top)
-                assertTrue("Notice text is truncated", result.second)
-                assertEquals("The screen reader must still announce the notice", View.ACCESSIBILITY_LIVE_REGION_POLITE, result.third)
+                println("Notice $name: panel=$panel bar=${result.bounds} complete=${result.complete} liveRegion=${result.liveRegion} ${result.details} navigation=${device.executeShellCommand("settings get secure navigation_mode").trim()}")
+                assertTrue("Notice covers the menu: $result, $panel", result.bounds.right <= panelBefore.left ||
+                    result.bounds.left >= panelBefore.right || panel.bottom <= result.bounds.top)
+                assertTrue("Notice text is truncated", result.complete)
+                assertEquals("The screen reader must still announce the notice", View.ACCESSIBILITY_LIVE_REGION_POLITE, result.liveRegion)
             } finally {
                 device.executeShellCommand(if (oldScale == "null") "settings delete system font_scale" else "settings put system font_scale $oldScale")
                 AppLanguage.set(oldLanguage)
@@ -133,8 +173,8 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 // display transitions. The restore-tap regression above uses the normal timeout.
                 device.executeShellCommand("settings put secure accessibility_non_interactive_ui_timeout_ms 60000")
                 launchToMainScreen()
-                openTestPackInPlay()
-                openPlayOptions()
+                openNoticePack()
+                openNoticeMenu()
                 val screen = FeatureScreen()
                 val vm = screen.vm()
                 val activity = screen.resumed()
@@ -144,7 +184,7 @@ class PlayNoticeDeviceTest : BaseUITest() {
                     val shown = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
                     if (text == null) text = shown
                     assertTrue("A different notice replaced the original", text === shown && shown.isShown)
-                    Rect().also { (shown.parent.parent as View).getGlobalVisibleRect(it) }
+                    screenBounds(shown.parent.parent as View)
                 }
                 assertTrue(waitUntil(5000L) {
                     screen.onMain { readyNotice(activity) != null }
@@ -200,8 +240,8 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 val original = "d 20\non 1 1\nd 50\non 2 1\n"
                 File(root, "autoPlay").writeText("d 1000\nt 1 1\nd 100\nt 2 1\n")
                 File(root, "autoPlay_previous").writeText(original)
-                openTestPackInPlay()
-                openPlayOptions()
+                openNoticePack()
+                openNoticeMenu()
                 val screen = FeatureScreen()
                 val selector = By.text(str(R.string.autoPlayRestore))
                 val restore = device.findObject(selector) ?: device.findObject(By.res("play_options"))
