@@ -180,7 +180,7 @@ class SectionChallengeTest {
 
 	private fun listing(): ListedSection {
 		val pack = UniPackFolder(root).load().loadDetail()
-		val result = SectionInspector.inspect(pack, 0, TARGETS * ELEMENTS_PER_TARGET - 1)
+		val result = SectionInspector.inspect(pack, 0, (TARGETS - 1) * ELEMENTS_PER_TARGET)
 		val section = (result as SectionInspector.Result.Accepted).section
 		return ListedSection(
 			1, section.chain, section.start, section.end, section.targets.size,

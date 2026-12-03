@@ -58,6 +58,7 @@ class KoinModuleTest : KoinTest {
 				UnipackDao::class,
 				AppDatabase::class,
 				SharedPreferences::class,
+				List::class, // SectionCatalog takes the app's own section list.
 			)
 		)
 	}
