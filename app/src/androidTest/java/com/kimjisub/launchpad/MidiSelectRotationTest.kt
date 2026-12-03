@@ -1,0 +1,73 @@
+package com.kimjisub.launchpad
+
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Test
+import org.junit.runner.Description
+import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
+
+/** Exercise the real MIDI screen fixture, including Activity launch and close, from outside it. */
+@RunWith(AndroidJUnit4::class)
+class MidiSelectRotationTest {
+    private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    @Test fun lockedRotationSurvivesTheScreenFixture() = checkFixture("0" to "0")
+
+    @Test fun autoRotationAndItsSavedAngleSurviveTheScreenFixture() = checkFixture("1" to "2")
+
+    @Test fun failedScreenTestRestoresRotationAndKeepsItsFailure() =
+        checkFixture("0" to "0", AssertionError("Deliberate screen test failure"))
+
+    @Test fun largeTextScreenTestKeepsRotation() = checkFixture("0" to "0") {
+        koreanSmallWindowAndLargeTextKeepEveryAnswerReadable()
+    }
+
+    private fun checkFixture(
+        expected: Pair<String, String>,
+        failure: AssertionError? = null,
+        exercise: MidiSelectScreenTest.() -> Unit = {},
+    ) {
+        val original = settings()
+        try {
+            restore(expected)
+            val fixture = MidiSelectScreenTest()
+            val body = object : Statement() {
+                override fun evaluate() {
+                    device.waitForIdle()
+                    println("Rotation during MIDI screen: ${settings()}")
+                    fixture.exercise()
+                    if (failure != null) {
+                        restore("1" to "2")
+                        throw failure
+                    }
+                }
+            }
+            val result = runCatching {
+                fixture.rules.apply(body, Description.createTestDescription(
+                    MidiSelectScreenTest::class.java, "koreanRotationFixture",
+                )).evaluate()
+            }
+            if (failure == null) result.getOrThrow() else assertSame(failure, result.exceptionOrNull())
+            // Allow a late system write after Activity close to be observed too.
+            SystemClock.sleep(1000)
+            assertEquals("Rotation after the MIDI screen fixture", expected, settings())
+        } finally {
+            restore(original)
+        }
+    }
+
+    private fun settings() =
+        device.executeShellCommand("settings get system accelerometer_rotation").trim() to
+            device.executeShellCommand("settings get system user_rotation").trim()
+
+    private fun restore(values: Pair<String, String>) {
+        for ((name, value) in listOf("accelerometer_rotation" to values.first, "user_rotation" to values.second)) {
+            device.executeShellCommand(if (value == "null") "settings delete system $name" else "settings put system $name $value")
+        }
+    }
+}
