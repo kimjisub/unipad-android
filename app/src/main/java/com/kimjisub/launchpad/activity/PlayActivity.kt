@@ -81,6 +81,8 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -182,7 +184,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.google.android.material.snackbar.Snackbar
 import android.content.Intent
 import kotlin.math.roundToInt
 import org.koin.android.ext.android.getKoin
@@ -213,6 +214,8 @@ class PlayActivity : BaseActivity() {
 	private lateinit var padViews: Array<Array<PadView?>>
 	private lateinit var chainViews: Array<ChainView?>
 	private var traceLogOverlayView: TraceLogOverlayView? = null
+	private val playNoticesDelegate = lazy { PlayNotices(findViewById(android.R.id.content)) }
+	private val playNotices by playNoticesDelegate
 	// Pad touches of both input modes; internal so tests can check which mode is applied.
 	internal val padTouch = PadTouchTracker { pointerId, x, y, down -> vm.padTouch(x, y, down, pointerId) }
 	// Activity-scoped, unlike vm.uiLoaded: a recreated activity must rebuild its views even
@@ -321,7 +324,7 @@ class PlayActivity : BaseActivity() {
 		}
 
 		override fun showToast(resId: Int) {
-			Snackbar.make(findViewById(android.R.id.content), resId, Snackbar.LENGTH_SHORT).show()
+			lifecycleScope.launch { playNotices.show(getString(resId)) }
 		}
 
 		override fun finishWithNotice(resId: Int) {
@@ -591,12 +594,12 @@ class PlayActivity : BaseActivity() {
 			throw e
 		} catch (e: OutOfMemoryError) {
 			Log.err("Theme OOM: $themeId", e)
-			Snackbar.make(findViewById(android.R.id.content), "${getString(string.skinMemoryErr)}\n$themeId", Snackbar.LENGTH_SHORT).show()
+			playNotices.show("${getString(string.skinMemoryErr)}\n$themeId")
 			showRestartDialog = true
 			null
 		} catch (e: Exception) {
 			Log.err("Theme load failed: $themeId", e)
-			Snackbar.make(findViewById(android.R.id.content), "${getString(string.skinErr)}\n$themeId", Snackbar.LENGTH_SHORT).show()
+			playNotices.show("${getString(string.skinErr)}\n$themeId")
 			p.selectedTheme = getPackageName()
 			// fullLoad, or the fallback carries no playbg/btn/chain drawables and the play screen
 			// renders black instead of the default skin (unipad-android#72).
@@ -1070,13 +1073,22 @@ class PlayActivity : BaseActivity() {
 		}
 		val sectionColor = panelText.secondary
 		var infoExpanded by remember { mutableStateOf(false) }
+		val noticeBottomPadding = with(LocalDensity.current) { playNotices.menuBottomPadding.toDp() }
+		val noticeBottomInset = WindowInsets.safeDrawing.getBottom(LocalDensity.current)
+		SideEffect { playNotices.setMenuBottomInset(noticeBottomInset) }
+		// Keep the notice out of the panel until its closing animation has finished.
+		DisposableEffect(Unit) {
+			onDispose { playNotices.setMenuWidth(0) }
+		}
 
 		Column(
 			modifier = Modifier
 				.fillMaxHeight()
+				.onSizeChanged { playNotices.setMenuWidth(it.width) }
 				.background(panelBg)
 				.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
 				.width(280.dp)
+				.padding(bottom = noticeBottomPadding)
 				.resizeVerticalScroll()
 				.testTag("play_options")
 				.semantics { testTagsAsResourceId = true }
@@ -1708,6 +1720,7 @@ class PlayActivity : BaseActivity() {
 	}
 
 	override fun onDestroy() {
+		if (playNoticesDelegate.isInitialized()) playNotices.close()
 		super.onDestroy()
 		windowFocusInterruption.cancelPending()
 		vm.requestAudioFocus = null
