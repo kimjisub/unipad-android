@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -246,6 +247,7 @@ class FontScaleWorkStateTest {
             .putExtra(TransferActivity.EXTRA_SOURCE_PATH, root.path)
         ActivityScenario.launch<TransferActivity>(intent).use { scenario ->
             val original = screen(scenario)
+            awaitPack(names[1])
             compose.onNodeWithText(names[1]).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.workspace_internal_storage)).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.transfer_mode_move)).performScrollTo().performClick()
@@ -260,7 +262,7 @@ class FontScaleWorkStateTest {
                 assertEquals("Transfer choices reset at $size", choices, onMain { state<Any>(original, "screenState").value })
             }
             capture("transfer_preparation_after")
-            compose.onNodeWithText(context.getString(R.string.transfer_start)).performScrollTo().performClick()
+            compose.onNodeWithText(context.getString(R.string.transfer_start)).performClick()
             assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.transfer_done))), WAIT))
             assertTrue(File(destination, "${names[0]}/info").isFile)
             assertFalse("Move copied instead of moving", File(root, names[0]).exists())
@@ -283,6 +285,7 @@ class FontScaleWorkStateTest {
             .putExtra(TransferActivity.EXTRA_TARGET_TYPE, "backup")
         ActivityScenario.launch<TransferActivity>(intent).use { scenario ->
             val original = screen(scenario)
+            awaitPack(names[1])
             compose.onNodeWithText(names[1]).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.transfer_mode_move)).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.transfer_format_zip)).performScrollTo().performClick()
@@ -300,6 +303,12 @@ class FontScaleWorkStateTest {
                 assertEquals(choices, onMain { state<Any>(original, "screenState").value })
             }
             capture("transfer_zip_after")
+        }
+    }
+
+    private fun awaitPack(name: String) {
+        compose.waitUntil(timeoutMillis = WAIT) {
+            compose.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
