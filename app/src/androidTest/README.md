@@ -97,6 +97,12 @@ For shared-corpus observations, see [UniPack conformance](../test/resources/unip
 The device checks include ten screen recorders (eight scenarios, two of them again with the press light) and thirteen file parser checks on internal storage.
 A completed screen recorder remains an unverified corpus case; it is not a conformance pass.
 
+`basefeatures.AutoPlayModeRestartTest` stops and immediately restarts autoplay, timed guidance,
+and step practice three times per mode on the real play screen. Both mode changes share one main-thread
+task, keeping the old completion behind the new selection. It checks the active runner, mode and
+practice pad guides and captures each mode after its first restart. It records sound requests through
+the playback fixture rather than measuring speaker output.
+
 `basefeatures.AutoPlayWormholeTimingTest` checks the parsed 100 ms song-time move through
 the real play screen and runners: the voice queue before a move, silence on an unmapped pad,
 the destination page's light, step-practice hints, pause/resume, normal end, stop and closing

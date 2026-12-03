@@ -14,6 +14,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -140,6 +142,16 @@ class AutoPlayRunner(
 
 	private val scope = CoroutineScope(Dispatchers.Default + runs)
 	private var job: Job? = null
+	private val runLock = Mutex()
+	@Volatile
+	var runGeneration = 0L
+		private set
+
+	// A cancelled run can still be cleaning up. Keep its shared guide state and chain observer
+	// separate from the next run, including when several restarts are queued before cleanup.
+	private fun launchRun(block: suspend CoroutineScope.() -> Unit): Job = scope.launch {
+		runLock.withLock { block() }
+	}
 	val active: Boolean
 		get() = job?.isActive == true
 
@@ -160,7 +172,8 @@ class AutoPlayRunner(
 		fun onRemoveGuide()
 		fun chainButsRefresh()
 		fun onProgressUpdate(progress: Int)
-		fun onEnd()
+		/** Identifies the run that ended, even if delivery waits until another run has started. */
+		fun onEnd(runGeneration: Long)
 	}
 
 	// Guide timeline for practice mode
@@ -271,7 +284,8 @@ class AutoPlayRunner(
 	fun launch() {
 		Log.thread("[AutoPlay] 1. Request Coroutine")
 		if (job?.isActive != true) {
-			job = scope.launch {
+			val generation = ++runGeneration
+			job = launchRun {
 				Log.thread("[AutoPlay] 2. Start Coroutine")
 				synchronized(progressValue) {
 					pendingSeek.set(null)
@@ -286,8 +300,8 @@ class AutoPlayRunner(
 				val autoPlay = unipack.autoPlayTable
 				if (autoPlay == null) {
 					// onStart already put the UI into "playing"; without onEnd it stays there.
-					listener.onEnd()
-					return@launch
+					if (generation == runGeneration) listener.onEnd(generation)
+					return@launchRun
 				}
 
 				waitingForChain = -1
@@ -644,7 +658,7 @@ class AutoPlayRunner(
 					clearGuides()
 				}
 				Log.thread("[AutoPlay] 4. End Coroutine")
-				listener.onEnd()
+				if (generation == runGeneration) listener.onEnd(generation)
 			}
 		}
 	}
