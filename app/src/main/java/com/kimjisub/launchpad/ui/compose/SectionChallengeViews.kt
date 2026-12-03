@@ -206,7 +206,7 @@ private fun page(challenge: SectionChallenge, packTitle: String): Page? {
 		Phase.NO_SECTION -> Page(stringResource(R.string.challenge_none_title), listOf(body(R.string.challenge_none_text)), listOf(back))
 		Phase.COMPLETED -> Page(
 			stringResource(R.string.challenge_completed_title),
-			listOf(pluralStringResource(R.plurals.challenge_completed_text, challenge.total, challenge.total)),
+			listOf(pluralStringResource(R.plurals.challenge_completed_text, challenge.total, challenge.total) to bodyStyle),
 			listOf(Action(R.string.challenge_try_again, run = challenge::tryAgain), back),
 			done = true, count = true,
 		)
