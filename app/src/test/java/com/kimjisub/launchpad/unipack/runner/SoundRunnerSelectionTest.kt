@@ -170,6 +170,37 @@ class SoundRunnerSelectionTest {
         assertEquals(1, result.report!!.usedFiles)
     }
 
+    @Test fun memoryFailureFollowsDecodeOrderWithoutChangingAdmission() {
+        val pack = pack("1 1 1 a.wav\n2 1 1 b.wav\n") {
+            wave(it, "a.wav", 480)
+            wave(it, "b.wav", 480)
+        }
+        fun prepare(visibleChain: Int): SoundRunner.LoadReport {
+            var attempts = 0
+            val engine = Engine(afterDecode = {
+                if (++attempts > 1) throw OutOfMemoryError("Only one decoded buffer fits")
+            })
+            val listener = Listener()
+            val runner = SoundRunner(pack, ChainObserver().apply { value = visibleChain }, listener, scope, engine)
+            try {
+                runBlocking { withTimeout(10_000) { job.children.toList().joinAll() } }
+                assertTrue(listener.ended)
+                return listener.report!!
+            } finally {
+                runner.destroy()
+                assertTrue(runner.awaitStreamThread())
+            }
+        }
+        val first = prepare(0)
+        val second = prepare(1)
+        assertEquals(first.reservedCost, second.reservedCost)
+        assertEquals(2, second.usedFiles)
+        assertEquals(1, second.loadedFiles)
+        assertEquals(SoundRunner.FailureReason.MEMORY, second.failures.single().reason)
+        assertEquals("b.wav", first.failures.single().file.name)
+        assertEquals("a.wav", second.failures.single().file.name)
+    }
+
     @Test fun finishesEvenWhenEveryFileFails() {
         val pack = pack("1 1 1 a.wav\n") { wave(it, "a.wav", 480) }
         val result = load(pack, Engine(undecodable = setOf("a.wav")))
