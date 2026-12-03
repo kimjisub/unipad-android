@@ -79,7 +79,8 @@ class PlayActivityViewModelFirstPlayTipTest {
 		File(folder, "sounds").mkdir()
 		File(folder, "sounds/a.wav").writeText("")
 		File(folder, "keySound").writeText("1 5 1 a.wav\n2 2 7 a.wav\n")
-		File(folder, "autoPlay").writeText("delay 60000\n")
+		// Step practice skips delays, so it needs an unplayed pad to remain selected.
+		File(folder, "autoPlay").writeText("delay 60000\non 5 1\noff 5 1\n")
 		vm = PlayActivityViewModel(mockk<UnipackRepository>(relaxed = true), UsageAnalytics { _, _ -> }, engine, firstPlayGuide = guide)
 		vm.unipack = UniPackFolder(folder).load().loadDetail()
 		vm.initState()
@@ -169,8 +170,21 @@ class PlayActivityViewModelFirstPlayTipTest {
 
 	@Test fun thePracticeModesKeepTheTipAndADirectPressThereStillCounts() {
 		open()
+		var stepGuideShown = false
+		vm.uiCallback = mockk<PlayActivityViewModel.UiCallback>(relaxed = true).also { ui ->
+			every { ui.startGuideAnimation(4, 0, 0L) } answers { stepGuideShown = true }
+		}
 		for (mode in listOf(PlayMode.StepPractice, PlayMode.GuidePlay)) {
 			vm.switchPlayMode(mode)
+			if (mode == PlayMode.StepPractice) {
+				// Observe the worker's scan before asserting; a single queue drain can precede it.
+				val deadline = System.nanoTime() + 5_000_000_000L
+				while (!stepGuideShown && System.nanoTime() < deadline) {
+					main.runAll()
+					Thread.sleep(1)
+				}
+				assertTrue("Step practice must have a pending pad before checking the tip; mode=${vm.playMode}", stepGuideShown)
+			}
 			main.runAll()
 			assertEquals(mode, vm.playMode)
 			assertTrue("$mode is practice, not auto play", vm.firstPlayTip.visible)
