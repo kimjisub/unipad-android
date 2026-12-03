@@ -380,7 +380,7 @@ class PlayActivity : BaseActivity() {
 
 		vm = ViewModelProvider(
 			this,
-			PlayActivityViewModel.Factory(unipackRepo, usageAnalytics, playCrashKeys, getKoin().getOrNull<SoundRunner.Engine>() ?: SoundRunner.OboeEngine, firstPlayGuide)
+			PlayActivityViewModel.Factory(unipackRepo, usageAnalytics, playCrashKeys, getKoin().getOrNull<SoundRunner.Engine>() ?: SoundRunner.OboeEngine, firstPlayGuide, getKoin().get())
 		)[PlayActivityViewModel::class.java]
 		vm.bindPreferences(p)
 		vm.requestAudioFocus = { audioFocus.request() }

@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -47,7 +48,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
@@ -126,6 +126,7 @@ private val mutedStyle = bodyStyle.copy(color = Gray1)
 private val primaryStyle = TextStyle(color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineBreak = wholeWords)
 private val secondaryStyle = TextStyle(color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center, lineBreak = wholeWords)
 
+private val SCRIM_REACH = 200.dp
 private val BUTTON_HEIGHT = 48.dp
 private val BUTTON_GAP = 8.dp
 private val PANEL_SHAPE = RoundedCornerShape(12.dp)
@@ -246,7 +247,11 @@ fun SectionChallengeOverlay(
 		if (challenge.phase == Phase.PAUSED && !card) Box(Modifier.place(pads).background(Color.Black.copy(alpha = 0.5f)))
 		when {
 			card && page != null -> Box(
-				Modifier.fillMaxSize().background(PlayPalette.optionScrim).clickable(enabled = false) {},
+				// The play area keeps clear of the screen's edges and bars; the scrim does not.
+				Modifier.fillMaxSize().drawBehind {
+					val reach = SCRIM_REACH.toPx()
+					drawRect(PlayPalette.optionScrim, Offset(-reach, -reach), Size(size.width + 2 * reach, size.height + 2 * reach))
+				}.clickable(enabled = false) {},
 				contentAlignment = Alignment.Center,
 			) { Card(challenge, page) }
 			running -> RunningPanel(challenge, form, Modifier.place(free))
