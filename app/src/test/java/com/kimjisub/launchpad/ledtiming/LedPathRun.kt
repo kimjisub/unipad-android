@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.setMain
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 
 /** A command as LedRunner handed it over, or as it reached the Launchpad driver, [ms] after autoplay started. */
@@ -198,6 +199,9 @@ class LedPathRun(private val pack: UniPack) {
 	 */
 	fun run(releaseAllAtMs: Long, giveUpAtMs: Long): Recording {
 		Dispatchers.setMain(main)
+		check(vm.viewModelScope.coroutineContext[ContinuationInterceptor] === main.immediate) {
+			"The play screen must use the LED fixture main dispatcher"
+		}
 		mockkStatic(SystemClock::class)
 		every { SystemClock.elapsedRealtime() } answers { System.nanoTime() / 1_000_000 }
 		val autoPlay = AutoPlayRunner(pack, autoPlayListener, vm.chain)
