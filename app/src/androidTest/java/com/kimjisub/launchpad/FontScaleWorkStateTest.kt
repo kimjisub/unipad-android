@@ -36,6 +36,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import androidx.lifecycle.MutableLiveData
 import com.kimjisub.launchpad.adapter.UniPackItem
 import com.kimjisub.launchpad.unipack.UniPack
@@ -177,11 +178,11 @@ class FontScaleWorkStateTest {
 
     private fun computerLinkEnds(fail: Boolean) {
         val endpoint = PeripheralDevice(19, "Test computer", listOf(PeripheralDevice.Port(0, "Presses")), emptyList())
-        var complete: ((PeripheralMidiAccess.Device?) -> Unit)? = null
+        val complete = AtomicReference<((PeripheralMidiAccess.Device?) -> Unit)?>(null)
         val access = object : PeripheralMidiAccess {
             override fun devices() = listOf(endpoint)
             override fun watch(changed: () -> Unit, removed: (Int) -> Unit) = AutoCloseable { }
-            override fun open(id: Int, completed: (PeripheralMidiAccess.Device?) -> Unit) { complete = completed }
+            override fun open(id: Int, completed: (PeripheralMidiAccess.Device?) -> Unit) { complete.set(completed) }
         }
         val oldFactory = ComputerPadActivity.connectionFactory
         val oldSupported = ComputerPadActivity.midiSupported
@@ -193,9 +194,9 @@ class FontScaleWorkStateTest {
                 val original = screen(scenario)
                 val controller = onMain { field(original, "controller") as ComputerPadController }
                 onMain { controller.receiveLights = false; controller.connect(listOf(endpoint)) { it.name } }
-                await("Connection did not start") { complete != null }
+                await("Connection did not start") { complete.get() != null }
                 if (!fail) {
-                    complete!!.invoke(object : PeripheralMidiAccess.Device {
+                    complete.get()!!.invoke(object : PeripheralMidiAccess.Device {
                         override fun input(number: Int) = object : PeripheralMidiAccess.Sender {
                             override fun send(bytes: ByteArray) = Unit
                             override fun close() = Unit
@@ -209,7 +210,7 @@ class FontScaleWorkStateTest {
                 scale(2f)
                 SystemClock.sleep(1000)
                 assertSame("Active connection/attempt was recreated", original, screen(scenario))
-                if (fail) complete!!.invoke(null) else onMain { controller.disconnect() }
+                if (fail) complete.get()!!.invoke(null) else onMain { controller.disconnect() }
                 await("Link did not end") { connection.state.value is UsbPeripheralConnection.State.Idle || connection.state.value is UsbPeripheralConnection.State.Failed }
                 await("Ended link still blocks pending cap") { screen(scenario) !== original }
                 capture("computer_${fail}_after")
