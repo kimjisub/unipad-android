@@ -457,7 +457,6 @@
 	<string name="challenge_unconfirmed_text">ထပ်မံပြင်ဆင်ပါ။</string>
 	<string name="challenge_completed_title">အပိုင်းတစ်ပိုင်း ပြီးပါပြီ</string>
 	<plurals name="challenge_completed_text">
-		<item quantity="one">ပစ်မှတ် %1$d ခုလုံးကို ကိုယ့်အရှိန်နဲ့ တီးခတ်ခဲ့သည်။</item>
 		<item quantity="other">ပစ်မှတ် %1$d ခုလုံးကို ကိုယ့်အရှိန်နဲ့ တီးခတ်ခဲ့သည်။</item>
 	</plurals>
 	<string name="challenge_try_again">ထပ်ကစားရန်</string>
