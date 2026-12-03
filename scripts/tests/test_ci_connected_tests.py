@@ -3,9 +3,11 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shlex
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from forced_stop import kill_once_started
 
@@ -60,6 +62,26 @@ def passed(count, class_name="ExampleTest"):
 
 
 class ConnectedTestRunnerTest(unittest.TestCase):
+    def test_fake_output_and_start_markers_need_no_cat_or_touch_processes(self):
+        text = "DEVICE_SETTINGS_READY\nINSTRUMENTATION_CODE: -1\n' %s $HOME $(exit 99)\n\n"
+        # Build fresh fixtures without running the full driver a second time just to test them.
+        with patch.object(subprocess, "run"):
+            root, _ = self.run_runner(probe_output=text, gradle_output=text)
+        starts = "".join(f"10-25 12:00:00.000 123 456 I TestRunner: started: {method}({name})\n"
+                         for name, method in (("ExampleTest", "test0"), ("ExampleTest", "test1"),
+                                              ("DesignTest", "test0")))
+        command = ["bash", "-c", "cat() { return 97; }; touch() { return 98; }; "
+                   "export -f cat touch; exec \"$@\"", "fixture"]
+        env = dict(os.environ, GRADLE_EXIT="0", LOGCAT_EXIT="0", HANG="")
+        for args, expected in ((["./adb", "DeviceSettingsProbe"], text),
+                               (["./adb", "TestRunner:I"], starts),
+                               (["./gradlew"], text + "\n")):
+            with self.subTest(args=args):
+                result = subprocess.run(command + args, cwd=root, env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected)
+        self.assertTrue((root / "logcat-ready").exists())
+
     def run_runner(self, gradle_exit=0, logcat_exit=0, serial="emulator-5678",
                    sources=None, results=None, gradle_output="gradle-output", stale=None, tests=(), starts=None,
                    probe_output="DEVICE_SETTINGS_READY\nINSTRUMENTATION_CODE: -1\n", earlier=None,
@@ -98,22 +120,21 @@ class ConnectedTestRunnerTest(unittest.TestCase):
             path = root / "fake-results" / module / RESULTS / "debug/emulator-5678 - 15/TEST-new.xml"
             path.parent.mkdir(parents=True)
             path.write_text(junit_xml(cases))
-        (root / "fake-gradle-output.txt").write_text(gradle_output + "\n")
-        (root / "probe.txt").write_text(probe_output)
         for name, content in (earlier or {}).items():
             path = root / ".ci-results" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
         starts = [item for cases in results.values() for item in cases] if starts is None else starts
-        (root / "fake-starts.txt").write_text("".join(
+        starts_output = "".join(
             f"10-25 12:00:00.000 123 456 I TestRunner: started: {name}({classname})\n"
-            for classname, name, _ in starts))
+            for classname, name, _ in starts)
         adb = root / "adb"
+        # Fixed responses belong to this invocation; shell builtins avoid a child per read/marker.
         adb.write_text("#!/bin/bash\nprintf '%s\\n' \"$*\" >> adb-calls.txt\n"
                        "if [[ \"$*\" == *'logcat -d'* ]]; then echo diagnostic-output; exit \"$LOGCAT_EXIT\"; fi\n"
-                       "if [[ \"$*\" == *'TestRunner:I'* ]]; then cat fake-starts.txt; touch logcat-ready; fi\n")
+                       f"if [[ \"$*\" == *'TestRunner:I'* ]]; then printf '%s' {shlex.quote(starts_output)}; : > logcat-ready; fi\n")
         with adb.open("a") as script:
-            script.write('if [[ "$*" == *DeviceSettingsProbe* ]]; then cat probe.txt; fi\n')
+            script.write(f'if [[ "$*" == *DeviceSettingsProbe* ]]; then printf \'%s\' {shlex.quote(probe_output)}; fi\n')
         for folder, files in (("fake-saved-captures", captures), ("fake-device-captures", left_on_device)):
             for name, content in (files or {}).items():
                 path = root / folder / name
@@ -132,12 +153,13 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                          '  exit "$PULL_EXIT"; fi\n')
         adb.chmod(0o755)
         gradle = root / "gradlew"
+        gradle_stdout = shlex.quote(gradle_output + "\n")
         gradle.write_text("#!/bin/bash\n[[ \"$*\" == *assembleDebug* ]] && exit 0\nprintf '%s\\n' \"$*\" > gradle-args.txt\nprintf '%s\\n' connected-tests >> adb-calls.txt\n"
                           "for ((i=0; i<100; i++)); do [[ -f logcat-ready ]] && break; sleep 0.01; done\n"
-                          "if [[ -n \"${HANG:-}\" ]]; then touch connected-started; sleep 60; fi\n"
+                          "if [[ -n \"${HANG:-}\" ]]; then : > connected-started; sleep 60; fi\n"
                           "if [[ -d fake-saved-captures ]]; then mkdir -p fake-device-captures; cp -R fake-saved-captures/. fake-device-captures/; fi\n"
                           "if [[ -d fake-results ]]; then cp -R fake-results/. .; fi\n"
-                          "cat fake-gradle-output.txt\nexit \"$GRADLE_EXIT\"\n")
+                          f"printf '%s' {gradle_stdout}\nexit \"$GRADLE_EXIT\"\n")
         gradle.chmod(0o755)
         env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
                    GRADLE_EXIT=str(gradle_exit), LOGCAT_EXIT=str(logcat_exit),
