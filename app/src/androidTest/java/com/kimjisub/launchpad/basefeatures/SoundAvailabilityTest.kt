@@ -130,7 +130,10 @@ class SoundAvailabilityTest {
             screen.onMain { screen.vm().uiLoaded && screen.vm().soundLoadingActive && !screen.vm().unipackLoading }
         }
         try {
-            screen.await("Preparation screen did not draw") { screen.padBounds().isNotEmpty() }
+            screen.await("Preparation screen did not draw") {
+                screen.padBounds().firstOrNull()?.let { it.width() > 0 && it.height() > 0 } == true
+            }
+            capture("availability-screen-loading")
             assertFalse("Sound preparation must not cover the pads", screen.has(By.text(screen.text(R.string.loading))))
             screen.tapPad(0)
             screen.await("A screen press did not consume the pending sound") {
