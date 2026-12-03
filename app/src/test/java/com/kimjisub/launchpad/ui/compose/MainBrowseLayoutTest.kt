@@ -21,6 +21,15 @@ class MainBrowseLayoutTest {
 	}
 
 	@Test
+	fun panelStaysNarrowUpToTextOnePointThreeTimes() {
+		assertEquals(0.6f, mainPanelWeight(1f), 0f)
+		assertEquals(0.6f, mainPanelWeight(1.3f), 0f)
+		// Larger text needs the wider panel for dates and sizes.
+		assertEquals(0.8f, mainPanelWeight(1.5f), 0f)
+		assertEquals(0.8f, mainPanelWeight(2f), 0f)
+	}
+
+	@Test
 	fun panelUnderTheListKeepsRoomForTitleAndPlay() {
 		// A tall window gives the panel two fifths of it.
 		assertEquals(360f, mainStackedPanelHeight(900.dp).value, 0.01f)

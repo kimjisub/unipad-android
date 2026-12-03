@@ -91,7 +91,7 @@ fun MainPackRow(
 					RoundedCornerShape(2.dp),
 				),
 		)
-		Spacer(Modifier.width(12.dp))
+		Spacer(Modifier.width(8.dp))
 		Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
 			Text(
 				text = title,
@@ -139,7 +139,7 @@ internal fun tabToPlay(event: KeyEvent, play: FocusRequester): Boolean {
 
 @Composable
 private fun RowSign(@DrawableRes icon: Int?, name: String) {
-	Box(Modifier.padding(start = 12.dp).size(20.dp)) {
+	Box(Modifier.padding(start = 4.dp).size(20.dp)) {
 		if (icon != null) Icon(painterResource(icon), name, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 	}
 }

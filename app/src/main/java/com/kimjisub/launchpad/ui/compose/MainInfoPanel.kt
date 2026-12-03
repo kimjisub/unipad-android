@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -201,7 +202,8 @@ fun MainPackInfoPanel(
 				}
 				if (unipack.keyLedExist || unipack.autoPlayExist) {
 					Spacer(Modifier.height(8.dp))
-					Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+					// A narrow panel puts the second name under the first rather than cutting it.
+					FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 						if (unipack.keyLedExist) FeatureName(R.drawable.sym_lightbulb, stringResource(R.string.led))
 						if (unipack.autoPlayExist) FeatureName(R.drawable.sym_autoplay, stringResource(R.string.autoPlay))
 					}
@@ -221,7 +223,7 @@ fun MainPackInfoPanel(
 			}
 		}
 		Spacer(Modifier.height(8.dp))
-		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+		val buttons: @Composable () -> Unit = {
 			val bookmarked = ent?.bookmark == true
 			PanelButton(
 				if (bookmarked) R.drawable.sym_bookmark_fill1 else R.drawable.sym_bookmark,
@@ -232,7 +234,8 @@ fun MainPackInfoPanel(
 			if (unipack.website != null) {
 				PanelButton(R.drawable.sym_language, stringResource(R.string.cd_website)) { vm.websiteClick() }
 			}
-			Spacer(Modifier.weight(1f))
+		}
+		val play: @Composable () -> Unit = {
 			Box(
 				Modifier
 					.size(MainPlaySize)
@@ -243,8 +246,29 @@ fun MainPackInfoPanel(
 					.testTag("main_play"),
 			) { PlayCircle(MainPlaySize, 36.dp) }
 		}
+		BoxWithConstraints(Modifier.fillMaxWidth()) {
+			val buttonCount = if (unipack.website != null) 3 else 2
+			// A panel too narrow for the buttons and Play side by side puts Play on its own line under
+			// them, at its full size, rather than squeezing it.
+			if (maxWidth >= mainPlayRowWidth(buttonCount)) {
+				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+					buttons()
+					Spacer(Modifier.weight(1f))
+					play()
+				}
+			} else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+				Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+				Box(Modifier.align(Alignment.End)) { play() }
+			}
+		}
 	}
 }
+
+/**
+ * The width the panel's buttons and Play take side by side: each button with the gap after it, the
+ * gap after the flexible space between them, and Play.
+ */
+internal fun mainPlayRowWidth(buttonCount: Int): Dp = (MainTouchSize + 8.dp) * buttonCount + 8.dp + MainPlaySize
 
 /** The Play button's size: the largest control on the main screen. */
 internal val MainPlaySize = 64.dp
