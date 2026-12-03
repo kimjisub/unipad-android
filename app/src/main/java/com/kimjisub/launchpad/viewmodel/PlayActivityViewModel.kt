@@ -1280,7 +1280,10 @@ class PlayActivityViewModel(
 	private class FreePlay(val chain: Int, val feedbackLight: Boolean, val led: Boolean)
 	private var freePlay: FreePlay? = null
 
-	val challenge: SectionChallenge = SectionChallenge(viewModelScope, object : SectionChallenge.Host {
+	// Leave the existing playback scope untouched until the challenge is first used.
+	val challenge: SectionChallenge by lazy { createChallenge() }
+
+	private fun createChallenge() = SectionChallenge(viewModelScope, object : SectionChallenge.Host {
 		override suspend fun findSection(): FoundSection? = withContext(Dispatchers.IO) {
 			try {
 				sections.find(unipack)

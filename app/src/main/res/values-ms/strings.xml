@@ -464,7 +464,9 @@
 	<string name="challenge_unconfirmed_title">Bunyi tidak dapat disahkan</string>
 	<string name="challenge_unconfirmed_text">Sila sediakan semula.</string>
 	<string name="challenge_completed_title">Satu bahagian selesai</string>
-	<string name="challenge_completed_text">Anda telah memainkan semua %1$d sasaran mengikut rentak anda.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">Anda telah memainkan semua %1$d sasaran mengikut rentak anda.</item>
+	</plurals>
 	<string name="challenge_try_again">Cuba lagi</string>
 	<string name="challenge_retry_title">Bersedia untuk mencuba lagi</string>
 	<string name="challenge_retry_text">Mainkan bahagian yang sama dari awal.</string>

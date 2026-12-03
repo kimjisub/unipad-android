@@ -464,7 +464,9 @@
 	<string name="challenge_unconfirmed_title">ยืนยันเสียงไม่ได้</string>
 	<string name="challenge_unconfirmed_text">โปรดเตรียมอีกครั้ง</string>
 	<string name="challenge_completed_title">จบหนึ่งช่วงแล้ว</string>
-	<string name="challenge_completed_text">คุณเล่นครบ %1$d เป้าหมายตามจังหวะของคุณ</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">คุณเล่นครบ %1$d เป้าหมายตามจังหวะของคุณ</item>
+	</plurals>
 	<string name="challenge_try_again">เล่นอีกครั้ง</string>
 	<string name="challenge_retry_title">เตรียมเล่นอีกครั้ง</string>
 	<string name="challenge_retry_text">เล่นช่วงเดิมตั้งแต่ต้น</string>

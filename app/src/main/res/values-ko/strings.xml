@@ -564,7 +564,9 @@
 	<string name="challenge_unconfirmed_title">소리를 확인하지 못했어요</string>
 	<string name="challenge_unconfirmed_text">다시 준비해 주세요.</string>
 	<string name="challenge_completed_title">한 구간을 끝냈어요</string>
-	<string name="challenge_completed_text">%1$d개 목표를 내 속도로 연주했어요.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">%1$d개 목표를 내 속도로 연주했어요.</item>
+	</plurals>
 	<string name="challenge_try_again">다시 도전</string>
 	<string name="challenge_retry_title">다시 도전할 준비를 해요</string>
 	<string name="challenge_retry_text">같은 구간을 처음부터 연주해요.</string>

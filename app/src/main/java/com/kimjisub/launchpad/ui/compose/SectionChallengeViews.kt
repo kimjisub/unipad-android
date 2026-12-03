@@ -52,6 +52,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -205,7 +206,7 @@ private fun page(challenge: SectionChallenge, packTitle: String): Page? {
 		Phase.NO_SECTION -> Page(stringResource(R.string.challenge_none_title), listOf(body(R.string.challenge_none_text)), listOf(back))
 		Phase.COMPLETED -> Page(
 			stringResource(R.string.challenge_completed_title),
-			listOf(body(R.string.challenge_completed_text, challenge.total)),
+			listOf(pluralStringResource(R.plurals.challenge_completed_text, challenge.total, challenge.total)),
 			listOf(Action(R.string.challenge_try_again, run = challenge::tryAgain), back),
 			done = true, count = true,
 		)

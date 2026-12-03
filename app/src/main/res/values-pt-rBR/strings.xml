@@ -466,7 +466,11 @@
 	<string name="challenge_unconfirmed_title">Não foi possível confirmar o som</string>
 	<string name="challenge_unconfirmed_text">Prepare de novo.</string>
 	<string name="challenge_completed_title">Trecho concluído</string>
-	<string name="challenge_completed_text">Você tocou todos os %1$d alvos no seu ritmo.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">Você tocou %1$d alvo no seu ritmo.</item>
+		<item quantity="many">Você tocou todos os %1$d alvos no seu ritmo.</item>
+		<item quantity="other">Você tocou todos os %1$d alvos no seu ritmo.</item>
+	</plurals>
 	<string name="challenge_try_again">Jogar de novo</string>
 	<string name="challenge_retry_title">Prepare-se para tentar de novo</string>
 	<string name="challenge_retry_text">Toque o mesmo trecho desde o início.</string>

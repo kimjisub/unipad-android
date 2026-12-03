@@ -466,7 +466,9 @@
 	<string name="challenge_unconfirmed_title">无法确认声音</string>
 	<string name="challenge_unconfirmed_text">请重新准备。</string>
 	<string name="challenge_completed_title">完成了一段</string>
-	<string name="challenge_completed_text">你按自己的节奏演奏了 %1$d 个目标。</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">你按自己的节奏演奏了 %1$d 个目标。</item>
+	</plurals>
 	<string name="challenge_try_again">再次挑战</string>
 	<string name="challenge_retry_title">准备再次挑战</string>
 	<string name="challenge_retry_text">从头演奏同一段。</string>

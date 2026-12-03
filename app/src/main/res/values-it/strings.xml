@@ -466,7 +466,11 @@
 	<string name="challenge_unconfirmed_title">Impossibile confermare il suono</string>
 	<string name="challenge_unconfirmed_text">Prepara di nuovo.</string>
 	<string name="challenge_completed_title">Sezione completata</string>
-	<string name="challenge_completed_text">Hai suonato tutti i %1$d bersagli al tuo ritmo.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">Hai suonato %1$d bersaglio al tuo ritmo.</item>
+		<item quantity="many">Hai suonato tutti i %1$d bersagli al tuo ritmo.</item>
+		<item quantity="other">Hai suonato tutti i %1$d bersagli al tuo ritmo.</item>
+	</plurals>
 	<string name="challenge_try_again">Gioca ancora</string>
 	<string name="challenge_retry_title">Preparati a riprovare</string>
 	<string name="challenge_retry_text">Suona la stessa sezione dall\'inizio.</string>

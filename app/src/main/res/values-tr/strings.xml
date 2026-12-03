@@ -465,7 +465,10 @@
 	<string name="challenge_unconfirmed_title">Ses doğrulanamadı</string>
 	<string name="challenge_unconfirmed_text">Lütfen yeniden hazırlayın.</string>
 	<string name="challenge_completed_title">Bölüm tamamlandı</string>
-	<string name="challenge_completed_text">%1$d hedefin hepsini kendi hızınızda çaldınız.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">%1$d hedefi kendi hızınızda çaldınız.</item>
+		<item quantity="other">%1$d hedefin hepsini kendi hızınızda çaldınız.</item>
+	</plurals>
 	<string name="challenge_try_again">Yeniden oyna</string>
 	<string name="challenge_retry_title">Yeniden denemeye hazırlanın</string>
 	<string name="challenge_retry_text">Aynı bölümü baştan çalın.</string>

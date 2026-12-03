@@ -465,7 +465,10 @@
 	<string name="challenge_unconfirmed_title">Ton konnte nicht bestätigt werden</string>
 	<string name="challenge_unconfirmed_text">Bitte bereiten Sie erneut vor.</string>
 	<string name="challenge_completed_title">Abschnitt geschafft</string>
-	<string name="challenge_completed_text">Sie haben alle %1$d Ziele in Ihrem Tempo gespielt.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">Sie haben %1$d Ziel in Ihrem Tempo gespielt.</item>
+		<item quantity="other">Sie haben alle %1$d Ziele in Ihrem Tempo gespielt.</item>
+	</plurals>
 	<string name="challenge_try_again">Noch einmal</string>
 	<string name="challenge_retry_title">Für einen neuen Versuch vorbereiten</string>
 	<string name="challenge_retry_text">Spielen Sie denselben Abschnitt von Anfang an.</string>

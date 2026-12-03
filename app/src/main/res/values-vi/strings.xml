@@ -464,7 +464,9 @@
 	<string name="challenge_unconfirmed_title">Không thể xác nhận âm thanh</string>
 	<string name="challenge_unconfirmed_text">Vui lòng chuẩn bị lại.</string>
 	<string name="challenge_completed_title">Đã xong một đoạn</string>
-	<string name="challenge_completed_text">Bạn đã chơi hết %1$d mục tiêu theo nhịp của mình.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">Bạn đã chơi hết %1$d mục tiêu theo nhịp của mình.</item>
+	</plurals>
 	<string name="challenge_try_again">Chơi lại</string>
 	<string name="challenge_retry_title">Chuẩn bị để chơi lại</string>
 	<string name="challenge_retry_text">Chơi lại cùng đoạn này từ đầu.</string>

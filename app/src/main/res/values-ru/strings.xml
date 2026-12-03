@@ -467,7 +467,12 @@
 	<string name="challenge_unconfirmed_title">Не удалось подтвердить звук</string>
 	<string name="challenge_unconfirmed_text">Подготовьте снова.</string>
 	<string name="challenge_completed_title">Фрагмент пройден</string>
-	<string name="challenge_completed_text">Сыграно целей в своём темпе: %1$d.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">Сыграно целей в своём темпе: %1$d.</item>
+		<item quantity="few">Сыграно целей в своём темпе: %1$d.</item>
+		<item quantity="many">Сыграно целей в своём темпе: %1$d.</item>
+		<item quantity="other">Сыграно целей в своём темпе: %1$d.</item>
+	</plurals>
 	<string name="challenge_try_again">Ещё раз</string>
 	<string name="challenge_retry_title">Подготовка к новой попытке</string>
 	<string name="challenge_retry_text">Сыграйте тот же фрагмент с начала.</string>

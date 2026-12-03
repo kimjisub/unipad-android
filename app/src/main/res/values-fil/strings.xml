@@ -454,7 +454,10 @@
 	<string name="challenge_unconfirmed_title">Hindi nakumpirma ang tunog</string>
 	<string name="challenge_unconfirmed_text">Pakihanda ulit.</string>
 	<string name="challenge_completed_title">Tapos na ang bahagi</string>
-	<string name="challenge_completed_text">Natugtog mo ang lahat ng %1$d target sa sarili mong bilis.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">Natugtog mo ang lahat ng %1$d target sa sarili mong bilis.</item>
+		<item quantity="other">Natugtog mo ang lahat ng %1$d target sa sarili mong bilis.</item>
+	</plurals>
 	<string name="challenge_try_again">Subukan ulit</string>
 	<string name="challenge_retry_title">Maghanda para sumubok ulit</string>
 	<string name="challenge_retry_text">Tugtugin ang parehong bahagi mula sa umpisa.</string>

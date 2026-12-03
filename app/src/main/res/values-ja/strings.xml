@@ -464,7 +464,9 @@
 	<string name="challenge_unconfirmed_title">音を確認できませんでした</string>
 	<string name="challenge_unconfirmed_text">もう一度準備してください。</string>
 	<string name="challenge_completed_title">1区間を終えました</string>
-	<string name="challenge_completed_text">%1$d個の目標を自分のペースで演奏しました。</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">%1$d個の目標を自分のペースで演奏しました。</item>
+	</plurals>
 	<string name="challenge_try_again">もう一度挑戦</string>
 	<string name="challenge_retry_title">もう一度挑戦する準備をします</string>
 	<string name="challenge_retry_text">同じ区間を最初から演奏します。</string>

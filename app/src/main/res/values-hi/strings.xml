@@ -465,7 +465,10 @@
 	<string name="challenge_unconfirmed_title">आवाज़ की पुष्टि नहीं हो सकी</string>
 	<string name="challenge_unconfirmed_text">कृपया फिर से तैयार करें।</string>
 	<string name="challenge_completed_title">हिस्सा पूरा हुआ</string>
-	<string name="challenge_completed_text">आपने सभी %1$d लक्ष्य अपनी रफ़्तार से बजाए।</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">आपने %1$d लक्ष्य अपनी रफ़्तार से बजाया।</item>
+		<item quantity="other">आपने सभी %1$d लक्ष्य अपनी रफ़्तार से बजाए।</item>
+	</plurals>
 	<string name="challenge_try_again">फिर से खेलें</string>
 	<string name="challenge_retry_title">फिर से कोशिश की तैयारी करें</string>
 	<string name="challenge_retry_text">वही हिस्सा शुरुआत से बजाएँ।</string>

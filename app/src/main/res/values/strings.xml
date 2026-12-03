@@ -548,8 +548,9 @@
 	<string name="challenge_start">Start</string>
 	<string name="challenge_ready_title">Ready to start</string>
 	<string name="challenge_ready_text">The 1 inside the solid outline marks the current target. The 2 inside the dashed outline marks the next target. These are not pad positions or chain numbers. There is no time limit or score.</string>
-	<string name="challenge_progress">%1$d / %2$d complete</string>
-	<string name="challenge_progress_short">%1$d/%2$d complete</string>
+	<!-- Progress ratios have no count-dependent nouns. -->
+	<string name="challenge_progress" tools:ignore="PluralsCandidate">%1$d / %2$d complete</string>
+	<string name="challenge_progress_short" tools:ignore="PluralsCandidate">%1$d/%2$d complete</string>
 	<string name="challenge_current_target">Current target:</string>
 	<string name="challenge_press_text">Press 1 inside the solid outline.</string>
 	<string name="challenge_pause">Pause</string>
@@ -577,7 +578,10 @@
 	<string name="challenge_unconfirmed_title">Couldn\'t confirm sound playback</string>
 	<string name="challenge_unconfirmed_text">Please prepare again.</string>
 	<string name="challenge_completed_title">Section complete</string>
-	<string name="challenge_completed_text">You played all %1$d targets at your own pace.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">You played %1$d target at your own pace.</item>
+		<item quantity="other">You played all %1$d targets at your own pace.</item>
+	</plurals>
 	<string name="challenge_try_again">Try again</string>
 	<string name="challenge_retry_title">Prepare to try again</string>
 	<string name="challenge_retry_text">Play the same section from the beginning.</string>
@@ -587,5 +591,6 @@
 	<string name="challenge_gone_title">Couldn\'t open the original pack</string>
 	<string name="challenge_gone_text">Choose another pack from the pack list.</string>
 	<string name="challenge_go_to_list">Go to pack list</string>
-	<string name="challenge_target_description">Current target, row %1$d, column %2$d, %3$d of %4$d complete</string>
+	<!-- Coordinates and a progress ratio, with no count-dependent nouns. -->
+	<string name="challenge_target_description" tools:ignore="PluralsCandidate">Current target, row %1$d, column %2$d, %3$d of %4$d complete</string>
 </resources>

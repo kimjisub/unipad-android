@@ -464,7 +464,9 @@
 	<string name="challenge_unconfirmed_title">Suara tidak dapat dipastikan</string>
 	<string name="challenge_unconfirmed_text">Silakan siapkan lagi.</string>
 	<string name="challenge_completed_title">Satu bagian selesai</string>
-	<string name="challenge_completed_text">Anda memainkan semua %1$d target dengan tempo Anda.</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">Anda memainkan semua %1$d target dengan tempo Anda.</item>
+	</plurals>
 	<string name="challenge_try_again">Coba lagi</string>
 	<string name="challenge_retry_title">Bersiap untuk mencoba lagi</string>
 	<string name="challenge_retry_text">Mainkan bagian yang sama dari awal.</string>
