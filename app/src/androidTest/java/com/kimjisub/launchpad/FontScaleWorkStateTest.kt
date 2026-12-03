@@ -196,12 +196,15 @@ class FontScaleWorkStateTest {
         }
         val oldFactory = ComputerPadActivity.connectionFactory
         val oldSupported = ComputerPadActivity.midiSupported
-        val connection = UsbPeripheralConnection(access, MidiTransportGate())
-        ComputerPadActivity.connectionFactory = { connection }
+        val connections = mutableListOf<UsbPeripheralConnection>()
+        ComputerPadActivity.connectionFactory = {
+            UsbPeripheralConnection(access, MidiTransportGate()).also { connections += it }
+        }
         ComputerPadActivity.midiSupported = { true }
         try {
             ActivityScenario.launch(ComputerPadActivity::class.java).use { scenario ->
                 val original = screen(scenario)
+                val connection = onMain { field(original, "connection") as UsbPeripheralConnection }
                 val controller = onMain { field(original, "controller") as ComputerPadController }
                 onMain { controller.receiveLights = false; controller.connect(listOf(endpoint)) { it.name } }
                 await("Connection did not start") { complete.get() != null }
@@ -230,7 +233,7 @@ class FontScaleWorkStateTest {
         } finally {
             ComputerPadActivity.connectionFactory = oldFactory
             ComputerPadActivity.midiSupported = oldSupported
-            connection.close()
+            connections.forEach { it.close() }
         }
     }
 
