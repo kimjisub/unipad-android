@@ -14,6 +14,7 @@ import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.MainActivity
+import com.kimjisub.launchpad.activity.cappedFontScale
 import com.kimjisub.launchpad.manager.PreferenceAppUpdateStore
 import com.kimjisub.launchpad.manager.UpdateStatus
 import org.junit.Assert.assertEquals
@@ -92,7 +93,7 @@ class AppUpdateWrappingTest : BaseUITest() {
                     .filterIsInstance<MainActivity>().single().resources.configuration
                 assertEquals(Locale.forLanguageTag(language), Locale.forLanguageTag(config.locales[0].toLanguageTag()))
                 assertEquals(density, config.densityDpi)
-                assertEquals(scale, config.fontScale, 0.01f)
+                assertEquals(cappedFontScale(scale), config.fontScale, 0.01f)
                 println("Geometry: ${device.displayWidth}x${device.displayHeight}, density=$density, scale=$scale, language=$language")
             }
             assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_check))), 10000L))

@@ -367,6 +367,11 @@ class PlayActivity : BaseActivity() {
 		return super.dispatchTouchEvent(ev)
 	}
 
+	// The pack, a recording and autoplay live in the ViewModel and survive recreation, but redrawing
+	// the screen mid-take or mid-autoplay would interrupt the performance; wait until both are off.
+	override fun fontScaleRecreateBlocked() =
+		::vm.isInitialized && (vm.scbRecord.isChecked() || vm.scbAutoPlay.isChecked())
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 
