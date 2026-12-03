@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -238,7 +239,7 @@ fun SectionChallengeOverlay(
 	modifier: Modifier = Modifier,
 ) {
 	if (!challenge.active || pads.isEmpty) return
-	Box(modifier.fillMaxSize()) {
+	Box(modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
 		val running = challenge.phase == Phase.RUNNING
 		val page = page(challenge, packTitle)
 		val card = !running && (form == ChallengeForm.NARROW || form == ChallengeForm.MINIMAL)
