@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
 import com.kimjisub.launchpad.activity.ThemeActivity
 import com.kimjisub.launchpad.ui.compose.FirstPlayStep
 import com.kimjisub.launchpad.ui.compose.StorePackActions
@@ -119,6 +120,14 @@ class StorePackPanelLayoutTest {
             for ((state, labels) in texts) {
                 status = state
                 compose.waitForIdle()
+                if (code == "fil") {
+                    val name = when (state) {
+                        is StorePackStatus.Downloading -> "progress"
+                        is StorePackStatus.Downloaded -> "downloaded"
+                        else -> "failed"
+                    }
+                    assertTrue(TestCaptures.screenshot(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()), "store-words/fil-$name.png"))
+                }
                 for (label in labels) assertWholeWords(code, label)
             }
         }

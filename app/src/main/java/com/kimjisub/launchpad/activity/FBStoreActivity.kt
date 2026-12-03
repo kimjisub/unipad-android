@@ -251,7 +251,7 @@ class FBStoreActivity : BaseActivity() {
 							},
 						)
 					},
-					onRetryList = ::loadList,
+					onRetryList = { loadList(retry = true) },
 					onOpenFile = ::openFileInPackList,
 				)
 			}
@@ -269,12 +269,11 @@ class FBStoreActivity : BaseActivity() {
 		code?.let { downloadList.firstOrNull { item -> item.unipack.id == it } }
 
 	/** Subscribes to the list, again on "Try again"; with no network at all it says so at once. */
-	private fun loadList() {
+	private fun loadList(retry: Boolean = false) {
 		listFailed = false
 		listWait?.cancel()
-		catalog.detach()
 		catalog.attach(catalogListener)
-		if (!isOnline()) {
+		if (!retry && !isOnline()) {
 			listFailed = true
 			return
 		}
@@ -284,10 +283,15 @@ class FBStoreActivity : BaseActivity() {
 		}
 	}
 
-	private fun isOnline(): Boolean {
-		val connectivity = getSystemService(ConnectivityManager::class.java) ?: return true
-		val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
-		return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+	private fun isOnline(): Boolean = try {
+		val connectivity = getSystemService(ConnectivityManager::class.java)
+		if (connectivity == null) true else {
+			val capabilities = connectivity.getNetworkCapabilities(connectivity.activeNetwork)
+			capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+		}
+	} catch (_: SecurityException) {
+		// Some devices deny network-state reads despite ACCESS_NETWORK_STATE. Let the list timeout decide.
+		true
 	}
 
 	private fun togglePlay(target: StoreItemState?) {

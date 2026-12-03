@@ -77,6 +77,7 @@ class StoreDownloadProgressDeviceTest {
     private var override: org.koin.core.module.Module? = null
     private var screen: ActivityScenario<FBStoreActivity>? = null
     private var catalogAttaches = 0
+    private var catalogDetaches = 0
 
     @After
     fun restore() {
@@ -219,7 +220,7 @@ class StoreDownloadProgressDeviceTest {
             factory<StoreCatalog> {
                 object : StoreCatalog {
                     override fun attach(listener: StoreCatalog.Listener) { catalogAttaches++ }
-                    override fun detach() {}
+                    override fun detach() { catalogDetaches++ }
                 }
             }
         }.also { loadKoinModules(it) }
@@ -233,7 +234,10 @@ class StoreDownloadProgressDeviceTest {
         capture("list-failed")
         assertEquals(1, catalogAttaches)
         compose.onNode(hasText(context.getString(R.string.store_listfail_retry))).performClick()
-        await("Try again did not subscribe again") { catalogAttaches == 2 }
+        await("Try again did not request the list again") { catalogAttaches == 2 }
+        assertEquals("retry dropped the pending list subscription", 0, catalogDetaches)
+        compose.onNodeWithTag("store_list_loading").assertIsDisplayed()
+        capture("list-retrying")
         compose.waitUntil(15000) {
             compose.onAllNodesWithTag("store_list_failure").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
