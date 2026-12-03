@@ -199,13 +199,13 @@ class LedPathRun(private val pack: UniPack) {
 	 */
 	fun run(releaseAllAtMs: Long, giveUpAtMs: Long): Recording {
 		Dispatchers.setMain(main)
-		check(vm.viewModelScope.coroutineContext[ContinuationInterceptor] === main.immediate) {
-			"The play screen must use the LED fixture main dispatcher"
-		}
 		mockkStatic(SystemClock::class)
 		every { SystemClock.elapsedRealtime() } answers { System.nanoTime() / 1_000_000 }
 		val autoPlay = AutoPlayRunner(pack, autoPlayListener, vm.chain)
 		try {
+			check(vm.viewModelScope.coroutineContext[ContinuationInterceptor] === main.immediate) {
+				"The play screen must use the LED fixture main dispatcher"
+			}
 			main.runAndWait {
 				vm.unipack = pack
 				vm.channelManager = ChannelManager(pack.buttonX, pack.buttonY)
