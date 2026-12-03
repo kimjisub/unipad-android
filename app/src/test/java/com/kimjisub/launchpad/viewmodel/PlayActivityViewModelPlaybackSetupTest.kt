@@ -131,6 +131,23 @@ class PlayActivityViewModelPlaybackSetupTest {
         verify(exactly = 0) { vm.uiCallback?.finishWithNotice(any()) }
     }
 
+    @Test fun unplayablePackStillAcceptsPadsAndKeepsItsLightRunner() {
+        load(square = true, playable = false)
+        vm.screenVisible = true
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while ((vm.soundLoadReport == null || vm.soundLoadingActive) && System.nanoTime() < deadline) {
+            main.runAll()
+            Thread.sleep(5)
+        }
+        main.runAll()
+        assertEquals(true, vm.soundLoadReport?.allFailed)
+        assertTrue("Sound failure must preserve pad input", vm.enable)
+        assertTrue("Sound failure must preserve pack lights", vm.ledRunner?.active == true)
+        vm.padTouch(0, 0, true)
+        vm.padTouch(0, 0, false)
+        verify(exactly = 0) { vm.uiCallback?.finishWithNotice(any()) }
+    }
+
     private fun controller(): MidiController {
         val activity = PlayActivity()
         PlayActivity::class.java.getDeclaredField("vm").apply { isAccessible = true }.set(activity, vm)

@@ -452,6 +452,28 @@ class PlayActivityViewModelUsageTest {
 		assertEquals("screen", sink.named(UsageEvent.PLAY_FIRST_INPUT).single().parameters[UsageParam.INPUT_SOURCE])
 	}
 
+    @Test
+    fun autoPlayWaitsForRequiredSoundResultsAndDoesNotQueueAStart() {
+        val engine = SlowEngine()
+        val vm = newVm(engine)
+        try {
+            load(vm, createPack(autoPlay = "c 1\nt 1 1\nd 2000\n"))
+            startPlayback(vm)
+            runUntil { vm.soundLoadingActive }
+            vm.switchPlayMode(PlayMode.AutoPlay)
+            main.runAll()
+            assertEquals("A loading play request must not start the song", false, vm.isAutoPlayPlaying)
+            engine.finishDecoding()
+            runUntil { !vm.soundLoadingActive }
+            assertEquals("Finishing a sound must not replay the earlier request", false, vm.isAutoPlayPlaying)
+            vm.switchPlayMode(PlayMode.AutoPlay)
+            main.runAll()
+            assertEquals(true, vm.isAutoPlayPlaying)
+        } finally {
+            engine.finishDecoding()
+        }
+    }
+
 	@Test
 	fun aPackWhoseSoundsAllFailNeverRecordsPlay() {
 		val engine = object : SoundRunner.Engine by FakeEngine() {

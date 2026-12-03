@@ -1,6 +1,8 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.os.SystemClock
+import androidx.test.uiautomator.By
+import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.audio.OboeAudioEngine
@@ -9,6 +11,7 @@ import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -116,6 +119,32 @@ class SoundAvailabilityTest {
             capture("availability-ready-next-sound")
             assertEquals(listOf("b.wav"), requests.toList())
             assertEquals(21, screen.onMain { screen.vm().channelManager.get(0, 0)?.code })
+        }
+    }
+
+    @Test fun screenPadsRemainVisibleAndUsableWhileSoundsPrepare() {
+        prepare(wormhole = false)
+        holdDecode = true
+        screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
+        screen.await("Pads did not become available during audio preparation") {
+            screen.onMain { screen.vm().uiLoaded && screen.vm().soundLoadingActive && !screen.vm().unipackLoading }
+        }
+        try {
+            screen.await("Preparation screen did not draw") { screen.padBounds().isNotEmpty() }
+            assertFalse("Sound preparation must not cover the pads", screen.has(By.text(screen.text(R.string.loading))))
+            screen.tapPad(0)
+            screen.await("A screen press did not consume the pending sound") {
+                screen.onMain { screen.vm().unipack.soundGet(0, 0, 0)?.file?.name == "b.wav" }
+            }
+            assertEquals(emptyList<String>(), requests.toList())
+            decodeGate.countDown()
+            screen.await("Sounds did not finish preparing") { screen.onMain { !screen.vm().soundLoadingActive } }
+            assertEquals("An earlier press must not be played after preparation", emptyList<String>(), requests.toList())
+            screen.tapPad(0)
+            screen.await("The next sound was not requested") { requests.isNotEmpty() }
+            assertEquals(listOf("b.wav"), requests.toList())
+        } finally {
+            decodeGate.countDown()
         }
     }
 
