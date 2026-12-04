@@ -518,7 +518,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         return DisplaySettings.with(
             screen.device,
             density = minOf(width, height) * 160 / TABLET_SMALLEST_WIDTH_DP,
-            rotation = android.view.Surface.ROTATION_90,
+            rotation = DisplaySettings.landscapeLock,
         ) {
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, block = block)
         }

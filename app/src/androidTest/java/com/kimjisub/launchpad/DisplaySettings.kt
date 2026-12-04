@@ -110,15 +110,27 @@ internal object DisplaySettings {
     /**
      * A phone display of [size] (portrait, as a phone reports it) and [density], turned to landscape as
      * the app runs on a phone. A naturally landscape display (a tablet) given only the size stays
-     * portrait and shows the landscape app in a small letterboxed window. Before Android 12 `wm`
-     * cannot read back the user rotation preference to restore it, and on Android 12 a size or
-     * density change re-locks a rotation lock to the portrait home screen's rotation (see [with]),
-     * so through Android 12 only the size and density change, and the landscape app turns a phone
-     * display itself. A rotation lock it cannot keep is refused (see [withSizeAndDensity]).
+     * portrait and shows the landscape app in a small letterboxed window. Before Android 15 a
+     * rotation lock does not survive the change ([keepsRotationLock]), so only the size and density
+     * change, and the landscape app turns a phone display itself. A rotation lock already set that
+     * cannot be kept is refused (see [with] and [withSizeAndDensity]).
      */
     fun <T> withPhoneDisplay(device: UiDevice, size: Pair<Int, Int>, density: Int, block: () -> T): T =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) with(device, size, density, Surface.ROTATION_90, block)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) with(device, size, density, landscapeLock, block)
         else withSizeAndDensity(device, size, density, block)
+
+    /**
+     * Whether a rotation lock survives a density change. Through Android 14 the navigation bar is
+     * rebuilt after one and, while the rotation is locked, writes the rotation the display shows at
+     * that moment over the lock (0.2 to 4 s later on the Android 13 and 14 emulators). A lock just
+     * written or restored is lost when the display has not turned yet or never will, as on a
+     * portrait home screen. One change can rebuild the bar more than once and nothing reports the
+     * last one, so there is nothing to wait for.
+     */
+    val keepsRotationLock: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+
+    /** The lock that shows a phone display in landscape, or null where no lock can be kept. */
+    val landscapeLock: Int? get() = if (keepsRotationLock) Surface.ROTATION_90 else null
 
     /**
      * Below Android 13 a size or density change makes the navigation bar re-lock a locked rotation to
@@ -146,27 +158,33 @@ internal object DisplaySettings {
 
     /**
      * The display transition encloses overlay changes, so neither apply nor restore races them.
-     * Requires Android 13: on Android 12 the navigation bar is rebuilt after a size or density
-     * change, and while the rotation is locked and the display shows its natural rotation, it
-     * re-locks the rotation there, overwriting the lock this writes or restores.
+     * With a null [rotation] the user rotation preference is left as it is. Requires Android 13;
+     * before Android 15 no rotation lock can be kept ([keepsRotationLock]), so there a lock is
+     * refused, whether asked for or already set, before anything changes.
      */
     fun <T> with(
         device: UiDevice,
         size: Pair<Int, Int>? = null,
         density: Int? = null,
-        rotation: Int,
+        rotation: Int?,
         block: () -> T,
     ): T {
-        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            "A rotation lock with a size or density change needs Android 13; use withPhoneDisplay"
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { "Needs Android 13; use withPhoneDisplay" }
+        check(rotation == null || keepsRotationLock) {
+            "A rotation lock with a size or density change needs Android 15; use withPhoneDisplay"
         }
         val previous = read(device)
+        check(previous.rotation == "free" || keepsRotationLock) {
+            "Display rotation is set to ${previous.rotation}, which a size or density change before Android 15 " +
+                "can re-lock to the rotation shown; turn auto-rotate on first"
+        }
+        val applied = if (rotation == null) previous.rotation else "lock $rotation"
         var failure: Throwable? = null
         try {
             if (size != null) setSize(device, size)
             if (density != null) setDensity(device, density)
-            device.executeShellCommand("wm user-rotation lock $rotation")
-            awaitApplied(device, size ?: previous.size, density ?: previous.density, "lock $rotation")
+            if (rotation != null) device.executeShellCommand("wm user-rotation $applied")
+            awaitApplied(device, size ?: previous.size, density ?: previous.density, applied)
             return block()
         } catch (t: Throwable) {
             failure = t
@@ -175,7 +193,7 @@ internal object DisplaySettings {
             try {
                 if (size != null) setSize(device, previous.sizeOverride)
                 if (density != null) setDensity(device, previous.densityOverride)
-                device.executeShellCommand("wm user-rotation ${previous.rotation}")
+                if (rotation != null) device.executeShellCommand("wm user-rotation ${previous.rotation}")
                 awaitApplied(device, previous.size, previous.density, previous.rotation)
             } catch (t: Throwable) {
                 failure?.addSuppressed(t) ?: throw t
