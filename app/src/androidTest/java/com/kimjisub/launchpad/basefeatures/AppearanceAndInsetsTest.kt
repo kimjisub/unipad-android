@@ -354,14 +354,14 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         }
     }
 
-    @Test fun mainScreenSearchKeyboardCoversLeftPanelWithoutSqueezingIt() {
+    @Test fun mainScreenSearchKeyboardCoversInfoPanelWithoutSqueezingIt() {
         screen.launch(MainActivity::class.java)
         screen.node(By.text(FeatureScreen.TITLE))
-        val panel = By.res("main_left_panel")
+        val panel = By.res("main_info_panel")
         val before = screen.node(panel).visibleBounds
         openSearchKeyboard()
         screen.capture("main-search-keyboard")
-        assertEquals("Left panel changed size under the search keyboard", before, screen.node(panel).visibleBounds)
+        assertEquals("Information panel changed size under the search keyboard", before, screen.node(panel).visibleBounds)
     }
 
     @Test fun mainScreenSearchResultsScrollAboveKeyboard() {

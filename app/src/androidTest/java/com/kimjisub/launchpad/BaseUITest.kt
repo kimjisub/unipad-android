@@ -54,7 +54,6 @@ abstract class BaseUITest {
         const val PLAY_TIMEOUT = 20000L
         const val ACTIVITY_START_TIMEOUT = 45000L
         const val FILE_PICKER_TIMEOUT = 15000L
-        private const val PLAY_FLAG_TAP_DP = 50
         private const val SNACKBAR_TIMEOUT = 5000L
         // The resource package differs between build types, so match the id alone.
         private val SNACKBAR_TEXT = Pattern.compile(".*:id/snackbar_text")
@@ -339,7 +338,7 @@ abstract class BaseUITest {
             })
         }
         assertTrue("Pack panel did not open for the test pack", device.wait(Until.hasObject(detail), MAIN_TIMEOUT))
-        assertTrue("Selected pack has no delete control", device.wait(Until.hasObject(By.desc(str(R.string.cd_delete))), 5000L))
+        assertTrue("Selected pack has no more-options control", device.wait(Until.hasObject(By.desc(str(R.string.cd_more))), 5000L))
         return findTestPackRow()
     }
 
@@ -349,13 +348,19 @@ abstract class BaseUITest {
         assertTrue("Play screen did not open", waitForPlayScreen())
     }
 
-    /** Select the test pack (unless already selected) and press its Play flag without waiting for the play screen. */
+    /** Select the test pack (unless already selected) and press its Play button without waiting for the play screen. */
     protected fun pressTestPackPlayFlag() {
-        val row = selectTestPack()
-        Thread.sleep(700) // Play flag slide-in animation (FLAG_ANIMATION_MS = 500)
-        val bounds = row.visibleBounds
-        val flagCenterX = bounds.left + (PLAY_FLAG_TAP_DP * context.resources.displayMetrics.density).toInt()
-        device.click(flagCenterX, bounds.centerY())
+        selectTestPack()
+        val play = device.wait(Until.findObject(By.res("main_play")), 5000L)
+        assertNotNull("The chosen row has no Play button", play)
+        Thread.sleep(400) // Play slides in at the row's end (180 ms); tap where it settles
+        device.findObject(By.res("main_play"))!!.click()
+    }
+
+    /** Open the chosen pack's more-options menu and choose Delete, which asks before deleting. */
+    protected fun deleteSelectedPack() {
+        assertTrue("No more-options button", clickFresh { device.findObject(By.desc(str(R.string.cd_more))) })
+        assertTrue("No Delete in the more-options menu", clickFresh { device.findObject(By.text(str(R.string.cd_delete))) })
     }
 
     /** PlayActivity is ready when its menu button is shown (after the loading overlay). */
@@ -589,8 +594,11 @@ abstract class BaseUITest {
         try {
             node.assertIsDisplayed()
         } catch (e: AssertionError) {
+            // Read the state before the screenshot: the shell capture takes about a second, long
+            // enough for a passing change of layout to be over by the time it is read.
+            val state = displayState(compose, node, panelTag)
             takeScreenshot("not_displayed_${System.currentTimeMillis()}")
-            throw AssertionError("${e.message}\n${displayState(compose, node, panelTag)}", e)
+            throw AssertionError("${e.message}\n$state", e)
         }
     }
 

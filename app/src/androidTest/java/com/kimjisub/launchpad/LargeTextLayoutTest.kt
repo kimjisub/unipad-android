@@ -81,7 +81,7 @@ class LargeTextLayoutTest : BaseUITest() {
             waitForCapacity("1234 ${str(R.string.mb)}")
             takeScreenshot("${prefix}_main")
             if (scale == 1f) {
-                assertEquals("Default pack row height changed", 60f * density / 160f,
+                assertEquals("Default pack row height changed", 56f * density / 160f,
                     compose.onNode(hasTestTag("main_pack_${TestUniPack.FOLDER_NAME}")).fetchSemanticsNode().boundsInRoot.height, 1f)
             }
             val producer = compose.onNode(
@@ -149,20 +149,15 @@ class LargeTextLayoutTest : BaseUITest() {
 
     /** Check the first UiAutomator bounds before later Compose assertions can change the layout. */
     private fun assertInitialPackLayout(prefix: String) {
-        val deadline = android.os.SystemClock.uptimeMillis() + 5000L
-        // Preserve the first bounds even if accessibility publishes the sort text later.
         val row = findTestPackRow().visibleBounds
-        val sortLabels = listOf(R.string.sort_title, R.string.sort_producer, R.string.sort_download_date)
-            .joinToString("|") { java.util.regex.Pattern.quote(str(it)) }
-        // Share the row lookup's existing budget rather than extending the initial read deadline.
-        val sort = device.wait(Until.findObject(By.text(java.util.regex.Pattern.compile(sortLabels))),
-            (deadline - android.os.SystemClock.uptimeMillis()).coerceAtLeast(0L))
+        // The tools are on the rail at the left; the rows must start after it, not under it.
+        val sort = device.wait(Until.findObject(By.desc(str(R.string.sort_order))), 5000L)
+        val settings = device.findObject(By.desc(str(R.string.setting)))
         takeScreenshot("${prefix}_initial_pack_layout")
-        assertNotNull("Pack row exists but the sort bar is missing: row=$row", sort)
+        assertNotNull("Pack row exists but the rail's sort button is missing: row=$row", sort)
         val sortBounds = sort!!.visibleBounds
-        assertTrue("Pack row $row overlaps the sort bar $sortBounds",
-            !sortBounds.isEmpty && row.top >= sortBounds.bottom)
-        println("Initial pack layout: sort=$sortBounds, row=$row")
+        assertTrue("Pack row $row overlaps the rail $sortBounds", !sortBounds.isEmpty && row.left >= sortBounds.right)
+        println("Initial pack layout: sort=$sortBounds, settings=${settings?.visibleBounds}, row=$row")
     }
 
     private fun openDetailPanel() {
@@ -259,11 +254,12 @@ class LargeTextLayoutTest : BaseUITest() {
             }
             null
         }
-        val labels = listOf(str(R.string.MPT_playCount), str(R.string.MTP_count), str(R.string.MTP_size),
-            "0", "1", "1234 ${str(R.string.mb)}")
-        for ((index, text) in labels.withIndex()) {
+        // Each fact is an icon and its value; its name is what a screen reader says before the value.
+        val facts = listOf(R.string.MPT_playCount to "0", R.string.MTP_count to "1", R.string.MTP_size to "1234 ${str(R.string.mb)}")
+        for ((index, fact) in facts.withIndex()) {
             errors.checkSucceeds {
-                val node = compose.onNode(hasText(text), useUnmergedTree = true)
+                compose.onNode(hasContentDescription(str(fact.first)) and hasText(fact.second)).assertExists()
+                val node = compose.onNode(hasText(fact.second) and hasAnyAncestor(hasTestTag("main_info_panel")), useUnmergedTree = true)
                 scrollIfNeeded(node)
                 takeScreenshot("${prefix}_total_$index")
                 assertReadable(node)
@@ -295,35 +291,26 @@ class LargeTextLayoutTest : BaseUITest() {
 
     private fun checkDetailPanel(prefix: String) {
         val panel = hasAnyAncestor(hasTestTag("main_detail_${TestUniPack.FOLDER_NAME}"))
-        for (label in listOf(R.string.MPP_downloadedDate, R.string.MPP_lastPlayed,
-            R.string.MPP_padSize, R.string.MPP_chain, R.string.MPP_soundFiles, R.string.MPP_ledEvents)) {
+        // Literal values come from the fixture's 8x8 pads, two chains, 128 sound mappings and one LED file,
+        // with no plays; the dates are the seeded history, in the screen's language.
+        val dates = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, context.resources.configuration.locales[0]
+            .let { if (AppLanguage.get().isEmpty()) it else java.util.Locale.forLanguageTag(AppLanguage.get()) })
+        val facts = listOf(
+            R.string.MPP_padSize to "8×8", R.string.MPP_chain to "2", R.string.MPP_soundFiles to "128",
+            R.string.MPP_ledEvents to "1", R.string.MPP_playCount to "0",
+            R.string.MPP_lastPlayed to dates.format(fixtureDate(2022)),
+            R.string.MPP_downloadedDate to dates.format(fixtureDate(2021)),
+        )
+        for ((index, fact) in facts.withIndex()) {
             errors.checkSucceeds {
-                val node = compose.onNode(hasText(str(label)) and panel, useUnmergedTree = true)
-                scrollIfNeeded(node)
-                takeScreenshot("${prefix}_detail_${label}")
-                assertReadable(node)
-                null
-            }
-        }
-        // Literal values come from the fixture's 8x8 pads, two chains, 128 sound mappings and one LED file.
-        for ((index, value) in listOf("8 × 8", "2", "128", "1", "0").withIndex()) {
-            errors.checkSucceeds {
-                val node = compose.onNode(hasText(value) and panel, useUnmergedTree = true)
+                compose.onNode((hasContentDescription(str(fact.first)) and hasText(fact.second)) and panel).assertExists()
+                val node = compose.onNode(hasText(fact.second) and panel, useUnmergedTree = true)
                 scrollIfNeeded(node)
                 takeScreenshot("${prefix}_property_$index")
                 assertReadable(node)
-                null
-            }
-        }
-        for (date in listOf("01/01/2021", "01/01/2022")) {
-            errors.checkSucceeds {
-                val node = compose.onNode(hasText(date) and panel, useUnmergedTree = true)
-                scrollIfNeeded(node)
-                takeScreenshot("${prefix}_date_${date.replace('/', '_')}")
-                assertReadable(node)
                 val layouts = mutableListOf<TextLayoutResult>()
                 node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-                assertEquals("Date wraps into fragments", 1, layouts.single().lineCount)
+                assertEquals("'${fact.second}' wraps into fragments", 1, layouts.single().lineCount)
                 null
             }
         }
@@ -336,7 +323,7 @@ class LargeTextLayoutTest : BaseUITest() {
     }
 
     private fun assertReadable(node: SemanticsNodeInteraction) {
-        assertDisplayed(compose, node, "main_left_panel")
+        assertDisplayed(compose, node, "main_info_panel")
         val layouts = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val layout = layouts.single()

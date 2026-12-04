@@ -82,7 +82,7 @@
 	<string name="fileSize">Размер файла</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Автовоспроизведение</string>
 	<string name="guidePlay">Гид</string>
 	<string name="stepPractice">Шаг</string>
@@ -212,7 +212,7 @@
 	<string name="MPP_padSize">Размер пэда</string>
 	<string name="MPP_chain">Цепочка</string>
 	<string name="MPP_soundFiles">Звуковые файлы</string>
-	<string name="MPP_ledEvents">События Led</string>
+	<string name="MPP_ledEvents">События LED</string>
 	<string name="MPP_fileSize">Размер файла</string>
 	<string name="MPP_playCount">Количество игр</string>
 	<string name="MPP_downloadedDate">Дата загрузки</string>
@@ -232,6 +232,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Веб-сайт</string>
 	<string name="cd_bookmark">Закладка</string>
+	<string name="cd_more">Другие параметры</string>
 	<string name="cd_delete">Удалить</string>
 	<string name="cd_logo">Логотип UniPad</string>
 	<string name="cd_autoplay_prev">Предыдущий</string>
