@@ -209,10 +209,18 @@ class PlayNoticeDeviceTest : BaseUITest() {
                     val bar = barBounds()
                     takeScreenshot("play_notice_resized_narrow")
                     assertTrue("Resizing did not move the menu above the same notice: $panel $bar", panel.bottom <= bar.top)
-                    // The menu exposes its switch rows by tag; the shared helper scrolls to them.
-                    val row: UiObject2? = playOption(R.string.record)
+                    // The menu exposes its switch rows by tag. Swipe one step at a time: on Android 16
+                    // the panel scrolls but sends no scroll event, so scrollUntil stops after one swipe.
+                    val recordRow = By.res("play_option_${R.string.record}").hasDescendant(By.checkable(true))
+                    var row: UiObject2? = device.findObject(recordRow)
+                    repeat(10) {
+                        if (row == null) {
+                            device.findObject(By.res("play_options"))?.scroll(Direction.DOWN, 0.6f)
+                            row = device.wait(Until.findObject(recordRow), 500L)
+                        }
+                    }
                     assertTrue("The last menu row cannot be scrolled above the notice: row=${row?.visibleBounds} panel=$panel bar=$bar",
-                        row != null && row.visibleBounds.bottom <= bar.top)
+                        row?.visibleBounds?.let { it.bottom <= bar.top } == true)
                     val wasRecording = screen.onMain { vm.scbRecord.checked }
                     row!!.click()
                     assertTrue("The notice took the last row's tap", waitUntil(2000L) {
