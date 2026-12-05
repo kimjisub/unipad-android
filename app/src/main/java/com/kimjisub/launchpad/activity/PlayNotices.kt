@@ -76,7 +76,10 @@ internal class PlayNotices(private val root: ViewGroup) {
 
     private fun update() {
         val metrics = root.resources.displayMetrics
-        val minimumWidth = (280 * metrics.density * root.resources.configuration.fontScale.coerceAtLeast(1f)).toInt()
+        // A wrapped notice still reads well at 240dp. A 640x360dp phone with three-button
+        // navigation and a cutout leaves about 273dp beside the 280dp menu, so a wider minimum
+        // would push that common screen into the narrow fallback, which hides the menu's last rows.
+        val minimumWidth = (MINIMUM_WIDTH_DP * metrics.density * root.resources.configuration.fontScale.coerceAtLeast(1f)).toInt()
         val onLeft = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
         var bottomPadding = 0
         for (entry in notices) {
@@ -116,6 +119,10 @@ internal class PlayNotices(private val root: ViewGroup) {
             }
         }
         menuBottomPadding = bottomPadding
+    }
+
+    private companion object {
+        const val MINIMUM_WIDTH_DP = 240
     }
 
     fun close() {
