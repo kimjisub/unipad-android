@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.activity.PlayActivity
@@ -195,6 +196,7 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 screen.onMain { vm.toggleOptionWindow(true) }
                 assertTrue("Opening the menu did not move the existing notice", waitUntil(2000L) { barBounds().width() <= beside.width() })
                 takeScreenshot("play_notice_menu_reopened")
+                val fullWidth = screen.onMain { activity.window.decorView.width }
                 val previousWidth = screen.onMain { activity.window.attributes.width }
                 val previousHeight = screen.onMain { activity.window.attributes.height }
                 val narrowWidth = screen.onMain { (360 * activity.resources.displayMetrics.density).toInt() }
@@ -207,9 +209,8 @@ class PlayNoticeDeviceTest : BaseUITest() {
                     val bar = barBounds()
                     takeScreenshot("play_notice_resized_narrow")
                     assertTrue("Resizing did not move the menu above the same notice: $panel $bar", panel.bottom <= bar.top)
-                    val record = By.text(str(R.string.record))
-                    val row = device.findObject(By.res("play_options"))
-                        .scrollUntil(Direction.DOWN, Until.findObject(record)) ?: device.findObject(record)
+                    // The menu exposes its switch rows by tag; the shared helper scrolls to them.
+                    val row: UiObject2? = playOption(R.string.record)
                     assertTrue("The last menu row cannot be scrolled above the notice: row=${row?.visibleBounds} panel=$panel bar=$bar",
                         row != null && row.visibleBounds.bottom <= bar.top)
                     val wasRecording = screen.onMain { vm.scbRecord.checked }
@@ -221,7 +222,11 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 } finally {
                     screen.onMain { activity.window.setLayout(previousWidth, previousHeight) }
                 }
-                assertTrue("Growing the window did not move the same notice beside the menu", waitUntil(2000L) { barBounds().width() <= beside.width() })
+                assertTrue("The activity window did not grow back", waitUntil(5000L) {
+                    screen.onMain { activity.window.decorView.width == fullWidth }
+                })
+                assertTrue("Growing the window did not move the same notice beside the menu: ${barBounds()} beside=$beside",
+                    waitUntil(2000L) { barBounds().width() <= beside.width() })
                 takeScreenshot("play_notice_resized_wide")
             } finally {
                 device.executeShellCommand(if (previousTimeout == "null") "settings delete secure accessibility_non_interactive_ui_timeout_ms"
