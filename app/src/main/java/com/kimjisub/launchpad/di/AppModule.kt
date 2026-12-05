@@ -15,6 +15,8 @@ import com.kimjisub.launchpad.network.FirebaseStoreCatalog
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.tool.CrashContext
 import com.kimjisub.launchpad.tool.FirebaseCrashContext
+import com.kimjisub.launchpad.unipack.challenge.ListedSections
+import com.kimjisub.launchpad.unipack.challenge.SectionCatalog
 import org.koin.dsl.module
 
 val appModule = module {
@@ -55,5 +57,9 @@ val appModule = module {
 
 	single {
 		PlayCrashKeys(get())
+	}
+
+	single {
+		SectionCatalog(ListedSections.all)
 	}
 }
