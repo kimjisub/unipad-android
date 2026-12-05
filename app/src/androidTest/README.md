@@ -13,6 +13,16 @@ keeps its exact names. Reports are saved under
 The default external observation takes precedence over internal or host passes. No speaker stream
 is opened by this observation; native decoding and the selected original ZIP bytes are checked.
 
+`PlayNoticeDeviceTest` presses Restore while the real restore-success notice is still
+visible, without waiting for its timeout. It also checks notice/menu bounds, complete
+text and the polite accessibility live region at 640 × 360 dp, with German at 200%
+text, in a narrow 360 × 320 dp window, at tablet width and with a right-to-left menu.
+The resize case uses Android's accessibility timeout to keep the same notice alive
+while closing/reopening the menu and narrowing/growing the display; it also scrolls
+and presses the final menu row above the notice. The restore-tap case keeps the
+normal timeout. Language, font size, display overrides and timeout are restored.
+Captures start with `play_notice_`.
+
 `ThemePreviewLayoutTest` checks narrow (180 × 260 dp), wide (320 × 120 dp), and square
 (220 × 220 dp) preview areas. It requires the full pad grid and all eight chain buttons to fit,
 with no artwork covering the logo. A logo-free case checks pads and chains without requiring
