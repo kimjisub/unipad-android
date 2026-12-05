@@ -428,7 +428,7 @@ The expected number of tests is the count of `@Test` annotations in each module'
 `src/androidTest`; print it with `python3 scripts/check_connected_results.py --expected-only app design`.
 A green report with fewer discovered tests is insufficient: Gradle can finish successfully when
 the app APK failed to install and no app test ran. GitHub CI does not run the UI suite; run
-`ANDROID_SERIAL=<device> bash scripts/ci-connected-tests.sh` on a local emulator before pushing.
+`ANDROID_SERIAL=<device> bash scripts/ci-connected-tests.sh` on a local device (phone or emulator) before pushing.
 It clears earlier results, then fails unless each module's JUnit XML lists exactly the expected
 number with no failure, error or skip and Gradle printed no install failure. It records the counts
 and reasons in `.ci-results/ui-status.txt`; the file is deleted when a run starts, so a missing

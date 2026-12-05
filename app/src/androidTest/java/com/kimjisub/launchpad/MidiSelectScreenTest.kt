@@ -9,6 +9,8 @@ import android.hardware.usb.UsbManager
 import android.os.Build
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -404,7 +406,10 @@ class MidiSelectScreenTest {
         capture("unknown-chosen-reopened-$language")
 
         // Picking the keyboard again returns to it for this connection.
-        button(R.string.midi_master_keyboard).performScrollTo().performClick()
+        // The model grid is lazy: on a phone shorter than the emulator the last card is not composed until
+        // the grid itself scrolls to it, so performScrollTo() alone cannot find it.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(str(R.string.midi_master_keyboard)) and hasClickAction())
+        button(R.string.midi_master_keyboard).performClick()
         assertKeyboardState()
 
         // Plugging it in again starts from detection.
