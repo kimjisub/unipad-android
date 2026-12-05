@@ -7,7 +7,6 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.view.MotionEvent
-import androidx.appcompat.app.AppCompatActivity
 import com.kimjisub.launchpad.R.anim
 import com.kimjisub.launchpad.analytics.UsageAnalytics
 import com.kimjisub.launchpad.db.repository.UnipackRepository
@@ -20,7 +19,7 @@ import com.kimjisub.launchpad.tool.PrimaryButtonFilter
 import org.koin.android.ext.android.inject
 import splitties.activities.start
 
-open class BaseActivity : AppCompatActivity() {
+open class BaseActivity : FontCappedActivity() {
 
 	companion object {
 		private val activities = mutableListOf<BaseActivity>()

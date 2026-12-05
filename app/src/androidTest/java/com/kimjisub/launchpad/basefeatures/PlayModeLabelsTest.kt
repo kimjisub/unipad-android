@@ -37,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import com.kimjisub.launchpad.activity.cappedFontScale
 
 /**
  * The play menu's mode names are longer in some languages ("Reproducción Automática"). Each name
@@ -88,7 +89,7 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
                 File(screen.pack(), "autoPlay").writeText("delay 500\ntouch 1 1\ndelay 60000\ntouch 1 1\ndelay 60000\n")
                 // Async loading and layout need Compose frames, which the sleeping screen helper cannot advance.
                 launchLoadedPlay()
-                assertEquals(scale, screen.resumed().resources.configuration.fontScale, 0.01f)
+                assertEquals(cappedFontScale(scale), screen.resumed().resources.configuration.fontScale, 0.01f)
                 openOptions()
                 val captureName = "play-mode-$language-${display.first.first}x${display.first.second}-${display.second}-$scale"
                 val keepOneRow = scale == 1f && language in listOf("en", "ko")
