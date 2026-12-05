@@ -4,7 +4,6 @@
     <string name="audio_load_details">Lihat butiran</string>
     <string name="audio_load_close">Tutup</string>
     <string name="audio_load_retry">Cuba lagi</string>
-    <string name="audio_load_pack_list">Senarai pack</string>
     <string name="audio_load_reason_limit">Terlalu panjang atau besar</string>
     <string name="audio_load_reason_unreadable">Fail tidak dapat dibaca</string>
     <string name="audio_load_reason_decode">Bunyi tidak dapat dimainkan</string>

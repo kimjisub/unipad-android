@@ -4,7 +4,6 @@
     <string name="audio_load_details">Ayrıntılar</string>
     <string name="audio_load_close">Kapat</string>
     <string name="audio_load_retry">Yeniden dene</string>
-    <string name="audio_load_pack_list">Paket listesi</string>
     <string name="audio_load_reason_limit">Çok uzun veya büyük</string>
     <string name="audio_load_reason_unreadable">Dosya okunamıyor</string>
     <string name="audio_load_reason_decode">Ses çalınamıyor</string>

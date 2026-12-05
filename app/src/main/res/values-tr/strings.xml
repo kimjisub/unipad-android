@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">Sesler yükleniyor…</string>
 	<string name="loading_phase_keyled">LED\'ler yükleniyor…</string>
 	<string name="loading_phase_autoplay">Otomatik oynatma yükleniyor…</string>
-	<string name="loading_phase_audio">Ses yükleniyor…</string>
 	<string name="download">İndir</string>
 	<string name="downloadWaiting">İndirme Bekleniyor</string>
 	<string name="downloaded">İndirildi</string>

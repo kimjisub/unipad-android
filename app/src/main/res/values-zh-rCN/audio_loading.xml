@@ -4,7 +4,6 @@
     <string name="audio_load_details">查看详情</string>
     <string name="audio_load_close">关闭</string>
     <string name="audio_load_retry">重试</string>
-    <string name="audio_load_pack_list">音效包列表</string>
     <string name="audio_load_reason_limit">声音过长或过大</string>
     <string name="audio_load_reason_unreadable">无法读取文件</string>
     <string name="audio_load_reason_decode">无法播放声音</string>

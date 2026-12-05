@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">กำลังโหลดเสียง…</string>
 	<string name="loading_phase_keyled">กำลังโหลด LED…</string>
 	<string name="loading_phase_autoplay">กำลังโหลดเล่นอัตโนมัติ…</string>
-	<string name="loading_phase_audio">กำลังโหลดเสียง…</string>
 	<string name="download">ดาวน์โหลด</string>
 	<string name="downloadWaiting">รอดาวน์โหลด</string>
 	<string name="downloaded">ดาวน์โหลดแล้ว</string>
