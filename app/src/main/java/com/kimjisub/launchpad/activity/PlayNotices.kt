@@ -29,7 +29,10 @@ internal class PlayNotices(private val root: ViewGroup) {
 
     // A replacement is queued while the previous bar exits. Both must avoid a moving menu.
     private val notices = mutableListOf<Notice>()
-    private val rootLayout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> update() }
+    // Layout callbacks run inside a layout pass, where a margin change can be dropped instead of
+    // laid out (a window that grew back kept the full-width notice). Apply it after the pass.
+    private val postedUpdate = Runnable { update() }
+    private val rootLayout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateAfterLayout() }
 
     init {
         root.addOnLayoutChangeListener(rootLayout)
@@ -55,7 +58,7 @@ internal class PlayNotices(private val root: ViewGroup) {
         val entry = Notice(next)
         notices += entry
         next.view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            update()
+            updateAfterLayout()
         }
         next.addCallback(object : Snackbar.Callback() {
             override fun onShown(snackbar: Snackbar) {
@@ -72,6 +75,11 @@ internal class PlayNotices(private val root: ViewGroup) {
         // Several rapid messages can replace a queued bar before it was ever displayed.
         notices.removeAll { !it.bar.isShownOrQueued }
         update()
+    }
+
+    private fun updateAfterLayout() {
+        root.removeCallbacks(postedUpdate)
+        root.post(postedUpdate)
     }
 
     private fun update() {
@@ -127,6 +135,7 @@ internal class PlayNotices(private val root: ViewGroup) {
 
     fun close() {
         root.removeOnLayoutChangeListener(rootLayout)
+        root.removeCallbacks(postedUpdate)
         notices.forEach { it.bar.dismiss() }
         notices.clear()
         menuBottomPadding = 0
