@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -15,9 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.ComputerPadActivity
 import com.kimjisub.launchpad.activity.ComputerPadController
 import com.kimjisub.launchpad.activity.MainActivity
@@ -118,15 +117,15 @@ class FontScaleWorkStateTest {
                         val success = result as ImportResult.Success
                         assertEquals(title, success.unipack.title)
                         assertTrue(File(success.folder, "sounds/silence.wav").isFile)
-                        assertTrue("Play action vanished", device.wait(Until.hasObject(By.text(context.getString(R.string.importPlayNow))), WAIT))
+                        awaitText(context.getString(R.string.importPlayNow), "import_${hold}_${outcome}")
                     }
                     "warning" -> {
                         assertTrue("Expected warning, got $result", result is ImportResult.Warning)
-                        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.warning))), WAIT))
+                        awaitText(context.getString(R.string.warning), "import_${hold}_${outcome}")
                     }
                     "error" -> {
                         assertTrue("Expected error, got $result", result is ImportResult.Error)
-                        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.importFailed))), WAIT))
+                        awaitText(context.getString(R.string.importFailed), "import_${hold}_${outcome}")
                     }
                 }
                 SystemClock.sleep(1000)
@@ -173,7 +172,7 @@ class FontScaleWorkStateTest {
                 scale(2f)
                 assertSame("Running delete was recreated", original, screen(scenario))
                 release.countDown()
-                assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.errOccur))), WAIT))
+                awaitText(context.getString(R.string.errOccur), "delete_failure")
                 SystemClock.sleep(1000)
                 capture("delete_failure_result")
                 assertSame("Delete failure was replaced", original, screen(scenario))
@@ -266,7 +265,7 @@ class FontScaleWorkStateTest {
             }
             capture("transfer_preparation_after")
             compose.onNodeWithText(context.getString(R.string.transfer_start)).performClick()
-            assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.transfer_done))), WAIT))
+            awaitText(context.getString(R.string.transfer_done), "transfer_selected_move")
             assertTrue(File(destination, "${names[0]}/info").isFile)
             assertFalse("Move copied instead of moving", File(root, names[0]).exists())
             assertTrue("Unselected pack moved", File(root, "${names[1]}/info").isFile)
@@ -306,6 +305,21 @@ class FontScaleWorkStateTest {
                 assertEquals(choices, onMain { state<Any>(original, "screenState").value })
             }
             capture("transfer_zip_after")
+        }
+    }
+
+    /**
+     * Waits in the screen's own semantics tree, dialogs included. When the text never appears the
+     * screen is saved first, so a failure shows what was in front instead.
+     */
+    private fun awaitText(text: String, captureName: String) {
+        try {
+            compose.waitUntil(timeoutMillis = WAIT) {
+                compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            }
+        } catch (e: ComposeTimeoutException) {
+            TestCaptures.screenshot(device, "font-work-state/${captureName}_missing.png")
+            throw AssertionError("\"$text\" did not appear within $WAIT ms", e)
         }
     }
 
