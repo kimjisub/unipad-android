@@ -540,7 +540,10 @@ class PlayActivityViewModel(
 
 		initAutoPlayRunner()
 
+		// Loading starts now, on the caller's thread: the runner reports its file count from its own
+		// thread, and nobody waiting for the end of loading may see it as already over before that.
 		soundResultsSettled = false
+		soundLoadingActive = true
 		soundRunner = SoundRunner(
 			unipack = unipack,
 			chain = chain,
