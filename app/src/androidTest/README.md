@@ -4,6 +4,25 @@ The suite drives the debug app (`com.kimjisub.launchpad.dev`), its real Compose 
 and native pad/chain views. Store tests supply a controlled catalogue to the real
 `FBStoreActivity`; they do not need Firebase, network access, or production downloads.
 
+`StoreDownloadAccountingDeviceTest` checks the real store download callback, the completion retry
+file and JSON requests, including a broken transfer that resumes or restarts and counts only once
+after saving. It uses a local HTTP fixture by default. Pass the instrumentation argument
+`downloadAccountingBackend=demo-unipad` to use the Firebase emulators at `10.0.2.2:5051` (functions)
+and `10.0.2.2:9051` (database), with project `demo-unipad`; it seeds and removes its own pack rows.
+On a physical phone, reverse ports 5051 and 9051 with `adb -s <serial> reverse tcp:<port> tcp:<port>`
+and also pass `downloadAccountingHost=127.0.0.1`. Both accepted hosts reach only local test servers.
+On Android 17 and later the tests first grant the debug build `ACCESS_LOCAL_NETWORK`, without which
+the system blocks the app from 10.0.2.2 (`DemoAccountingServer`).
+That mode also checks response loss, replay from a fresh engine and atomic retry file, separate
+receipts, missing and non-numeric counts, disabled issuance, clock changes, expiry and queue limits.
+`DownloadAccountingProcessDeviceTest` has two ordered methods: Orchestrator ends the target process
+after a committed request loses its response, then the next process resends the stored receipt.
+It checks distinct process IDs and a single increment. Without the emulator argument, its remote
+deduplication fixture uses app preferences; with it, it uses the demo server's actual receipts.
+For manual debug-app checks, build with `-PdownloadAccountingEmulator` to select those same local
+functions. Other debug builds omit accounting requests. Release builds require a Google Play
+installer and a physical device before selecting the production accounting endpoint.
+
 `PackStorageObservationDeviceTest` checks thirteen archive-name cases on both internal and default
 external storage, plus cross-storage moves, ZIP backup roundtrips, deletion and reimport. It also moves a pack
 written on internal storage with names that differ only in case or composition (as installs before name
