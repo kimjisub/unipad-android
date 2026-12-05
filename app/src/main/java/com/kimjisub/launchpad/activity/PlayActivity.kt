@@ -384,7 +384,8 @@ class PlayActivity : BaseActivity() {
 		vm.bindPreferences(p)
 		vm.requestAudioFocus = { audioFocus.request() }
 		vm.uiCallback = uiCallback
-		vm.enable = vm.soundLoadReport?.allFailed != true
+		// The pads, chains and lights stay usable even when no sound of the pack could be prepared.
+		vm.enable = true
 		reportScreenLayout()
 		addOnConfigurationChangedListener { reportScreenLayout(configuration = it) }
 		addOnMultiWindowModeChangedListener {
@@ -408,7 +409,7 @@ class PlayActivity : BaseActivity() {
 						vm.toggleOptionWindow(true)
 					}
 				}
-				if (vm.soundLoadReport?.allFailed != true) PlayScreen()
+				PlayScreen()
 				SoundLoadNotice()
 				if (vm.soundHelpVisible) SoundHelpDialog(onDismiss = { vm.soundHelpVisible = false })
 				autoPlayChangeDialog?.let { restore ->
