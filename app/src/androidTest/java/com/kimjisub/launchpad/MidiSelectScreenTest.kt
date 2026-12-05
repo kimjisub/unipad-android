@@ -2,19 +2,20 @@ package com.kimjisub.launchpad
 
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import android.app.Instrumentation
 import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.hardware.usb.UsbManager
 import android.os.Build
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
@@ -49,6 +50,8 @@ import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
+import com.kimjisub.launchpad.activity.cappedFontScale
+import kotlin.math.abs
 
 /** Run at 2400 x 1080, density 420, font scales 1 and 2, in English and Korean. */
 class MidiSelectScreenTest {
@@ -69,6 +72,16 @@ class MidiSelectScreenTest {
     private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private fun str(id: Int) = compose.activity.getString(id)
     private fun button(id: Int) = compose.onNode(hasText(str(id)) and hasClickAction())
+
+    /**
+     * A device card, scrolled into view. The device grid is lazy: on a short window a card below the
+     * fold is not composed until the grid scrolls to it.
+     */
+    private fun deviceCard(id: Int): SemanticsNodeInteraction {
+        val card = hasText(str(id)) and hasClickAction()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(card)
+        return compose.onNode(card)
+    }
     private fun capture(name: String) {
         compose.waitForIdle()
         assertTrue(TestCaptures.screenshot(device, "midi/midi-$name.png"))
@@ -122,7 +135,7 @@ class MidiSelectScreenTest {
             }
             capture("input-en")
             // A virtual connection keeps its own layout: the pick neither applies nor claims firmware.
-            button(R.string.midi_lp_pro_cfw).performScrollTo().performClick()
+            deviceCard(R.string.midi_lp_pro_cfw).performClick()
             compose.waitForIdle()
             compose.onNodeWithText(str(R.string.midi_source_auto)).performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(str(R.string.midi_source_manual)).assertDoesNotExist()
@@ -262,7 +275,8 @@ class MidiSelectScreenTest {
         val originalScale = device.executeShellCommand("settings get system font_scale").trim()
         try {
             device.executeShellCommand("settings put system font_scale 2.0")
-            compose.waitUntil(10000) { compose.activity.resources.configuration.fontScale >= 1.99f }
+            // The screen is recreated at the app's cap; the phone keeps its 2.0 setting.
+            compose.waitUntil(10000) { abs(compose.activity.resources.configuration.fontScale - cappedFontScale(2f)) < 0.01f }
             compose.activityRule.scenario.onActivity { activity ->
                 val density = activity.resources.displayMetrics.density
                 activity.window.setLayout((640 * density).toInt(), (360 * density).toInt())
@@ -317,7 +331,7 @@ class MidiSelectScreenTest {
     @Test fun selectedModelSurvivesRecreationAndBackground() {
         val original = MidiConnection.driver
         try {
-            button(R.string.midi_lp_mini_mk3).performScrollTo().performClick()
+            deviceCard(R.string.midi_lp_mini_mk3).performClick()
             val chosen = MidiConnection.driver
             assertTrue(chosen is LaunchpadMiniMK3)
             compose.activityRule.scenario.recreate()
@@ -325,7 +339,7 @@ class MidiSelectScreenTest {
             compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
             compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
             assertSame(chosen, MidiConnection.driver)
-            button(R.string.midi_lp_mini_mk3).performScrollTo().performClick()
+            deviceCard(R.string.midi_lp_mini_mk3).performClick()
             assertSame("reselecting must keep the driver", chosen, MidiConnection.driver)
             capture("selection-restored")
         } finally { compose.runOnIdle { MidiConnection.driver = original } }
@@ -387,7 +401,7 @@ class MidiSelectScreenTest {
         assertKeyboardState()
         capture("unknown-$language")
 
-        button(R.string.midi_lp_mini_mk3).performScrollTo().performClick()
+        deviceCard(R.string.midi_lp_mini_mk3).performClick()
         fun assertChosenState() {
             compose.onNodeWithText(str(R.string.midi_status_connected).format("USB Piano 42")).assertIsDisplayed()
             compose.onNodeWithText(str(R.string.midi_status_wait)).assertIsDisplayed()
@@ -406,10 +420,7 @@ class MidiSelectScreenTest {
         capture("unknown-chosen-reopened-$language")
 
         // Picking the keyboard again returns to it for this connection.
-        // The model grid is lazy: on a phone shorter than the emulator the last card is not composed until
-        // the grid itself scrolls to it, so performScrollTo() alone cannot find it.
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(str(R.string.midi_master_keyboard)) and hasClickAction())
-        button(R.string.midi_master_keyboard).performClick()
+        deviceCard(R.string.midi_master_keyboard).performClick()
         assertKeyboardState()
 
         // Plugging it in again starts from detection.

@@ -121,6 +121,9 @@ class FBStoreActivity : BaseActivity() {
 		ActivityResultContracts.RequestPermission()
 	) { requestingNotificationPermission = false }
 
+	// Recreating the screen would cancel the downloads.
+	override fun fontScaleRecreateBlocked() = storeItems.any { it.downloading }
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		// StoreScreen keeps itself clear of the system bars from the insets, so the window must be

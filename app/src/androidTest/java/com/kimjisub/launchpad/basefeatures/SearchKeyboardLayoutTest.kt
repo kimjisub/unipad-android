@@ -21,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.kimjisub.launchpad.activity.cappedFontScale
 
 @RunWith(AndroidJUnit4::class)
 class SearchKeyboardLayoutTest : PlaybackScreenTest() {
@@ -64,7 +65,7 @@ class SearchKeyboardLayoutTest : PlaybackScreenTest() {
             compose.waitForIdle()
             screen.node(By.text(FeatureScreen.TITLE))
             screen.await("Font scale did not reach the activity") {
-                screen.onMain { screen.resumed().resources.configuration.fontScale == fontScale.toFloat() }
+                screen.onMain { screen.resumed().resources.configuration.fontScale == cappedFontScale(fontScale.toFloat()) }
             }
             compose.onNodeWithContentDescription(screen.text(R.string.transfer_search)).performClick()
             compose.onNode(hasSetTextAction()).performTextInput("Base")

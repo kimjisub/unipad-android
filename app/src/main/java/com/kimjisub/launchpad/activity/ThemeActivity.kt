@@ -106,6 +106,11 @@ class ThemeActivity : BaseActivity() {
 		private const val THEME_GUIDE_URL = "https://unipad.io/docs/theme"
 	}
 
+	// Imports run in the screen's composition scope, which recreating the screen would cancel.
+	private var themeImports by mutableIntStateOf(0)
+
+	override fun fontScaleRecreateBlocked() = themeImports > 0
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 
@@ -135,6 +140,7 @@ class ThemeActivity : BaseActivity() {
 				},
 				onImport = { uri ->
 					// Copying and extracting the ZIP used to run inside the click handler on main.
+					themeImports++
 					scope.launch {
 						try {
 							withContext(Dispatchers.IO) { ZipThemeImporter.import(this@ThemeActivity, uri) }
@@ -144,6 +150,8 @@ class ThemeActivity : BaseActivity() {
 							Toast.makeText(this@ThemeActivity, "${getString(R.string.theme_import_invalid)}\n${e.message}", Toast.LENGTH_SHORT).show()
 						} catch (e: Exception) {
 							Toast.makeText(this@ThemeActivity, "${getString(R.string.theme_import_failed)}\n${e.message}", Toast.LENGTH_SHORT).show()
+						} finally {
+							themeImports--
 						}
 					}
 				},

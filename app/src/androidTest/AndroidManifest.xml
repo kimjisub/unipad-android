@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <provider android:name="com.kimjisub.launchpad.FontScaleImportProvider"
+            android:authorities="com.kimjisub.launchpad.dev.test.fontimport" android:exported="true" />
         <service android:name="com.kimjisub.launchpad.midi.MidiFixtureService"
             android:permission="android.permission.BIND_MIDI_DEVICE_SERVICE"
             android:exported="true" android:process=":midiFixture">

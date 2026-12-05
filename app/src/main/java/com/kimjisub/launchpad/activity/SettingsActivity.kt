@@ -9,7 +9,6 @@ import android.os.Bundle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -103,7 +102,7 @@ import org.koin.android.ext.android.inject
 import splitties.activities.start
 import com.google.android.material.snackbar.Snackbar
 
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : FontCappedActivity() {
 	companion object {
 		const val EXTRA_INITIAL_CATEGORY = "initial_category"
 		const val EXTRA_HIGHLIGHT_BACKUP = "highlight_backup"
