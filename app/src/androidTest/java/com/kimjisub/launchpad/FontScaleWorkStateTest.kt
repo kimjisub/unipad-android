@@ -16,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.UiDevice
 import com.kimjisub.launchpad.activity.ComputerPadActivity
 import com.kimjisub.launchpad.activity.ComputerPadController
@@ -256,9 +258,7 @@ class FontScaleWorkStateTest {
             val choices = onMain { state<Any>(original, "screenState").value }
             capture("transfer_preparation_before")
             for (size in listOf(2f, 1f, 2f)) {
-                scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
-                scale(size)
-                scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+                awayAndBack(scenario, size)
                 SystemClock.sleep(1000)
                 assertSame("Transfer preparation recreated at $size", original, screen(scenario))
                 assertEquals("Transfer choices reset at $size", choices, onMain { state<Any>(original, "screenState").value })
@@ -297,9 +297,7 @@ class FontScaleWorkStateTest {
             assertEquals("backup", field(choices, "selectedTargetId"))
             capture("transfer_zip_before")
             for (size in listOf(2f, 1f, 2f)) {
-                scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
-                scale(size)
-                scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+                awayAndBack(scenario, size)
                 SystemClock.sleep(1000)
                 assertSame("ZIP preparation recreated at $size", original, screen(scenario))
                 assertEquals(choices, onMain { state<Any>(original, "screenState").value })
@@ -334,6 +332,25 @@ class FontScaleWorkStateTest {
         await("System font scale did not reach app") { kotlin.math.abs(context.resources.configuration.fontScale - value) < 0.001f }
         instrumentation.waitForIdleSync()
     }
+    /**
+     * Leaves through Home, changes the setting and brings the same screen back, as a user returning
+     * from Settings does. ActivityScenario's own CREATED step covers the screen with the test APK's
+     * empty activity, which the font change relaunches; the scenario's request to close it can then
+     * be lost and the screen stays stopped.
+     */
+    private fun <T : Activity> awayAndBack(scenario: ActivityScenario<T>, size: Float) {
+        val activity = screen(scenario)
+        device.pressHome()
+        await("Screen did not stop") { stage(activity) == Stage.STOPPED }
+        scale(size)
+        context.startActivity(
+            Intent(context, activity.javaClass)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        )
+        await("Screen did not come back") { stage(screen(scenario)) == Stage.RESUMED }
+    }
+    private fun stage(activity: Activity): Stage =
+        onMain { ActivityLifecycleMonitorRegistry.getInstance().getLifecycleStageOf(activity) }
     private fun <T : Activity> screen(scenario: ActivityScenario<T>): T {
         var activity: T? = null
         scenario.onActivity { activity = it }
