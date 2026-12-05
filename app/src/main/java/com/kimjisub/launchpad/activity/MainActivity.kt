@@ -520,6 +520,8 @@ class MainActivity : BaseActivity() {
 	// UniPack import
 
 	private fun importUniPack(unipackUri: Uri) {
+		// A document provider may take time to return its name, before onImportStart.
+		importingState = true
 		UniPackImporter(
 			context = applicationContext,
 			uri = unipackUri,

@@ -80,7 +80,7 @@ open class FontCappedActivity : AppCompatActivity() {
 		applyPendingFontScale()
 	}
 
-	private fun applyPendingFontScale() {
+	protected fun applyPendingFontScale() {
 		if (!fontScaleRecreatePending || isFinishing || isChangingConfigurations) return
 		if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
 		if (fontScaleRecreateBlocked()) return
