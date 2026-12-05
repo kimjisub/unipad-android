@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">Memuat suara…</string>
 	<string name="loading_phase_keyled">Memuat LED…</string>
 	<string name="loading_phase_autoplay">Memuat autoplay…</string>
-	<string name="loading_phase_audio">Memuat audio…</string>
 	<string name="download">Unduh</string>
 	<string name="downloadWaiting">Menunggu Unduhan</string>
 	<string name="downloaded">Terunduh</string>

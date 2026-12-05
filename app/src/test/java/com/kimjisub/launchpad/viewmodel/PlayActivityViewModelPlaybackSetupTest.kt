@@ -114,7 +114,7 @@ class PlayActivityViewModelPlaybackSetupTest {
         assertFalse(vm.scbFeedbackLight.checked)
     }
 
-    @Test fun unplayablePackKeepsTheExplanationAndRetryInsteadOfEnteringPlayback() {
+    @Test fun unplayablePackKeepsTheExplanationAndRetryWhileThePadsStayUsable() {
         load(square = true, playable = false)
         val deadline = System.nanoTime() + 5_000_000_000L
         while (vm.soundLoadReport == null && System.nanoTime() < deadline) {
@@ -126,7 +126,7 @@ class PlayActivityViewModelPlaybackSetupTest {
         assertEquals(1, vm.soundLoadReport!!.failures.size) // three pad references share one file
         assertEquals(listOf(SoundRunner.FailureReason.DECODE), vm.soundLoadReport!!.failures.map { it.reason })
         assertTrue(vm.soundLoadNoticeVisible)
-        assertFalse(vm.enable)
+        assertTrue(vm.enable)
         assertFalse(vm.soundLoadingActive)
         verify(exactly = 0) { vm.uiCallback?.finishWithNotice(any()) }
     }

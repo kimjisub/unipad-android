@@ -4,7 +4,6 @@
     <string name="audio_load_details">विवरण देखें</string>
     <string name="audio_load_close">बंद करें</string>
     <string name="audio_load_retry">फिर कोशिश करें</string>
-    <string name="audio_load_pack_list">पैक सूची</string>
     <string name="audio_load_reason_limit">बहुत लंबी या बड़ी आवाज़</string>
     <string name="audio_load_reason_unreadable">फ़ाइल पढ़ी नहीं जा सकती</string>
     <string name="audio_load_reason_decode">आवाज़ चलाई नहीं जा सकती</string>

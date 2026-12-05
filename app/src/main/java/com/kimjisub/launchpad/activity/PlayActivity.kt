@@ -167,6 +167,13 @@ import com.kimjisub.launchpad.ui.compose.PressOverlayTextButton
 import com.kimjisub.launchpad.ui.compose.WithoutRipple
 import com.kimjisub.launchpad.ui.compose.focusRing
 import com.kimjisub.launchpad.ui.theme.PlayPalette
+import com.kimjisub.launchpad.ui.theme.Red
+import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.AutoPlaySoundNotice
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.CHAIN_INDEX_OFFSET
@@ -524,7 +531,7 @@ class PlayActivity : BaseActivity() {
 			}
 		}
 		AppAlertDialog(
-			onDismissRequest = { if (!report.allFailed) vm.closeSoundLoadDetails() },
+			onDismissRequest = vm::closeSoundLoadDetails,
 			title = { Text(stringResource(if (details) string.audio_load_details else if (report.allFailed) string.audio_load_failed_title else string.warning)) },
 			text = {
 				if (details) {
@@ -559,10 +566,9 @@ class PlayActivity : BaseActivity() {
 								startActivity(intent)
 								finish()
 							}) { Text(stringResource(string.audio_load_retry)) }
-							PressOverlayTextButton(onClick = { finish() }) { Text(stringResource(string.audio_load_pack_list)) }
-						} else {
-							PressOverlayTextButton(onClick = { vm.soundLoadNoticeVisible = false }) { Text(stringResource(string.audio_load_close)) }
 						}
+						// The pads, chains and lights stay usable even when no sound could be prepared.
+						PressOverlayTextButton(onClick = { vm.soundLoadNoticeVisible = false }) { Text(stringResource(string.audio_load_close)) }
 					}
 				}
 			},
@@ -608,25 +614,14 @@ class PlayActivity : BaseActivity() {
 
 	@Composable
 	private fun LoadingContent() {
-		val isSoundLoading = vm.soundLoadingActive
-		val phaseLabel: String
-		val progress: Float
-
-		if (isSoundLoading) {
-			phaseLabel = stringResource(string.loading_phase_audio)
-			progress = if (vm.soundLoadingMax > 0)
-				vm.soundLoadingProgress.toFloat() / vm.soundLoadingMax.toFloat()
-			else 0f
-		} else {
-			phaseLabel = when (vm.loadingPhase) {
-				"info" -> stringResource(string.loading_phase_info)
-				"keySound" -> stringResource(string.loading_phase_keysound)
-				"keyLed" -> stringResource(string.loading_phase_keyled)
-				"autoPlay" -> stringResource(string.loading_phase_autoplay)
-				else -> stringResource(string.loading)
-			}
-			progress = vm.loadingPhaseIndex.toFloat() / vm.loadingPhaseTotal.toFloat()
+		val phaseLabel = when (vm.loadingPhase) {
+			"info" -> stringResource(string.loading_phase_info)
+			"keySound" -> stringResource(string.loading_phase_keysound)
+			"keyLed" -> stringResource(string.loading_phase_keyled)
+			"autoPlay" -> stringResource(string.loading_phase_autoplay)
+			else -> stringResource(string.loading)
 		}
+		val progress = vm.loadingPhaseIndex.toFloat() / vm.loadingPhaseTotal.toFloat()
 
 		Column(
 			modifier = Modifier
@@ -653,10 +648,118 @@ class PlayActivity : BaseActivity() {
 			)
 			Spacer(modifier = Modifier.height(12.dp))
 			Text(
-				text = if (isSoundLoading) "$phaseLabel (${vm.soundLoadingProgress}/${vm.soundLoadingMax})" else phaseLabel,
+				text = phaseLabel,
 				color = Color(0xFFCCCCCC),
 				fontSize = 13.sp,
 			)
+		}
+	}
+
+	/**
+	 * The play indicator: one box in the top-left corner, clear of the pads and chains, that only grows
+	 * downwards. From the top: sound preparation and its bar, failed sounds, then guidance about a press
+	 * or auto play. Each line leaves at its own time; the box fades once none is left.
+	 */
+	@Composable
+	private fun PlayIndicator() {
+		val report = vm.soundLoadReport
+		val failed = report?.failures?.size ?: 0
+		val loading = vm.soundLoadingActive
+		val autoPlayNotice = vm.autoPlaySoundNotice?.let {
+			stringResource(
+				when (it) {
+					AutoPlaySoundNotice.LOADING -> string.autoplay_sounds_loading
+					AutoPlaySoundNotice.READY -> string.autoplay_sounds_ready
+					AutoPlaySoundNotice.READY_WITHOUT_SOME -> string.autoplay_sounds_ready_without_some
+					AutoPlaySoundNotice.READY_WITHOUT_SOUND -> string.autoplay_sounds_ready_without_sound
+					AutoPlaySoundNotice.PLAYING_WITHOUT_SOME -> string.autoplay_sounds_playing_without_some
+					AutoPlaySoundNotice.PLAYING_WITHOUT_SOUND -> string.autoplay_sounds_playing_without_sound
+				}
+			)
+		}
+		// A held press outranks a recent one, and both stand in for the auto play line until they end.
+		val guidance = when {
+			vm.soundReleaseNoticeVisible -> stringResource(string.sound_prep_release)
+			vm.soundPendingPressNoticeVisible -> stringResource(string.sound_prep_pressed)
+			else -> autoPlayNotice
+		}
+		// Every sound prepared is told to screen readers only.
+		val allReady = vm.soundResultsSettled && vm.soundLoadingMax > 0 && failed == 0
+		val readyText = stringResource(string.sound_prep_all_ready)
+		BoxWithConstraints(
+			Modifier.testTag("play_indicator").semantics {
+				testTagsAsResourceId = true
+				liveRegion = LiveRegionMode.Polite
+				if (allReady) contentDescription = readyText
+			}
+		) {
+			val short = maxWidth < PLAY_INDICATOR_FULL_WIDTH
+			AnimatedVisibility(
+				visible = loading || failed > 0 || guidance != null,
+				enter = fadeIn(tween(200)),
+				exit = fadeOut(tween(200)),
+			) {
+				Column(
+					modifier = Modifier
+						.width(IntrinsicSize.Max)
+						.background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+						.padding(horizontal = 10.dp, vertical = 8.dp),
+					verticalArrangement = Arrangement.spacedBy(6.dp),
+				) {
+					if (loading) {
+						val percent = vm.soundLoadingPercent
+						val spoken = stringResource(string.sound_prep_progress_spoken, percent)
+						Column(
+							Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+							verticalArrangement = Arrangement.spacedBy(4.dp),
+						) {
+							Text(
+								text = stringResource(if (short) string.sound_prep_progress_short else string.sound_prep_progress, percent),
+								color = Color.White,
+								fontSize = 12.sp,
+							)
+							Box(
+								Modifier
+									.fillMaxWidth()
+									.height(3.dp)
+									.background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(2.dp)),
+							) {
+								Box(
+									Modifier
+										.fillMaxWidth(percent / 100f)
+										.fillMaxHeight()
+										.background(PlayPalette.accent, RoundedCornerShape(2.dp)),
+								)
+							}
+						}
+					}
+					if (report != null && failed > 0) {
+						Row(
+							Modifier
+								.focusRing(RoundedCornerShape(4.dp))
+								.clickable(role = Role.Button) {
+									vm.soundLoadDetailsVisible = true
+									vm.soundLoadNoticeVisible = true
+								},
+						) {
+							Text("!", color = Red, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+							Spacer(Modifier.width(4.dp))
+							Text(
+								text = if (report.allFailed) stringResource(string.audio_load_failed_title)
+								else pluralStringResource(R.plurals.sound_prep_failed, failed, failed),
+								color = Color.White,
+								fontSize = 12.sp,
+							)
+						}
+					}
+					if (guidance != null) {
+						if (loading || failed > 0) {
+							Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
+						}
+						Text(guidance, color = Color.White, fontSize = 12.sp)
+					}
+				}
+			}
 		}
 	}
 
@@ -797,6 +900,7 @@ class PlayActivity : BaseActivity() {
 							} else {
 								Spacer(Modifier.size(0.dp))
 							}
+							PlayIndicator()
 						},
 						modifier = Modifier.fillMaxSize()
 					) { measurables, constraints ->
@@ -877,6 +981,11 @@ class PlayActivity : BaseActivity() {
 						val tipPlaceable = measurables[10].measure(
 							Constraints(maxWidth = (tipRight - tipLeft).coerceAtLeast(0), maxHeight = constraints.maxHeight)
 						)
+						// The indicator starts at the top of the same free space and never reaches the pads or chains.
+						val indicatorWidth = tipRight - tipLeft
+						val indicatorPlaceable = if (indicatorWidth >= PLAY_INDICATOR_MIN_WIDTH.roundToPx())
+							measurables[11].measure(Constraints(maxWidth = indicatorWidth, maxHeight = constraints.maxHeight))
+						else null
 						layout(constraints.maxWidth, constraints.maxHeight) {
 							padPlaceable.place(padX, padY)
 							overlayPlaceable.place(padX, padY)
@@ -892,6 +1001,7 @@ class PlayActivity : BaseActivity() {
 								padY + tipTarget.x * cellHeight - outlineOutset,
 							)
 							if (tipRight > tipLeft) tipPlaceable.place(tipLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
+							indicatorPlaceable?.place(tipLeft, 0)
 						}
 					}
 				}
@@ -915,8 +1025,9 @@ class PlayActivity : BaseActivity() {
 				}
 			}
 
-			// Loading overlay (unipack parsing or sound loading)
-			if (vm.unipackLoading || vm.soundLoadingActive) {
+			// Loading overlay while the pack itself is read. Once its pads and sounds are mapped the pads are
+			// usable, and sound preparation shows in the play indicator instead.
+			if (vm.unipackLoading) {
 				Box(
 					modifier = Modifier.fillMaxSize(),
 					contentAlignment = Alignment.Center,
@@ -1015,10 +1126,21 @@ class PlayActivity : BaseActivity() {
 					onClick = { if (vm.autoPlayRunner?.playmode == true) vm.autoPlayPause() else vm.autoPlayResume() },
 					modifier = Modifier.focusRing(CircleShape).size(40.dp),
 				) {
+					// Dimmed while auto play's sounds are still being prepared; pressing it then only explains why.
+					val waiting = !vm.isAutoPlayPlaying && !vm.soundResultsSettled
+					val report = vm.soundLoadReport
 					Icon(
 						imageVector = if (vm.isAutoPlayPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-						contentDescription = stringResource(if (vm.isAutoPlayPlaying) string.cd_autoplay_pause else string.cd_autoplay_play),
-						tint = Color.White,
+						contentDescription = stringResource(
+							when {
+								vm.isAutoPlayPlaying -> string.cd_autoplay_pause
+								waiting -> string.cd_autoplay_play_waiting
+								report != null && report.usedFiles > 0 && report.loadedFiles == 0 -> string.cd_autoplay_play_without_sound
+								report != null && report.failures.isNotEmpty() -> string.cd_autoplay_play_without_some
+								else -> string.cd_autoplay_play
+							}
+						),
+						tint = Color.White.copy(alpha = if (waiting) 0.4f else 1f),
 						modifier = Modifier.size(26.dp),
 					)
 				}
@@ -1723,6 +1845,10 @@ class PlayActivity : BaseActivity() {
 private val PLAY_AREA_PADDING = 8.dp
 /** Between the first-pad tip and the screen edge, and between it and the pads. */
 private val FIRST_PLAY_TIP_GAP = 16.dp
+// Narrower than this, the indicator's preparation line keeps only the percentage.
+private val PLAY_INDICATOR_FULL_WIDTH = 110.dp
+// Narrower than this, there is no room for the indicator beside the pads and it is not drawn.
+private val PLAY_INDICATOR_MIN_WIDTH = 40.dp
 // Right-hand column for Menu, the AutoPlay transport and its vertical progress.
 private val CHROME_STRIP = 56.dp
 private val LOGO_WIDTH = 90.dp

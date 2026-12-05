@@ -4,7 +4,6 @@
     <string name="audio_load_details">အသေးစိတ်ကြည့်ရန်</string>
     <string name="audio_load_close">ပိတ်ရန်</string>
     <string name="audio_load_retry">ထပ်စမ်းရန်</string>
-    <string name="audio_load_pack_list">ပက်ခ်စာရင်း</string>
     <string name="audio_load_reason_limit">ရှည်လွန်းသော သို့မဟုတ် ကြီးလွန်းသော အသံ</string>
     <string name="audio_load_reason_unreadable">ဖိုင်ကို ဖတ်၍မရပါ</string>
     <string name="audio_load_reason_decode">အသံကို ဖွင့်၍မရပါ</string>

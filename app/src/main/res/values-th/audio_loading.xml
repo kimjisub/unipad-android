@@ -4,7 +4,6 @@
     <string name="audio_load_details">ดูรายละเอียด</string>
     <string name="audio_load_close">ปิด</string>
     <string name="audio_load_retry">ลองอีกครั้ง</string>
-    <string name="audio_load_pack_list">รายการแพ็ก</string>
     <string name="audio_load_reason_limit">เสียงยาวหรือใหญ่เกินไป</string>
     <string name="audio_load_reason_unreadable">อ่านไฟล์ไม่ได้</string>
     <string name="audio_load_reason_decode">เล่นเสียงไม่ได้</string>

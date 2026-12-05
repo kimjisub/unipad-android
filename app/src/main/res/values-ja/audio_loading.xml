@@ -4,7 +4,6 @@
     <string name="audio_load_details">詳細を見る</string>
     <string name="audio_load_close">閉じる</string>
     <string name="audio_load_retry">再試行</string>
-    <string name="audio_load_pack_list">パック一覧</string>
     <string name="audio_load_reason_limit">長すぎるか大きすぎる音</string>
     <string name="audio_load_reason_unreadable">ファイルを読み取れません</string>
     <string name="audio_load_reason_decode">音を再生できません</string>

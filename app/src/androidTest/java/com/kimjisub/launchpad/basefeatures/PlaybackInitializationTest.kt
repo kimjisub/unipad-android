@@ -13,7 +13,6 @@ import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -70,7 +69,7 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         assertEquals("An absent chain button must not select the last chain", 0, screen.onMain { screen.vm().chain.value })
     }
 
-    @Test fun unplayablePackOffersRetryInsteadOfOpeningASilentScreen() {
+    @Test fun unplayablePackOffersRetryAndKeepsThePadsAndLights() {
         File(screen.pack(), "sounds").listFiles().orEmpty().filter { it.isFile }.forEach { it.writeBytes(byteArrayOf()) }
         screen.launch(MainActivity::class.java)
         val intent = Intent(screen.context, PlayActivity::class.java).putExtra("path", screen.pack().path)
@@ -86,16 +85,17 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         report.failures.groupingBy { it.reason }.eachCount().forEach { (reason, count) ->
             screen.node(By.text(screen.plural(failureCount(reason), count)))
         }
-        listOf(R.string.audio_load_details, R.string.audio_load_retry, R.string.audio_load_pack_list)
+        listOf(R.string.audio_load_details, R.string.audio_load_retry, R.string.audio_load_close)
             .forEach { screen.node(By.text(screen.text(it))) }
-        assertFalse("The play screen must not open behind the notice", screen.has(By.desc(screen.text(R.string.menu))))
-        assertFalse("Pads must not accept input", screen.onMain { screen.vm().enable })
+        assertTrue("Pads must stay usable without sound", screen.onMain { screen.vm().enable })
         assertTrue("No sound may be requested", audio.plays.isEmpty())
         screen.capture("unplayable-pack-notice")
 
-        screen.clickText(R.string.audio_load_pack_list)
-        screen.awaitActivity(MainActivity::class.java)
-        assertSame("Pack list must return to the existing library", mainActivity, screen.resumed())
+        screen.clickText(R.string.audio_load_close)
+        screen.node(By.desc(screen.text(R.string.menu)))
+        screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
+        assertTrue("Closing the notice must stay on the play screen", screen.resumed() is PlayActivity)
+        assertTrue("No sound may be requested", audio.plays.isEmpty())
         SystemClock.sleep(300)
         val capture = "${TestCaptures.DIRECTORY}/basefeatures-captures/unplayable-pack-result.png"
         screen.device.executeShellCommand("screencap -p $capture")

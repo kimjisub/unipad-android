@@ -8,6 +8,7 @@ import com.kimjisub.launchpad.audio.AudioInspection
 import com.kimjisub.launchpad.audio.AudioExclusion
 import com.kimjisub.launchpad.audio.AudioReference
 import com.kimjisub.launchpad.audio.AudioPackBounds
+import com.kimjisub.launchpad.audio.AudioSelection
 import com.kimjisub.launchpad.audio.AudioSelector
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.unipack.UniPack
@@ -63,8 +64,6 @@ class SoundRunner(
 	private var closing = false
 	private val loadJob: Job
 
-	class NoPlayableSoundsException(val report: LoadReport? = null) : IllegalStateException("This pack has no playable sound files")
-
 	enum class FailureReason { LIMIT, UNREADABLE, DECODE, MEMORY }
 	data class FileFailure(
 		val file: File,
@@ -90,8 +89,12 @@ class SoundRunner(
 	}
 
 	interface LoadingListener {
+		/** [soundCount] is the number of distinct files the pack's sounds use. */
 		fun onStart(soundCount: Int)
+		/** One file's result is settled: prepared, failed or excluded. */
 		fun onProgressTick()
+		/** The file whose result follows in [onProgressTick] was prepared; called just before it. */
+		fun onFileLoaded() {}
 		fun onEnd()
 		fun onReport(report: LoadReport) {}
 		fun onException(throwable: Throwable)
@@ -142,9 +145,6 @@ class SoundRunner(
 						}
 		}
 		val soundsToLoad = pending.map { it.sound }
-		val soundCount = soundsToLoad.size
-
-		Log.play("soundCount: $soundCount")
 
 		stopKey = Array(unipack.chain) {
 			Array(unipack.buttonX) {
@@ -154,10 +154,16 @@ class SoundRunner(
 			}
 		}
 
-		loadingListener.onStart(soundCount)
-
 		loadJob = scope.launch(Dispatchers.IO) {
 			try {
+				// Paths are resolved here, off the caller's thread. A file shared by several pads or chains
+				// is one file to prepare and counts once.
+				val uniqueFiles = soundsToLoad.groupBy { it.file.absolutePath }
+				Log.play("soundCount: ${soundsToLoad.size}, files: ${uniqueFiles.size}")
+				loadingListener.onStart(uniqueFiles.size)
+				// Each chain's files in the order its pads list them; the visible chain's next file goes first.
+				val chainFiles = Array(unipack.chain) { LinkedHashSet<String>() }
+				for (p in pending) chainFiles[p.chain].add(p.sound.file.absolutePath)
 				val started = withContext(streamThread.asCoroutineDispatcher()) {
 					synchronized(engineLock) {
 						if (destroyed) return@withContext null
@@ -175,7 +181,6 @@ class SoundRunner(
 				}
 
 				val references = pending.map { AudioReference(it.chain, it.x, it.y, it.line, it.sound.file.absolutePath) }
-				val uniqueFiles = soundsToLoad.groupBy { it.file.absolutePath }
 				// Inspect and reserve the complete plan before any decoder can run. Neither a decoder's
 				// completion order nor an allocation failure can change a later admission decision.
 				val plan = AudioSelector.select(references, AudioPackBounds(unipack.chain, unipack.buttonX, unipack.buttonY)) {
@@ -184,56 +189,70 @@ class SoundRunner(
 				}
 				val failures = mutableListOf<FileFailure>()
 				var loadedFiles = 0
+				// Gives every sound of the file its result at once, whichever chain or pad uses it.
+				fun settle(selection: AudioSelection, soundId: Int, reason: FailureReason?): Boolean {
+					val sounds = uniqueFiles.getValue(selection.identity)
+					synchronized(engineLock) {
+						if (destroyed) return false
+						sounds.forEach { it.id = if (reason == null) soundId else Sound.UNDECODABLE }
+					}
+					if (reason == null) {
+						loadedFiles++
+						loadingListener.onFileLoaded()
+					} else {
+						failures.add(FileFailure(File(selection.identity), reason, selection.exclusion, sounds.first().originalName))
+					}
+					loadingListener.onProgressTick()
+					return true
+				}
+				// Files the plan already turned away have their result before any decoding starts.
+				val waiting = LinkedHashMap<String, AudioSelection>()
+				for (selection in plan.files) {
+					val exclusion = selection.exclusion
+					if (exclusion == null) waiting[selection.identity] = selection
+					else if (!settle(selection, Sound.UNDECODABLE, failureReason(exclusion))) return@launch
+				}
 				// One decoder at a time keeps PCM growth, down-mixing and the native copy from overlapping
 				// across files. Real-device peak-memory verification remains necessary.
-				for (selection in plan.files) {
+				while (waiting.isNotEmpty()) {
 					// A decoder keeps the process in binder calls without a pause, so Android cannot freeze it
 					// once it is cached and kills it within seconds. The load waits for the screen instead;
 					// see decodeWhileVisible for the file in progress when the screen is hidden.
 					streamPaused.first { !it }
 					ensureActive()
-					val file = File(selection.identity)
-					val sounds = uniqueFiles.getValue(selection.identity)
-					var reason: FailureReason? = selection.exclusion?.let {
-						when (it) {
-							AudioExclusion.INVALID_FORMAT, AudioExclusion.READ_FAILURE -> FailureReason.UNREADABLE
-							else -> FailureReason.LIMIT
-						}
-					}
+					// The chain on screen goes first. A chain change during a decode takes effect from the
+					// next file: the file in progress is finished rather than restarted.
+					val identity = chainFiles.getOrNull(chain.value)?.firstOrNull { it in waiting } ?: waiting.keys.first()
+					val selection = waiting.remove(identity)!!
+					val file = File(identity)
+					var reason: FailureReason?
 					var soundId = Sound.UNDECODABLE
-					if (reason == null) {
-						try {
-							val decoded = try {
-								decodeWhileVisible(file)
-							} catch (e: CancellationException) {
-								throw e
-							} catch (e: Exception) {
-								Log.err("Sound decode failed: ${file.name}", e)
-								null
-							}
-							ensureActive()
-							soundId = synchronized(engineLock) {
-								if (destroyed) return@launch
-								decoded?.let(engine::load) ?: Sound.UNDECODABLE
-							}
-							reason = if (soundId < 0) FailureReason.DECODE else null
+					try {
+						val decoded = try {
+							decodeWhileVisible(file)
 						} catch (e: CancellationException) {
 							throw e
-						} catch (_: OutOfMemoryError) {
-							reason = FailureReason.MEMORY
+						} catch (e: Exception) {
+							Log.err("Sound decode failed: ${file.name}", e)
+							null
 						}
+						ensureActive()
+						soundId = synchronized(engineLock) {
+							if (destroyed) return@launch
+							decoded?.let(engine::load) ?: Sound.UNDECODABLE
+						}
+						reason = if (soundId < 0) FailureReason.DECODE else null
+					} catch (e: CancellationException) {
+						throw e
+					} catch (_: OutOfMemoryError) {
+						reason = FailureReason.MEMORY
 					}
-					synchronized(engineLock) {
-						if (destroyed) return@launch
-						sounds.forEach { it.id = if (reason == null) soundId else Sound.UNDECODABLE }
-					}
-					if (reason == null) loadedFiles++ else failures.add(FileFailure(file, reason, selection.exclusion, sounds.first().originalName))
-					repeat(sounds.size) { loadingListener.onProgressTick() }
+					if (!settle(selection, soundId, reason)) return@launch
 				}
 				ensureActive()
 				val report = LoadReport(plan.files.size, loadedFiles, failures.toList(), plan.reservedCost)
 				loadingListener.onReport(report)
-				if (report.allFailed) throw NoPlayableSoundsException(report)
+				// Even when no sound could be prepared, the pads, chains and lights stay usable.
 				loadingListener.onEnd()
 			} catch (e: CancellationException) {
 				// destroy() cancelled the load; this is not a loading failure to report.
@@ -245,6 +264,16 @@ class SoundRunner(
 				loadingListener.onException(e)
 			}
 		}
+	}
+
+	/**
+	 * Only the admission limits (length, one file, the whole pack) exclude a file for capacity; a format
+	 * the device cannot play, sample rate and channel count included, is a failure to read it.
+	 */
+	private fun failureReason(exclusion: AudioExclusion): FailureReason = when (exclusion) {
+		AudioExclusion.INVALID_FORMAT, AudioExclusion.READ_FAILURE,
+		AudioExclusion.SAMPLE_RATE, AudioExclusion.CHANNELS -> FailureReason.UNREADABLE
+		AudioExclusion.DURATION, AudioExclusion.SINGLE_LIMIT, AudioExclusion.PACK_LIMIT -> FailureReason.LIMIT
 	}
 
 	/**

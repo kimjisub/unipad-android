@@ -4,7 +4,6 @@
     <string name="audio_load_details">Ver detalles</string>
     <string name="audio_load_close">Cerrar</string>
     <string name="audio_load_retry">Reintentar</string>
-    <string name="audio_load_pack_list">Lista de packs</string>
     <string name="audio_load_reason_limit">Demasiado largo o grande</string>
     <string name="audio_load_reason_unreadable">No se puede leer el archivo</string>
     <string name="audio_load_reason_decode">No se puede reproducir el sonido</string>

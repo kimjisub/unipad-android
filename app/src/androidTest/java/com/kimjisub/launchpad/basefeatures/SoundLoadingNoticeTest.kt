@@ -64,7 +64,7 @@ class SoundLoadingNoticeTest {
         screen.capture("audio-all-failed-notice")
         screen.clickText(R.string.audio_load_retry)
         screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
-        screen.clickText(R.string.audio_load_pack_list)
+        screen.clickText(R.string.audio_load_close)
     }
 
     @Test fun retryReinspectsTheFileAndCanOpenTheRecoveredPack() {
@@ -219,7 +219,7 @@ class SoundLoadingNoticeTest {
             // a decoder without retries must also leave a visible failure before its value check fails.
             screen.await("The completed audio result was not shown") {
                 !screen.has(By.text(screen.text(R.string.loading))) &&
-                    !screen.has(By.textStartsWith(screen.text(R.string.loading_phase_audio))) &&
+                    !screen.has(By.textStartsWith(screen.text(R.string.sound_prep_progress).substringBefore('%'))) &&
                     (if (failures > 0) screen.has(warning) && screen.has(notice)
                     else screen.has(menu) && !screen.has(warning))
             }

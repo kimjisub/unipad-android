@@ -164,6 +164,7 @@ class PlayActivityViewModelUsageTest {
 		load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
 		startPlayback(vm)
 		sink.awaitEvent(UsageEvent.PACK_LOAD)
+		runUntil { vm.soundResultsSettled }
 		vm.switchPlayMode(PlayMode.AutoPlay)
 		runUntil { playStarts().isNotEmpty() }
 		assertEquals(emptyList<String>(), sink.named(UsageEvent.PLAY_FIRST_INPUT).map { it.name })
@@ -463,12 +464,46 @@ class PlayActivityViewModelUsageTest {
             vm.switchPlayMode(PlayMode.AutoPlay)
             main.runAll()
             assertEquals("A loading play request must not start the song", false, vm.isAutoPlayPlaying)
+            assertEquals(PlayMode.AutoPlay, vm.playMode)
+            assertEquals(PlayActivityViewModel.AutoPlaySoundNotice.LOADING, vm.autoPlaySoundNotice)
+            vm.autoPlayResume()
+            main.runAll()
+            assertEquals("The dimmed play button must not start the song", false, vm.isAutoPlayPlaying)
             engine.finishDecoding()
             runUntil { !vm.soundLoadingActive }
             assertEquals("Finishing a sound must not replay the earlier request", false, vm.isAutoPlayPlaying)
-            vm.switchPlayMode(PlayMode.AutoPlay)
+            assertEquals(PlayActivityViewModel.AutoPlaySoundNotice.READY, vm.autoPlaySoundNotice)
+            vm.autoPlayResume()
             main.runAll()
             assertEquals(true, vm.isAutoPlayPlaying)
+            assertEquals(null, vm.autoPlaySoundNotice)
+        } finally {
+            engine.finishDecoding()
+        }
+    }
+
+    @Test
+    fun aPressBeforeItsSoundIsReadyIsToldAndAHeldOneIsAskedToPressAgain() {
+        val engine = SlowEngine()
+        val vm = newVm(engine)
+        try {
+            load(vm, createPack())
+            startPlayback(vm)
+            runUntil { vm.soundLoadingActive }
+            vm.padTouch(0, 0, true)
+            main.runAll()
+            assertEquals(true, vm.soundPendingPressNoticeVisible)
+            assertEquals(false, vm.soundReleaseNoticeVisible)
+            engine.finishDecoding()
+            runUntil { !vm.soundLoadingActive }
+            assertEquals("A press still held when its sound is ready must be asked to press again", true, vm.soundReleaseNoticeVisible)
+            vm.padTouch(0, 0, false)
+            main.runAll()
+            assertEquals(false, vm.soundReleaseNoticeVisible)
+            vm.padTouch(0, 0, true)
+            vm.padTouch(0, 0, false)
+            main.runAll()
+            assertEquals("A press of a ready sound is not a press before its sound", false, vm.soundReleaseNoticeVisible)
         } finally {
             engine.finishDecoding()
         }
@@ -534,6 +569,7 @@ class PlayActivityViewModelUsageTest {
 		load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
 		startPlayback(vm)
 		sink.awaitEvent(UsageEvent.PACK_LOAD)
+		runUntil { vm.soundResultsSettled }
 
 		vm.switchPlayMode(PlayMode.AutoPlay)
 		runUntil { playStarts().isNotEmpty() }
@@ -589,7 +625,7 @@ class PlayActivityViewModelUsageTest {
 
 	/** The option panel can switch auto play on while the sounds are still decoding. */
 	@Test
-	fun autoPlaySwitchedOnBeforeTheSoundsAreReadyStartsAsAutoPlayOnceTheyAre() {
+	fun autoPlaySwitchedOnBeforeTheSoundsAreReadyWaitsForPlayOnceTheyAre() {
 		val engine = SlowEngine()
 		val vm = newVm(engine)
 		load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
@@ -601,6 +637,10 @@ class PlayActivityViewModelUsageTest {
 
 		engine.finishDecoding()
 		sink.awaitEvent(UsageEvent.PACK_LOAD)
+		runUntil { vm.soundResultsSettled }
+		runFor(AUTO_PLAY_NOTE_MS * 3)
+		assertEquals("prepared sounds must not start auto play by themselves", emptyList<Map<String, String>>(), playStarts())
+		vm.autoPlayResume()
 		runUntil { playStarts().isNotEmpty() }
 		leave(vm)
 
