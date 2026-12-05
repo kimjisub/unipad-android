@@ -260,14 +260,14 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 assertTrue("Restore notice did not appear", waitUntil(5000L) {
                     screen.onMain { readyNotice(activity) != null }
                 })
-                assertEquals(original, File(root, "autoPlay").readText())
-                println("Restore tap bounds: $bounds")
-                takeScreenshot("play_notice_restore_visible")
+                // Nothing slow between the notice appearing and the tap: the notice hides after about 1.5 s.
                 assertTrue("Notice must still be showing when restore is pressed", screen.onMain {
                     readyNotice(activity) != null
                 })
                 // A physical tap, with no helper that waits for the notice to disappear.
                 device.click(bounds.centerX(), bounds.centerY())
+                println("Restore tap bounds: $bounds")
+                assertEquals(original, File(root, "autoPlay").readText())
                 assertTrue("Restore was covered by the notice", device.wait(
                     Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 2000L,
                 ))
