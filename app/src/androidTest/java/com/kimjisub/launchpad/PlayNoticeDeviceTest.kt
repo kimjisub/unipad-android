@@ -210,7 +210,8 @@ class PlayNoticeDeviceTest : BaseUITest() {
                     val record = By.text(str(R.string.record))
                     val row = device.findObject(By.res("play_options"))
                         .scrollUntil(Direction.DOWN, Until.findObject(record)) ?: device.findObject(record)
-                    assertTrue("The last menu row cannot be scrolled above the notice", row != null && row.visibleBounds.bottom <= bar.top)
+                    assertTrue("The last menu row cannot be scrolled above the notice: row=${row?.visibleBounds} panel=$panel bar=$bar",
+                        row != null && row.visibleBounds.bottom <= bar.top)
                     val wasRecording = screen.onMain { vm.scbRecord.checked }
                     row!!.click()
                     assertTrue("The notice took the last row's tap", waitUntil(2000L) {
