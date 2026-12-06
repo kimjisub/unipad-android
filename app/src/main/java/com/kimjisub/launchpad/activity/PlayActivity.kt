@@ -77,6 +77,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -98,6 +99,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -117,7 +119,12 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
@@ -657,8 +664,15 @@ class PlayActivity : BaseActivity() {
 		// Screen readers hear a line when the kind of state changes, never each new percent or count:
 		// only this node is a live region, and neither the progress nor the failure line is inside it.
 		val announcement = guidance ?: readyText.takeIf { readyToldRecently }
+		// The guidance line is one screen reader stop: the announcer lies over the drawn line, which is
+		// not read itself, so touching the words or moving through the screen reads it once.
+		var indicatorCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+		var guidanceArea by remember { mutableStateOf<IntRect?>(null) }
 		BoxWithConstraints(
-			Modifier.testTag("play_indicator").semantics { testTagsAsResourceId = true }
+			Modifier
+				.testTag("play_indicator")
+				.semantics { testTagsAsResourceId = true }
+				.onPlaced { indicatorCoordinates = it }
 		) {
 			val short = maxWidth < PLAY_INDICATOR_FULL_WIDTH
 			AnimatedVisibility(
@@ -720,15 +734,32 @@ class PlayActivity : BaseActivity() {
 						if (loading || failed > 0) {
 							Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
 						}
-						// Readable by touch; the announcer below tells it when it changes.
-						Text(guidance, color = Color.White, fontSize = 12.sp)
+						// Read through the announcer below, which lies over this line and holds the same sentence.
+						Text(
+							guidance,
+							color = Color.White,
+							fontSize = 12.sp,
+							modifier = Modifier
+								.clearAndSetSemantics {}
+								.onGloballyPositioned { line ->
+									guidanceArea = indicatorCoordinates?.takeIf { it.isAttached }
+										?.localBoundingBoxOf(line)?.roundToIntRect()
+								},
+						)
 					}
 				}
 			}
+			// Kept on screen while nothing is shown, so a change is told the moment it happens; over the
+			// guidance line while it is drawn, and a 1 dp corner otherwise. The line's box is measured
+			// from the left edge, so it is placed from there in right-to-left layouts too.
+			val area = guidanceArea?.takeIf { guidance != null }
+			val density = LocalDensity.current
 			Box(
 				Modifier
-					.align(Alignment.BottomStart)
-					.size(1.dp)
+					.then(
+						if (area == null) Modifier.align(Alignment.BottomStart).size(1.dp)
+						else Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { area.topLeft }.size(with(density) { DpSize(area.width.toDp(), area.height.toDp()) })
+					)
 					.testTag("play_indicator_announcer")
 					.semantics {
 						testTagsAsResourceId = true
