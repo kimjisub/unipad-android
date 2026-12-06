@@ -479,13 +479,17 @@ abstract class BaseUITest {
     protected fun isOnPlayScreen(): Boolean =
         device.hasObject(By.pkg(PACKAGE_NAME).desc(menuDescription())) || isPlayOptionsOpen()
 
-    /** Leave the play screen with the option panel's Quit (Back only toggles the panel). */
+    /**
+     * Leave the play screen with the option panel's Quit (Back only toggles the panel). Quit sits in
+     * the panel's header, so a panel left scrolled down to a lower row must be scrolled back up.
+     * Scroll the tagged panel itself, as the option lookups do: the panel's node is not always
+     * reported as scrollable, and a search for any scrollable node then finds nothing.
+     */
     protected fun quitPlayToMain() {
         if (!isPlayOptionsOpen()) openPlayOptions()
+        val quit = By.desc(str(R.string.quit))
         val clicked = clickFresh {
-            device.findObject(By.desc(str(R.string.quit)))
-                ?: device.findObject(By.pkg(PACKAGE_NAME).scrollable(true))
-                    ?.scrollUntil(Direction.UP, Until.findObject(By.desc(str(R.string.quit))))
+            device.findObject(quit) ?: scrollUntilFound(By.res("play_options"), Direction.UP, quit)
         }
         assertTrue("Quit not found in the play option panel", clicked)
         assertTrue("Did not return to the main screen after quitting play", waitForMainScreen())
