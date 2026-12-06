@@ -22,6 +22,7 @@ import com.kimjisub.launchpad.activity.ThemeActivity
 import com.kimjisub.launchpad.activity.TransferActivity
 import com.kimjisub.launchpad.adapter.ThemeTool
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,7 +94,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             assertTrue("Selected skin did not reach rendered pad pixels", expected.btn!!.toBitmap().sameAs(actual.toBitmap()))
             screen.capture("play-selected-skin")
         } finally {
-            prefs.selectedTheme = theme
+            prefs.restore(PreferenceManager::selectedTheme, theme)
             localeManager.applicationLocales = oldLocales
         }
     }

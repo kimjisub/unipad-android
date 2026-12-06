@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.manager.LaunchpadColor
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -62,8 +63,8 @@ class LogoLedOffThemeTest : PlaybackScreenTest() {
             }
             assertTrue("Unlit logo must match the pad: $mismatches", mismatches.isEmpty())
         } finally {
-            prefs.selectedTheme = originalTheme
-            prefs.watermark = watermark
+            prefs.restore(PreferenceManager::selectedTheme, originalTheme)
+            prefs.restore(PreferenceManager::watermark, watermark)
             screen.device.executeShellCommand("wm size ${size ?: "reset"}")
             screen.device.executeShellCommand("wm density ${density ?: "reset"}")
         }
