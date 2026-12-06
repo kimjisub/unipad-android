@@ -17,6 +17,8 @@ internal object ScreenReader {
     private val SERVICES = listOf(
         "com.google.android.marvin.talkback" to ".TalkBackService",
         "com.samsung.android.accessibility.talkback" to "com.samsung.android.marvin.talkback.TalkBackService",
+        // Samsung's before Android 10.
+        "com.samsung.accessibility" to "com.samsung.android.app.talkback.TalkBackService",
     )
     /** What TalkBack asks for over the app when it first starts: notifications, and calls on Samsung phones. */
     private val PERMISSIONS = listOf("android.permission.POST_NOTIFICATIONS", "android.permission.READ_PHONE_STATE")
