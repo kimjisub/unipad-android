@@ -109,6 +109,9 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -119,6 +122,10 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import com.kimjisub.launchpad.ui.compose.moveScreenReaderFocusToFocused
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
@@ -195,6 +202,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.CHAIN_INDEX_OFFSET
@@ -229,6 +237,13 @@ class PlayActivity : BaseActivity() {
 	private var theme by mutableStateOf<IThemeResources?>(null)
 	private var logoLedColor by mutableIntStateOf(0)
 	private var startReady by mutableStateOf(false)
+	/** The play indicator sits above the pads in its short form: the space beside them is too narrow. */
+	private var indicatorAbove by mutableStateOf(false)
+	/**
+	 * The play indicator's box is drawn. Where it fits neither beside nor above the pads it is not, and
+	 * the menu tells a lost output instead. Written while the play screen is measured.
+	 */
+	private var indicatorDrawn by mutableStateOf(true)
 
 	// UI - AndroidView references
 	private var padsContainer: LinearLayout? = null
@@ -635,6 +650,10 @@ class PlayActivity : BaseActivity() {
 	 * The play indicator: one box in the top-left corner, clear of the pads and chains, that only grows
 	 * downwards. From the top: sound preparation and its bar, failed sounds, then guidance about a press
 	 * or auto play. Each line leaves at its own time; the box fades once none is left.
+	 *
+	 * Where the space left of the pads is too narrow it sits above them in its short form ([indicatorAbove]);
+	 * where it fits nowhere, or while the section challenge is open, the box is not drawn. Its announcer
+	 * stays on screen in every case, so screen readers are told each change.
 	 */
 	@Composable
 	private fun PlayIndicator() {
@@ -662,118 +681,131 @@ class PlayActivity : BaseActivity() {
 			vm.soundPendingPressNoticeVisible -> stringResource(string.sound_prep_pressed)
 			else -> autoPlayNotice
 		}
-		// Every sound prepared is told to screen readers only, for a few seconds after it happens.
+		// Every sound prepared is told to screen readers only, for a few seconds after it happens, once
+		// no other guidance is told; guidance that comes and goes meanwhile ends it for good.
 		val allReady = vm.soundResultsSettled && vm.soundLoadingMax > 0 && failed == 0
-		var readyToldRecently by remember { mutableStateOf(false) }
-		// Told once per pack: a recreated screen does not announce it again.
-		var readyTold by rememberSaveable { mutableStateOf(false) }
-		LaunchedEffect(allReady) {
-			if (allReady && !readyTold) {
-				readyTold = true
-				readyToldRecently = true
-				delay(PLAY_INDICATOR_READY_SPOKEN_MS)
-				readyToldRecently = false
+		val readyNotice = vm.soundReadyNotice
+		LaunchedEffect(allReady, guidance == null) {
+			if (readyNotice.begin(allReady, otherGuidance = guidance != null)) {
+				try {
+					delay(PLAY_INDICATOR_READY_SPOKEN_MS)
+				} finally {
+					readyNotice.end()
+				}
 			}
 		}
 		val readyText = stringResource(string.sound_prep_all_ready)
 		// Screen readers hear a line when the kind of state changes, never each new percent or count:
 		// only this node is a live region, and neither the progress nor the failure line is inside it.
-		val announcement = guidance ?: readyText.takeIf { readyToldRecently }
+		val announcement = guidance ?: readyText.takeIf { readyNotice.speaking }
 		// The guidance line is one screen reader stop: the announcer lies over the drawn line, which is
-		// not read itself, so touching the words or moving through the screen reads it once.
+		// not read itself, so touching the words or moving through the screen reads it once. The line's
+		// box belongs to its sentence, so a new sentence never borrows the place of the one before.
 		var indicatorCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-		var guidanceArea by remember { mutableStateOf<IntRect?>(null) }
+		var guidanceArea by remember { mutableStateOf<Pair<String, IntRect>?>(null) }
 		BoxWithConstraints(
 			Modifier
 				.testTag("play_indicator")
 				.semantics { testTagsAsResourceId = true }
 				.onPlaced { indicatorCoordinates = it }
 		) {
-			val short = maxWidth < PLAY_INDICATOR_FULL_WIDTH
-			AnimatedVisibility(
-				visible = loading || failed > 0 || guidance != null,
-				enter = fadeIn(tween(200)),
-				exit = fadeOut(tween(200)),
+			val short = indicatorAbove || maxWidth < PLAY_INDICATOR_FULL_WIDTH
+			// Measured even where it is not drawn, so the play screen knows whether it fits above the pads.
+			Box(
+				Modifier.layout { measurable, constraints ->
+					val placeable = measurable.measure(constraints)
+					layout(placeable.width, placeable.height) { if (indicatorDrawn) placeable.place(0, 0) }
+				}
 			) {
-				Column(
-					modifier = Modifier
-						.width(IntrinsicSize.Max)
-						.background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-						.padding(horizontal = 10.dp, vertical = 8.dp),
-					verticalArrangement = Arrangement.spacedBy(6.dp),
+				AnimatedVisibility(
+					visible = (loading || failed > 0 || guidance != null) && !vm.challenge.active,
+					enter = fadeIn(tween(200)),
+					exit = fadeOut(tween(200)),
 				) {
-					if (loading) {
-						val percent = vm.soundLoadingPercent
-						val spoken = stringResource(string.sound_prep_progress_spoken, percent)
-						Column(
-							Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
-							verticalArrangement = Arrangement.spacedBy(4.dp),
-						) {
-							Text(
-								text = stringResource(if (short) string.sound_prep_progress_short else string.sound_prep_progress, percent),
-								color = Color.White,
-								fontSize = 12.sp,
-							)
-							Box(
-								Modifier
-									.fillMaxWidth()
-									.height(3.dp)
-									.background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(2.dp)),
+					Column(
+						modifier = Modifier
+							.width(IntrinsicSize.Max)
+							.background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+							.padding(horizontal = 10.dp, vertical = 8.dp),
+						verticalArrangement = Arrangement.spacedBy(6.dp),
+					) {
+						if (loading) {
+							val percent = vm.soundLoadingPercent
+							val spoken = stringResource(string.sound_prep_progress_spoken, percent)
+							Column(
+								Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
+								verticalArrangement = Arrangement.spacedBy(4.dp),
 							) {
+								Text(
+									text = stringResource(if (short) string.sound_prep_progress_short else string.sound_prep_progress, percent),
+									color = Color.White,
+									fontSize = 12.sp,
+								)
 								Box(
 									Modifier
-										.fillMaxWidth(percent / 100f)
-										.fillMaxHeight()
-										.background(PlayPalette.accent, RoundedCornerShape(2.dp)),
+										.fillMaxWidth()
+										.height(3.dp)
+										.background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(2.dp)),
+								) {
+									Box(
+										Modifier
+											.fillMaxWidth(percent / 100f)
+											.fillMaxHeight()
+											.background(PlayPalette.accent, RoundedCornerShape(2.dp)),
+									)
+								}
+							}
+						}
+						if (report != null && failed > 0) {
+							Row(
+								Modifier
+									.focusRing(RoundedCornerShape(4.dp))
+									.clickable(role = Role.Button, onClick = vm::openSoundFailures),
+							) {
+								Text("!", color = Red, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+								Spacer(Modifier.width(4.dp))
+								Text(
+									text = if (report.allFailed) stringResource(string.audio_load_failed_title)
+									else pluralStringResource(R.plurals.sound_prep_failed, failed, failed),
+									color = Color.White,
+									fontSize = 12.sp,
 								)
 							}
 						}
-					}
-					if (report != null && failed > 0) {
-						Row(
-							Modifier
-								.focusRing(RoundedCornerShape(4.dp))
-								.clickable(role = Role.Button, onClick = vm::openSoundFailures),
-						) {
-							Text("!", color = Red, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-							Spacer(Modifier.width(4.dp))
+						if (guidance != null) {
+							if (loading || failed > 0) {
+								Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
+							}
+							// Read through the announcer below, which lies over this line and holds the same sentence.
 							Text(
-								text = if (report.allFailed) stringResource(string.audio_load_failed_title)
-								else pluralStringResource(R.plurals.sound_prep_failed, failed, failed),
+								guidance,
 								color = Color.White,
 								fontSize = 12.sp,
+								modifier = Modifier
+									.clearAndSetSemantics {}
+									.onGloballyPositioned { line ->
+										guidanceArea = indicatorCoordinates?.takeIf { it.isAttached }
+											?.localBoundingBoxOf(line)?.roundToIntRect()?.let { guidance to it }
+									},
 							)
 						}
-					}
-					if (guidance != null) {
-						if (loading || failed > 0) {
-							Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
-						}
-						// Read through the announcer below, which lies over this line and holds the same sentence.
-						Text(
-							guidance,
-							color = Color.White,
-							fontSize = 12.sp,
-							modifier = Modifier
-								.clearAndSetSemantics {}
-								.onGloballyPositioned { line ->
-									guidanceArea = indicatorCoordinates?.takeIf { it.isAttached }
-										?.localBoundingBoxOf(line)?.roundToIntRect()
-								},
-						)
 					}
 				}
 			}
 			// Kept on screen while nothing is shown, so a change is told the moment it happens; over the
 			// guidance line while it is drawn, and a 1 dp corner otherwise. The line's box is measured
 			// from the left edge, so it is placed from there in right-to-left layouts too.
-			val area = guidanceArea?.takeIf { guidance != null }
+			val area = guidanceArea?.takeIf { (sentence, _) -> sentence == guidance && indicatorDrawn && !vm.challenge.active }?.second
 			val density = LocalDensity.current
 			Box(
 				Modifier
 					.then(
-						if (area == null) Modifier.align(Alignment.BottomStart).size(1.dp)
-						else Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { area.topLeft }.size(with(density) { DpSize(area.width.toDp(), area.height.toDp()) })
+						when {
+							area != null -> Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { area.topLeft }.size(with(density) { DpSize(area.width.toDp(), area.height.toDp()) })
+							// Nothing is drawn here; the box keeps its measured size, which may reach the pads.
+							!indicatorDrawn -> Modifier.align(Alignment.TopStart).size(1.dp)
+							else -> Modifier.align(Alignment.BottomStart).size(1.dp)
+						}
 					)
 					.testTag("play_indicator_announcer")
 					.semantics {
@@ -1011,20 +1043,42 @@ class PlayActivity : BaseActivity() {
 						val tipPlaceable = measurables[10].measure(
 							Constraints(maxWidth = (tipRight - tipLeft).coerceAtLeast(0), maxHeight = constraints.maxHeight)
 						)
-						// The indicator starts at the top of the same free space and never reaches the pads or chains.
-						// The section challenge takes that space while it is open and tells its own preparation.
-						val indicatorWidth = tipRight - tipLeft
-						val indicatorPlaceable = if (!vm.challenge.active && indicatorWidth >= PLAY_INDICATOR_MIN_WIDTH.roundToPx())
-							measurables[11].measure(Constraints(maxWidth = indicatorWidth, maxHeight = constraints.maxHeight))
-						else null
 						val padBounds = IntRect(IntOffset(padX, padY), IntSize(padPlaceable.width, padPlaceable.height))
+						// The top of the pads, or of the chain strip above them when it is shown.
+						val above = listOfNotNull(
+							padBounds,
+							IntRect(topPos, IntSize(topPlaceable.width, topPlaceable.height)).takeIf { chainSides.top },
+						).filter { it.width > 0 && it.height > 0 }.minOfOrNull { it.top } ?: 0
+						// The indicator starts at the top of the same free space and never reaches the pads or chains.
+						// Where that space is too narrow it takes the left end of the row above them, in its short
+						// form and clear of the logo, the menu column and the cutout; where that row is too low for
+						// it as well, it is not drawn. Its announcer is placed in every case. The section challenge
+						// takes the screen while it is open and tells its own preparation.
+						val indicatorWidth = tipRight - tipLeft
+						val beside = indicatorWidth >= PLAY_INDICATOR_MIN_WIDTH.roundToPx()
+						if (indicatorAbove == beside) indicatorAbove = !beside
+						val indicatorPlaceable = if (beside) {
+							if (!indicatorDrawn) indicatorDrawn = true
+							measurables[11].measure(Constraints(maxWidth = indicatorWidth, maxHeight = constraints.maxHeight))
+						} else {
+							val rowHeight = above - tipGap
+							val rowRight = listOfNotNull(
+								logoPlaceable?.let { IntRect(IntOffset(logoRight - it.width, logoTop), IntSize(it.width, it.height)) },
+								IntRect(chromePos, IntSize(chromePlaceable.width, chromePlaceable.height)),
+								logoLedBounds,
+							).filter { it.width > 0 && it.height > 0 && it.top < rowHeight && it.bottom > 0 && it.right > tipLeft }
+								.minOfOrNull { it.left - tipGap }
+								?: (constraints.maxWidth - (rightInsetPx - paddingPx).coerceAtLeast(0) - tipGap)
+							val placeable = measurables[11].measure(
+								Constraints(maxWidth = (rowRight - tipLeft).coerceAtLeast(0), maxHeight = constraints.maxHeight)
+							)
+							val fits = rowRight > tipLeft && placeable.height <= rowHeight
+							if (indicatorDrawn != fits) indicatorDrawn = fits
+							placeable
+						}
 						if (vm.challenge.active) {
 							val gap = CHALLENGE_GAP.roundToPx()
 							val left = IntRect((leftInsetPx - paddingPx).coerceAtLeast(0), 0, (tipRight + tipGap - gap).coerceAtLeast(0), constraints.maxHeight)
-							val above = listOfNotNull(
-								padBounds,
-								IntRect(topPos, IntSize(topPlaceable.width, topPlaceable.height)).takeIf { chainSides.top },
-							).filter { it.width > 0 && it.height > 0 }.minOfOrNull { it.top } ?: 0
 							val top = IntRect(0, 0, constraints.maxWidth, (above - gap).coerceAtLeast(0))
 							val form = ChallengeForm.choose(left.width.coerceAtLeast(0).toDp(), top.height.toDp())
 							val space = ChallengeSpace(padBounds, when (form) {
@@ -1049,7 +1103,7 @@ class PlayActivity : BaseActivity() {
 								padY + tipTarget.x * cellHeight - outlineOutset,
 							)
 							if (tipRight > tipLeft) tipPlaceable.place(tipLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
-							indicatorPlaceable?.place(tipLeft, 0)
+							indicatorPlaceable.place(tipLeft, 0)
 						}
 					}
 					challengeSpace?.let { space ->
@@ -1157,8 +1211,11 @@ class PlayActivity : BaseActivity() {
 			verticalArrangement = Arrangement.spacedBy(4.dp),
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
-			// Sounds that failed keep a "!" on the menu, where their list and the retry are.
+			// Sounds that failed keep a "!" on the menu, where their list and the retry are. So does a lost
+			// output while the indicator has no room to tell it: the menu then tells it at its top.
 			val failed = vm.soundLoadReport?.failures?.size ?: 0
+			val outputLostInMenu = vm.audioOutputLost && !indicatorDrawn
+			val outputLostState = stringResource(string.sound_output_unavailable_state)
 			PressOverlayIconButton(onClick = { vm.toggleOptionWindow(true) }, modifier = Modifier.focusRing(CircleShape).size(36.dp)) {
 				Box {
 					Icon(
@@ -1166,9 +1223,11 @@ class PlayActivity : BaseActivity() {
 						contentDescription = if (failed > 0) pluralStringResource(R.plurals.cd_menu_sounds_failed, failed, failed)
 						else stringResource(string.menu),
 						tint = Color.White.copy(alpha = 0.85f),
-						modifier = Modifier.size(22.dp),
+						modifier = Modifier
+							.size(22.dp)
+							.semantics { if (outputLostInMenu) stateDescription = outputLostState },
 					)
-					if (failed > 0) {
+					if (failed > 0 || outputLostInMenu) {
 						Text(
 							"!",
 							color = Red,
@@ -1268,8 +1327,10 @@ class PlayActivity : BaseActivity() {
 		val sectionColor = panelText.secondary
 		var infoExpanded by remember { mutableStateOf(false) }
 		val report = vm.soundLoadReport?.takeIf { it.failures.isNotEmpty() }
-		// The failure list scrolls by itself, lazily, as a pack may list very many files.
+		// The failure list scrolls by itself, lazily, as a pack may list very many files. The menu keeps
+		// its own position while one of its pages is open, so going back returns to where it was.
 		val subPage = report != null && vm.menuPage != MenuPage.MAIN
+		val mainScroll = rememberScrollState()
 
 		Column(
 			modifier = Modifier
@@ -1277,7 +1338,7 @@ class PlayActivity : BaseActivity() {
 				.background(panelBg)
 				.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
 				.width(280.dp)
-				.then(if (subPage) Modifier else Modifier.resizeVerticalScroll())
+				.then(if (subPage) Modifier else Modifier.resizeVerticalScroll(mainScroll))
 				.testTag("play_options")
 				.semantics { testTagsAsResourceId = true }
 				.padding(vertical = 24.dp),
@@ -1306,6 +1367,7 @@ class PlayActivity : BaseActivity() {
 				}
 
 				Spacer(modifier = Modifier.height(8.dp))
+				OutputLostRow(textColor)
 				SoundFailuresRow(textColor, sectionColor)
 
 				// Collapsible Unipack info (reduces viewport usage so primary controls stay near top)
@@ -1392,6 +1454,28 @@ class PlayActivity : BaseActivity() {
 		}
 	}
 
+	/**
+	 * A lost output, at the top of the menu while the play indicator has no room to show it. Drawn like the
+	 * failure row, but nothing opens from it.
+	 */
+	@Composable
+	private fun OutputLostRow(textColor: Color) {
+		if (!vm.audioOutputLost || indicatorDrawn) return
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.heightIn(min = 48.dp)
+				.testTag("menu_output_lost")
+				.semantics(mergeDescendants = true) { testTagsAsResourceId = true }
+				.padding(horizontal = 24.dp, vertical = 8.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(12.dp),
+		) {
+			Text("!", color = Red, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
+			Text(stringResource(string.sound_output_lost), color = textColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+		}
+	}
+
 	/** The menu's first row while some sounds failed: it opens their list in the panel. */
 	@Composable
 	private fun SoundFailuresRow(textColor: Color, secondaryColor: Color) {
@@ -1420,9 +1504,21 @@ class PlayActivity : BaseActivity() {
 		}
 	}
 
-	/** A sub-page header of the menu panel: back to the page before, and the page's title. */
+	/**
+	 * A sub-page header of the menu panel: back to the page before, and the page's title. The title takes
+	 * the focus when the page opens, so a screen reader and the keyboard start on the new page.
+	 */
 	@Composable
 	private fun MenuSubPageHeader(title: String, textColor: Color, tint: Color, onBack: () -> Unit) {
+		val titleFocus = remember { FocusRequester() }
+		val view = LocalView.current
+		LaunchedEffect(Unit) {
+			if (runCatching { titleFocus.requestFocus() }.getOrDefault(false)) {
+				// The focus is in the semantics from the next frame on.
+				withFrameNanos {}
+				view.moveScreenReaderFocusToFocused()
+			}
+		}
 		Row(
 			modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
 			verticalAlignment = Alignment.CenterVertically,
@@ -1434,7 +1530,12 @@ class PlayActivity : BaseActivity() {
 				title,
 				color = textColor,
 				fontSize = 18.sp,
-				modifier = Modifier.weight(1f).semantics { heading() },
+				modifier = Modifier
+					.weight(1f)
+					.focusRequester(titleFocus)
+					.focusable()
+					.testTag("menu_page_title")
+					.semantics { heading(); testTagsAsResourceId = true },
 			)
 		}
 	}
@@ -1603,9 +1704,17 @@ class PlayActivity : BaseActivity() {
 			Triple(PlayMode.GuidePlay, string.guidePlay, PlayPalette.modeGuidePlay),
 			Triple(PlayMode.StepPractice, string.stepPractice, PlayPalette.modeStepPractice),
 		)
+		// With the output lost no other mode can start: they are dimmed like ▶ and say why. The chosen mode
+		// can still be turned off.
+		val outputLost = vm.audioOutputLost
+		val unavailable = stringResource(string.sound_output_unavailable_state)
 		PlayModeSelector(
 			options = modes.map { (mode, labelRes, color) ->
-				PlayModeOption(stringResource(labelRes), color, selected = vm.playMode == mode) {
+				val selected = vm.playMode == mode
+				PlayModeOption(
+					stringResource(labelRes), color, selected = selected,
+					unavailableReason = unavailable.takeIf { outputLost && !selected },
+				) {
 					vm.switchPlayMode(mode)
 					vm.toggleOptionWindow(false)
 				}

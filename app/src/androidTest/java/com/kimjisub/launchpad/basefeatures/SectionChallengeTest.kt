@@ -5,6 +5,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ScreenReader
 import com.kimjisub.launchpad.TestUniPack
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.unipack.UniPackFolder
@@ -140,6 +141,55 @@ class SectionChallengeTest {
 		screen.options()
 		assertFalse("An unlisted pack must offer no challenge", screen.has(By.res("play_challenge")))
 	}
+
+	@Test
+	fun aLostOutputIsToldToScreenReadersWhileTheChallengeIsOpen() {
+		// The output opens for the pack and then cannot be opened again. The challenge hides the play
+		// indicator, but its announcer stays, so the change is told while the challenge is open.
+		val starts = java.util.concurrent.atomic.AtomicInteger()
+		val engine = object : SoundRunner.Engine by audio {
+			override fun start(): Boolean = if (starts.incrementAndGet() == 1) audio.start() else false
+		}
+		val binding = module { single<SoundRunner.Engine> { engine } }
+		loadKoinModules(binding)
+		try {
+			ScreenReader.with(screen.device) {
+				openListedPack()
+				screen.await("The section was not found") { screen.onMain { screen.vm().challenge.offered != null } }
+				// Opened directly: under a screen reader a tap only moves its focus.
+				screen.onMain { screen.vm().challenge.open() }
+				awaitPhase(Phase.SELECT)
+				val vm = screen.vm()
+				val sentence = spoken(screen.text(R.string.sound_output_lost))
+				try {
+					ScreenReader.automation().executeAndWaitForEvent(
+						{
+							screen.onMain { vm.soundRunner!!.pauseStream() }
+							screen.await("Output did not close") { audio.stops.get() > 0 }
+							screen.onMain { vm.soundRunner!!.resumeStream() }
+						},
+						{ event ->
+							event.eventType == android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+								event.packageName?.toString() == screen.context.packageName &&
+								event.source?.let { it.liveRegion != 0 && spoken(it.contentDescription) == sentence } == true
+						},
+						10_000,
+					)
+				} catch (error: java.util.concurrent.TimeoutException) {
+					screen.capture("challenge-output-lost-not-announced")
+					throw AssertionError("No live region told \"$sentence\" while the challenge was open", error)
+				}
+				assertEquals(Phase.SELECT, screen.onMain { vm.challenge.phase })
+				screen.capture("challenge-output-lost")
+			}
+		} finally {
+			screen.close()
+			unloadKoinModules(binding)
+		}
+	}
+
+	/** What a screen reader says, with line breaks read as the spaces they are heard as. */
+	private fun spoken(text: CharSequence?): String = text?.toString().orEmpty().trim().replace(Regex("\\s+"), " ")
 
 	private fun openListedPack() {
 		useSections(listOf(listing()))

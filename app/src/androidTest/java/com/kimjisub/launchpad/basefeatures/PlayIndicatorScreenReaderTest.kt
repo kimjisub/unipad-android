@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.basefeatures
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kimjisub.launchpad.R
@@ -46,6 +47,10 @@ class PlayIndicatorScreenReaderTest : PlaybackScreenTest() {
 
     private fun checkOutputLostGuidance() {
         screen.openPlay()
+        // Opening the pack reads the screen through UiAutomation; a connection without the screen reader's
+        // flag would have switched TalkBack off, and nothing would be told.
+        val accessibility = requireNotNull(screen.context.getSystemService(AccessibilityManager::class.java))
+        screen.await("TalkBack is not running after the pack opened") { accessibility.isTouchExplorationEnabled }
         val vm = screen.vm()
         val sentence = spoken(screen.text(R.string.sound_output_lost))
         val told = try {

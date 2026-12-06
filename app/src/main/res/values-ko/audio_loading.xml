@@ -27,6 +27,7 @@
     <string name="cd_autoplay_play_waiting">재생, 필요한 소리 준비 중</string>
     <string name="cd_autoplay_play_without_some">재생, 일부 소리 없음</string>
     <string name="cd_autoplay_play_output_lost">재생, 소리를 낼 수 없음</string>
+    <string name="sound_output_unavailable_state">소리를 낼 수 없음</string>
     <string name="cd_autoplay_play_without_sound">재생, 소리 없음</string>
     <string name="sound_output_lost">소리를 낼 수 없어\n연주를 멈췄어요\n팩을 다시 열어 주세요</string>
     <plurals name="cd_menu_sounds_failed">

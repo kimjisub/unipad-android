@@ -47,7 +47,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,6 +114,9 @@ class PlayActivityViewModel(
 		const val TOP_BAR_COUNT = 8
 		const val MAX_CHAIN_BUTTONS = 24
 		const val FUNCTION_KEY_COUNT = 36
+		/** The top-row key that changes the play mode. */
+		const val MODE_KEY = 2
+		const val MODE_KEY_REFUSAL_MS = 500L
 		const val VOLUME_LEVELS = 7
 
 		const val LOCKED_ALPHA = 0.3f
@@ -310,6 +312,12 @@ class PlayActivityViewModel(
 	 */
 	var audioOutputLost by mutableStateOf(false)
 		private set
+
+	/** "All sounds are ready" for screen readers: once for the sounds this view model prepares. */
+	val soundReadyNotice = SoundReadyNotice()
+
+	/** The mode key's short red light after a press that could not start a mode; null when none is lit. */
+	private var modeKeyRefusalJob: Job? = null
 
 	/** Prepared sounds of chain [c] in percent, or null when the chain has none or nothing is loading them. */
 	fun chainSoundPercent(c: Int): Int? = soundRunner?.chainLoadedPercent(c)
@@ -667,6 +675,8 @@ class PlayActivityViewModel(
 						audioOutputLost = !available
 						// Auto play does not start again by itself when the output returns.
 						if (!available) suspendForLostOutput()
+						// The menu's mode key goes dark while no mode can start, and lights again after.
+						refreshWatermark()
 					}
 				}
 
@@ -1030,7 +1040,13 @@ class PlayActivityViewModel(
 			topBar[0] =
 				if (scbFeedbackLight.locked) 0 else if (scbFeedbackLight.isChecked()) LED_RED else LED_RED_DIM
 			topBar[1] = if (scbLed.locked) 0 else if (scbLed.isChecked()) LED_CYAN else LED_LIGHT_BLUE
-			topBar[2] = if (scbAutoPlay.locked) 0 else if (playMode != PlayMode.None) LED_ORANGE else LED_YELLOW
+			topBar[2] = when {
+				scbAutoPlay.locked -> 0
+				playMode != PlayMode.None -> LED_ORANGE
+				// No mode can start while the output is lost.
+				audioOutputLost -> 0
+				else -> LED_YELLOW
+			}
 			topBar[3] = 0
 			topBar[4] = if (scbHideUI.locked) 0 else if (scbHideUI.isChecked()) LED_RED else LED_RED_DIM
 			topBar[5] = if (scbWatermark.locked) 0 else if (scbWatermark.isChecked()) LED_GREEN else LED_WARM
@@ -1235,9 +1251,10 @@ class PlayActivityViewModel(
 	}
 
 	fun cyclePlayMode() {
-		// With the output lost the key only turns the chosen mode off.
+		// With the output lost the key only turns the chosen mode off. With none chosen it lights red
+		// for a moment, so a press on the controller is not met by nothing; the screen says why.
 		if (audioOutputLost) {
-			if (playMode != PlayMode.None) switchPlayMode(PlayMode.None)
+			if (playMode != PlayMode.None) switchPlayMode(PlayMode.None) else refuseModeKey()
 			return
 		}
 		val next = when (playMode) {
@@ -1247,6 +1264,23 @@ class PlayActivityViewModel(
 			PlayMode.StepPractice -> PlayMode.None
 		}
 		switchPlayMode(next)
+	}
+
+	private fun refuseModeKey() {
+		if (!isChannelManagerInitialized) return
+		modeKeyRefusalJob?.cancel()
+		// The guide channel, as nothing else lights this key then and it is shown whether or not the menu
+		// or the watermark is: the chain channel, which shares the press channel's slot, is hidden with them.
+		channelManager.add(-1, MODE_KEY, Channel.GUIDE, ChannelManager.NO_COLOR, LED_RED)
+		uiCallback?.setLedChain(MODE_KEY)
+		modeKeyRefusalJob = viewModelScope.launch {
+			try {
+				delay(MODE_KEY_REFUSAL_MS)
+			} finally {
+				channelManager.remove(-1, MODE_KEY, Channel.GUIDE)
+				uiCallback?.setLedChain(MODE_KEY)
+			}
+		}
 	}
 
 	fun autoPlayResume() {

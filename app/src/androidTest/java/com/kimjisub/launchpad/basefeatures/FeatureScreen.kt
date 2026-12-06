@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.app.Activity
+import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -67,9 +68,15 @@ class FeatureScreen {
         configurator.waitForIdleTimeout = minOf(previous, 500L)
         return try { block() } finally { configurator.waitForIdleTimeout = previous }
     }
+    /**
+     * The UiAutomation connection with the flags UiDevice uses. Asking for other flags reconnects it, and a
+     * connection without FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES switches TalkBack off while a screen reader
+     * test has it on (`ScreenReader.with` sets that flag in the Configurator).
+     */
+    fun automation(): UiAutomation = instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags)
     /** A window/locale transition can leave UiAutomation's previous tree cached; API 33 has no cache to clear. */
     private fun clearNodeCache() {
-        if (android.os.Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation().clearCache()
     }
     private fun freshNode(selector: BySelector): UiObject2? = withResponsiveInput {
         clearNodeCache()
@@ -89,7 +96,7 @@ class FeatureScreen {
             withResponsiveInput {
                 window = onMain { bounds(resumed().window.decorView) }
                 clearNodeCache()
-                val windows = instrumentation.uiAutomation.windows
+                val windows = automation().windows
                 val appWindows = windows.filter { it.root?.packageName == context.packageName }
                 frames = appWindows.map { Rect().also(it::getBoundsInScreen) }
                 seen = appWindows.mapNotNull { it.root }.filter { it.refresh() }.map { root ->
@@ -279,7 +286,7 @@ class FeatureScreen {
         return check()
     }
     /** Actual IME window position, independent of whether the app received its keyboard insets. */
-    fun keyboardTopOnScreen(): Int = instrumentation.uiAutomation.windows
+    fun keyboardTopOnScreen(): Int = automation().windows
         .firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         ?.let { window -> Rect().also(window::getBoundsInScreen).top }
         ?: device.displayHeight
@@ -298,7 +305,7 @@ class FeatureScreen {
 
     /** Returns whether Gboard's font size notice was found and pressed closed. */
     private fun closeFontSizeNotice(): Boolean {
-        val keyboard = instrumentation.uiAutomation.windows
+        val keyboard = automation().windows
             .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.root ?: return false
         return when (val notice = KeyboardNotice.of(KeyboardElement.of(keyboard))) {
             KeyboardNotice.None -> false
@@ -324,7 +331,7 @@ class FeatureScreen {
                 Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
             }.getOrElse { "unavailable(${it.javaClass.simpleName})" }
             val windowDetails = runCatching {
-                val windows = instrumentation.uiAutomation.windows
+                val windows = automation().windows
                     .filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
                 "imeWindowPresent=${windows.isNotEmpty()} " +
                     "imeWindowVisible=${windows.any { it.root?.isVisibleToUser == true }}"
@@ -487,7 +494,7 @@ class FeatureScreen {
             await({ "Screen did not show exactly pads $lit lit for $name; differing: ${pads.filter { it.lit != (it.index in lit) || !it.onScreen }}" }) {
                 frame?.recycle()
                 frame = null
-                val read = padsOnScreen { instrumentation.uiAutomation.takeScreenshot() } ?: return@await false
+                val read = padsOnScreen { automation().takeScreenshot() } ?: return@await false
                 screenshots++
                 frame = read.first
                 pads = read.second
