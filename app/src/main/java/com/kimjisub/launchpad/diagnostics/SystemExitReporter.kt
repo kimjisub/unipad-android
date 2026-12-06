@@ -2,10 +2,12 @@ package com.kimjisub.launchpad.diagnostics
 
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
+import android.app.ApplicationStartInfo
 import android.content.Context
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.core.content.edit
@@ -31,20 +33,26 @@ internal object SystemExitReporter {
 		val lmkSupported = ActivityManager.isLowMemoryKillReportSupported()
 		val records = manager.getHistoricalProcessExitReasons(context.packageName, 0, 0)
 		val history = records.map {
-			SystemExit(it.reason, it.status, it.description, it.importance, it.timestamp, it.pss, it.rss, it.pid)
+			SystemExit(it.reason, it.status, it.description, it.importance, it.timestamp, it.pss, it.rss, it.pid, it.processName)
 		}
 		val batch = SystemExitPolicy.select(history, lastProcessed, now, lmkSupported)
 		val background = BackgroundScreenRecorder.read(preferences)
 		val foreground = ForegroundScreenRecorder.read(preferences)
 		val transfer = TransferProgressRecorder.read(preferences)
+		val marks = ProcessStartRecorder.read(preferences)
+		val starts = if (batch.reports.isNotEmpty() && marks.isNotEmpty() && hasStartHistory(sdkInt))
+			processStarts(manager, sdkInt) else emptyList()
 		for (exit in batch.reports) {
 			val nativeTrace = if (exit.reason == SystemExitPolicy.CRASH_NATIVE)
 				nativeTrace(records[history.indexOfFirst { it === exit }], sdkInt) else null
+			val start = SystemExitPolicy.startOf(exit, history, marks, starts, pid)
 			val keys = keysFor(exit, lmkSupported, SystemExitPolicy.backgroundScreenAt(exit, background),
-				SystemExitPolicy.foregroundScreenAt(exit, foreground), SystemExitPolicy.transferAt(exit, transfer), nativeTrace)
+				SystemExitPolicy.foregroundScreenAt(exit, foreground), SystemExitPolicy.transferAt(exit, transfer), nativeTrace,
+				start)
 			crashlytics.recordException(exceptionFor(exit), keys)
 			Log.d(TAG, "Recorded system exit reason=${exit.reason} timestamp=${exit.timestamp}" +
-				(nativeTrace?.let { " native=$it" } ?: ""))
+				(nativeTrace?.let { " native=$it" } ?: "") +
+				(start?.let { " start=${SystemExitPolicy.startReason(it.start.reason)}/${SystemExitPolicy.startState(it.start.state)}" } ?: ""))
 		}
 		preferences.edit(commit = true) {
 			putLong(CHECKPOINT, batch.checkpoint)
@@ -52,6 +60,28 @@ internal object SystemExitReporter {
 			// may be given the same pid; a transfer is not running before this process starts one.
 			if (transfer != null && transfer.pid != pid) TransferProgressRecorder.clear(this)
 		}
+	}
+
+	@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.VANILLA_ICE_CREAM)
+	private fun hasStartHistory(sdkInt: Int) = sdkInt >= Build.VERSION_CODES.VANILLA_ICE_CREAM
+
+	@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.BAKLAVA)
+	private fun hasStartComponent(sdkInt: Int) = sdkInt >= Build.VERSION_CODES.BAKLAVA
+
+	/**
+	 * How the system started this app's recent processes, so an exit without a saved screen shows whether its
+	 * process was opened by the user or started without a screen (a job, a broadcast). Reading it must never
+	 * stop the report.
+	 */
+	@RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
+	private fun processStarts(manager: ActivityManager, sdkInt: Int): List<ProcessStart> = try {
+		manager.getHistoricalProcessStartReasons(0).map {
+			ProcessStart(it.processName, it.startupTimestamps[ApplicationStartInfo.START_TIMESTAMP_FORK], it.reason,
+				it.startupState, if (hasStartComponent(sdkInt)) it.startComponent else null)
+		}
+	} catch (e: Exception) {
+		Log.w(TAG, "Process start history unavailable", e)
+		emptyList()
 	}
 
 	/** Android 12 and later attach the native crash's tombstone; reading it must never stop the report. */
@@ -71,6 +101,7 @@ internal object SystemExitReporter {
 		foreground: ForegroundScreen?,
 		transfer: TransferProgress?,
 		nativeTrace: NativeCrashTrace?,
+		start: ExitStart?,
 	) = CustomKeysAndValues.Builder()
 		.putInt("exit_reason", exit.reason)
 		.putString("exit_description", SystemExitPolicy.description(exit))
@@ -100,6 +131,12 @@ internal object SystemExitReporter {
 			transfer?.let {
 				putInt("exit_transfer_done", it.done)
 				putInt("exit_transfer_total", it.total)
+			}
+			start?.let {
+				putString("exit_start_reason", SystemExitPolicy.startReason(it.start.reason))
+				putString("exit_start_state", SystemExitPolicy.startState(it.start.state))
+				it.start.component?.let { component -> putString("exit_start_component", SystemExitPolicy.startComponent(component)) }
+				putLong("exit_start_age_ms", exit.timestamp - it.startedAt)
 			}
 			nativeTrace?.let {
 				putString("native_trace", it.status)
