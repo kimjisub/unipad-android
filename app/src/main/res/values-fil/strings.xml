@@ -467,5 +467,5 @@
 	<string name="challenge_gone_title">Hindi mabuksan ang orihinal na pack</string>
 	<string name="challenge_gone_text">Pumili ng ibang pack sa listahan.</string>
 	<string name="challenge_go_to_list">Pumunta sa listahan ng pack</string>
-	<string name="challenge_target_description">Kasalukuyang target, hilera %1$d, column %2$d, %3$d sa %4$d ang tapos</string>
+	<string name="challenge_target_description">Kasalukuyang target, hilera %1$d, kolum %2$d, %3$d sa %4$d ang tapos</string>
 </resources>

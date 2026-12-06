@@ -423,7 +423,7 @@
 	<string name="first_play_set_desc">Zeigt die Tipps noch einmal: im Store, wenn Sie keine Packs haben, und wenn Sie das nächste Mal ein Pack öffnen</string>
 
 	<!-- Section challenge -->
-	<string name="challenge_menu">Abschnitt-Challenge</string>
+	<string name="challenge_menu">Abschnitts-Challenge</string>
 	<string name="challenge_section_name">Abschnitt %1$d</string>
 	<string name="challenge_select_title">Ein Abschnitt in Ihrem Tempo</string>
 	<string name="challenge_select_detail">%1$s · %2$s · Leicht</string>
@@ -463,7 +463,7 @@
 	<string name="challenge_none_title">Für dieses Pack gibt es kein vorbereitetes Spiel</string>
 	<string name="challenge_none_text">Sie können frei spielen.</string>
 	<string name="challenge_unconfirmed_title">Ton konnte nicht bestätigt werden</string>
-	<string name="challenge_unconfirmed_text">Bitte bereiten Sie erneut vor.</string>
+	<string name="challenge_unconfirmed_text">Bitte bereiten Sie es erneut vor.</string>
 	<string name="challenge_completed_title">Abschnitt geschafft</string>
 	<plurals name="challenge_completed_text">
 		<item quantity="one">Sie haben %1$d Ziel in Ihrem Tempo gespielt.</item>

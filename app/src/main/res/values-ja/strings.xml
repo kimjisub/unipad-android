@@ -442,7 +442,7 @@
 	<string name="challenge_pause">一時停止</string>
 	<string name="challenge_target_short_before">目標</string>
 	<string name="challenge_target_short_after">· 実線</string>
-	<string name="challenge_pause_short">停止</string>
+	<string name="challenge_pause_short">休止</string>
 	<string name="challenge_paused_title">一時停止中</string>
 	<string name="challenge_paused_text">「続ける」を押すと、次の目標から待ちます。</string>
 	<string name="challenge_continue">続ける</string>

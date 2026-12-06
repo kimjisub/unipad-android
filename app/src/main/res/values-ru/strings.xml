@@ -437,7 +437,7 @@
 	<string name="challenge_preparing_text">Когда подготовка закончится, можно будет нажать «Начать».</string>
 	<string name="challenge_start">Начать</string>
 	<string name="challenge_ready_title">Можно начинать</string>
-	<string name="challenge_ready_text">Цифра 1 в сплошной рамке — текущая цель, цифра 2 в пунктирной рамке — следующая. Это не положение пэда и не номер цепочки. Ограничения по времени и очков нет.</string>
+	<string name="challenge_ready_text">Цифра 1 в сплошной рамке — текущая цель, цифра 2 в пунктирной рамке — следующая. Это не положение пэда и не номер цепочки. Нет ни ограничения по времени, ни очков.</string>
 	<string name="challenge_progress">Пройдено %1$d / %2$d</string>
 	<string name="challenge_progress_short">%1$d/%2$d готово</string>
 	<string name="challenge_current_target">Текущая цель:</string>
