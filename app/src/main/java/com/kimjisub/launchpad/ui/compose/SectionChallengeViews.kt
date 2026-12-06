@@ -37,6 +37,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -298,10 +299,10 @@ private fun Card(challenge: SectionChallenge, page: Page) {
 		val titleFocus = remember { FocusRequester() }
 		val actionFocus = remember(page.actions.size) { List(page.actions.size) { FocusRequester() } }
 		val order = listOf(titleFocus) + page.actions.indices.filter { page.actions[it].enabled }.map { actionFocus[it] }
-		fun inOrder(focus: FocusRequester): Modifier {
+		fun inOrder(focus: FocusRequester): FocusProperties.() -> Unit {
 			val at = order.indexOf(focus)
-			if (at < 0) return Modifier
-			return Modifier.focusProperties {
+			if (at < 0) return {}
+			return {
 				next = order[(at + 1) % order.size]
 				previous = order[(at + order.size - 1) % order.size]
 			}
@@ -319,7 +320,7 @@ private fun Card(challenge: SectionChallenge, page: Page) {
 				val focus = actionFocus[index]
 				ActionButton(
 					page.actions[index], main = index == 0, third = index == 2, short = true,
-					modifier = Modifier.focusRequester(focus).then(inOrder(focus)).semantics { traversalIndex = index.toFloat() },
+					modifier = Modifier.focusRequester(focus).focusProperties(inOrder(focus)).semantics { traversalIndex = index.toFloat() },
 				)
 			}
 		}
@@ -327,12 +328,12 @@ private fun Card(challenge: SectionChallenge, page: Page) {
 }
 
 @Composable
-private fun PageText(challenge: SectionChallenge, page: Page, titleFocus: FocusRequester = remember { FocusRequester() }, titleOrder: Modifier = Modifier) {
+private fun PageText(challenge: SectionChallenge, page: Page, titleFocus: FocusRequester = remember { FocusRequester() }, titleOrder: FocusProperties.() -> Unit = {}) {
 	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 		if (page.done) Box(Modifier.size(34.dp).background(Green, CircleShape), contentAlignment = Alignment.Center) {
 			Icon(Icons.Filled.Check, contentDescription = null, tint = Background1, modifier = Modifier.size(20.dp))
 		}
-		Text(page.title, style = titleStyle, modifier = Modifier.testTag("challenge_title").focusRequester(titleFocus).then(titleOrder).focusable().semantics { heading() })
+		Text(page.title, style = titleStyle, modifier = Modifier.testTag("challenge_title").focusRequester(titleFocus).focusProperties(titleOrder).focusable().semantics { heading() })
 	}
 	for ((text, style) in page.details) {
 		Spacer(Modifier.height(8.dp))
