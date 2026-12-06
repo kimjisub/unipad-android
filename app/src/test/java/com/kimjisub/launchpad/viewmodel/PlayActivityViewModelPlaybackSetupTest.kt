@@ -125,7 +125,14 @@ class PlayActivityViewModelPlaybackSetupTest {
         assertEquals(true, vm.soundLoadReport?.allFailed)
         assertEquals(1, vm.soundLoadReport!!.failures.size) // three pad references share one file
         assertEquals(listOf(SoundRunner.FailureReason.DECODE), vm.soundLoadReport!!.failures.map { it.reason })
-        assertTrue(vm.soundLoadNoticeVisible)
+        // Nothing opens over the pads: the failure and its retry wait in the menu.
+        assertEquals(PlayActivityViewModel.MenuPage.MAIN, vm.menuPage)
+        assertFalse(vm.isOptionWindowVisible)
+        vm.openSoundFailures()
+        assertTrue(vm.isOptionWindowVisible)
+        assertEquals(PlayActivityViewModel.MenuPage.SOUND_FAILURES, vm.menuPage)
+        vm.toggleOptionWindow(false)
+        assertEquals("A closed menu opens at its first page", PlayActivityViewModel.MenuPage.MAIN, vm.menuPage)
         assertTrue(vm.enable)
         assertFalse(vm.soundLoadingActive)
         verify(exactly = 0) { vm.uiCallback?.finishWithNotice(any()) }

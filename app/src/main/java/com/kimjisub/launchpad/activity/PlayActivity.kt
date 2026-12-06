@@ -4,6 +4,15 @@ import android.content.res.Configuration
 import android.database.ContentObserver
 import android.graphics.drawable.Drawable
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.delay
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import android.media.AudioManager
@@ -67,6 +76,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -169,6 +179,7 @@ import com.kimjisub.launchpad.ui.compose.focusRing
 import com.kimjisub.launchpad.ui.theme.PlayPalette
 import com.kimjisub.launchpad.ui.theme.Red
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.AutoPlaySoundNotice
+import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.MenuPage
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -404,13 +415,16 @@ class PlayActivity : BaseActivity() {
 			PlayTheme {
 				BackHandler(enabled = true) {
 					if (vm.isOptionWindowVisible) {
-						vm.toggleOptionWindow(false)
+						when (vm.menuPage) {
+							MenuPage.RETRY_CONFIRM -> vm.menuPage = MenuPage.SOUND_FAILURES
+							MenuPage.SOUND_FAILURES -> vm.menuPage = MenuPage.MAIN
+							MenuPage.MAIN -> vm.toggleOptionWindow(false)
+						}
 					} else {
 						vm.toggleOptionWindow(true)
 					}
 				}
 				PlayScreen()
-				SoundLoadNotice()
 				if (vm.soundHelpVisible) SoundHelpDialog(onDismiss = { vm.soundHelpVisible = false })
 				autoPlayChangeDialog?.let { restore ->
 					AppAlertDialog(
@@ -514,68 +528,6 @@ class PlayActivity : BaseActivity() {
 		UniPadTheme { WithoutRipple(content) }
 	}
 
-	@Composable
-	private fun SoundLoadNotice() {
-		val report = vm.soundLoadReport ?: return
-		if (!vm.soundLoadNoticeVisible) return
-		val details = vm.soundLoadDetailsVisible
-		val counts = remember(report) { report.failures.groupingBy { it.reason }.eachCount() }
-		val messages = SoundRunner.FailureReason.entries.mapNotNull { reason ->
-			counts[reason]?.let { count ->
-				val resource = when (reason) {
-					SoundRunner.FailureReason.LIMIT -> com.kimjisub.launchpad.R.plurals.audio_load_limit
-					SoundRunner.FailureReason.UNREADABLE -> com.kimjisub.launchpad.R.plurals.audio_load_unreadable
-					SoundRunner.FailureReason.DECODE -> com.kimjisub.launchpad.R.plurals.audio_load_decode
-					SoundRunner.FailureReason.MEMORY -> com.kimjisub.launchpad.R.plurals.audio_load_memory
-				}
-				resources.getQuantityString(resource, count, count)
-			}
-		}
-		AppAlertDialog(
-			onDismissRequest = vm::closeSoundLoadDetails,
-			title = { Text(stringResource(if (details) string.audio_load_details else if (report.allFailed) string.audio_load_failed_title else string.warning)) },
-			text = {
-				if (details) {
-					LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-						items(report.failures) { failure ->
-							val reason = when (failure.reason) {
-								SoundRunner.FailureReason.LIMIT -> string.audio_load_reason_limit
-								SoundRunner.FailureReason.UNREADABLE -> string.audio_load_reason_unreadable
-								SoundRunner.FailureReason.DECODE -> string.audio_load_reason_decode
-								SoundRunner.FailureReason.MEMORY -> string.audio_load_reason_memory
-							}
-							Text("${failure.originalName} — ${stringResource(reason)}")
-						}
-					}
-				} else {
-					Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-						messages.forEach { Text(it) }
-					}
-				}
-			},
-			confirmButton = {
-				Column(horizontalAlignment = Alignment.End) {
-					if (details) {
-						PressOverlayTextButton(onClick = vm::closeSoundLoadDetails) { Text(stringResource(string.audio_load_close)) }
-					} else {
-						PressOverlayTextButton(onClick = { vm.soundLoadDetailsVisible = true }) { Text(stringResource(string.audio_load_details)) }
-						if (report.allFailed) {
-							PressOverlayTextButton(onClick = {
-								// Release synchronously before a fresh activity starts its engine. Re-read the
-								// original pack so retry repeats selection rather than recycling reservations.
-								vm.prepareSoundRetry()
-								startActivity(intent)
-								finish()
-							}) { Text(stringResource(string.audio_load_retry)) }
-						}
-						// The pads, chains and lights stay usable even when no sound could be prepared.
-						PressOverlayTextButton(onClick = { vm.soundLoadNoticeVisible = false }) { Text(stringResource(string.audio_load_close)) }
-					}
-				}
-			},
-		)
-	}
-
 	/** The play screen closes; the application's toast keeps the reason on screen over the pack list. */
 	private fun closeWithNotice(message: String) {
 		vm.unipackLoading = false
@@ -671,6 +623,7 @@ class PlayActivity : BaseActivity() {
 				when (it) {
 					AutoPlaySoundNotice.LOADING -> string.autoplay_sounds_loading
 					AutoPlaySoundNotice.READY -> string.autoplay_sounds_ready
+					AutoPlaySoundNotice.NEEDED_READY -> string.autoplay_sounds_needed_ready
 					AutoPlaySoundNotice.READY_WITHOUT_SOME -> string.autoplay_sounds_ready_without_some
 					AutoPlaySoundNotice.READY_WITHOUT_SOUND -> string.autoplay_sounds_ready_without_sound
 					AutoPlaySoundNotice.PLAYING_WITHOUT_SOME -> string.autoplay_sounds_playing_without_some
@@ -678,21 +631,30 @@ class PlayActivity : BaseActivity() {
 				}
 			)
 		}
-		// A held press outranks a recent one, and both stand in for the auto play line until they end.
+		// A lost output outranks everything. A held press outranks a recent one, and both stand in for
+		// the auto play line until they end.
 		val guidance = when {
+			vm.audioOutputLost -> stringResource(string.sound_output_lost)
 			vm.soundReleaseNoticeVisible -> stringResource(string.sound_prep_release)
 			vm.soundPendingPressNoticeVisible -> stringResource(string.sound_prep_pressed)
 			else -> autoPlayNotice
 		}
-		// Every sound prepared is told to screen readers only.
+		// Every sound prepared is told to screen readers only, for a few seconds after it happens.
 		val allReady = vm.soundResultsSettled && vm.soundLoadingMax > 0 && failed == 0
-		val readyText = stringResource(string.sound_prep_all_ready)
-		BoxWithConstraints(
-			Modifier.testTag("play_indicator").semantics {
-				testTagsAsResourceId = true
-				liveRegion = LiveRegionMode.Polite
-				if (allReady) contentDescription = readyText
+		var readyToldRecently by remember { mutableStateOf(false) }
+		LaunchedEffect(allReady) {
+			readyToldRecently = allReady
+			if (allReady) {
+				delay(PLAY_INDICATOR_READY_SPOKEN_MS)
+				readyToldRecently = false
 			}
+		}
+		val readyText = stringResource(string.sound_prep_all_ready)
+		// Screen readers hear a line when the kind of state changes, never each new percent or count:
+		// only this node is a live region, and neither the progress nor the failure line is inside it.
+		val announcement = guidance ?: readyText.takeIf { readyToldRecently }
+		BoxWithConstraints(
+			Modifier.testTag("play_indicator").semantics { testTagsAsResourceId = true }
 		) {
 			val short = maxWidth < PLAY_INDICATOR_FULL_WIDTH
 			AnimatedVisibility(
@@ -738,10 +700,7 @@ class PlayActivity : BaseActivity() {
 						Row(
 							Modifier
 								.focusRing(RoundedCornerShape(4.dp))
-								.clickable(role = Role.Button) {
-									vm.soundLoadDetailsVisible = true
-									vm.soundLoadNoticeVisible = true
-								},
+								.clickable(role = Role.Button, onClick = vm::openSoundFailures),
 						) {
 							Text("!", color = Red, fontSize = 12.sp, fontWeight = FontWeight.Bold)
 							Spacer(Modifier.width(4.dp))
@@ -757,10 +716,22 @@ class PlayActivity : BaseActivity() {
 						if (loading || failed > 0) {
 							Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
 						}
-						Text(guidance, color = Color.White, fontSize = 12.sp)
+						// Read through the announcer below, which holds the same sentence.
+						Text(guidance, color = Color.White, fontSize = 12.sp, modifier = Modifier.clearAndSetSemantics {})
 					}
 				}
 			}
+			Box(
+				Modifier
+					.align(Alignment.BottomStart)
+					.size(1.dp)
+					.testTag("play_indicator_announcer")
+					.semantics {
+						testTagsAsResourceId = true
+						liveRegion = LiveRegionMode.Polite
+						if (announcement != null) contentDescription = announcement
+					}
+			)
 		}
 	}
 
@@ -1104,13 +1075,31 @@ class PlayActivity : BaseActivity() {
 			verticalArrangement = Arrangement.spacedBy(4.dp),
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
+			// Sounds that failed keep a "!" on the menu, where their list and the retry are.
+			val failed = vm.soundLoadReport?.failures?.size ?: 0
 			PressOverlayIconButton(onClick = { vm.toggleOptionWindow(true) }, modifier = Modifier.focusRing(CircleShape).size(36.dp)) {
-				Icon(
-					imageVector = Icons.Default.Menu,
-					contentDescription = stringResource(string.menu),
-					tint = Color.White.copy(alpha = 0.85f),
-					modifier = Modifier.size(22.dp),
-				)
+				Box {
+					Icon(
+						imageVector = Icons.Default.Menu,
+						contentDescription = if (failed > 0) pluralStringResource(R.plurals.cd_menu_sounds_failed, failed, failed)
+						else stringResource(string.menu),
+						tint = Color.White.copy(alpha = 0.85f),
+						modifier = Modifier.size(22.dp),
+					)
+					if (failed > 0) {
+						Text(
+							"!",
+							color = Red,
+							fontSize = 12.sp,
+							fontWeight = FontWeight.Bold,
+							modifier = Modifier
+								.align(Alignment.TopEnd)
+								.offset(x = 6.dp, y = (-6).dp)
+								// The button's own description says why the mark is there.
+								.clearAndSetSemantics {},
+						)
+					}
+				}
 			}
 			if (showTransport) {
 				Spacer(
@@ -1127,17 +1116,18 @@ class PlayActivity : BaseActivity() {
 					onClick = { if (vm.autoPlayRunner?.playmode == true) vm.autoPlayPause() else vm.autoPlayResume() },
 					modifier = Modifier.focusRing(CircleShape).size(40.dp),
 				) {
-					// Dimmed while auto play's sounds are still being prepared; pressing it then only explains why.
-					val waiting = !vm.isAutoPlayPlaying && !vm.soundResultsSettled
-					val report = vm.soundLoadReport
+					// Dimmed in auto play while the sounds it uses are still being prepared; pressing it then
+					// only explains why. The practice modes never wait for sounds.
+					val waiting = vm.autoPlayWaitingForSounds
+					val sounds = vm.autoPlaySounds?.takeIf { vm.playMode == PlayMode.AutoPlay }
 					Icon(
 						imageVector = if (vm.isAutoPlayPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
 						contentDescription = stringResource(
 							when {
 								vm.isAutoPlayPlaying -> string.cd_autoplay_pause
 								waiting -> string.cd_autoplay_play_waiting
-								report != null && report.usedFiles > 0 && report.loadedFiles == 0 -> string.cd_autoplay_play_without_sound
-								report != null && report.failures.isNotEmpty() -> string.cd_autoplay_play_without_some
+								sounds != null && sounds.files > 0 && sounds.loaded == 0 -> string.cd_autoplay_play_without_sound
+								sounds != null && !sounds.complete -> string.cd_autoplay_play_without_some
 								else -> string.cd_autoplay_play
 							}
 						),
@@ -1193,6 +1183,9 @@ class PlayActivity : BaseActivity() {
 		}
 		val sectionColor = panelText.secondary
 		var infoExpanded by remember { mutableStateOf(false) }
+		val report = vm.soundLoadReport?.takeIf { it.failures.isNotEmpty() }
+		// The failure list scrolls by itself, lazily, as a pack may list very many files.
+		val subPage = report != null && vm.menuPage != MenuPage.MAIN
 
 		Column(
 			modifier = Modifier
@@ -1200,107 +1193,249 @@ class PlayActivity : BaseActivity() {
 				.background(panelBg)
 				.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
 				.width(280.dp)
-				.resizeVerticalScroll()
+				.then(if (subPage) Modifier else Modifier.resizeVerticalScroll())
 				.testTag("play_options")
 				.semantics { testTagsAsResourceId = true }
 				.padding(vertical = 24.dp),
 		) {
-			// Header: title + single Quit icon (single source of truth)
-			Row(
-				modifier = Modifier
-					.fillMaxWidth()
-					.padding(horizontal = 24.dp, vertical = 8.dp),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.SpaceBetween,
-			) {
-				Text(text = stringResource(string.menu), color = textColor, fontSize = 22.sp)
-				Icon(
-					painter = painterResource(R.drawable.ic_exit),
-					contentDescription = stringResource(string.quit),
-					tint = quitTint,
-					modifier = Modifier.focusRing(CircleShape, outset = 6.dp).clickable { finish() }.size(24.dp),
-				)
-			}
-
-			Spacer(modifier = Modifier.height(8.dp))
-
-			// Collapsible Unipack info (reduces viewport usage so primary controls stay near top)
-			Column(
-				modifier = Modifier
-					.fillMaxWidth()
-					.padding(horizontal = 24.dp)
-					.background(tint.copy(alpha = cardFill.alpha), shape = RoundedCornerShape(12.dp))
-					.focusRing(RoundedCornerShape(12.dp))
-					.clickable { infoExpanded = !infoExpanded }
-					.padding(horizontal = 14.dp, vertical = 10.dp),
-			) {
-				Row(verticalAlignment = Alignment.CenterVertically) {
-					Text(
-						text = vm.unipack.title.ifEmpty { stringResource(string.play_info_untitled) },
-						color = cardText.primary,
-						fontSize = 14.sp,
-						fontWeight = FontWeight.SemiBold,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis,
-						modifier = Modifier.weight(1f),
-					)
+			when {
+				report != null && vm.menuPage == MenuPage.SOUND_FAILURES ->
+					SoundFailuresPage(report, textColor, sectionColor, tint, accentColor)
+				report != null && vm.menuPage == MenuPage.RETRY_CONFIRM ->
+					RetryConfirmPage(textColor, tint, accentColor)
+				else -> {
+				// Header: title + single Quit icon (single source of truth)
+				Row(
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(horizontal = 24.dp, vertical = 8.dp),
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.SpaceBetween,
+				) {
+					Text(text = stringResource(string.menu), color = textColor, fontSize = 22.sp)
 					Icon(
-						imageVector = if (infoExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-						contentDescription = null,
-						tint = cardText.primary.copy(alpha = 0.6f),
-						modifier = Modifier.size(18.dp),
+						painter = painterResource(R.drawable.ic_exit),
+						contentDescription = stringResource(string.quit),
+						tint = quitTint,
+						modifier = Modifier.focusRing(CircleShape, outset = 6.dp).clickable { finish() }.size(24.dp),
 					)
 				}
-				if (infoExpanded) {
-					Spacer(modifier = Modifier.height(6.dp))
-					if (vm.unipack.producerName.isNotEmpty()) {
-						Text(vm.unipack.producerName, color = cardText.secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+				Spacer(modifier = Modifier.height(8.dp))
+				SoundFailuresRow(textColor, sectionColor)
+
+				// Collapsible Unipack info (reduces viewport usage so primary controls stay near top)
+				Column(
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(horizontal = 24.dp)
+						.background(tint.copy(alpha = cardFill.alpha), shape = RoundedCornerShape(12.dp))
+						.focusRing(RoundedCornerShape(12.dp))
+						.clickable { infoExpanded = !infoExpanded }
+						.padding(horizontal = 14.dp, vertical = 10.dp),
+				) {
+					Row(verticalAlignment = Alignment.CenterVertically) {
+						Text(
+							text = vm.unipack.title.ifEmpty { stringResource(string.play_info_untitled) },
+							color = cardText.primary,
+							fontSize = 14.sp,
+							fontWeight = FontWeight.SemiBold,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis,
+							modifier = Modifier.weight(1f),
+						)
+						Icon(
+							imageVector = if (infoExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+							contentDescription = null,
+							tint = cardText.primary.copy(alpha = 0.6f),
+							modifier = Modifier.size(18.dp),
+						)
 					}
-					Text(
-						text = pluralStringResource(R.plurals.play_info_size_chains, vm.unipack.chain, vm.unipack.buttonX, vm.unipack.buttonY, vm.unipack.chain),
-						color = cardText.secondary,
-						fontSize = 12.sp,
-					)
+					if (infoExpanded) {
+						Spacer(modifier = Modifier.height(6.dp))
+						if (vm.unipack.producerName.isNotEmpty()) {
+							Text(vm.unipack.producerName, color = cardText.secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+						}
+						Text(
+							text = pluralStringResource(R.plurals.play_info_size_chains, vm.unipack.chain, vm.unipack.buttonX, vm.unipack.buttonY, vm.unipack.chain),
+							color = cardText.secondary,
+							fontSize = 12.sp,
+						)
+					}
 				}
-			}
 
-			Spacer(modifier = Modifier.height(8.dp))
-			PlayingHelpRow(textColor, sectionColor, tint)
-			Spacer(modifier = Modifier.height(8.dp))
+				Spacer(modifier = Modifier.height(8.dp))
+				PlayingHelpRow(textColor, sectionColor, tint)
+				Spacer(modifier = Modifier.height(8.dp))
 
-			// PLAY MODE — top of Performance (most frequently changed during a session)
-			if (vm.scbAutoPlay.visible && !vm.scbAutoPlay.locked) {
-				SectionTitle(string.play_section_play_mode, sectionColor)
-				PlayModeSegmented(playModeFill.text.primary, tint.copy(alpha = playModeFill.alpha))
-				// AutoMapping sits next to Play Mode: it is an AutoPlay-context tool (moved out of Tools section)
-				if (vm.unipack.autoPlayExist) {
-					AutoMappingRow(autoMappingColors, textColor, tint)
+				// PLAY MODE — top of Performance (most frequently changed during a session)
+				if (vm.scbAutoPlay.visible && !vm.scbAutoPlay.locked) {
+					SectionTitle(string.play_section_play_mode, sectionColor)
+					PlayModeSegmented(playModeFill.text.primary, tint.copy(alpha = playModeFill.alpha))
+					// AutoMapping sits next to Play Mode: it is an AutoPlay-context tool (moved out of Tools section)
+					if (vm.unipack.autoPlayExist) {
+						AutoMappingRow(autoMappingColors, textColor, tint)
+					}
+					Spacer(modifier = Modifier.height(16.dp))
 				}
+
+				SectionTitle(string.play_section_performance, sectionColor)
+				OptionSwitch(vm.scbFeedbackLight, string.feedbackLight, textColor, tint, accentColor)
+				OptionSwitch(vm.scbLed, string.led, textColor, tint, accentColor)
+				// NOTE: AutoPlay transport controls intentionally removed here — the chrome column
+				// is now the single surface for Prev/Play/Next and progress while playing.
+
 				Spacer(modifier = Modifier.height(16.dp))
+
+				SectionTitle(string.play_section_display, sectionColor)
+				OptionSwitch(vm.scbHideUI, string.hideUI, textColor, tint, accentColor)
+				OptionSwitch(vm.scbWatermark, string.watermark, textColor, tint, accentColor)
+				OptionSwitch(vm.scbProLightMode, string.proLightMode, textColor, tint, accentColor)
+
+				Spacer(modifier = Modifier.height(16.dp))
+
+				SectionTitle(string.play_section_tools, sectionColor)
+				OptionSwitch(vm.scbTraceLog, string.traceLog, textColor, tint, accentColor, hasLongClick = true)
+				if (vm.scbTraceLog.visible) TraceOptions(textColor, tint, accentColor)
+				OptionSwitch(vm.scbRecord, string.record, textColor, tint, accentColor)
+
+				Spacer(modifier = Modifier.weight(1f))
+				// Footer Quit removed — header icon is the single Quit entry point.
+				}
 			}
+		}
+	}
 
-			SectionTitle(string.play_section_performance, sectionColor)
-			OptionSwitch(vm.scbFeedbackLight, string.feedbackLight, textColor, tint, accentColor)
-			OptionSwitch(vm.scbLed, string.led, textColor, tint, accentColor)
-			// NOTE: AutoPlay transport controls intentionally removed here — the chrome column
-			// is now the single surface for Prev/Play/Next and progress while playing.
+	/** The menu's first row while some sounds failed: it opens their list in the panel. */
+	@Composable
+	private fun SoundFailuresRow(textColor: Color, secondaryColor: Color) {
+		val failed = vm.soundLoadReport?.failures?.size ?: 0
+		if (failed == 0) return
+		Row(
+			modifier = Modifier
+				.fillMaxWidth()
+				.heightIn(min = 48.dp)
+				.focusRing()
+				.clickable(role = Role.Button) { vm.menuPage = MenuPage.SOUND_FAILURES }
+				.testTag("menu_sound_failures")
+				.semantics { testTagsAsResourceId = true }
+				.padding(horizontal = 24.dp, vertical = 8.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(12.dp),
+		) {
+			Text("!", color = Red, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
+			Text(
+				pluralStringResource(R.plurals.sound_prep_failed, failed, failed),
+				color = textColor,
+				fontSize = 14.sp,
+				modifier = Modifier.weight(1f),
+			)
+			Text("→", color = secondaryColor, fontSize = 13.sp)
+		}
+	}
 
-			Spacer(modifier = Modifier.height(16.dp))
+	/** A sub-page header of the menu panel: back to the page before, and the page's title. */
+	@Composable
+	private fun MenuSubPageHeader(title: String, textColor: Color, tint: Color, onBack: () -> Unit) {
+		Row(
+			modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			PressOverlayIconButton(onClick = onBack, modifier = Modifier.focusRing(CircleShape).testTag("menu_back")) {
+				Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(string.menu_back), tint = tint)
+			}
+			Text(
+				title,
+				color = textColor,
+				fontSize = 18.sp,
+				modifier = Modifier.weight(1f).semantics { heading() },
+			)
+		}
+	}
 
-			SectionTitle(string.play_section_display, sectionColor)
-			OptionSwitch(vm.scbHideUI, string.hideUI, textColor, tint, accentColor)
-			OptionSwitch(vm.scbWatermark, string.watermark, textColor, tint, accentColor)
-			OptionSwitch(vm.scbProLightMode, string.proLightMode, textColor, tint, accentColor)
+	@Composable
+	private fun ColumnScope.SoundFailuresPage(
+		report: SoundRunner.LoadReport,
+		textColor: Color,
+		secondaryColor: Color,
+		tint: Color,
+		accentColor: Color,
+	) {
+		val failed = report.failures.size
+		MenuSubPageHeader(pluralStringResource(R.plurals.sound_prep_failed, failed, failed), textColor, tint) {
+			vm.menuPage = MenuPage.MAIN
+		}
+		val memory = remember(report) { report.failures.count { it.reason == SoundRunner.FailureReason.MEMORY } }
+		LazyColumn(
+			modifier = Modifier
+				.weight(1f)
+				.fillMaxWidth()
+				.testTag("menu_sound_failure_list")
+				.semantics { testTagsAsResourceId = true },
+			contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+			verticalArrangement = Arrangement.spacedBy(12.dp),
+		) {
+			if (memory > 0) item {
+				Text(pluralStringResource(R.plurals.audio_load_memory, memory, memory), color = textColor, fontSize = 13.sp)
+			}
+			items(report.failures) { failure ->
+				val reason = when (failure.reason) {
+					SoundRunner.FailureReason.LIMIT -> string.audio_load_reason_limit
+					SoundRunner.FailureReason.UNREADABLE -> string.audio_load_reason_unreadable
+					SoundRunner.FailureReason.DECODE -> string.audio_load_reason_decode
+					SoundRunner.FailureReason.MEMORY -> string.audio_load_reason_memory
+				}
+				Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+					Text(failure.originalName, color = textColor, fontSize = 14.sp)
+					Text(stringResource(reason), color = secondaryColor, fontSize = 12.sp)
+				}
+			}
+		}
+		PressOverlayTextButton(
+			onClick = { vm.menuPage = MenuPage.RETRY_CONFIRM },
+			modifier = Modifier.padding(horizontal = 12.dp).focusRing().testTag("menu_sound_retry"),
+		) {
+			Text(stringResource(string.audio_load_retry), color = accentColor)
+		}
+	}
 
-			Spacer(modifier = Modifier.height(16.dp))
-
-			SectionTitle(string.play_section_tools, sectionColor)
-			OptionSwitch(vm.scbTraceLog, string.traceLog, textColor, tint, accentColor, hasLongClick = true)
-			if (vm.scbTraceLog.visible) TraceOptions(textColor, tint, accentColor)
-			OptionSwitch(vm.scbRecord, string.record, textColor, tint, accentColor)
-
-			Spacer(modifier = Modifier.weight(1f))
-			// Footer Quit removed — header icon is the single Quit entry point.
+	/** Loading the sounds again stops playback, so it is asked once more in the same panel. */
+	@Composable
+	private fun ColumnScope.RetryConfirmPage(textColor: Color, tint: Color, accentColor: Color) {
+		MenuSubPageHeader(stringResource(string.audio_load_retry), textColor, tint) {
+			vm.menuPage = MenuPage.SOUND_FAILURES
+		}
+		Text(
+			stringResource(string.sound_retry_confirm),
+			color = textColor,
+			fontSize = 14.sp,
+			modifier = Modifier
+				.weight(1f, fill = false)
+				.verticalScroll(rememberScrollState())
+				.padding(horizontal = 24.dp, vertical = 8.dp),
+		)
+		Row(
+			modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+			horizontalArrangement = Arrangement.End,
+		) {
+			PressOverlayTextButton(
+				onClick = { vm.menuPage = MenuPage.SOUND_FAILURES },
+				modifier = Modifier.focusRing().testTag("menu_retry_cancel"),
+			) {
+				Text(stringResource(string.cancel), color = textColor)
+			}
+			PressOverlayTextButton(
+				onClick = {
+					// Release synchronously before a fresh activity starts its engine. Re-read the original
+					// pack so the retry repeats selection rather than recycling reservations.
+					vm.prepareSoundRetry()
+					startActivity(intent)
+					finish()
+				},
+				modifier = Modifier.focusRing().testTag("menu_retry_confirm"),
+			) {
+				Text(stringResource(string.sound_retry_load_again), color = accentColor)
+			}
 		}
 	}
 
@@ -1611,6 +1746,7 @@ class PlayActivity : BaseActivity() {
 			if (theme?.isChainLed == true) { view.setBackgroundImageDrawable(theme?.btn); view.setPhantomImageDrawable(theme?.chainled) }
 			else { view.setPhantomImageDrawable(theme?.chain); view.setLedVisibility(View.GONE) }
 			chainViews[i] = view
+			if (c >= 0) describeChain(view, c)
 			when (i / PlayLayout.CHAINS_PER_SIDE) {
 				0 -> chainsTopContainer?.addView(view)
 				1 -> { view.setOnClickListener { vm.selectChain(c) }; chainsRightContainer?.addView(view) }
@@ -1618,6 +1754,24 @@ class PlayActivity : BaseActivity() {
 				3 -> { view.setOnClickListener { vm.selectChain(c) }; chainsLeftContainer?.addView(view, 0) }
 			}
 		}
+	}
+
+	/**
+	 * Gives a chain button its screen-reader text: its number, how much of its sounds is ready and
+	 * whether it is the selected chain. The text is built only when a screen reader asks for it, so a
+	 * new percentage is never announced by itself.
+	 */
+	private fun describeChain(view: View, c: Int) {
+		ViewCompat.setAccessibilityDelegate(view, object : AccessibilityDelegateCompat() {
+			override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+				super.onInitializeAccessibilityNodeInfo(host, info)
+				val percent = vm.chainSoundPercent(c)
+				info.contentDescription = if (percent != null) getString(string.cd_chain_sounds, c + 1, percent)
+				else getString(string.cd_chain, c + 1)
+				info.isSelected = vm.chain.value == c
+				info.className = android.widget.Button::class.java.name
+			}
+		})
 	}
 
 	// endregion
@@ -1850,6 +2004,8 @@ private val FIRST_PLAY_TIP_GAP = 16.dp
 private val PLAY_INDICATOR_FULL_WIDTH = 110.dp
 // Narrower than this, there is no room for the indicator beside the pads and it is not drawn.
 private val PLAY_INDICATOR_MIN_WIDTH = 40.dp
+// How long the screen reader's "all sounds are ready" stays reachable after it was announced.
+private const val PLAY_INDICATOR_READY_SPOKEN_MS = 5_000L
 // Right-hand column for Menu, the AutoPlay transport and its vertical progress.
 private val CHROME_STRIP = 56.dp
 private val LOGO_WIDTH = 90.dp

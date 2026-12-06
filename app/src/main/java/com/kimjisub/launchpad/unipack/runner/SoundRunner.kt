@@ -12,6 +12,7 @@ import com.kimjisub.launchpad.audio.AudioSelection
 import com.kimjisub.launchpad.audio.AudioSelector
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.unipack.UniPack
+import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import com.kimjisub.launchpad.unipack.struct.Sound
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -31,6 +32,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicIntegerArray
 
 class SoundRunner(
 	private val unipack: UniPack,
@@ -60,6 +62,19 @@ class SoundRunner(
 	private var destroyed = false // guarded by engineLock
 	private var streamOpen = false // guarded by engineLock
 	private val streamPaused = MutableStateFlow(false) // written by pauseStream/resumeStream only
+	private var outputLost = false // guarded by engineLock
+
+	// Each chain's distinct files and how many of them were prepared, for the chain buttons' screen-reader
+	// text. Written by the loader, read from the main thread.
+	private val chainFileCounts = AtomicIntegerArray(unipack.chain)
+	private val chainFilesLoaded = AtomicIntegerArray(unipack.chain)
+
+	/** Prepared files of chain [c] out of all its files, rounded down, or null for a chain without sounds. */
+	fun chainLoadedPercent(c: Int): Int? {
+		if (c !in 0 until chainFileCounts.length()) return null
+		val total = chainFileCounts.get(c)
+		return if (total > 0) chainFilesLoaded.get(c) * 100 / total else null
+	}
 	@Volatile
 	private var closing = false
 	private val loadJob: Job
@@ -74,6 +89,14 @@ class SoundRunner(
 	data class LoadReport(val usedFiles: Int, val loadedFiles: Int, val failures: List<FileFailure>, val reservedCost: Long) {
 		val allFailed: Boolean get() = usedFiles > 0 && loadedFiles == 0
 		val compatibilityFailed: Boolean get() = failures.any { it.reason == FailureReason.DECODE || it.reason == FailureReason.MEMORY }
+	}
+
+	/**
+	 * The distinct files auto play's own presses use, by the chain each press is written for: [loaded]
+	 * of the [files] were prepared, and the others failed or were excluded.
+	 */
+	data class AutoPlaySounds(val files: Int, val loaded: Int) {
+		val complete: Boolean get() = loaded == files
 	}
 
 	class AudioOutputUnavailableException : RuntimeException("Failed to open audio output")
@@ -97,6 +120,14 @@ class SoundRunner(
 		fun onFileLoaded() {}
 		fun onEnd()
 		fun onReport(report: LoadReport) {}
+		/** Every file auto play uses has its result; the rest of the pack may still be loading. Called once. */
+		fun onAutoPlaySoundsSettled(sounds: AutoPlaySounds) {}
+		/**
+		 * The output failed to open again after the screen came back ([available] false), or opened again
+		 * after such a failure (true). Called on the stream thread. A failure of the very first opening
+		 * goes to [onException] instead.
+		 */
+		fun onOutputChanged(available: Boolean) {}
 		fun onException(throwable: Throwable)
 	}
 
@@ -164,6 +195,7 @@ class SoundRunner(
 				// Each chain's files in the order its pads list them; the visible chain's next file goes first.
 				val chainFiles = Array(unipack.chain) { LinkedHashSet<String>() }
 				for (p in pending) chainFiles[p.chain].add(p.sound.file.absolutePath)
+				chainFiles.forEachIndexed { c, files -> chainFileCounts.set(c, files.size) }
 				val started = withContext(streamThread.asCoroutineDispatcher()) {
 					synchronized(engineLock) {
 						if (destroyed) return@withContext null
@@ -189,6 +221,12 @@ class SoundRunner(
 				}
 				val failures = mutableListOf<FileFailure>()
 				var loadedFiles = 0
+				// Auto play waits for these files only, whatever their result; the other files never hold it back.
+				val autoPlayFiles = autoPlayFiles(pending).filterTo(HashSet()) { it in uniqueFiles }
+				val autoPlayWaiting = HashSet(autoPlayFiles)
+				var autoPlayLoaded = 0
+				fun reportAutoPlaySounds() = loadingListener.onAutoPlaySoundsSettled(AutoPlaySounds(autoPlayFiles.size, autoPlayLoaded))
+				if (autoPlayWaiting.isEmpty()) reportAutoPlaySounds()
 				// Gives every sound of the file its result at once, whichever chain or pad uses it.
 				fun settle(selection: AudioSelection, soundId: Int, reason: FailureReason?): Boolean {
 					val sounds = uniqueFiles.getValue(selection.identity)
@@ -198,11 +236,16 @@ class SoundRunner(
 					}
 					if (reason == null) {
 						loadedFiles++
+						chainFiles.forEachIndexed { c, files -> if (selection.identity in files) chainFilesLoaded.incrementAndGet(c) }
 						loadingListener.onFileLoaded()
 					} else {
 						failures.add(FileFailure(File(selection.identity), reason, selection.exclusion, sounds.first().originalName))
 					}
 					loadingListener.onProgressTick()
+					if (autoPlayWaiting.remove(selection.identity)) {
+						if (reason == null) autoPlayLoaded++
+						if (autoPlayWaiting.isEmpty()) reportAutoPlaySounds()
+					}
 					return true
 				}
 				// Files the plan already turned away have their result before any decoding starts.
@@ -264,6 +307,19 @@ class SoundRunner(
 				loadingListener.onException(e)
 			}
 		}
+	}
+
+	/**
+	 * Every file mapped to a pad that auto play presses, on the chain the press is written for. All the
+	 * sounds of such a pad count, as repeats and overlaps rotate through them; a press outside the
+	 * pack's grid plays nothing.
+	 */
+	private fun autoPlayFiles(pending: List<PendingSound>): Set<String> {
+		val presses = unipack.autoPlayTable?.elements.orEmpty()
+			.filterIsInstance<AutoPlay.Element.On>()
+			.mapTo(HashSet()) { Triple(it.currChain, it.x, it.y) }
+		if (presses.isEmpty()) return emptySet()
+		return pending.filter { Triple(it.chain, it.x, it.y) in presses }.mapTo(HashSet()) { it.sound.file.absolutePath }
 	}
 
 	/**
@@ -386,6 +442,10 @@ class SoundRunner(
 		if (wanted) {
 			streamOpen = engine.start()
 			if (!streamOpen) Log.err("Failed to reopen the audio stream")
+			if (outputLost == streamOpen) {
+				outputLost = !streamOpen
+				loadingListener.onOutputChanged(streamOpen)
+			}
 		} else {
 			engine.stop()
 			streamOpen = false
