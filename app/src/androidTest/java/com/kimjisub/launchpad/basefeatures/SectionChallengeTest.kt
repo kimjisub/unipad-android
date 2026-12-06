@@ -144,11 +144,11 @@ class SectionChallengeTest {
 
 	@Test
 	fun aLostOutputIsToldToScreenReadersWhileTheChallengeIsOpen() {
-		// The output opens for the pack and then cannot be opened again. The challenge hides the play
-		// indicator, but its announcer stays, so the change is told while the challenge is open.
-		val starts = java.util.concurrent.atomic.AtomicInteger()
+		// The output cannot be opened again once the challenge is open (opening it may restart the output
+		// itself). The challenge hides the play indicator, but its announcer stays, so the change is told.
+		val outputGone = java.util.concurrent.atomic.AtomicBoolean(false)
 		val engine = object : SoundRunner.Engine by audio {
-			override fun start(): Boolean = if (starts.incrementAndGet() == 1) audio.start() else false
+			override fun start(): Boolean = !outputGone.get() && audio.start()
 		}
 		val binding = module { single<SoundRunner.Engine> { engine } }
 		loadKoinModules(binding)
@@ -160,12 +160,15 @@ class SectionChallengeTest {
 				screen.onMain { screen.vm().challenge.open() }
 				awaitPhase(Phase.SELECT)
 				val vm = screen.vm()
+				assertFalse(screen.onMain { vm.audioOutputLost })
 				val sentence = spoken(screen.text(R.string.sound_output_lost))
 				try {
 					ScreenReader.automation().executeAndWaitForEvent(
 						{
+							outputGone.set(true)
+							val stops = audio.stops.get()
 							screen.onMain { vm.soundRunner!!.pauseStream() }
-							screen.await("Output did not close") { audio.stops.get() > 0 }
+							screen.await("Output did not close") { audio.stops.get() > stops }
 							screen.onMain { vm.soundRunner!!.resumeStream() }
 						},
 						{ event ->
@@ -177,7 +180,11 @@ class SectionChallengeTest {
 					)
 				} catch (error: java.util.concurrent.TimeoutException) {
 					screen.capture("challenge-output-lost-not-announced")
-					throw AssertionError("No live region told \"$sentence\" while the challenge was open", error)
+					val lost = screen.onMain { vm.audioOutputLost }
+					val announcers = ScreenReader.automation().windows.mapNotNull { it.root }.flatMap { named(it, "play_indicator_announcer") }
+						.map { "live=${it.liveRegion} desc=${it.contentDescription} visible=${it.isVisibleToUser}" }
+					val ids = ScreenReader.automation().windows.mapNotNull { it.root }.flatMap { named(it, "") }.mapNotNull { n -> n.viewIdResourceName?.substringAfterLast('/')?.let { "$it:${n.liveRegion}" } }
+					throw AssertionError("No live region told \"$sentence\" while the challenge was open (output lost: $lost, announcers: $announcers, ids: $ids)", error)
 				}
 				assertEquals(Phase.SELECT, screen.onMain { vm.challenge.phase })
 				screen.capture("challenge-output-lost")
@@ -186,6 +193,12 @@ class SectionChallengeTest {
 			screen.close()
 			unloadKoinModules(binding)
 		}
+	}
+
+	private fun named(node: android.view.accessibility.AccessibilityNodeInfo?, id: String): List<android.view.accessibility.AccessibilityNodeInfo> {
+		if (node == null) return emptyList()
+		return (if (node.viewIdResourceName?.endsWith(id) == true) listOf(node) else emptyList()) +
+			(0 until node.childCount).flatMap { named(node.getChild(it), id) }
 	}
 
 	/** What a screen reader says, with line breaks read as the spaces they are heard as. */

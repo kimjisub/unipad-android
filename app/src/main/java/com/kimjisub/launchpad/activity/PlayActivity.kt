@@ -122,6 +122,9 @@ import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import com.kimjisub.launchpad.ui.compose.moveScreenReaderFocusToFocused
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalView
@@ -244,6 +247,11 @@ class PlayActivity : BaseActivity() {
 	 * the menu tells a lost output instead. Written while the play screen is measured.
 	 */
 	private var indicatorDrawn by mutableStateOf(true)
+	/** What the play screen's announcer tells screen readers; null for nothing. */
+	private var announcerText by mutableStateOf<String?>(null)
+	/** The drawn guidance line the announcer lies over, in [screenCoordinates]; null while none is drawn. */
+	private var announcerArea by mutableStateOf<IntRect?>(null)
+	private var screenCoordinates: LayoutCoordinates? = null
 
 	// UI - AndroidView references
 	private var padsContainer: LinearLayout? = null
@@ -698,16 +706,25 @@ class PlayActivity : BaseActivity() {
 		// Screen readers hear a line when the kind of state changes, never each new percent or count:
 		// only this node is a live region, and neither the progress nor the failure line is inside it.
 		val announcement = guidance ?: readyText.takeIf { readyNotice.speaking }
-		// The guidance line is one screen reader stop: the announcer lies over the drawn line, which is
-		// not read itself, so touching the words or moving through the screen reads it once. The line's
-		// box belongs to its sentence, so a new sentence never borrows the place of the one before.
-		var indicatorCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+		// The guidance line is one screen reader stop: the announcer (PlayAnnouncer) lies over the drawn
+		// line, which is not read itself, so touching the words or moving through the screen reads it once.
+		// The line's box belongs to its sentence, so a new sentence never borrows the place of the one before.
 		var guidanceArea by remember { mutableStateOf<Pair<String, IntRect>?>(null) }
+		val lineArea = guidanceArea?.takeIf { (sentence, _) -> sentence == guidance && indicatorDrawn && !vm.challenge.active }?.second
+		SideEffect {
+			announcerText = announcement
+			announcerArea = lineArea
+		}
+		DisposableEffect(Unit) {
+			onDispose {
+				announcerText = null
+				announcerArea = null
+			}
+		}
 		BoxWithConstraints(
 			Modifier
 				.testTag("play_indicator")
 				.semantics { testTagsAsResourceId = true }
-				.onPlaced { indicatorCoordinates = it }
 		) {
 			val short = indicatorAbove || maxWidth < PLAY_INDICATOR_FULL_WIDTH
 			// Measured even where it is not drawn, so the play screen knows whether it fits above the pads.
@@ -776,7 +793,7 @@ class PlayActivity : BaseActivity() {
 							if (loading || failed > 0) {
 								Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
 							}
-							// Read through the announcer below, which lies over this line and holds the same sentence.
+							// Read through PlayAnnouncer, which lies over this line and holds the same sentence.
 							Text(
 								guidance,
 								color = Color.White,
@@ -784,7 +801,7 @@ class PlayActivity : BaseActivity() {
 								modifier = Modifier
 									.clearAndSetSemantics {}
 									.onGloballyPositioned { line ->
-										guidanceArea = indicatorCoordinates?.takeIf { it.isAttached }
+										guidanceArea = screenCoordinates?.takeIf { it.isAttached }
 											?.localBoundingBoxOf(line)?.roundToIntRect()?.let { guidance to it }
 									},
 							)
@@ -792,29 +809,36 @@ class PlayActivity : BaseActivity() {
 					}
 				}
 			}
-			// Kept on screen while nothing is shown, so a change is told the moment it happens; over the
-			// guidance line while it is drawn, and a 1 dp corner otherwise. The line's box is measured
-			// from the left edge, so it is placed from there in right-to-left layouts too.
-			val area = guidanceArea?.takeIf { (sentence, _) -> sentence == guidance && indicatorDrawn && !vm.challenge.active }?.second
-			val density = LocalDensity.current
-			Box(
-				Modifier
-					.then(
-						when {
-							area != null -> Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { area.topLeft }.size(with(density) { DpSize(area.width.toDp(), area.height.toDp()) })
-							// Nothing is drawn here; the box keeps its measured size, which may reach the pads.
-							!indicatorDrawn -> Modifier.align(Alignment.TopStart).size(1.dp)
-							else -> Modifier.align(Alignment.BottomStart).size(1.dp)
-						}
-					)
-					.testTag("play_indicator_announcer")
-					.semantics {
-						testTagsAsResourceId = true
-						liveRegion = LiveRegionMode.Polite
-						if (announcement != null) contentDescription = announcement
-					}
-			)
 		}
+	}
+
+	/**
+	 * The play indicator's announcer: the only live region of the play screen, so screen readers hear a line
+	 * when the kind of state changes. It is drawn last, above the section challenge's card and the menu,
+	 * because a screen reader leaves out what lies fully under another element: it stays on screen while
+	 * the indicator is hidden or has no room, and a change is told the moment it happens. It lies over the
+	 * guidance line while that is drawn, and is a 1 dp corner otherwise. The line's box is measured from
+	 * the left edge, so it is placed from there in right-to-left layouts too.
+	 */
+	@Composable
+	private fun BoxScope.PlayAnnouncer() {
+		val area = announcerArea
+		val text = announcerText
+		val density = LocalDensity.current
+		Box(
+			Modifier
+				.align(AbsoluteAlignment.TopLeft)
+				.then(
+					if (area == null) Modifier.size(1.dp)
+					else Modifier.absoluteOffset { area.topLeft }.size(with(density) { DpSize(area.width.toDp(), area.height.toDp()) })
+				)
+				.testTag("play_indicator_announcer")
+				.semantics {
+					testTagsAsResourceId = true
+					liveRegion = LiveRegionMode.Polite
+					if (text != null) contentDescription = text
+				}
+		)
 	}
 
 	@Composable
@@ -850,7 +874,7 @@ class PlayActivity : BaseActivity() {
 		}
 		var challengeSpace by remember { mutableStateOf<ChallengeSpace?>(null) }
 
-		Box(modifier = Modifier.fillMaxSize().acceptEveryTouch()) {
+		Box(modifier = Modifier.fillMaxSize().acceptEveryTouch().onPlaced { screenCoordinates = it }) {
 			// Background - always visible
 			Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
 				theme?.playbg?.let { bg ->
@@ -1143,6 +1167,7 @@ class PlayActivity : BaseActivity() {
 					LoadingContent()
 				}
 			}
+			PlayAnnouncer()
 		}
 	}
 

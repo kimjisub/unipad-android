@@ -117,7 +117,8 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
             // The option is the label's parent, which takes the press and merges the label.
             assertFalse("$label can still be chosen", screen.node(By.text(label)).parent.isEnabled)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val nodes = screen.automation().rootInActiveWindow.findAccessibilityNodeInfosByText(label)
+                // The state is on the option, which holds the label or is its parent.
+                val nodes = withText(screen.automation().rootInActiveWindow, label).flatMap { listOfNotNull(it, it.parent) }
                 assertTrue("$label does not say why: ${nodes.map { it.stateDescription }}", nodes.any { it.stateDescription?.toString() == reason })
             }
         }
@@ -126,5 +127,12 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         SystemClock.sleep(500)
         assertEquals(PlayMode.None, screen.onMain { vm.playMode })
         assertTrue("The menu closed", screen.has(By.text(screen.text(R.string.autoPlay))))
+    }
+
+    /** Nodes saying [text]; Compose's nodes are not found by a text search, so the tree is walked. */
+    private fun withText(node: AccessibilityNodeInfo?, text: String): List<AccessibilityNodeInfo> {
+        if (node == null) return emptyList()
+        val found = if (node.text?.toString() == text) listOf(node) else emptyList()
+        return found + (0 until node.childCount).flatMap { withText(node.getChild(it), text) }
     }
 }
