@@ -62,6 +62,7 @@ class PlayActivityViewModelPracticeTransitionsTest {
         vm.soundRunner = mockk<SoundRunner>(relaxed = true).also { sound ->
             every { sound.soundOn(any(), any(), any()) } answers {
                 sounds += Output(vm.chain.value, firstArg(), secondArg(), scheduler.currentTime)
+                true
             }
         }
         vm.ledRunner = mockk<LedRunner>(relaxed = true).also { led ->

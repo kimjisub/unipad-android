@@ -10,6 +10,8 @@ import com.kimjisub.launchpad.unipack.UniPackFolder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -19,6 +21,16 @@ import java.io.File
 
 class WorkspaceManager(val context: Context) : KoinComponent {
 	companion object {
+		/**
+		 * How many pack folders [getAvailableWorkspacesSize] walks at once. Each walk blocks an IO
+		 * thread until the whole folder is read, so starting one per pack took every IO thread when
+		 * hundreds of packs were installed, and other file work in the app waited behind them.
+		 */
+		const val SIZE_WALK_PARALLELISM = 4
+
+		// Shared by every call, so an update that starts before the previous one has stopped adds no more walks.
+		private val sizeWalks = Semaphore(SIZE_WALK_PARALLELISM)
+
 		/** The folders in [dir] that are packs: not the `.nomedia` marker, not an install still being built. */
 		fun packFolders(dir: File): List<File> =
 			dir.listFiles()
@@ -137,13 +149,11 @@ class WorkspaceManager(val context: Context) : KoinComponent {
 	/** Everything in the workspaces except installs in progress and what a killed one left behind. */
 	suspend fun getAvailableWorkspacesSize() =
 		withContext(Dispatchers.IO) {
-			val works = availableWorkspaces.flatMap { workspace ->
-				workspace.file.listFiles().orEmpty()
-					.filterNot(PackStaging::isStagingFolder)
-					.map { async { FileManager.getFolderSize(it) } }
+			val entries = availableWorkspaces.flatMap { workspace ->
+				workspace.file.listFiles().orEmpty().filterNot(PackStaging::isStagingFolder)
 			}
 
-			works.awaitAll().sum()
+			entries.map { async { sizeWalks.withPermit { FileManager.getFolderSize(it) } } }.awaitAll().sum()
 		}
 
 	// Workspace used for downloads

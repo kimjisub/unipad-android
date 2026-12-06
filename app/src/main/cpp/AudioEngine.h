@@ -46,6 +46,10 @@ public:
 
     void stopAllVoices();
 
+    // 0 while no output is open. Otherwise a number that stays the same for as long as the output
+    // does, also across stop() and start() on the same device; losing the output changes it.
+    int outputToken() const { return open_.load() ? route_.load() : 0; }
+
     // Oboe callback
     oboe::DataCallbackResult onAudioReady(
         oboe::AudioStream* stream,
@@ -70,4 +74,7 @@ private:
     std::atomic<int> nextStopKey_{1};
     std::atomic<bool> stopping_{false};
     std::atomic<int> outputSampleRate_{48000};
+    std::atomic<bool> open_{false};
+    std::atomic<int> route_{1};
+    int32_t deviceId_ = oboe::kUnspecified; // of the last opened stream, guarded by streamMutex_
 };

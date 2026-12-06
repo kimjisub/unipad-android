@@ -247,10 +247,14 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                         screen.await("Requested rotation did not reach window") {
                             screen.onMain { screen.resumed().display!!.rotation == expected }
                         }
+                        // A half turn keeps the window's frame; until accessibility maps the new layout
+                        // through the new rotation, lists and controls read mirrored, so wait for that
+                        // before dragging a list and again before checking the controls.
+                        screen.controlsWhereLaidOut()
                         // With gesture navigation the handle's strip runs along the bottom. A list may
                         // run on under it as long as its end scrolls clear, as with the tablet's bottom bar.
                         screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true)).forEach(::scrollToEnd)
-                        val controls = screen.freshControls()
+                        val controls = screen.controlsWhereLaidOut()
                         val safe = screen.onMain { freeArea(screen.resumed().window.decorView)!! }
                         assertTrue("No controls on ${type.simpleName} (navigation_mode=$navigationMode)", controls.isNotEmpty())
                         val name = "existing-navigation-${iteration}-${type.simpleName}-${orientation}"
@@ -259,11 +263,20 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                             it.writeText(screen.device.executeShellCommand("dumpsys window windows"))
                             true
                         }
-                        controls.forEach {
-                            assertTrue(
-                                "${type.simpleName} control ${it.visibleBounds} outside $safe (navigation_mode=$navigationMode)",
-                                safe.contains(it.visibleBounds),
-                            )
+                        val outside = controls.map { it to it.visibleBounds }.filterNot { (_, bounds) -> safe.contains(bounds) }
+                        if (outside.isNotEmpty()) {
+                            // The hierarchy names each control the screenshot shows, with its class and parents.
+                            com.kimjisub.launchpad.TestCaptures.save(screen.device, "basefeatures-captures/$name.xml") {
+                                screen.device.dumpWindowHierarchy(it)
+                                true
+                            }
+                            val rotation = if (orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) "landscape" else "reverse-landscape"
+                            fail(outside.joinToString(
+                                "; ",
+                                prefix = "${type.simpleName} (iteration ${iteration + 1} of 10, $rotation, navigation_mode=$navigationMode, capture $name): ",
+                            ) { (control, bounds) ->
+                                "control ${describe(control)} $bounds outside $safe"
+                            })
                         }
                     }
                     screen.close()
@@ -574,6 +587,13 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     private fun transferFolderName(index: Int) = "$TRANSFER_FOLDER_PREFIX%02d".format(index)
+
+    /** A control's description, resource name or text, then its class, so a failure says which control it is. */
+    private fun describe(control: UiObject2): String {
+        val label = control.contentDescription ?: control.resourceName ?: control.text
+            ?: control.children.firstNotNullOfOrNull { it.contentDescription ?: it.text }
+        return "${label ?: "(unlabelled)"} [${control.className}]"
+    }
 
     /** The window's area on screen that neither a system bar nor the display cutout covers. */
     private fun freeArea(decor: android.view.View): android.graphics.Rect? {
