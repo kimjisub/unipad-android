@@ -13,6 +13,7 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import android.media.AudioManager
@@ -642,9 +643,12 @@ class PlayActivity : BaseActivity() {
 		// Every sound prepared is told to screen readers only, for a few seconds after it happens.
 		val allReady = vm.soundResultsSettled && vm.soundLoadingMax > 0 && failed == 0
 		var readyToldRecently by remember { mutableStateOf(false) }
+		// Told once per pack: a recreated screen does not announce it again.
+		var readyTold by rememberSaveable { mutableStateOf(false) }
 		LaunchedEffect(allReady) {
-			readyToldRecently = allReady
-			if (allReady) {
+			if (allReady && !readyTold) {
+				readyTold = true
+				readyToldRecently = true
 				delay(PLAY_INDICATOR_READY_SPOKEN_MS)
 				readyToldRecently = false
 			}
@@ -716,8 +720,8 @@ class PlayActivity : BaseActivity() {
 						if (loading || failed > 0) {
 							Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
 						}
-						// Read through the announcer below, which holds the same sentence.
-						Text(guidance, color = Color.White, fontSize = 12.sp, modifier = Modifier.clearAndSetSemantics {})
+						// Readable by touch; the announcer below tells it when it changes.
+						Text(guidance, color = Color.White, fontSize = 12.sp)
 					}
 				}
 			}
@@ -1119,19 +1123,21 @@ class PlayActivity : BaseActivity() {
 					// Dimmed in auto play while the sounds it uses are still being prepared; pressing it then
 					// only explains why. The practice modes never wait for sounds.
 					val waiting = vm.autoPlayWaitingForSounds
+					val outputLost = vm.audioOutputLost
 					val sounds = vm.autoPlaySounds?.takeIf { vm.playMode == PlayMode.AutoPlay }
 					Icon(
 						imageVector = if (vm.isAutoPlayPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
 						contentDescription = stringResource(
 							when {
 								vm.isAutoPlayPlaying -> string.cd_autoplay_pause
+								outputLost -> string.cd_autoplay_play_output_lost
 								waiting -> string.cd_autoplay_play_waiting
 								sounds != null && sounds.files > 0 && sounds.loaded == 0 -> string.cd_autoplay_play_without_sound
 								sounds != null && !sounds.complete -> string.cd_autoplay_play_without_some
 								else -> string.cd_autoplay_play
 							}
 						),
-						tint = Color.White.copy(alpha = if (waiting) 0.4f else 1f),
+						tint = Color.White.copy(alpha = if (waiting || outputLost) 0.4f else 1f),
 						modifier = Modifier.size(26.dp),
 					)
 				}
@@ -1330,7 +1336,7 @@ class PlayActivity : BaseActivity() {
 				fontSize = 14.sp,
 				modifier = Modifier.weight(1f),
 			)
-			Text("→", color = secondaryColor, fontSize = 13.sp)
+			Text("→", color = secondaryColor, fontSize = 13.sp, modifier = Modifier.clearAndSetSemantics {})
 		}
 	}
 

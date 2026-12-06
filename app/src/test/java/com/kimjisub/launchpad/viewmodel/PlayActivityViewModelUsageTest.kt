@@ -601,6 +601,29 @@ class PlayActivityViewModelUsageTest {
         }
     }
 
+    @Test
+    fun theChosenModeCanBeTurnedOffAfterTheOutputIsLost() {
+        val reopenFails = java.util.concurrent.atomic.AtomicBoolean(false)
+        val engine = object : SoundRunner.Engine by FakeEngine() {
+            override fun start() = !reopenFails.get()
+        }
+        val vm = newVm(engine)
+        load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
+        startPlayback(vm)
+        vm.screenVisible = true
+        runUntil { vm.soundResultsSettled }
+        vm.switchPlayMode(PlayMode.AutoPlay)
+        main.runAll()
+        reopenFails.set(true)
+        hideAndShow(vm)
+        runUntil { vm.audioOutputLost }
+        assertEquals(PlayMode.AutoPlay, vm.playMode)
+        // The menu has no separate "off": choosing the selected mode again turns it off.
+        vm.switchPlayMode(PlayMode.AutoPlay)
+        main.runAll()
+        assertEquals(PlayMode.None, vm.playMode)
+    }
+
     /** The stream thread applies the latest request only, so the output closes before it is shown again. */
     private fun hideAndShow(vm: PlayActivityViewModel) {
         vm.screenVisible = false
@@ -636,6 +659,15 @@ class PlayActivityViewModelUsageTest {
         vm.switchPlayMode(PlayMode.GuidePlay)
         main.runAll()
         assertEquals("No mode can start a song nobody can hear", PlayMode.AutoPlay, vm.playMode)
+        vm.cyclePlayMode()
+        main.runAll()
+        assertEquals("The controller key turns the chosen mode off instead of moving on", PlayMode.None, vm.playMode)
+        vm.cyclePlayMode()
+        main.runAll()
+        assertEquals("…and starts nothing", PlayMode.None, vm.playMode)
+        vm.switchPlayMode(PlayMode.AutoPlay)
+        main.runAll()
+        assertEquals(PlayMode.None, vm.playMode)
         reopenFails.set(false)
         hideAndShow(vm)
         runUntil { !vm.audioOutputLost }

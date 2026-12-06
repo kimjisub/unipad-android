@@ -1093,8 +1093,9 @@ class PlayActivityViewModel(
 
 	fun switchPlayMode(mode: PlayMode) {
 		if (autoMappingActive && mode != PlayMode.None) return
-		// With the output lost nothing can sound; the indicator asks to open the pack again.
-		if (audioOutputLost && mode != PlayMode.None) return
+		// With the output lost nothing can sound and the indicator asks to open the pack again: the chosen
+		// mode can still be turned off (choosing it again does), but no other mode can start.
+		if (audioOutputLost && mode != PlayMode.None && mode != playMode) return
 		log("switchPlayMode: $mode")
 		val runner = autoPlayRunner ?: return
 		val currentMode = playMode
@@ -1178,6 +1179,11 @@ class PlayActivityViewModel(
 	}
 
 	fun cyclePlayMode() {
+		// With the output lost the key only turns the chosen mode off.
+		if (audioOutputLost) {
+			if (playMode != PlayMode.None) switchPlayMode(PlayMode.None)
+			return
+		}
 		val next = when (playMode) {
 			PlayMode.None -> PlayMode.AutoPlay
 			PlayMode.AutoPlay -> PlayMode.GuidePlay

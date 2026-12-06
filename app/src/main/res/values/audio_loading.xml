@@ -30,6 +30,7 @@
     <string name="autoplay_sounds_playing_without_sound">Auto-play is playing\nwithout sound</string>
     <string name="cd_autoplay_play_waiting">Play, loading needed sounds</string>
     <string name="cd_autoplay_play_without_some">Play, without some sounds</string>
+    <string name="cd_autoplay_play_output_lost">Play, audio output unavailable</string>
     <string name="cd_autoplay_play_without_sound">Play, without sound</string>
     <string name="sound_output_lost">Playback stopped\nbecause audio\noutput is unavailable\nTry opening the pack again</string>
     <!-- The menu: its "!" while sounds failed, their list and the retry inside the menu panel. -->
