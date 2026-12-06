@@ -9,7 +9,9 @@ import com.kimjisub.launchpad.activity.SplashActivity
 import com.kimjisub.launchpad.manager.AppVisibility
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Condition
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
@@ -38,7 +40,7 @@ class AutoMappingDeviceTest : BaseUITest() {
     private fun menuRow(label: String): UiObject2 {
         val selector = By.text(label)
         val row = device.wait(Until.findObject(selector), 2000L)
-            ?: device.findObject(By.res("play_options"))?.scrollUntil(Direction.DOWN, Until.findObject(selector))
+            ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, selector)
         assertNotNull("Menu row missing: $label", row)
         return row!!
     }
@@ -73,7 +75,8 @@ class AutoMappingDeviceTest : BaseUITest() {
         takeScreenshot("automapping_restore_confirmation")
         clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
-        assertTrue("Restore did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
+        // Shown last, over the bottom rows: waiting for it to appear lets the next tap wait for it to leave.
+        assertTrue("Restore did not finish", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
         clickRow(restoreLabel)
         clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Second restore did not swap back", waitUntil(30_000L) { file.readText() == mapped })
@@ -177,15 +180,46 @@ class AutoMappingDeviceTest : BaseUITest() {
             // Swipe across the display, not that child's bounds, with one device-timed gesture.
             val width = device.displayWidth
             val height = device.displayHeight
-            device.executeShellCommand(
-                "input swipe ${width / 2} ${height * 9 / 10} ${width / 2} ${height / 4} 150",
-            )
             val label = context.applicationInfo.loadLabel(context.packageManager).toString()
             val selector = By.pkg(launcherPackage).text(label)
-            if (!screen.has(selector)) {
-                screen.node(By.pkg(launcherPackage).scrollable(true))
-                    .scrollUntil(Direction.DOWN, Until.findObject(selector))
+            fun launcherTexts() = device.findObjects(By.pkg(launcherPackage)).mapNotNull { runCatching { it.text }.getOrNull() }.toSet()
+            // The names once they stop changing: the home screen is still filling in when the launcher first shows.
+            fun settledTexts(): Set<String> {
+                var last = launcherTexts()
+                repeat(10) {
+                    SystemClock.sleep(300)
+                    val now = launcherTexts()
+                    if (now == last) return now
+                    last = now
+                }
+                return last
             }
+            // A swipe that starts on One UI's dock can leave the home screen in place (Galaxy S10e, Android 12):
+            // the drawer is open once the launcher settles on other names or shows the icon. Retry from higher up.
+            val home = settledTexts()
+            val drawerOpened = listOf(height * 9 / 10, height * 3 / 4, height * 3 / 4).any { fromY ->
+                device.executeShellCommand("input swipe ${width / 2} $fromY ${width / 2} ${height / 4} 150")
+                device.wait(Condition<UiDevice, Boolean> { it.hasObject(selector) || launcherTexts() != home }, 3_000L) &&
+                    (screen.has(selector) || settledTexts() != home)
+            }
+            assertTrue("The app drawer did not open: ${launcherTexts()}", drawerOpened)
+            val drawerList = By.pkg(launcherPackage).scrollable(true)
+            // The drawer opens with an animation: wait for the icon or a list to scroll before looking further.
+            device.wait(Condition<UiDevice, Boolean> { it.hasObject(selector) || it.hasObject(drawerList) }, 10_000L)
+            // Samsung's One UI Home pages its app drawer sideways and reopens it on the page last shown: page back
+            // to the first page, then forward to the last. Paging comes first because its pager may be marked
+            // scrollable, and scrolling it down swipes up, which closes the drawer (Galaxy S10e, Android 12).
+            // A drawer that does not page leaves the names unchanged and stops after one swipe each way.
+            pages@ for (fromX in listOf(width / 10, width * 9 / 10)) {
+                for (page in 0 until 10) {
+                    if (screen.has(selector)) break@pages
+                    val before = launcherTexts()
+                    device.executeShellCommand("input swipe $fromX ${height / 2} ${width - fromX} ${height / 2} 200")
+                    SystemClock.sleep(500)
+                    if (launcherTexts() == before) break
+                }
+            }
+            if (!screen.has(selector) && device.hasObject(drawerList)) scrollUntilFound(drawerList, Direction.DOWN, selector)
             val icon = screen.node(selector)
             takeScreenshot("automapping_launcher_icon")
             icon.click()
@@ -322,7 +356,13 @@ class AutoMappingDeviceTest : BaseUITest() {
             assertFalse("Cancel started mapping", vm.autoMappingActive || vm.autoPlayBackupAvailable)
         }
         assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
-        assertTrue("No-backup explanation missing", device.wait(Until.hasObject(By.text(str(R.string.autoPlayNoBackup))), 5000L))
+        // On a short screen (Galaxy S10e) the restore row ends the visible menu and its explanation is below it.
+        val noBackup = By.text(str(R.string.autoPlayNoBackup))
+        takeScreenshot("automapping_cancelled_menu")
+        assertNotNull(
+            "No-backup explanation missing",
+            device.wait(Until.findObject(noBackup), 5000L) ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, noBackup),
+        )
         assertTrue("Restore must be disabled", !menuRow(restoreLabel).isEnabled)
         takeScreenshot("automapping_cancelled_no_backup")
     }

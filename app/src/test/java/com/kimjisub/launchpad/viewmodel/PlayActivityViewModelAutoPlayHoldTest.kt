@@ -63,6 +63,7 @@ class PlayActivityViewModelAutoPlayHoldTest(private val from: PlayMode) {
 		vm.soundRunner = mockk<SoundRunner>(relaxed = true).also { sound ->
 			every { sound.soundOn(any(), any(), any()) } answers {
 				if (!thirdArg<Boolean>()) plays += firstArg<Int>() to scheduler.currentTime
+				true
 			}
 		}
 		vm.ledRunner = mockk<LedRunner>(relaxed = true)

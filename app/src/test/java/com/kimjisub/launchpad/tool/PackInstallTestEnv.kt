@@ -174,6 +174,7 @@ class PackInstallTestEnv {
 		name: String = PACK_NAME,
 		usage: PackImportReport = unrecorded(),
 		waitBeforeRetry: suspend (Long) -> Unit = {},
+		resolveUrl: suspend (String) -> String = { it },
 	): CoroutineScope {
 		val scope = CoroutineScope(SupervisorJob())
 		UniPackDownloader(
@@ -186,6 +187,7 @@ class PackInstallTestEnv {
 			usage = usage,
 			scope = scope,
 			waitBeforeRetry = waitBeforeRetry,
+			resolveUrl = resolveUrl,
 		)
 		return scope
 	}
