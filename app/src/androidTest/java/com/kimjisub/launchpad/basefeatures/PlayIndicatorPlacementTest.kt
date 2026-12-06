@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
+import android.view.Surface
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -37,33 +38,54 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
      * The same with Pro light mode's chains shown on every side, in the display's own window and in
      * narrower ones, as in split screen: the display's long side is cut to 60, 53 and 49 percent, still
      * longer than the short side, so the pads and chains come to fill the window's width and the room
-     * beside them narrows below 40 dp. The rotation preference is put back after each size change
-     * because some versions re-lock it to the portrait rotation then.
+     * beside them narrows below 40 dp.
      */
     @Test fun inNarrowerWindowsALostOutputIsShownWhereThereIsRoomAndOtherwiseInTheMenu() {
-        val physical = Regex("Physical size: (\\d+)x(\\d+)").find(shell("wm size"))
-            ?.destructured?.let { (w, h) -> w.toInt() to h.toInt() } ?: throw AssertionError("No physical display size")
-        val (short, long) = minOf(physical.first, physical.second) to maxOf(physical.first, physical.second)
+        openWithTheOutputLost(proLight = true)
+        val physical = DisplaySettings.readMetrics(screen.device).size
         val portrait = physical.first < physical.second
-        val rotation = shell("settings get system user_rotation").trim()
-        try {
-            for (fraction in listOf(1.0, 0.6, 0.53, 0.49)) {
-                if (fraction < 1) {
-                    val cut = (long * fraction).toInt()
-                    shell(if (portrait) "wm size ${short}x$cut" else "wm size ${cut}x$short")
-                    screen.await("The display size did not change") { shell("wm size").contains("Override size") }
-                    Thread.sleep(1000)
-                    if (rotation != "null") shell("settings put system user_rotation $rotation")
-                    Thread.sleep(1000)
-                    screen.install() // Closing the play screen removed the pack.
-                }
+        val (short, long) = minOf(physical.first, physical.second) to maxOf(physical.first, physical.second)
+        for (fraction in listOf(0.6, 0.53, 0.49)) {
+            val cut = (long * fraction).toInt()
+            withDisplaySize(if (portrait) short to cut else cut to short) {
+                screen.install() // Closing the play screen removed the pack.
                 openWithTheOutputLost(proLight = true)
             }
+        }
+    }
+
+    /**
+     * Runs [block] with the display at [size], landscape, and restores both after. From Android 13 the
+     * suite's display settings lock the rotation and put the lock back. Before, a size change can re-lock
+     * the rotation to the portrait one (see [DisplaySettings.withPhoneDisplay]), so the rotation
+     * preference read first is written again after each size change and read back.
+     */
+    private fun withDisplaySize(size: Pair<Int, Int>, block: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val landscape = if (size.first > size.second) Surface.ROTATION_0 else Surface.ROTATION_90
+            DisplaySettings.with(screen.device, size = size, rotation = landscape, block = block)
+            return
+        }
+        val rotation = shell("settings get system user_rotation").trim()
+        fun putRotationBack() {
+            if (rotation == "null") return
+            Thread.sleep(1000)
+            screen.await("The rotation preference did not return to $rotation") {
+                Thread.sleep(500)
+                if (shell("settings get system user_rotation").trim() == rotation) return@await true
+                shell("settings put system user_rotation $rotation")
+                false
+            }
+        }
+        try {
+            shell("wm size ${size.first}x${size.second}")
+            screen.await("The display size did not change") { shell("wm size").contains("Override size") }
+            putRotationBack()
+            block()
         } finally {
             shell("wm size reset")
             screen.await("The display size override remained") { !shell("wm size").contains("Override size") }
-            Thread.sleep(1000)
-            if (rotation != "null") shell("settings put system user_rotation $rotation")
+            putRotationBack()
         }
     }
 
