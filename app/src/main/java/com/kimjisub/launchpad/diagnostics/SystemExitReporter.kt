@@ -6,6 +6,7 @@ import android.app.ApplicationStartInfo
 import android.content.Context
 import android.os.Build
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.Keep
@@ -22,7 +23,10 @@ internal object SystemExitReporter {
 	private const val TAG = "SystemExitReporter"
 
 	/** Must run on an IO dispatcher: the system history, native crash records and checkpoint use disk. */
-	fun collect(context: Context, sdkInt: Int = Build.VERSION.SDK_INT, pid: Int = Process.myPid()) {
+	fun collect(
+		context: Context, sdkInt: Int = Build.VERSION.SDK_INT, pid: Int = Process.myPid(),
+		bootCount: () -> Int = { ProcessStartRecorder.bootCount(context) },
+	) {
 		// Without Firebase the checkpoint stays put, so a later launch reports these exits.
 		val crashlytics = FirebaseServices.crashlytics() ?: return
 		val now = System.currentTimeMillis()
@@ -42,10 +46,11 @@ internal object SystemExitReporter {
 		val marks = ProcessStartRecorder.read(preferences)
 		val starts = if (batch.reports.isNotEmpty() && marks.isNotEmpty() && hasStartHistory(sdkInt))
 			processStarts(manager, sdkInt) else emptyList()
+		val currentBoot = if (starts.isNotEmpty()) Boot(bootCount(), now - SystemClock.elapsedRealtime()) else Boot(-1, now)
 		for (exit in batch.reports) {
 			val nativeTrace = if (exit.reason == SystemExitPolicy.CRASH_NATIVE)
 				nativeTrace(records[history.indexOfFirst { it === exit }], sdkInt) else null
-			val start = SystemExitPolicy.startOf(exit, history, marks, starts, pid)
+			val start = SystemExitPolicy.startOf(exit, history, marks, starts, pid, currentBoot)
 			val keys = keysFor(exit, lmkSupported, SystemExitPolicy.backgroundScreenAt(exit, background),
 				SystemExitPolicy.foregroundScreenAt(exit, foreground), SystemExitPolicy.transferAt(exit, transfer), nativeTrace,
 				start)

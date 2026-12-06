@@ -432,14 +432,27 @@ class SystemExitReporterTest {
 		every { preferences.getString("process_starts", null) } returns mark(startedAt = 300)
 		val keys = slot<CustomKeysAndValues>()
 		every { crashlytics.recordException(any<Throwable>(), capture(keys)) } returns Unit
-		SystemExitReporter.collect(context, sdkInt = 35, pid = EXIT_PID + 1)
+		SystemExitReporter.collect(context, sdkInt = 35, pid = EXIT_PID + 1, bootCount = { BOOT })
 		assertNoStartKeys(keys.captured.values())
 
 		every { preferences.getString("process_starts", null) } returns mark(startedAt = 450)
 		checkpoint = 10
-		SystemExitReporter.collect(context, sdkInt = 35, pid = EXIT_PID + 1)
+		SystemExitReporter.collect(context, sdkInt = 35, pid = EXIT_PID + 1, bootCount = { BOOT })
 		assertEquals("job", keys.captured.values()["exit_start_reason"])
 		assertEquals("550", keys.captured.values()["exit_start_age_ms"])
+	}
+
+	@Test fun aMarkFromAnotherBootIsNotTheExitedProcesssStart() {
+		starts = listOf(start())
+		// The clock since boot reads 0 here, so this boot began as the report runs: the exit at 20 came before it.
+		assertEquals("job", reportedOn(35, marks = mark(boot = BOOT - 1))["exit_start_reason"])
+		// After a reboot a new process can be given the pid of an earlier boot's process, and die before saving
+		// its own mark; that mark is not its start.
+		assertNoStartKeys(reportedOn(35, marks = mark(boot = BOOT - 1), exitAt = Long.MAX_VALUE / 2))
+		assertNoStartKeys(reportedOn(35, marks = mark(boot = BOOT - 2)))
+		// Without a boot count no mark can be placed in a boot.
+		assertNoStartKeys(reportedOn(35, bootCount = -1))
+		assertNoStartKeys(reportedOn(35, marks = mark(boot = -1)))
 	}
 
 	@Test fun exitStartIsNotReadBeforeAndroid15WithoutMarksOrWhenTheHistoryFails() {
@@ -507,16 +520,18 @@ class SystemExitReporterTest {
 	 * The exited process's saved start: its pid, when it started on the exit records' clock, and its start
 	 * from request to running on the uptime clock (1000 to 1200) and the elapsed clock (5000 to 5200).
 	 */
-	private fun mark(pid: Int = EXIT_PID, startedAt: Long = 15) = "${EXIT_PID + 1},16,1500,1600,5500,5600;" +
-		"$pid,$startedAt,1000,1200,5000,5200"
+	private fun mark(pid: Int = EXIT_PID, startedAt: Long = 15, boot: Int = BOOT) = "${EXIT_PID + 1},16,$BOOT,1500,1600,5500,5600;" +
+		"$pid,$startedAt,$boot,1000,1200,5000,5200"
 
-	private fun reportedOn(sdkInt: Int, pid: Int = EXIT_PID + 1, marks: String? = mark()): Map<String, String> {
+	private fun reportedOn(
+		sdkInt: Int, pid: Int = EXIT_PID + 1, marks: String? = mark(), bootCount: Int = BOOT, exitAt: Long = 20,
+	): Map<String, String> {
 		checkpoint = 10
-		history = listOf(exit(9, 20, "excessive binder traffic during cached", importance = 400))
+		history = listOf(exit(9, exitAt, "excessive binder traffic during cached", importance = 400))
 		every { preferences.getString("process_starts", null) } returns marks
 		val keys = slot<CustomKeysAndValues>()
 		every { crashlytics.recordException(any<Throwable>(), capture(keys)) } returns Unit
-		SystemExitReporter.collect(context, sdkInt = sdkInt, pid = pid)
+		SystemExitReporter.collect(context, sdkInt = sdkInt, pid = pid, bootCount = { bootCount })
 		return keys.captured.values()
 	}
 
@@ -527,6 +542,7 @@ class SystemExitReporterTest {
 
 	private companion object {
 		const val EXIT_PID = 7
+		const val BOOT = 42
 		const val PROCESS = "com.example.app"
 	}
 }
