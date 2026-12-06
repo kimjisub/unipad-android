@@ -57,7 +57,8 @@ full optimization. Archive `dumpsys package dexopt` with the run output.
 No baseline fixture is downloaded. Screenshots are copied by the shell to
 `/data/local/tmp/unipad_tests/basefeatures-captures/`, so they survive the target and test
 applications being uninstalled at the end of a complete Gradle run. `scripts/ci-connected-tests.sh`
-empties that folder before the tests start and copies it to `<results>/captures/` when it ends.
+and `scripts/run-base-features.sh` empty that folder before the tests start and copy it to
+`<results>/captures/` when they end, failed or not; `captures-pull.txt` records the copy.
 Without that script, clear the shell-owned folder before a new run to avoid mistaking older
 captures for new ones, and pull it with `adb -s <serial> pull /data/local/tmp/unipad_tests`
 before stopping the emulator.
@@ -434,6 +435,15 @@ check names the process it is for; the dialog is never answered or closed.
 `midiSelectRotatesWithExistingNavigationSettings` rotates the same screens ten times without
 changing any overlay, in whatever navigation mode the device has (it prints `navigation_mode` and
 names it in failures). It covers a side bar only when that mode is three-button (`0`).
+A half turn keeps the window's frame, and on an API 37 emulator accessibility went on mapping the
+new layout through the previous rotation for a few reads, so the main screen's top bar was reported
+mirrored along the bottom edge. Before dragging lists and again before the check, the test reads
+the controls until each lies on a clickable view or Compose element the app laid out there
+(`FeatureScreen.controlsWhereLaidOut`, which prints how many reads it waited out); the free-area
+check itself is unchanged, so a control the app really places under a bar still fails.
+A failure names every control outside the free area by its description, resource name or text and
+its class, with the iteration and rotation, and points to that step's screenshot, window dump and
+hierarchy (`existing-navigation-<iteration>-<screen>-<orientation>.png`, `-windows.txt`, `.xml`).
 Nodes refresh themselves through the public accessibility API; no synthetic
 accessibility events are sent. The reported visible window region must lie inside the view; it
 can be shorter than the whole window where a tablet taskbar covers it. The whole refreshed root
