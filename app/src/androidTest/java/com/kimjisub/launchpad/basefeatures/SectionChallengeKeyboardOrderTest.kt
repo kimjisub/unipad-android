@@ -75,9 +75,11 @@ class SectionChallengeKeyboardOrderTest {
 		return hasText(name) or hasContentDescription(name)
 	}
 
-	private fun assertFocused(matcher: SemanticsMatcher, step: String) {
+	// The title merges into the card's backdrop, so it is found in the unmerged tree; a button keeps
+	// its own merged node with its label.
+	private fun assertFocused(matcher: SemanticsMatcher, step: String, unmerged: Boolean = false) {
 		compose.waitForIdle()
-		compose.onNode(isFocused()).assert(matcher, { step })
+		compose.onNode(isFocused(), useUnmergedTree = unmerged).assert(matcher, { step })
 	}
 
 	private fun press(keyCode: Int, meta: Int = 0) {
@@ -101,7 +103,7 @@ class SectionChallengeKeyboardOrderTest {
 		compose.waitUntil(5_000) { challenge.phase == Phase.PAUSED }
 
 		val title = hasTestTag("challenge_title")
-		assertFocused(title, "a new card takes focus with its title")
+		assertFocused(title, "a new card takes focus with its title", unmerged = true)
 		press(KeyEvent.KEYCODE_TAB)
 		assertFocused(named(R.string.challenge_continue), "Tab from the title")
 		press(KeyEvent.KEYCODE_TAB)
@@ -109,7 +111,7 @@ class SectionChallengeKeyboardOrderTest {
 		press(KeyEvent.KEYCODE_TAB)
 		assertFocused(named(R.string.challenge_back_to_free_play), "third Tab")
 		press(KeyEvent.KEYCODE_TAB)
-		assertFocused(title, "Tab after the last action")
+		assertFocused(title, "Tab after the last action", unmerged = true)
 		press(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON)
 		assertFocused(named(R.string.challenge_back_to_free_play), "Shift+Tab from the title")
 		press(KeyEvent.KEYCODE_TAB, KeyEvent.META_SHIFT_ON)
