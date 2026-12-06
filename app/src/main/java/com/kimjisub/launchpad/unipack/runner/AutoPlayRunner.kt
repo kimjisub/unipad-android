@@ -688,6 +688,25 @@ class AutoPlayRunner(
 		wake()
 	}
 
+	/**
+	 * Audible auto play chosen while the sounds it needs are still being prepared: the song goes back
+	 * to its start and waits there, paused, so a later [resume] plays it from the beginning. Steps a
+	 * practice pass had shown or played are dropped with the seek, in the loop that owns them.
+	 */
+	fun holdAutoPlayAtStart() {
+		synchronized(progressValue) {
+			practiceGuide = false
+			stepMode = false
+			playmode = false
+			if (active) {
+				val now = SystemClock.elapsedRealtime()
+				pendingSeek.set(Seek(0, now, totalPausedAt(now)))
+				setProgress(0)
+			} else resetStepState()
+		}
+		wake()
+	}
+
 	/** Publishes a complete timed resume before waking the loop that owns pending steps. */
 	fun resume() {
 		synchronized(progressValue) {

@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">Nilo-load ang mga tunog…</string>
 	<string name="loading_phase_keyled">Nilo-load ang mga LED…</string>
 	<string name="loading_phase_autoplay">Nilo-load ang autoplay…</string>
-	<string name="loading_phase_audio">Nilo-load ang audio…</string>
 	<string name="download">I-download</string>
 	<string name="downloadWaiting">Naghihintay ng Download</string>
 	<string name="downloaded">Na-download na</string>

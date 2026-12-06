@@ -107,17 +107,12 @@ class EmulatorOutputScreenTest {
                     screen.node(accept).click()
                     screen.await("The pack warning stayed open") { !screen.has(accept) }
                 }
-                // Sounds that did not load are part of the result: keep their list with every event,
-                // then close the notice so it cannot swallow the presses. With none loaded, stop here.
+                // Sounds that did not load are part of the result: keep their list with every event.
+                // Nothing opens over the pads for them. With none loaded, stop here.
                 val report = screen.onMain { screen.vm().soundLoadReport }
                 soundLoad = JSONObject().put("used", report?.usedFiles ?: 0).put("loaded", report?.loadedFiles ?: 0)
                     .put("failures", JSONArray(report?.failures.orEmpty().map { "${it.originalName}:${it.reason}" }))
                 check(report?.allFailed != true) { "No sound of the pack loaded: $soundLoad" }
-                if (screen.onMain { screen.vm().soundLoadNoticeVisible }) {
-                    val close = By.text(screen.text(R.string.audio_load_close))
-                    screen.node(close).click()
-                    screen.await("The sound loading notice stayed open") { !screen.onMain { screen.vm().soundLoadNoticeVisible } }
-                }
             } else screen.openPlay(pack)
             fun perform(command: JSONObject): JSONObject {
                 if (command.has("chain")) {

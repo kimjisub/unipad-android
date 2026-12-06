@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">사운드 로딩 중…</string>
 	<string name="loading_phase_keyled">LED 로딩 중…</string>
 	<string name="loading_phase_autoplay">오토플레이 로딩 중…</string>
-	<string name="loading_phase_audio">오디오 로딩 중…</string>
 	<string name="download">다운로드</string>
 	<string name="downloadWaiting">다운로드 대기중</string>
 	<string name="downloaded">다운로드 됨</string>
@@ -329,7 +328,6 @@
 	<string name="midi_dual_pad_mode">두 장치 사용</string>
 	<string name="midi_reflected">둘째 장치 좌우 반전</string>
 	<string name="midi_swap_sides">좌우 바꾸기</string>
-	<string name="pack_no_playable_sounds">이 팩에서 재생할 수 있는 소리를 찾지 못했습니다. 소리 파일이 손상되었거나 지원하지 않는 형식일 수 있습니다.</string>
 	<string name="trace_display_style">흔적 표시 방식</string>
 	<string name="trace_numbers">숫자</string>
 	<string name="trace_lines">선과 점</string>

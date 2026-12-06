@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">Chargement des sons…</string>
 	<string name="loading_phase_keyled">Chargement des LEDs…</string>
 	<string name="loading_phase_autoplay">Chargement de la lecture auto…</string>
-	<string name="loading_phase_audio">Chargement de l\'audio…</string>
 	<string name="download">Télécharger</string>
 	<string name="downloadWaiting">En attente de téléchargement</string>
 	<string name="downloaded">Téléchargé</string>

@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">ध्वनियां लोड हो रही हैं…</string>
 	<string name="loading_phase_keyled">LED लोड हो रहे हैं…</string>
 	<string name="loading_phase_autoplay">ऑटोप्ले लोड हो रहा है…</string>
-	<string name="loading_phase_audio">ऑडियो लोड हो रहा है…</string>
 	<string name="download">डाउनलोड</string>
 	<string name="downloadWaiting">डाउनलोड प्रतीक्षा</string>
 	<string name="downloaded">डाउनलोड हुआ</string>

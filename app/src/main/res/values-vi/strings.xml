@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">Đang tải âm thanh…</string>
 	<string name="loading_phase_keyled">Đang tải LED…</string>
 	<string name="loading_phase_autoplay">Đang tải tự động phát…</string>
-	<string name="loading_phase_audio">Đang tải audio…</string>
 	<string name="download">Tải xuống</string>
 	<string name="downloadWaiting">Chờ Tải xuống</string>
 	<string name="downloaded">Đã tải xuống</string>

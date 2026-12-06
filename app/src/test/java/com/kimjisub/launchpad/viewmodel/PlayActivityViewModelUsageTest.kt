@@ -164,6 +164,7 @@ class PlayActivityViewModelUsageTest {
 		load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
 		startPlayback(vm)
 		sink.awaitEvent(UsageEvent.PACK_LOAD)
+		runUntil { vm.soundResultsSettled }
 		vm.switchPlayMode(PlayMode.AutoPlay)
 		runUntil { playStarts().isNotEmpty() }
 		assertEquals(emptyList<String>(), sink.named(UsageEvent.PLAY_FIRST_INPUT).map { it.name })
@@ -452,6 +453,255 @@ class PlayActivityViewModelUsageTest {
 		assertEquals("screen", sink.named(UsageEvent.PLAY_FIRST_INPUT).single().parameters[UsageParam.INPUT_SOURCE])
 	}
 
+    @Test
+    fun autoPlayWaitsForRequiredSoundResultsAndDoesNotQueueAStart() {
+        val engine = SlowEngine()
+        val vm = newVm(engine)
+        try {
+            load(vm, createPack(autoPlay = "c 1\nt 1 1\nd 2000\n"))
+            startPlayback(vm)
+            runUntil { vm.soundLoadingActive }
+            vm.switchPlayMode(PlayMode.AutoPlay)
+            main.runAll()
+            assertEquals("A loading play request must not start the song", false, vm.isAutoPlayPlaying)
+            assertEquals(PlayMode.AutoPlay, vm.playMode)
+            assertEquals(PlayActivityViewModel.AutoPlaySoundNotice.LOADING, vm.autoPlaySoundNotice)
+            vm.autoPlayResume()
+            main.runAll()
+            assertEquals("The dimmed play button must not start the song", false, vm.isAutoPlayPlaying)
+            engine.finishDecoding()
+            runUntil { !vm.soundLoadingActive }
+            assertEquals("Finishing a sound must not replay the earlier request", false, vm.isAutoPlayPlaying)
+            assertEquals(PlayActivityViewModel.AutoPlaySoundNotice.READY, vm.autoPlaySoundNotice)
+            vm.autoPlayResume()
+            main.runAll()
+            assertEquals(true, vm.isAutoPlayPlaying)
+            assertEquals(null, vm.autoPlaySoundNotice)
+        } finally {
+            engine.finishDecoding()
+        }
+    }
+
+    /** Decodes each named file only once the test releases it; [broken] files fail, [tooLong] ones are excluded. */
+    private class PerFileEngine(
+        private val broken: Set<String> = emptySet(),
+        private val tooLong: Set<String> = emptySet(),
+    ) : SoundRunner.Engine by FakeEngine() {
+        private val gates = java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>()
+        private fun gate(name: String) = gates.getOrPut(name) { CountDownLatch(1) }
+        fun release(name: String) = gate(name).countDown()
+        fun releaseAll() = listOf("a.wav", "b.wav", "c.wav").forEach(::release)
+
+        override fun inspect(file: File) =
+            AudioInspection.Readable(AudioFileFacts(44_100, 1, if (file.name in tooLong) 601L * 44_100 else 1))
+
+        override fun decode(file: JFile, interrupted: () -> Boolean): OboeAudioEngine.DecodedAudio? {
+            gate(file.name).await(10, TimeUnit.SECONDS)
+            return if (file.name in broken) null else OboeAudioEngine.DecodedAudio(ShortArray(1), 1, 1, 44_100)
+        }
+    }
+
+    /**
+     * Pads 1 1 (a.wav) and, with [twoNeeded], 1 3 (c.wav) are pressed by auto play; pad 1 2 (b.wav) is
+     * not, and its result never holds auto play back.
+     */
+    private fun startWithNeededSounds(engine: PerFileEngine, twoNeeded: Boolean = false): PlayActivityViewModel {
+        val vm = newVm(engine)
+        val root = createPack(autoPlay = "c 1\nt 1 1\n" + (if (twoNeeded) "t 1 3\n" else "") + "d 60000\n")
+        File(root, "sounds/b.wav").writeText("")
+        File(root, "sounds/c.wav").writeText("")
+        File(root, "keySound").writeText("1 1 1 a.wav\n1 1 2 b.wav\n1 1 3 c.wav\n")
+        load(vm, root)
+        startPlayback(vm)
+        runUntil { vm.soundLoadingActive }
+        return vm
+    }
+
+    @Test
+    fun autoPlayWaitsOnlyForTheFilesItPresses() {
+        val engine = PerFileEngine()
+        try {
+            val vm = startWithNeededSounds(engine)
+            vm.switchPlayMode(PlayMode.AutoPlay)
+            main.runAll()
+            assertEquals("Waiting for a needed file", PlayActivityViewModel.AutoPlaySoundNotice.LOADING, vm.autoPlaySoundNotice)
+            assertEquals(true, vm.autoPlayWaitingForSounds)
+            engine.release("a.wav")
+            runUntil { vm.autoPlaySounds != null }
+            assertEquals(SoundRunner.AutoPlaySounds(1, 1), vm.autoPlaySounds)
+            assertEquals("A file auto play never presses is still loading", true, vm.soundLoadingActive)
+            assertEquals("The chain button tells one of its three files is ready", 33, vm.chainSoundPercent(0))
+            assertEquals(PlayActivityViewModel.AutoPlaySoundNotice.NEEDED_READY, vm.autoPlaySoundNotice)
+            assertEquals("Nothing starts by itself", false, vm.isAutoPlayPlaying)
+            vm.autoPlayResume()
+            main.runAll()
+            assertEquals("▶ starts once the needed files have their results", true, vm.isAutoPlayPlaying)
+            assertEquals(null, vm.autoPlaySoundNotice)
+        } finally {
+            engine.releaseAll()
+        }
+    }
+
+    @Test
+    fun aNeededFileThatCannotBeReadLetsAutoPlayStartWithoutIt() {
+        val engine = PerFileEngine(broken = setOf("a.wav"))
+        try {
+            val vm = startWithNeededSounds(engine, twoNeeded = true)
+            vm.switchPlayMode(PlayMode.AutoPlay)
+            engine.release("a.wav")
+            engine.release("b.wav")
+            runUntil { vm.soundLoadingProgress == 2 }
+            assertEquals("One needed file still waits", null, vm.autoPlaySounds)
+            vm.autoPlayResume()
+            main.runAll()
+            assertEquals(false, vm.isAutoPlayPlaying)
+            engine.release("c.wav")
+            runUntil { vm.autoPlaySounds != null }
+            assertEquals(SoundRunner.AutoPlaySounds(2, 1), vm.autoPlaySounds)
+            assertEquals(PlayActivityViewModel.AutoPlaySoundNotice.READY_WITHOUT_SOME, vm.autoPlaySoundNotice)
+            vm.autoPlayResume()
+            main.runAll()
+            assertEquals(true, vm.isAutoPlayPlaying)
+            assertEquals(PlayActivityViewModel.AutoPlaySoundNotice.PLAYING_WITHOUT_SOME, vm.autoPlaySoundNotice)
+        } finally {
+            engine.releaseAll()
+        }
+    }
+
+    @Test
+    fun aNeededFileOverTheLimitLetsAutoPlayStartAtOnceWithoutSound() {
+        val engine = PerFileEngine(tooLong = setOf("a.wav"))
+        try {
+            val vm = startWithNeededSounds(engine)
+            runUntil { vm.autoPlaySounds != null }
+            assertEquals("The limit decides before any decoding", SoundRunner.AutoPlaySounds(1, 0), vm.autoPlaySounds)
+            assertEquals(true, vm.soundLoadingActive)
+            vm.switchPlayMode(PlayMode.AutoPlay)
+            main.runAll()
+            assertEquals(true, vm.isAutoPlayPlaying)
+            assertEquals(PlayActivityViewModel.AutoPlaySoundNotice.PLAYING_WITHOUT_SOUND, vm.autoPlaySoundNotice)
+        } finally {
+            engine.releaseAll()
+        }
+    }
+
+    @Test
+    fun theDimmedPlayButtonBelongsToAutoPlayOnly() {
+        val engine = PerFileEngine()
+        try {
+            val vm = startWithNeededSounds(engine)
+            vm.switchPlayMode(PlayMode.GuidePlay)
+            main.runAll()
+            assertEquals("Practice modes never wait for sounds", false, vm.autoPlayWaitingForSounds)
+            vm.switchPlayMode(PlayMode.StepPractice)
+            main.runAll()
+            assertEquals(false, vm.autoPlayWaitingForSounds)
+        } finally {
+            engine.releaseAll()
+        }
+    }
+
+    @Test
+    fun theChosenModeCanBeTurnedOffAfterTheOutputIsLost() {
+        val reopenFails = java.util.concurrent.atomic.AtomicBoolean(false)
+        val engine = object : SoundRunner.Engine by FakeEngine() {
+            override fun start() = !reopenFails.get()
+        }
+        val vm = newVm(engine)
+        load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
+        startPlayback(vm)
+        vm.screenVisible = true
+        runUntil { vm.soundResultsSettled }
+        vm.switchPlayMode(PlayMode.AutoPlay)
+        main.runAll()
+        reopenFails.set(true)
+        hideAndShow(vm)
+        runUntil { vm.audioOutputLost }
+        assertEquals(PlayMode.AutoPlay, vm.playMode)
+        // The menu has no separate "off": choosing the selected mode again turns it off.
+        vm.switchPlayMode(PlayMode.AutoPlay)
+        main.runAll()
+        assertEquals(PlayMode.None, vm.playMode)
+    }
+
+    /** The stream thread applies the latest request only, so the output closes before it is shown again. */
+    private fun hideAndShow(vm: PlayActivityViewModel) {
+        vm.screenVisible = false
+        assertEquals(true, vm.soundRunner!!.awaitStreamThread())
+        vm.screenVisible = true
+        assertEquals(true, vm.soundRunner!!.awaitStreamThread())
+    }
+
+    @Test
+    fun anOutputThatCannotOpenAgainStopsAutoPlayUntilItOpens() {
+        val opens = AtomicInteger(0)
+        val reopenFails = java.util.concurrent.atomic.AtomicBoolean(false)
+        val engine = object : SoundRunner.Engine by FakeEngine() {
+            override fun start() = opens.incrementAndGet() > 0 && !reopenFails.get()
+        }
+        val vm = newVm(engine)
+        load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
+        startPlayback(vm)
+        vm.screenVisible = true
+        runUntil { vm.soundResultsSettled }
+        vm.switchPlayMode(PlayMode.AutoPlay)
+        main.runAll()
+        assertEquals(true, vm.isAutoPlayPlaying)
+        assertEquals(false, vm.audioOutputLost)
+        reopenFails.set(true)
+        hideAndShow(vm)
+        runUntil { vm.audioOutputLost }
+        assertEquals("opened ${opens.get()} times", true, vm.audioOutputLost)
+        assertEquals("Auto play stops with the output", false, vm.isAutoPlayPlaying)
+        vm.autoPlayResume()
+        main.runAll()
+        assertEquals("▶ cannot start a song nobody can hear", false, vm.isAutoPlayPlaying)
+        vm.switchPlayMode(PlayMode.GuidePlay)
+        main.runAll()
+        assertEquals("No mode can start a song nobody can hear", PlayMode.AutoPlay, vm.playMode)
+        vm.cyclePlayMode()
+        main.runAll()
+        assertEquals("The controller key turns the chosen mode off instead of moving on", PlayMode.None, vm.playMode)
+        vm.cyclePlayMode()
+        main.runAll()
+        assertEquals("…and starts nothing", PlayMode.None, vm.playMode)
+        vm.switchPlayMode(PlayMode.AutoPlay)
+        main.runAll()
+        assertEquals(PlayMode.None, vm.playMode)
+        reopenFails.set(false)
+        hideAndShow(vm)
+        runUntil { !vm.audioOutputLost }
+        assertEquals(false, vm.audioOutputLost)
+        assertEquals("Auto play does not start again by itself", false, vm.isAutoPlayPlaying)
+    }
+
+    @Test
+    fun aPressBeforeItsSoundIsReadyIsToldAndAHeldOneIsAskedToPressAgain() {
+        val engine = SlowEngine()
+        val vm = newVm(engine)
+        try {
+            load(vm, createPack())
+            startPlayback(vm)
+            runUntil { vm.soundLoadingActive }
+            vm.padTouch(0, 0, true)
+            main.runAll()
+            assertEquals(true, vm.soundPendingPressNoticeVisible)
+            assertEquals(false, vm.soundReleaseNoticeVisible)
+            engine.finishDecoding()
+            runUntil { !vm.soundLoadingActive }
+            assertEquals("A press still held when its sound is ready must be asked to press again", true, vm.soundReleaseNoticeVisible)
+            vm.padTouch(0, 0, false)
+            main.runAll()
+            assertEquals(false, vm.soundReleaseNoticeVisible)
+            vm.padTouch(0, 0, true)
+            vm.padTouch(0, 0, false)
+            main.runAll()
+            assertEquals("A press of a ready sound is not a press before its sound", false, vm.soundReleaseNoticeVisible)
+        } finally {
+            engine.finishDecoding()
+        }
+    }
+
 	@Test
 	fun aPackWhoseSoundsAllFailNeverRecordsPlay() {
 		val engine = object : SoundRunner.Engine by FakeEngine() {
@@ -489,7 +739,7 @@ class PlayActivityViewModelUsageTest {
         assertEquals(emptyList<Int>(), notices)
         assertEquals(true, vm.soundLoadReport?.allFailed)
         assertEquals(listOf(SoundRunner.FailureReason.MEMORY), vm.soundLoadReport!!.failures.map { it.reason })
-        assertEquals(true, vm.soundLoadNoticeVisible)
+        assertEquals("Nothing opens over the pads; the menu holds the failure", false, vm.isOptionWindowVisible)
         verify(exactly = 0) { callback.finishWithNotice(any()) }
 	}
 
@@ -512,6 +762,7 @@ class PlayActivityViewModelUsageTest {
 		load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
 		startPlayback(vm)
 		sink.awaitEvent(UsageEvent.PACK_LOAD)
+		runUntil { vm.soundResultsSettled }
 
 		vm.switchPlayMode(PlayMode.AutoPlay)
 		runUntil { playStarts().isNotEmpty() }
@@ -567,7 +818,7 @@ class PlayActivityViewModelUsageTest {
 
 	/** The option panel can switch auto play on while the sounds are still decoding. */
 	@Test
-	fun autoPlaySwitchedOnBeforeTheSoundsAreReadyStartsAsAutoPlayOnceTheyAre() {
+	fun autoPlaySwitchedOnBeforeTheSoundsAreReadyWaitsForPlayOnceTheyAre() {
 		val engine = SlowEngine()
 		val vm = newVm(engine)
 		load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
@@ -579,6 +830,10 @@ class PlayActivityViewModelUsageTest {
 
 		engine.finishDecoding()
 		sink.awaitEvent(UsageEvent.PACK_LOAD)
+		runUntil { vm.soundResultsSettled }
+		runFor(AUTO_PLAY_NOTE_MS * 3)
+		assertEquals("prepared sounds must not start auto play by themselves", emptyList<Map<String, String>>(), playStarts())
+		vm.autoPlayResume()
 		runUntil { playStarts().isNotEmpty() }
 		leave(vm)
 

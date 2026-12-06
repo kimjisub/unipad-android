@@ -13,7 +13,6 @@ import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -70,7 +69,7 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         assertEquals("An absent chain button must not select the last chain", 0, screen.onMain { screen.vm().chain.value })
     }
 
-    @Test fun unplayablePackOffersRetryInsteadOfOpeningASilentScreen() {
+    @Test fun unplayablePackOffersRetryAndKeepsThePadsAndLights() {
         File(screen.pack(), "sounds").listFiles().orEmpty().filter { it.isFile }.forEach { it.writeBytes(byteArrayOf()) }
         screen.launch(MainActivity::class.java)
         val intent = Intent(screen.context, PlayActivity::class.java).putExtra("path", screen.pack().path)
@@ -83,19 +82,23 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         val report = requireNotNull(screen.onMain { screen.vm().soundLoadReport })
         assertTrue("Every used sound file must have failed", report.allFailed)
         assertEquals(report.usedFiles, report.failures.size)
-        report.failures.groupingBy { it.reason }.eachCount().forEach { (reason, count) ->
-            screen.node(By.text(screen.plural(failureCount(reason), count)))
+        // Nothing opens over the pads: the menu carries the "!", and its first row lists every file.
+        assertTrue("A notice opened over the pads", !screen.has(By.text(screen.text(R.string.warning))))
+        screen.click(By.desc(screen.plural(R.plurals.cd_menu_sounds_failed, report.failures.size)))
+        screen.click(By.res("menu_sound_failures"))
+        report.failures.map { it.reason }.distinct().forEach { reason ->
+            screen.node(By.text(screen.text(failureReason(reason))))
         }
-        listOf(R.string.audio_load_details, R.string.audio_load_retry, R.string.audio_load_pack_list)
-            .forEach { screen.node(By.text(screen.text(it))) }
-        assertFalse("The play screen must not open behind the notice", screen.has(By.desc(screen.text(R.string.menu))))
-        assertFalse("Pads must not accept input", screen.onMain { screen.vm().enable })
+        screen.node(By.text(screen.text(R.string.audio_load_retry)))
+        assertTrue("Pads must stay usable without sound", screen.onMain { screen.vm().enable })
         assertTrue("No sound may be requested", audio.plays.isEmpty())
         screen.capture("unplayable-pack-notice")
 
-        screen.clickText(R.string.audio_load_pack_list)
-        screen.awaitActivity(MainActivity::class.java)
-        assertSame("Pack list must return to the existing library", mainActivity, screen.resumed())
+        screen.clickDescription(R.string.menu_back)
+        screen.device.pressBack()
+        screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
+        assertTrue("Leaving the list must stay on the play screen", screen.resumed() is PlayActivity)
+        assertTrue("No sound may be requested", audio.plays.isEmpty())
         SystemClock.sleep(300)
         val capture = "${TestCaptures.DIRECTORY}/basefeatures-captures/unplayable-pack-result.png"
         screen.device.executeShellCommand("screencap -p $capture")
@@ -103,11 +106,11 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
             .trim().toLongOrNull()?.let { it > 0 } == true)
     }
 
-    private fun failureCount(reason: SoundRunner.FailureReason) = when (reason) {
-        SoundRunner.FailureReason.LIMIT -> R.plurals.audio_load_limit
-        SoundRunner.FailureReason.UNREADABLE -> R.plurals.audio_load_unreadable
-        SoundRunner.FailureReason.DECODE -> R.plurals.audio_load_decode
-        SoundRunner.FailureReason.MEMORY -> R.plurals.audio_load_memory
+    private fun failureReason(reason: SoundRunner.FailureReason) = when (reason) {
+        SoundRunner.FailureReason.LIMIT -> R.string.audio_load_reason_limit
+        SoundRunner.FailureReason.UNREADABLE -> R.string.audio_load_reason_unreadable
+        SoundRunner.FailureReason.DECODE -> R.string.audio_load_reason_decode
+        SoundRunner.FailureReason.MEMORY -> R.string.audio_load_reason_memory
     }
 
     @Test fun controllerAttachPreservesTheNextSoundAndLight() {

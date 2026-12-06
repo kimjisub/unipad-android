@@ -19,7 +19,6 @@
 	<string name="loading_phase_keysound">加载音效中…</string>
 	<string name="loading_phase_keyled">加载LED中…</string>
 	<string name="loading_phase_autoplay">加载自动播放中…</string>
-	<string name="loading_phase_audio">加载音频中…</string>
 	<string name="download">下载</string>
 	<string name="downloadWaiting">等待下载</string>
 	<string name="downloaded">已下载</string>
