@@ -707,7 +707,7 @@ class BackupFolderTest : BaseUITest() {
 
     private fun forgetBackupFolder() {
         releaseHeldPermissions()
-        prefs.backupSafUri = null
+        prefs.restore(PreferenceManager::backupSafUri, null)
     }
 
     private companion object {

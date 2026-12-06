@@ -269,8 +269,8 @@ class StoreCancellationDeviceTest {
             client.dispatcher.executorService.shutdown()
             client.connectionPool.evictAll()
             unloadKoinModules(override)
-            prefs.prevStoreCount = oldCount
-            prefs.downloadStoragePath = oldPath
+            prefs.restore(PreferenceManager::prevStoreCount, oldCount)
+            prefs.restore(PreferenceManager::downloadStoragePath, oldPath)
             configurator.waitForIdleTimeout = oldIdle
             workspace.listFiles().orEmpty().filter { it.name.startsWith(id) }.forEach { check(it.deleteRecursively()) }
             context.getSystemService(NotificationManager::class.java).activeNotifications.filter {
