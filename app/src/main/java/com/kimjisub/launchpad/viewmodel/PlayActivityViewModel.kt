@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 enum class PlayMode {
 	None,
@@ -91,6 +92,9 @@ class PlayActivityViewModel(
 
 	companion object {
 		const val SOUND_PENDING_PRESS_NOTICE_MS = 3_000L
+
+		/** The sound progress on screen changes at most this often while the pack's files are prepared. */
+		const val SOUND_PROGRESS_INTERVAL_MS = 100L
 
 		// Launchpad LED velocity color codes
 		const val LED_RED_DIM = 1
@@ -609,6 +613,17 @@ class PlayActivityViewModel(
 		soundResultsSettled = false
 		soundLoadingActive = true
 		autoPlaySounds = null
+		// The loader settles files on its own thread, thousands of them in a large pack. Counting there
+		// and showing the counts at most every SOUND_PROGRESS_INTERVAL_MS keeps the main thread's work the
+		// same however many files the pack has.
+		val settledFiles = AtomicInteger(0)
+		val loadedFiles = AtomicInteger(0)
+		val progress = ThrottledUpdate(viewModelScope, SOUND_PROGRESS_INTERVAL_MS) {
+			// Prepared first: a file is counted as prepared just before it is counted as settled.
+			soundLoadedFiles = loadedFiles.get()
+			soundLoadingProgress = settledFiles.get()
+			refreshReleaseNotice()
+		}
 		soundRunner = SoundRunner(
 			unipack = unipack,
 			chain = chain,
@@ -627,16 +642,12 @@ class PlayActivityViewModel(
 				}
 
 				override fun onFileLoaded() {
-					viewModelScope.launch {
-						soundLoadedFiles++
-					}
+					loadedFiles.incrementAndGet()
 				}
 
 				override fun onProgressTick() {
-					viewModelScope.launch {
-						soundLoadingProgress++
-						refreshReleaseNotice()
-					}
+					settledFiles.incrementAndGet()
+					progress.request()
 				}
 
 				override fun onReport(report: SoundRunner.LoadReport) {
@@ -644,6 +655,7 @@ class PlayActivityViewModel(
 						playSession.loadFailed(UsageErrorType.SOUND_ENGINE, canPlay = !report.allFailed)
 					}
 					viewModelScope.launch {
+						progress.applyNow()
 						// Failures are told by the indicator and the menu; nothing opens over the pads, and
 						// even with no sound at all the pads, chains, lights and auto play stay usable.
 						soundLoadReport = report
@@ -659,7 +671,10 @@ class PlayActivityViewModel(
 				}
 
 				override fun onAutoPlaySoundsSettled(sounds: SoundRunner.AutoPlaySounds) {
-					viewModelScope.launch { autoPlaySounds = sounds }
+					viewModelScope.launch {
+						progress.applyNow()
+						autoPlaySounds = sounds
+					}
 				}
 
 				override fun onEnd() {
@@ -668,6 +683,7 @@ class PlayActivityViewModel(
 					playSession.loadSucceeded()
 					soundsSettled.value = true
 					viewModelScope.launch {
+						progress.applyNow()
 						soundLoadingActive = false
 						soundResultsSettled = true
 						if (enable && soundLoadReport?.allFailed != true) firstPlayTip.start(::readySoundPad)
@@ -678,6 +694,7 @@ class PlayActivityViewModel(
 					playSession.loadFailed(UsageErrorType.SOUND_ENGINE)
 					soundsSettled.value = true
 					viewModelScope.launch {
+						progress.applyNow()
 						soundLoadingActive = false
 						soundResultsSettled = true
 						uiCallback?.finishWithNotice(
