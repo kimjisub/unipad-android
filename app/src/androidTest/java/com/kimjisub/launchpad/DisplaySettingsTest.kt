@@ -80,6 +80,78 @@ class DisplaySettingsTest {
         assertFalse(DisplaySettings.applied(withoutOwnConfig, 720 to 1440, 320, "lock 1", "lock 1"))
     }
 
+    /**
+     * Right after a density change the first read-back of a written rotation was still the old value
+     * in about a quarter of writes, and matched within 145 ms. Such a read is not Android replacing
+     * the rotation, so it is read again and the rotation is written only once.
+     */
+    @Test fun aLateReadBackRightAfterAWriteIsReadAgainNotWrittenOver() {
+        val display = FakeRotation(lateBy = 145)
+        display.await()
+        assertEquals("writes", 1, display.writes.size)
+        assertTrue("held ${display.time - display.writes.last()} ms", display.time - display.writes.last() >= DisplaySettings.ROTATION_HOLD_MS)
+    }
+
+    @Test fun aRotationAndroidKeepsReplacingIsWrittenAgainOnlyAfterTheReadLagAndThenFails() {
+        val display = FakeRotation(replacedAfter = 40)
+        val failure = assertThrows(AssertionError::class.java) { display.await() }
+        assertTrue(failure.message, failure.message!!.contains("with free after each of ${DisplaySettings.ROTATION_WRITES} writes"))
+        assertEquals("writes", DisplaySettings.ROTATION_WRITES, display.writes.size)
+        display.writes.zipWithNext { a, b ->
+            assertTrue("rewritten ${b - a} ms after the last write", b - a >= DisplaySettings.ROTATION_READ_LAG_MS)
+        }
+    }
+
+    @Test fun aRotationAndroidReplacedOnceIsWrittenAgainAndKept() {
+        val display = FakeRotation(replacedAfter = 40, replacedWrites = 1)
+        display.await()
+        assertEquals("writes", 2, display.writes.size)
+    }
+
+    @Test fun runningOutOfTimeNamesTheLastReadAndTheWrites() {
+        val display = FakeRotation(lateBy = 145, settles = false)
+        val failure = assertThrows(AssertionError::class.java) { display.await() }
+        assertTrue(failure.message, failure.message!!.contains("(last read userRotation=lock 1 after 1 writes)"))
+        assertTrue("gave up at ${display.time} ms", display.time >= DisplaySettings.APPLY_TIMEOUT_MS)
+    }
+
+    /**
+     * A user rotation of `free` written to `lock 1` on a clock of its own: every shell call takes
+     * [CALL_MS]. A read within [lateBy] of a write still returns `free`; from [replacedAfter] after
+     * each of the first [replacedWrites] writes Android puts `free` back.
+     */
+    private class FakeRotation(
+        val lateBy: Long = 0,
+        val replacedAfter: Long? = null,
+        val replacedWrites: Int = Int.MAX_VALUE,
+        val settles: Boolean = true,
+    ) {
+        var time = 0L
+        val writes = mutableListOf<Long>()
+
+        fun await() = DisplaySettings.awaitUserRotation(
+            rotation = WRITTEN,
+            target = "fake display",
+            write = { time += CALL_MS; writes += time },
+            read = {
+                time += CALL_MS
+                val since = time - writes.last()
+                val replaced = replacedAfter != null && writes.size <= replacedWrites && since >= replacedAfter
+                if (since < lateBy || replaced) BEFORE else WRITTEN
+            },
+            windows = { time += CALL_MS; "windows" },
+            applied = { _, userRotation -> settles && userRotation == WRITTEN },
+            now = { time },
+            sleep = { time += it },
+        )
+
+        companion object {
+            const val CALL_MS = 5L
+            const val BEFORE = "free"
+            const val WRITTEN = "lock 1"
+        }
+    }
+
     @Test fun thisDevicesDisplayRestoresExistingOverridesEvenWhenTheBlockFails() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {

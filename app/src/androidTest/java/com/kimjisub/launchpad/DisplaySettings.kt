@@ -10,11 +10,18 @@ import androidx.test.uiautomator.UiDevice
 
 /** Device-wide display overrides, restored only after their window configuration has settled. */
 internal object DisplaySettings {
-    private const val APPLY_TIMEOUT_MS = 10000L
+    internal const val APPLY_TIMEOUT_MS = 10000L
     /** How long a written user rotation must stay as written before it counts as kept. */
-    private const val ROTATION_HOLD_MS = 500L
+    internal const val ROTATION_HOLD_MS = 500L
     /** Writes of one user rotation, the first included, before Android replacing it is a failure. */
-    private const val ROTATION_WRITES = 3
+    internal const val ROTATION_WRITES = 3
+    /**
+     * How long after a write a different read-back is taken as the value from before it rather than
+     * a replacement. Right after a density change the first read-back was the old value in 26% of
+     * writes, and matched within 145 ms at the latest.
+     */
+    internal const val ROTATION_READ_LAG_MS = 300L
+    private const val ROTATION_READ_POLL_MS = 50L
     private val SIZE = Regex("""(\d+)x(\d+)""")
     private val ROTATION_FIELDS = listOf("mDisplayRotation", "mRotation")
         .map { Regex("\\b$it=ROTATION_(0|90|180|270)\\b") }
@@ -101,7 +108,7 @@ internal object DisplaySettings {
         fun show(orientation: Int) {
             if (!ignoresOrientationRequests(context)) return
             if (previous == null) previous = read(device)
-            device.executeShellCommand("wm user-rotation lock ${rotationShowing(device, orientation)}")
+            setUserRotation(device, "lock ${rotationShowing(device, orientation)}")
         }
 
         override fun close() {
@@ -197,7 +204,8 @@ internal object DisplaySettings {
      * in front was overwritten 38–56 ms later, once during a density change and once when an app
      * opened. So a home screen in front is left for a blank screen of this test app
      * while the rotation is written (see [writeUserRotation]), and a rotation the system replaces
-     * is written again, [ROTATION_WRITES] writes in all, before failing with the reason.
+     * is written again, [ROTATION_WRITES] writes in all, before failing with the reason. A read-back
+     * that differs within [ROTATION_READ_LAG_MS] of a write is read again, not taken as replaced.
      *
      * The rest reads the applied window configuration, rather than the overrides the shell just
      * accepted. The user rotation lock is a preference: a portrait-only launcher or a landscape
@@ -206,38 +214,79 @@ internal object DisplaySettings {
      * itself must read back exactly as written, and still so [ROTATION_HOLD_MS] after it was last
      * written, before the same deadline, even when the activity ignores it.
      */
-    private fun setUserRotation(device: UiDevice, size: Pair<Int, Int>, density: Int, rotation: String) {
-        val deadline = SystemClock.elapsedRealtime() + APPLY_TIMEOUT_MS
+    private fun setUserRotation(device: UiDevice, size: Pair<Int, Int>, density: Int, rotation: String) =
+        awaitUserRotation(
+            rotation = rotation,
+            target = "size=$size density=$density",
+            write = { writeUserRotation(device, rotation) },
+            read = { device.executeShellCommand("wm user-rotation").trim() },
+            windows = { device.executeShellCommand("dumpsys window displays") },
+            applied = { windows, userRotation -> applied(windows, size, density, userRotation, rotation) },
+        )
+
+    /**
+     * Writes the user rotation preference [rotation] (`free` or `lock N`) as [setUserRotation] does,
+     * at the display's current size and density, which a test that turns the display while its own
+     * screen is in front leaves as they are.
+     */
+    fun setUserRotation(device: UiDevice, rotation: String) {
+        val metrics = readMetrics(device)
+        setUserRotation(device, metrics.size, metrics.density, rotation)
+    }
+
+    /**
+     * The wait of [setUserRotation], apart from the device so it can be checked against a clock of
+     * its own. A read that differs from [rotation] within [ROTATION_READ_LAG_MS] of the last write
+     * may still be the value from before it, so it is read again rather than written over; one that
+     * still differs after that is Android replacing it, and is written again. Running out of time
+     * names the last value read and the number of writes.
+     */
+    internal fun awaitUserRotation(
+        rotation: String,
+        target: String,
+        write: () -> Unit,
+        read: () -> String,
+        windows: () -> String,
+        applied: (windows: String, userRotation: String) -> Boolean,
+        now: () -> Long = SystemClock::elapsedRealtime,
+        sleep: (Long) -> Unit = SystemClock::sleep,
+    ) {
+        val deadline = now() + APPLY_TIMEOUT_MS
         var writes = 0
         var writtenAt = 0L
-        fun write() {
-            writeUserRotation(device, rotation)
+        fun writeOnce() {
+            write()
             writes++
-            writtenAt = SystemClock.elapsedRealtime()
+            writtenAt = now()
         }
-        write()
-        var windows = ""
+        writeOnce()
+        var shown = ""
         var userRotation = ""
         do {
-            userRotation = device.executeShellCommand("wm user-rotation").trim()
+            userRotation = read()
             if (userRotation != rotation) {
-                if (writes >= ROTATION_WRITES) {
-                    throw AssertionError(
-                        "Android replaced the user rotation $rotation with $userRotation after each of $writes writes " +
-                            "(Android 15 puts back a rotation it saved while a fixed-orientation screen such as the " +
-                            "home screen was in front): ${device.executeShellCommand("dumpsys window displays")}",
-                    )
+                if (now() - writtenAt >= ROTATION_READ_LAG_MS) {
+                    if (writes >= ROTATION_WRITES) {
+                        throw AssertionError(
+                            "Android replaced the user rotation $rotation with $userRotation after each of $writes writes " +
+                                "(Android 15 puts back a rotation it saved while a fixed-orientation screen such as the " +
+                                "home screen was in front): ${windows()}",
+                        )
+                    }
+                    writeOnce()
+                } else {
+                    sleep(ROTATION_READ_POLL_MS)
                 }
-                write()
                 continue
             }
-            windows = device.executeShellCommand("dumpsys window displays")
-            if (applied(windows, size, density, userRotation, rotation) &&
-                SystemClock.elapsedRealtime() - writtenAt >= ROTATION_HOLD_MS
-            ) return
-            SystemClock.sleep(100)
-        } while (SystemClock.elapsedRealtime() < deadline)
-        throw AssertionError("Display did not reach size=$size density=$density userRotation=$rotation (was $userRotation) at the actual rotation within ${APPLY_TIMEOUT_MS}ms: $windows")
+            shown = windows()
+            if (applied(shown, userRotation) && now() - writtenAt >= ROTATION_HOLD_MS) return
+            sleep(100)
+        } while (now() < deadline)
+        throw AssertionError(
+            "Display did not reach $target userRotation=$rotation at the actual rotation within ${APPLY_TIMEOUT_MS}ms " +
+                "(last read userRotation=$userRotation after $writes writes): $shown",
+        )
     }
 
     /**
