@@ -721,11 +721,7 @@ class PlayActivity : BaseActivity() {
 				announcerArea = null
 			}
 		}
-		BoxWithConstraints(
-			Modifier
-				.testTag("play_indicator")
-				.semantics { testTagsAsResourceId = true }
-		) {
+		BoxWithConstraints {
 			val short = indicatorAbove || maxWidth < PLAY_INDICATOR_FULL_WIDTH
 			// Measured even where it is not drawn, so the play screen knows whether it fits above the pads.
 			Box(
@@ -741,6 +737,9 @@ class PlayActivity : BaseActivity() {
 				) {
 					Column(
 						modifier = Modifier
+							// On the drawn box only: a box measured but not drawn leaves nothing in the tree.
+							.testTag("play_indicator")
+							.semantics { testTagsAsResourceId = true }
 							.width(IntrinsicSize.Max)
 							.background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
 							.padding(horizontal = 10.dp, vertical = 8.dp),
