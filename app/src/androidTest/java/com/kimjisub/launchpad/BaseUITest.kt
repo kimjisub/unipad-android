@@ -358,9 +358,15 @@ abstract class BaseUITest {
         device.click(flagCenterX, bounds.centerY())
     }
 
+    /** The play screen's menu button; with sounds that failed its description also gives their count. */
+    protected fun menuDescription(): java.util.regex.Pattern =
+        java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(str(R.string.menu)) + "(,.*)?")
+
+    protected fun menuButton() = By.desc(menuDescription())
+
     /** PlayActivity is ready when its menu button is shown (after the loading overlay). */
     protected fun waitForPlayScreen(timeoutMs: Long = PLAY_TIMEOUT): Boolean =
-        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).desc(str(R.string.menu))), timeoutMs)
+        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).desc(menuDescription())), timeoutMs)
 
     /** Tap Menu until the option panel is open; Menu fades back in after the panel closes. */
     protected fun openPlayOptions() {
@@ -368,7 +374,7 @@ abstract class BaseUITest {
             if (device.hasObject(By.res("play_options"))) {
                 isPlayOptionsOpen() // Wait for slide-in, without toggling Menu during the animation.
             } else {
-                clickFresh { device.findObject(By.desc(str(R.string.menu))) }
+                clickFresh { device.findObject(menuButton()) }
                 false
             }
         }
@@ -452,7 +458,7 @@ abstract class BaseUITest {
 
     /** The play screen is shown: its Menu button, or its option panel when that is open. */
     protected fun isOnPlayScreen(): Boolean =
-        device.hasObject(By.pkg(PACKAGE_NAME).desc(str(R.string.menu))) || isPlayOptionsOpen()
+        device.hasObject(By.pkg(PACKAGE_NAME).desc(menuDescription())) || isPlayOptionsOpen()
 
     /** Leave the play screen with the option panel's Quit (Back only toggles the panel). */
     protected fun quitPlayToMain() {

@@ -93,7 +93,8 @@ class SoundLoadingNoticeTest {
         screen.node(By.res("menu_sound_failure_list"))
         org.junit.Assert.assertTrue(screen.onMain { screen.vm() === before && before.enable })
         confirmRetry()
-        screen.await("The retry did not open the pack again") { screen.onMain { screen.vm() !== before } }
+        // While one screen replaces the other, no play screen is resumed for a moment.
+        screen.await("The retry did not open the pack again") { runCatching { screen.vm() !== before }.getOrDefault(false) }
         screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
     }
 
@@ -178,9 +179,15 @@ class SoundLoadingNoticeTest {
             screen.node(By.text(failedLine))
             screen.click(By.desc(if (language == "ko") "메뉴, 소리 4개 준비 실패" else "Menu, 4 sounds didn't load"))
             screen.click(By.res("menu_sound_failures"))
-            for (name in listOf("broken.wav", "long.wav", "decode.wav", "memory.wav")) screen.node(By.textContains(name))
-            details.forEach { screen.node(By.text(it)) }
+            // The memory advice heads the list; each file follows with its reason under it. A phone shows
+            // only part of the list at once, so it is read from the top down.
+            screen.node(By.text(details.last()))
             screen.capture("audio-multiple-details-$language")
+            val rows = listOf("broken.wav" to details[1], "long.wav" to details[0], "decode.wav" to details[2], "memory.wav" to details[3])
+            for ((name, reason) in rows) {
+                screen.scrollTo(By.textContains(name), androidx.test.uiautomator.Direction.DOWN)
+                screen.scrollTo(By.text(reason), androidx.test.uiautomator.Direction.DOWN)
+            }
             scenario.recreate()
             // The list stays open in the menu across recreation, and Back leads out of it step by step.
             screen.node(By.res("menu_sound_failure_list"))
