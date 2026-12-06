@@ -68,14 +68,14 @@ class PlayActivityLoadFailureTest {
 	}
 	@Test
 	fun soundFailureMessageSurvivesClosingThePlayScreen() {
-		every { activity.getString(R.string.pack_no_playable_sounds) } returns "No playable sounds"
+		every { activity.getString(R.string.audio_output_unavailable) } returns "No audio output"
 		val callback = PlayActivity::class.java.getDeclaredField("uiCallback")
 			.apply { isAccessible = true }.get(activity) as PlayActivityViewModel.UiCallback
 
-		callback.finishWithNotice(R.string.pack_no_playable_sounds)
+		callback.finishWithNotice(R.string.audio_output_unavailable)
 
 		verifyOrder {
-			Toast.makeText(appContext, "No playable sounds", Toast.LENGTH_LONG)
+			Toast.makeText(appContext, "No audio output", Toast.LENGTH_LONG)
 			toast.show()
 			activity.finish()
 		}

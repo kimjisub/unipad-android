@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">Загрузка звуков…</string>
 	<string name="loading_phase_keyled">Загрузка LED…</string>
 	<string name="loading_phase_autoplay">Загрузка автовоспроизведения…</string>
-	<string name="loading_phase_audio">Загрузка аудио…</string>
 	<string name="download">Скачать</string>
 	<string name="downloadWaiting">Ожидание загрузки</string>
 	<string name="downloaded">Загружено</string>

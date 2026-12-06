@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">အသံများ ဖွင့်နေသည်…</string>
 	<string name="loading_phase_keyled">LED များ ဖွင့်နေသည်…</string>
 	<string name="loading_phase_autoplay">အလိုအလျောက်ဖွင့်ခြင်း ဖွင့်နေသည်…</string>
-	<string name="loading_phase_audio">အော်ဒီယို ဖွင့်နေသည်…</string>
 	<string name="download">ဒေါင်းလုဒ်</string>
 	<string name="downloadWaiting">ဒေါင်းလုဒ်စောင့်နေသည်</string>
 	<string name="downloaded">ဒေါင်းလုဒ်ပြီး</string>

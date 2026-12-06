@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">Memuatkan bunyi…</string>
 	<string name="loading_phase_keyled">Memuatkan LED…</string>
 	<string name="loading_phase_autoplay">Memuatkan main auto…</string>
-	<string name="loading_phase_audio">Memuatkan audio…</string>
 	<string name="download">Muat Turun</string>
 	<string name="downloadWaiting">Menunggu Muat Turun</string>
 	<string name="downloaded">Dimuat Turun</string>
