@@ -10,4 +10,34 @@
         <item quantity="one">Hindi na-load ang %1$d tunog dahil kulang ang memory. Isara ang ibang app at buksan muli ang pack.</item>
         <item quantity="other">Hindi na-load ang %1$d tunog dahil kulang ang memory. Isara ang ibang app at buksan muli ang pack.</item>
     </plurals>
+    <string name="sound_prep_progress">Naglo-load %1$d%%</string>
+    <string name="sound_prep_progress_spoken">Naglo-load ang mga tunog, %1$d%%</string>
+    <string name="sound_prep_pressed">Naglo-load pa ang tunog\nSubukan muli mamaya</string>
+    <string name="sound_prep_release">Handa na ang tunog\nBitawan at pindutin muli</string>
+    <string name="sound_prep_all_ready">Handa na ang lahat ng tunog</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="one">Hindi na-load ang %1$d tunog</item>
+        <item quantity="other">Hindi na-load ang %1$d tunog</item>
+    </plurals>
+    <string name="autoplay_sounds_loading">Naglo-load ng mga tunog\npara sa autoplay</string>
+    <string name="autoplay_sounds_ready">Handa na ang autoplay\nPindutin ang ▶</string>
+    <string name="autoplay_sounds_needed_ready">Handa na ang mga tunog\nna kailangan\nng autoplay\nPindutin ang ▶</string>
+    <string name="autoplay_sounds_ready_without_some">Puwedeng magsimula\nang autoplay nang\nwalang ilang tunog\nPindutin ang ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">Puwedeng magsimula\nang autoplay nang\nwalang tunog\nPindutin ang ▶</string>
+    <string name="autoplay_sounds_playing_without_some">Tumutugtog ang autoplay\nnang walang ilang tunog</string>
+    <string name="autoplay_sounds_playing_without_sound">Tumutugtog ang autoplay\nnang walang tunog</string>
+    <string name="cd_autoplay_play_waiting">I-play, naglo-load ng kailangang tunog</string>
+    <string name="cd_autoplay_play_without_some">I-play, walang ilang tunog</string>
+    <string name="cd_autoplay_play_output_lost">I-play, hindi available ang audio output</string>
+    <string name="cd_autoplay_play_without_sound">I-play, walang tunog</string>
+    <string name="sound_output_lost">Huminto ang pagtugtog\ndahil hindi available\nang audio output\nBuksan muli ang pack</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="one">Menu, hindi na-load ang %1$d tunog</item>
+        <item quantity="other">Menu, hindi na-load ang %1$d tunog</item>
+    </plurals>
+    <string name="menu_back">Bumalik</string>
+    <string name="sound_retry_confirm">Ititigil nito ang pagtugtog at ilo-load muli ang mga tunog ng pack na ito</string>
+    <string name="sound_retry_load_again">I-load muli</string>
+    <string name="cd_chain">Chain %1$d</string>
+    <string name="cd_chain_sounds">Chain %1$d, handa na ang %2$d%% ng mga tunog</string>
 </resources>

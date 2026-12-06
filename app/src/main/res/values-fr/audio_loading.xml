@@ -11,4 +11,36 @@
         <item quantity="other">La mémoire est insuffisante pour charger %1$d sons. Fermez les autres applications et rouvrez le pack.</item>
         <item quantity="many">La mémoire est insuffisante pour charger %1$d sons. Fermez les autres applications et rouvrez le pack.</item>
     </plurals>
+    <string name="sound_prep_progress">Chargement %1$d %%</string>
+    <string name="sound_prep_progress_spoken">Chargement des sons, %1$d %%</string>
+    <string name="sound_prep_pressed">Son en cours de chargement\nRéessayez dans un instant</string>
+    <string name="sound_prep_release">Son prêt\nRelâchez et appuyez à nouveau</string>
+    <string name="sound_prep_all_ready">Tous les sons sont prêts</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="one">%1$d son non chargé</item>
+        <item quantity="other">%1$d sons non chargés</item>
+        <item quantity="many">%1$d sons non chargés</item>
+    </plurals>
+    <string name="autoplay_sounds_loading">Chargement des sons\npour la lecture\nautomatique</string>
+    <string name="autoplay_sounds_ready">La lecture automatique\nest prête\nAppuyez sur ▶</string>
+    <string name="autoplay_sounds_needed_ready">Les sons nécessaires\nà la lecture automatique\nsont prêts\nAppuyez sur ▶</string>
+    <string name="autoplay_sounds_ready_without_some">La lecture automatique\npeut démarrer\nsans certains sons\nAppuyez sur ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">La lecture automatique\npeut démarrer sans son\nAppuyez sur ▶</string>
+    <string name="autoplay_sounds_playing_without_some">Lecture automatique en cours\nsans certains sons</string>
+    <string name="autoplay_sounds_playing_without_sound">Lecture automatique en cours\nsans son</string>
+    <string name="cd_autoplay_play_waiting">Lire, chargement des sons nécessaires</string>
+    <string name="cd_autoplay_play_without_some">Lire, sans certains sons</string>
+    <string name="cd_autoplay_play_output_lost">Lire, sortie audio indisponible</string>
+    <string name="cd_autoplay_play_without_sound">Lire, sans son</string>
+    <string name="sound_output_lost">Lecture arrêtée\ncar la sortie audio\nest indisponible\nRouvrez le pack</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="one">Menu, %1$d son non chargé</item>
+        <item quantity="other">Menu, %1$d sons non chargés</item>
+        <item quantity="many">Menu, %1$d sons non chargés</item>
+    </plurals>
+    <string name="menu_back">Retour</string>
+    <string name="sound_retry_confirm">La lecture va s’arrêter et les sons de ce pack seront rechargés</string>
+    <string name="sound_retry_load_again">Recharger</string>
+    <string name="cd_chain">Chaîne %1$d</string>
+    <string name="cd_chain_sounds">Chaîne %1$d, %2$d %% des sons prêts</string>
 </resources>
