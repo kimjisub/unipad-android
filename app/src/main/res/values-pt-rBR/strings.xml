@@ -460,7 +460,7 @@
 	<string name="challenge_failed_text">Prepare de novo ou volte a tocar livremente.</string>
 	<string name="challenge_failed_retry">Tentar novamente</string>
 	<string name="challenge_damaged_title">Não foi possível preparar os dados danificados do jogo</string>
-	<string name="challenge_damaged_text">Você ainda pode tocar livremente com um pack que abra.</string>
+	<string name="challenge_damaged_text">Você ainda pode tocar livremente com um pack que possa ser aberto.</string>
 	<string name="challenge_none_title">Não há jogo preparado para este pack</string>
 	<string name="challenge_none_text">Você pode tocar livremente.</string>
 	<string name="challenge_unconfirmed_title">Não foi possível confirmar o som</string>

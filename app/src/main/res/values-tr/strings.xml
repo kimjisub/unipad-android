@@ -427,7 +427,7 @@
 	<string name="challenge_section_name">Bölüm %1$d</string>
 	<string name="challenge_select_title">Kendi hızınızda bir bölüm</string>
 	<string name="challenge_select_detail">%1$s · %2$s · Kolay</string>
-	<string name="challenge_select_text">Doğru pade basana kadar bekleriz.</string>
+	<string name="challenge_select_text">Doğru pad\'e basana kadar bekleriz.</string>
 	<string name="challenge_prepare">Hazırla</string>
 	<string name="challenge_back_to_free_play">Serbest çalmaya dön</string>
 	<string name="challenge_back_short">Geri dön</string>
