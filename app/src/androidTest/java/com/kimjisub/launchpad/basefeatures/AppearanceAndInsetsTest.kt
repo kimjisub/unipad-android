@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiObject2
 import com.kimjisub.design.view.ChainView
 import com.kimjisub.design.view.PadView
@@ -457,14 +458,31 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         // consume a drag near the bottom edge. Start in the middle and scroll to the same list end.
         list.setGestureMarginsPercentage(0.1f, 0.1f, 0.1f, 0.5f)
         // Compose may report no scroll event before reaching the end. Check the rendered rows instead.
-        var rows = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+        var rows = rowBounds(list)
         for (drag in 1..MAX_DRAGS) {
             list.scroll(Direction.DOWN, 1f)
             screen.instrumentation.waitForIdleSync()
-            val moved = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+            val moved = rowBounds(list)
             if (moved == rows) break
             rows = moved
         }
+    }
+
+    /**
+     * Where the list's rows lie now. Waiting for idle does not wait for a Compose fling to settle, so
+     * a row found can leave the screen or be recomposed before its bounds are read; the rows are then
+     * found again rather than ending the scroll.
+     */
+    private fun rowBounds(list: UiObject2): List<android.graphics.Rect> {
+        var stale: StaleObjectException? = null
+        repeat(STALE_ROW_READS) {
+            try {
+                return list.findObjects(By.clickable(true)).map { it.visibleBounds }
+            } catch (e: StaleObjectException) {
+                stale = e
+            }
+        }
+        throw stale!!
     }
 
     /**
@@ -606,6 +624,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         const val NO_MATCH = "zz-no-pack-matches"
         const val LARGEST_FONT_SCALE = "2.0"
         const val MAX_DRAGS = 20
+        const val STALE_ROW_READS = 3
         const val TRANSFER_FOLDER_PREFIX = "insets-pack-"
         const val DRAG_MARGIN_PX = 8
         const val DRAG_STEPS = 20
