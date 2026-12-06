@@ -114,6 +114,8 @@ class SectionChallenge(private val scope: CoroutineScope, private val host: Host
 	private var shown = -1
 	private var work: Job? = null
 	private var watch: Job? = null
+	// A start or a resume waiting for the output to open.
+	private var waiting: Job? = null
 	private var leaving = false
 	// What each input now down did when it went down, by input.
 	private val presses = HashMap<Long, Pair<Press, SectionTarget?>>()
@@ -167,21 +169,40 @@ class SectionChallenge(private val scope: CoroutineScope, private val host: Host
 
 	/** The person's own start. Fingers already down must lift and press again. */
 	fun start() {
-		if (phase != Phase.READY || !host.requestOutput()) return
-		token = host.outputToken()
-		if (token == null) {
-			phase = Phase.FAILED
-			return
+		if (phase != Phase.READY || waiting?.isActive == true || !host.requestOutput()) return
+		waiting = scope.launch {
+			val opened = awaitOutput()
+			if (phase != Phase.READY) return@launch
+			token = opened
+			if (opened == null) {
+				phase = Phase.FAILED
+				return@launch
+			}
+			completed = 0
+			run()
 		}
-		completed = 0
-		run()
 	}
 
 	/** Continues a paused attempt at its next target, if the output is still the one it started on. */
 	fun resume() {
-		if (phase != Phase.PAUSED || !host.requestOutput()) return
-		if (!outputKept()) return
-		run()
+		if (phase != Phase.PAUSED || waiting?.isActive == true || !host.requestOutput()) return
+		waiting = scope.launch {
+			awaitOutput()
+			if (phase != Phase.PAUSED) return@launch
+			if (outputKept()) run()
+		}
+	}
+
+	/**
+	 * The output, once it is open. Coming back to the screen reopens it on another thread, so a start
+	 * or a resume pressed right away waits for it rather than taking it for lost.
+	 */
+	private suspend fun awaitOutput(): Int? {
+		repeat(OUTPUT_WAIT_TRIES) {
+			host.outputToken()?.let { return it }
+			delay(OUTPUT_WAIT_MS)
+		}
+		return host.outputToken()
 	}
 
 	private fun run() {
@@ -244,6 +265,8 @@ class SectionChallenge(private val scope: CoroutineScope, private val host: Host
 
 	/** The pause button, the back button, or something that covers or takes the screen. */
 	fun pause() {
+		// A start or a resume still waiting for the output is dropped; the person presses it again.
+		waiting?.cancel()
 		if (phase == Phase.RUNNING) interruptTo(Phase.PAUSED)
 	}
 
@@ -311,6 +334,7 @@ class SectionChallenge(private val scope: CoroutineScope, private val host: Host
 	}
 
 	private fun stopPlaying() {
+		waiting?.cancel()
 		watch?.cancel()
 		presses.clear()
 		shown = -1
@@ -320,6 +344,8 @@ class SectionChallenge(private val scope: CoroutineScope, private val host: Host
 
 	companion object {
 		const val OUTPUT_CHECK_MS = 500L
+		const val OUTPUT_WAIT_MS = 100L
+		const val OUTPUT_WAIT_TRIES = 50
 
 		/** Input ids of a key and of a switch or screen reader on the current target; finger ids are never negative. */
 		const val KEY_INPUT = -1L

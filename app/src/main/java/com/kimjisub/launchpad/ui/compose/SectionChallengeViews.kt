@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -291,29 +292,47 @@ private fun Card(challenge: SectionChallenge, page: Page) {
 	Column(
 		Modifier.padding(16.dp).widthIn(max = 560.dp).background(DarkSurface, PANEL_SHAPE).padding(20.dp).semantics { isTraversalGroup = true },
 	) {
-		Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { PageText(challenge, page) }
+		// The main action ends the row, so it is drawn last. Tab follows the drawing, so the card sets its
+		// own keyboard order: the title, then the actions main first, and round again, as the card covers
+		// the screen. A reader follows the traversal indexes.
+		val titleFocus = remember { FocusRequester() }
+		val actionFocus = remember(page.actions.size) { List(page.actions.size) { FocusRequester() } }
+		val order = listOf(titleFocus) + page.actions.indices.filter { page.actions[it].enabled }.map { actionFocus[it] }
+		fun inOrder(focus: FocusRequester): Modifier {
+			val at = order.indexOf(focus)
+			if (at < 0) return Modifier
+			return Modifier.focusProperties {
+				next = order[(at + 1) % order.size]
+				previous = order[(at + order.size - 1) % order.size]
+			}
+		}
+		Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+			PageText(challenge, page, titleFocus, inOrder(titleFocus))
+		}
 		Spacer(Modifier.height(16.dp))
-		// The main action ends the row, so it is drawn last; a reader and Tab still meet it first.
 		FlowRow(
 			Modifier.fillMaxWidth(),
 			horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP, Alignment.End),
 			verticalArrangement = Arrangement.spacedBy(BUTTON_GAP),
 		) {
 			page.actions.indices.reversed().forEach { index ->
-				ActionButton(page.actions[index], main = index == 0, third = index == 2, short = true, modifier = Modifier.semantics { traversalIndex = index.toFloat() })
+				val focus = actionFocus[index]
+				ActionButton(
+					page.actions[index], main = index == 0, third = index == 2, short = true,
+					modifier = Modifier.focusRequester(focus).then(inOrder(focus)).semantics { traversalIndex = index.toFloat() },
+				)
 			}
 		}
 	}
 }
 
 @Composable
-private fun PageText(challenge: SectionChallenge, page: Page) {
-	val titleFocus = remember { FocusRequester() }
+private fun PageText(challenge: SectionChallenge, page: Page, titleFocus: FocusRequester = remember { FocusRequester() }, titleOrder: Modifier = Modifier) {
 	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 		if (page.done) Box(Modifier.size(34.dp).background(Green, CircleShape), contentAlignment = Alignment.Center) {
 			Icon(Icons.Filled.Check, contentDescription = null, tint = Background1, modifier = Modifier.size(20.dp))
 		}
-		Text(page.title, style = titleStyle, modifier = Modifier.testTag("challenge_title").focusRequester(titleFocus).focusable().semantics { heading() })
+		Text(page.title, style = titleStyle, modifier = Modifier.testTag("challenge_title").focusRequester(titleFocus).then(titleOrder).focusable().semantics { heading() })
 	}
 	for ((text, style) in page.details) {
 		Spacer(Modifier.height(8.dp))

@@ -309,4 +309,95 @@ class SectionChallengeTest {
 		game.goToPackList()
 		assertEquals(1, host.closed)
 	}
+
+	private fun pass(ms: Long) = scope.testScheduler.advanceTimeBy(ms)
+
+	// Back on the screen, the output reopens on another thread: an early start waits for it.
+	@Test fun startRightAfterReturningWaitsForTheOutput() {
+		game.packOpened(); game.open(); game.prepare()
+		host.token = null
+		game.start()
+		assertEquals(Phase.READY, game.phase)
+		game.start()
+		pass(300)
+		assertEquals(Phase.READY, game.phase)
+		host.token = 7
+		pass(SectionChallenge.OUTPUT_WAIT_MS + 1)
+		assertEquals(Phase.RUNNING, game.phase)
+		assertEquals(0, game.completed)
+		end()
+	}
+
+	@Test fun resumeRightAfterReturningKeepsThePlace() {
+		started()
+		tap(a)
+		game.pause()
+		host.token = null
+		game.resume()
+		pass(300)
+		assertEquals(Phase.PAUSED, game.phase)
+		host.token = 7
+		pass(SectionChallenge.OUTPUT_WAIT_MS + 1)
+		assertEquals(Phase.RUNNING, game.phase)
+		assertEquals(1, game.completed)
+		game.targetShown(1)
+		tap(a)
+		assertEquals(2, game.completed)
+		end()
+	}
+
+	@Test fun outputThatNeverOpensEndsTheWait() {
+		game.packOpened(); game.open(); game.prepare()
+		host.token = null
+		game.start()
+		pass(SectionChallenge.OUTPUT_WAIT_MS * SectionChallenge.OUTPUT_WAIT_TRIES + 1)
+		assertEquals(Phase.FAILED, game.phase)
+
+		host.token = 7
+		game.prepare(); game.start()
+		game.targetShown(0)
+		tap(a)
+		game.pause()
+		host.token = null
+		game.resume()
+		pass(SectionChallenge.OUTPUT_WAIT_MS * SectionChallenge.OUTPUT_WAIT_TRIES + 1)
+		assertEquals(Phase.LOST, game.phase)
+	}
+
+	@Test fun anotherOutputAfterTheWaitIsNotContinued() {
+		started()
+		tap(a)
+		game.pause()
+		host.token = null
+		game.resume()
+		host.token = 9
+		pass(SectionChallenge.OUTPUT_WAIT_MS + 1)
+		assertEquals(Phase.LOST, game.phase)
+	}
+
+	@Test fun hidingTheScreenDropsAWaitingResume() {
+		started()
+		tap(a)
+		game.pause()
+		host.token = null
+		game.resume()
+		game.pause()
+		host.token = 7
+		pass(SectionChallenge.OUTPUT_WAIT_MS * 2)
+		assertEquals(Phase.PAUSED, game.phase)
+		game.resume()
+		assertEquals(Phase.RUNNING, game.phase)
+		end()
+	}
+
+	@Test fun leavingDropsAWaitingStart() {
+		game.packOpened(); game.open(); game.prepare()
+		host.token = null
+		game.start()
+		end()
+		game.open(); game.prepare()
+		host.token = 7
+		pass(SectionChallenge.OUTPUT_WAIT_MS * 2)
+		assertEquals(Phase.READY, game.phase)
+	}
 }

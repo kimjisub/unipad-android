@@ -1299,10 +1299,13 @@ class PlayActivityViewModel(
 			soundsSettled.first { it }
 			val content = withContext(Dispatchers.IO) { checkSection(found) }
 			if (content != SectionChallenge.Preparation.READY) return content
-			// Returning to the screen reopens the output on another thread.
-			repeat(OUTPUT_WAIT_TRIES) {
+			// Returning to the screen reopens the output on another thread. A hidden screen keeps it
+			// closed, so only the time the screen is shown counts toward giving up.
+			var waited = 0
+			while (waited < OUTPUT_WAIT_TRIES) {
 				if (outputToken() != null) return SectionChallenge.Preparation.READY
 				delay(OUTPUT_WAIT_MS)
+				if (screenVisible) waited++
 			}
 			return SectionChallenge.Preparation.FAILED
 		}
