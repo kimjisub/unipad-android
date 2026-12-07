@@ -38,8 +38,9 @@ object DisplayOverlays {
     private const val TASKBAR_MIN_SMALLEST_WIDTH_DP = 600
     private const val TAG = "DisplayOverlays"
     private val CAN_LOOK_UP_OVERLAYS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    private const val EXTRA_NAVIGATION_BAR = "ITYPE_EXTRA_NAVIGATION_BAR"
     private val NAVIGATION_BAR_SOURCE =
-        Regex("""InsetsSource [^\n]*type=(?:ITYPE_NAVIGATION_BAR|navigationBars) frame=\[(-?\d+),(-?\d+)]\[(-?\d+),(-?\d+)][^\n]*""")
+        Regex("""InsetsSource [^\n]*type=(ITYPE_NAVIGATION_BAR|$EXTRA_NAVIGATION_BAR|navigationBars) frame=\[(-?\d+),(-?\d+)]\[(-?\d+),(-?\d+)][^\n]*""")
 
     fun <T> with(device: UiDevice, vararg overlays: String, block: () -> T): T {
         val previous = overlays.map(::categoryOf).associateWith { enabledIn(device, it) }
@@ -104,16 +105,23 @@ object DisplayOverlays {
         val deadline = SystemClock.elapsedRealtime() + APPLY_TIMEOUT_MS
         do {
             val reported = device.executeShellCommand("settings get secure navigation_mode").trim()
-            val source = NAVIGATION_BAR_SOURCE.find(device.executeShellCommand("dumpsys window displays"))
-            val bar = source?.destructured?.toList()?.map(String::toInt)
+            // On an Android 13 tablet the ITYPE_NAVIGATION_BAR source stays empty and the taskbar is
+            // reported as ITYPE_EXTRA_NAVIGATION_BAR, which apps receive as their navigation bar inset.
+            val sources = NAVIGATION_BAR_SOURCE.findAll(device.executeShellCommand("dumpsys window displays")).toList()
+            val source = sources.firstOrNull { it.frame().let { (l, t, r, b) -> r > l && b > t } } ?: sources.firstOrNull()
+            val type = source?.groupValues?.get(1)
+            val bar = source?.frame()
             val flags = source?.value.orEmpty().substringAfter("flags=", "").substringBefore(' ')
-            state = "mode=$reported bar=$bar flags=$flags"
+            state = "mode=$reported type=$type bar=$bar flags=$flags sources=${sources.map { it.groupValues[1] to it.frame() }}"
             if (reported == mode && bar != null) {
                 val (left, top, right, bottom) = bar
                 val width = right - left
                 val height = bottom - top
                 val expected = when {
                     width <= height -> widthDp
+                    // The Android 13 taskbar keeps the same height in gesture navigation: it has no
+                    // transient form yet, so only the reported mode tells the two apart.
+                    type == EXTRA_NAVIGATION_BAR -> checkNotNull(taskbarHeightDp) { "Taskbar inset on a display that is not a tablet: $state" }
                     tablet && mode == "0" -> taskbarHeightDp!!
                     tablet && mode == "2" && "ANIMATE_RESIZING" in flags -> transientTaskbarHeightDp
                     tablet && mode == "2" && "SUPPRESS_SCRIM" in flags && "INSETS_ROUNDED_CORNER" in flags -> taskbarHeightDp!!
@@ -176,6 +184,8 @@ object DisplayOverlays {
     }
 
     private fun dip(value: String) = value.removeSuffix("dip").toFloat()
+
+    private fun MatchResult.frame() = groupValues.drop(2).map(String::toInt)
 
     private fun categoryOf(overlay: String) = listOf(NAVIGATION, CUTOUT).first { overlay.startsWith(it) }
 

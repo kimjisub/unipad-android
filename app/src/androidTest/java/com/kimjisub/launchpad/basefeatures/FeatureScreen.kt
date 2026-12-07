@@ -106,7 +106,11 @@ class FeatureScreen {
                 }
                 // AccessibilityWindowInfo reports the visible region, which a tablet taskbar may clip.
                 // The refreshed root still has to match the entire view, including its bar insets.
-                (frames.any { !it.isEmpty && window.contains(it) } && window in seen).also {
+                // Android 13 rounds that region outwards by a pixel when the display size is overridden
+                // to a scale that leaves fractions (window [181,0][3200,2560] gave [180,0][3200,2439]
+                // under a taskbar from 2440), so there it may pass the view by one pixel per side.
+                val region = Rect(window).apply { if (android.os.Build.VERSION.SDK_INT == 33) inset(-1, -1) }
+                (frames.any { !it.isEmpty && region.contains(it) } && window in seen).also {
                     if (it) controls = device.findObjects(By.pkg(context.packageName).clickable(true))
                 }
             }
