@@ -9,7 +9,6 @@
 	<!--wb-->
 	<color name="wb2">#9E9E9E</color>
 	<color name="wb5">#333</color>
-	<color name="wb6">#000</color>
 
 	<!--text-->
 	<color name="title">#767d89</color>
@@ -22,9 +21,7 @@
 	<color name="option_window_checkbox">#414F66</color>
 
 	<!--color-->
-	<color name="blue">#4283e6</color>
 	<color name="orange">#ffa726</color>
-	<color name="red">#ff6b4e</color>
 
 	<!--app color-->
 	<color name="app_orange">#ff8f00</color>

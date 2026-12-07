@@ -81,7 +81,7 @@
 	<string name="fileSize">फ़ाइल आकार</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">ऑटोप्ले</string>
 	<string name="guidePlay">गाइड</string>
 	<string name="stepPractice">चरण</string>
@@ -209,7 +209,7 @@
 	<string name="MPP_padSize">पैड आकार</string>
 	<string name="MPP_chain">चेन</string>
 	<string name="MPP_soundFiles">साउंड फ़ाइलें</string>
-	<string name="MPP_ledEvents">Led इवेंट</string>
+	<string name="MPP_ledEvents">LED इवेंट</string>
 	<string name="MPP_fileSize">फ़ाइल आकार</string>
 	<string name="MPP_playCount">प्ले गिनती</string>
 	<string name="MPP_downloadedDate">डाउनलोड तिथि</string>
@@ -229,6 +229,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">वेबसाइट</string>
 	<string name="cd_bookmark">बुकमार्क</string>
+	<string name="cd_more">और विकल्प</string>
 	<string name="cd_delete">हटाएं</string>
 	<string name="cd_logo">UniPad लोगो</string>
 	<string name="cd_autoplay_prev">पिछला</string>

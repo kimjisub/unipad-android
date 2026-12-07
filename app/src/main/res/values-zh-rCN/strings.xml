@@ -228,6 +228,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">网站</string>
 	<string name="cd_bookmark">书签</string>
+	<string name="cd_more">更多选项</string>
 	<string name="cd_delete">删除</string>
 	<string name="cd_logo">UniPad 标志</string>
 	<string name="cd_autoplay_prev">上一个</string>

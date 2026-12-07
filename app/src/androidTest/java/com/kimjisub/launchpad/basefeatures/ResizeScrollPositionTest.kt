@@ -9,6 +9,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -53,8 +55,11 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         val prefs = PreferenceManager(screen.context)
         val originalOrder = prefs.sortOrder
         try {
+            // Choosing the sort in use again turns its direction around.
+            val sortNames = listOf(R.string.sort_title, R.string.sort_producer, R.string.sort_download_date)
             compose.onNodeWithContentDescription(screen.text(R.string.sort_order)).performClick()
-            compose.waitUntil(timeoutMillis = 10000) { offset() == 0f }
+            compose.onNode(hasText(screen.text(sortNames[prefs.sortMethod.coerceIn(sortNames.indices)]))).performClick()
+            compose.waitUntil(timeoutMillis = 10000) { prefs.sortOrder != originalOrder && offset() == 0f }
             rotate(portrait = true)
             rotate(portrait = false)
             assertEquals("Sorting must clear the old resize position", 0f, offset(), 0.02f)
@@ -104,10 +109,17 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         }
     }
 
-    private fun scroll() = compose.onAllNodes(hasScrollAction()).let { it[it.fetchSemanticsNodes().lastIndex] }
+    /** Whether the screen under check scrolls a lazy list, which is then the only list it scrolls. */
+    private var lazyList = false
+
+    // The main screen also scrolls its tool rail and its information panel; only the pack list
+    // scrolls to an index.
+    private fun scroll() = compose.onAllNodes(if (lazyList) hasScrollToIndexAction() else hasScrollAction())
+        .let { it[it.fetchSemanticsNodes().lastIndex] }
     private fun offset(): Float = scroll().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
     private fun verifyRoundTrips(name: String, lazy: Boolean) {
+        lazyList = lazy
         compose.waitForIdle()
         if (lazy) scroll().performScrollToIndex(if (name == "store") 22 else 12)
         else repeat(4) { scroll().performTouchInput { swipeUp() } }

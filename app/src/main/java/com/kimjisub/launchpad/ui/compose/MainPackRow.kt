@@ -1,0 +1,161 @@
+package com.kimjisub.launchpad.ui.compose
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ui.theme.BrandOrange
+import com.kimjisub.launchpad.ui.theme.OnBrandOrange
+import com.kimjisub.launchpad.ui.theme.PadCyan
+
+internal val MainRowShape = RoundedCornerShape(8.dp)
+private val RowMinHeight = 56.dp
+
+/**
+ * One pack in the main list: a quiet dark row with the title and producer, and signs for a bookmark,
+ * LED and AutoPlay only where the pack has them. The chosen row is lighter and has the cyan bar; the
+ * pack is opened from the information panel's Play button, so the title keeps the row's whole width.
+ */
+@Composable
+fun MainPackRow(
+	title: String,
+	producer: String,
+	hasLed: Boolean,
+	hasAutoPlay: Boolean,
+	isBookmarked: Boolean,
+	isError: Boolean,
+	selected: Boolean,
+	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val colors = MaterialTheme.colorScheme
+	Row(
+		modifier = modifier
+			.fillMaxWidth()
+			.heightIn(min = RowMinHeight)
+			.clip(MainRowShape)
+			.background(if (selected) colors.surfaceContainerHighest else Color.Transparent)
+			.focusRing(MainRowShape)
+			.clickable(onClick = onClick)
+			// Only the chosen row says so; the others do not each say "not selected".
+			.semantics(mergeDescendants = true) { if (selected) this.selected = true },
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		// Cyan marks the chosen row; a pack that could not be read keeps a red bar, as before.
+		Box(
+			Modifier
+				.padding(start = 4.dp)
+				.width(4.dp)
+				.height(32.dp)
+				.background(
+					when {
+						selected -> PadCyan
+						isError -> colors.error
+						else -> Color.Transparent
+					},
+					RoundedCornerShape(2.dp),
+				),
+		)
+		Spacer(Modifier.width(12.dp))
+		Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+			Text(
+				text = title,
+				fontSize = 15.sp,
+				// Own line heights: the theme's 24sp would make the row taller than 56dp, fitting fewer rows.
+				lineHeight = 20.sp,
+				color = colors.onSurface,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+			Text(
+				text = producer,
+				fontSize = 12.sp,
+				lineHeight = 16.sp,
+				color = colors.onSurfaceVariant,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+		}
+		if (isBookmarked) RowSign(R.drawable.sym_bookmark_fill1, stringResource(R.string.cd_bookmark))
+		// Only what the pack has; the place stays empty otherwise so the signs line up down the list.
+		RowSign(if (hasLed) R.drawable.sym_lightbulb else null, stringResource(R.string.led))
+		// The AutoPlay sign keeps a full touch-sized place, the same in every row, so a control can
+		// later take this place in the chosen row without moving anything.
+		Box(Modifier.padding(start = 4.dp).width(MainTouchSize), contentAlignment = Alignment.Center) {
+			if (hasAutoPlay) Icon(
+				painterResource(R.drawable.sym_autoplay),
+				contentDescription = stringResource(R.string.autoPlay),
+				modifier = Modifier.size(20.dp),
+				tint = colors.onSurfaceVariant,
+			)
+		}
+	}
+}
+
+/**
+ * Tab on the chosen row moves to Play, so a keyboard reaches it in one step however long the list
+ * is. Shift+Tab and every other key keep their usual way.
+ */
+internal fun tabToPlay(event: KeyEvent, play: FocusRequester): Boolean {
+	if (event.key != Key.Tab || event.isShiftPressed || event.type != KeyEventType.KeyDown) return false
+	// The panel may not show Play yet in the moment the row is chosen; then Tab goes on as usual.
+	return runCatching { play.requestFocus() }.getOrDefault(false)
+}
+
+@Composable
+private fun RowSign(@DrawableRes icon: Int?, name: String) {
+	Box(Modifier.padding(start = 12.dp).size(20.dp)) {
+		if (icon != null) Icon(painterResource(icon), name, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+	}
+}
+
+/** The orange Play circle: the one orange element on the main screen. */
+@Composable
+internal fun PlayCircle(size: Dp, iconSize: Dp) {
+	Box(
+		Modifier.size(size).background(BrandOrange, CircleShape),
+		contentAlignment = Alignment.Center,
+	) {
+		Icon(
+			painterResource(R.drawable.sym_play_arrow_fill1),
+			contentDescription = stringResource(R.string.unipack_play),
+			tint = OnBrandOrange,
+			modifier = Modifier.size(iconSize),
+		)
+	}
+}
