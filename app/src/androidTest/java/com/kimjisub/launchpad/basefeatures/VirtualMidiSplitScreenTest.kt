@@ -433,13 +433,12 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			}
 			screen.await("The play screen was not docked") { screen.onMain { play.isInMultiWindowMode } }
 			// Opened before them, the other app's window would be covered by those recents.
-			// Android 7 can reuse an already-visible, empty recents window without taking focus
-			// from the docked play screen. Wait for that window too, rather than requiring a new
-			// focus change on every split; the pad window must still take focus once it opens.
+			// Android 7–8 can reuse an already-visible, empty recents window without taking focus
+			// from the docked play screen, so there the recents filling the other half also counts.
+			// A recents window still leaving full screen overlaps the docked play screen and does not.
 			screen.await("The recents did not take the other half") {
 				screen.onMain { !play.hasWindowFocus() } ||
-					(Build.VERSION.SDK_INT < Build.VERSION_CODES.P &&
-						screen.device.hasObject(By.res("com.android.systemui", "recents_view")))
+					(Build.VERSION.SDK_INT < Build.VERSION_CODES.P && recentsBesideThePlayScreen())
 			}
 			screen.device.waitForIdle()
 			if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
@@ -450,11 +449,27 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			}
 		}
 		screen.await("The play screen did not share the display with the other app") {
-			screen.onMain { play.isInMultiWindowMode && !play.isDestroyed && !play.hasWindowFocus() } &&
-				screen.device.hasObject(By.desc(PAD))
+			screen.onMain { play.isInMultiWindowMode && !play.isDestroyed } && screen.device.hasObject(By.desc(PAD))
+		}
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+			// The recents above may have been accepted without focus leaving the play screen; the other
+			// app's window, opened over them, must still take it.
+			screen.await("The other app's window did not take focus from the play screen") {
+				screen.onMain { !play.hasWindowFocus() }
+			}
 		}
 		screen.device.waitForIdle()
 		screen.capture("virtual-midi-split-entered")
+	}
+
+	/** Whether the system recents are shown in the half the docked play screen does not cover. */
+	private fun recentsBesideThePlayScreen(): Boolean {
+		// The window can go stale between finding it and reading it; the next check reads it again.
+		val recents = runCatching {
+			screen.device.findObject(By.res("com.android.systemui", "recents_view"))?.visibleBounds
+		}.getOrNull() ?: return false
+		val playScreen = screen.onMain { screen.bounds(play.window.decorView) }
+		return !recents.isEmpty && !android.graphics.Rect.intersects(recents, playScreen)
 	}
 
 	private fun exitSplitScreen() {
