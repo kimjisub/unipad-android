@@ -123,15 +123,25 @@ fun MainPackRow(
 		RowSign(if (hasLed) R.drawable.sym_lightbulb else null, stringResource(R.string.led))
 		// The AutoPlay sign keeps a full touch-sized place, the same in every row, so a control can
 		// later take this place in the chosen row without moving anything.
-		Box(Modifier.padding(start = 4.dp).width(MainTouchSize), contentAlignment = Alignment.Center) {
+		val previewShown = selected && hasAutoPlay && preview != null
+		val autoPlayName = stringResource(R.string.autoPlay)
+		Box(
+			Modifier
+				.padding(start = 4.dp)
+				.width(MainTouchSize)
+				// The row still says it has auto play when the preview control stands in for the sign, so a
+				// screen reader hears the same row before and after it is chosen.
+				.then(if (previewShown) Modifier.semantics { contentDescription = autoPlayName } else Modifier),
+			contentAlignment = Alignment.Center,
+		) {
 			when {
 				// The chosen row's preview control takes the sign's place; a pack found to have nothing to
 				// hear in its auto play shows neither.
-				selected && hasAutoPlay && preview != null ->
+				previewShown ->
 					if (preview != PackPreviewController.State.HIDDEN) PreviewButton(preview == PackPreviewController.State.PLAYING, onPreviewClick)
 				hasAutoPlay -> Icon(
 					painterResource(R.drawable.sym_autoplay),
-					contentDescription = stringResource(R.string.autoPlay),
+					contentDescription = autoPlayName,
 					modifier = Modifier.size(20.dp),
 					tint = colors.onSurfaceVariant,
 				)
