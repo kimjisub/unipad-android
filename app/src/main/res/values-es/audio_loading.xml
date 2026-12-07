@@ -11,4 +11,36 @@
         <item quantity="other">No hay memoria suficiente para cargar %1$d sonidos. Cierra otras aplicaciones y vuelve a abrir el pack.</item>
         <item quantity="many">No hay memoria suficiente para cargar %1$d sonidos. Cierra otras aplicaciones y vuelve a abrir el pack.</item>
     </plurals>
+    <string name="sound_prep_progress">Cargando %1$d%%</string>
+    <string name="sound_prep_progress_spoken">Cargando sonidos, %1$d%%</string>
+    <string name="sound_prep_pressed">El sonido aún se está cargando\nInténtalo de nuevo en un momento</string>
+    <string name="sound_prep_release">Sonido listo\nSuelta y vuelve a pulsar</string>
+    <string name="sound_prep_all_ready">Todos los sonidos están listos</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="one">No se cargó %1$d sonido</item>
+        <item quantity="other">No se cargaron %1$d sonidos</item>
+        <item quantity="many">No se cargaron %1$d sonidos</item>
+    </plurals>
+    <string name="autoplay_sounds_loading">Cargando sonidos\npara la reproducción\nautomática</string>
+    <string name="autoplay_sounds_ready">La reproducción automática\nestá lista\nPulsa ▶</string>
+    <string name="autoplay_sounds_needed_ready">Los sonidos necesarios\npara la reproducción\nautomática están listos\nPulsa ▶</string>
+    <string name="autoplay_sounds_ready_without_some">La reproducción automática\npuede empezar\nsin algunos sonidos\nPulsa ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">La reproducción automática\npuede empezar sin sonido\nPulsa ▶</string>
+    <string name="autoplay_sounds_playing_without_some">Reproduciendo automáticamente\nsin algunos sonidos</string>
+    <string name="autoplay_sounds_playing_without_sound">Reproduciendo automáticamente\nsin sonido</string>
+    <string name="cd_autoplay_play_waiting">Reproducir, cargando los sonidos necesarios</string>
+    <string name="cd_autoplay_play_without_some">Reproducir, sin algunos sonidos</string>
+    <string name="cd_autoplay_play_output_lost">Reproducir, salida de audio no disponible</string>
+    <string name="cd_autoplay_play_without_sound">Reproducir, sin sonido</string>
+    <string name="sound_output_lost">La reproducción se detuvo\nporque la salida de audio\nno está disponible\nVuelve a abrir el pack</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="one">Menú, no se cargó %1$d sonido</item>
+        <item quantity="other">Menú, no se cargaron %1$d sonidos</item>
+        <item quantity="many">Menú, no se cargaron %1$d sonidos</item>
+    </plurals>
+    <string name="menu_back">Atrás</string>
+    <string name="sound_retry_confirm">Se detendrá la reproducción y se volverán a cargar los sonidos de este pack</string>
+    <string name="sound_retry_load_again">Volver a cargar</string>
+    <string name="cd_chain">Cadena %1$d</string>
+    <string name="cd_chain_sounds">Cadena %1$d, %2$d%% de los sonidos listos</string>
 </resources>
