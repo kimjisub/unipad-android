@@ -42,6 +42,8 @@ class SoundRunner(
 	private val engine: Engine = OboeEngine,
 	// Every runner of the process must share one, so a pack's teardown runs before the next pack opens.
 	private val streamThread: Executor = AudioStreamThread,
+	// Decides between this screen and the main screen's pack preview; see AudioEngineOwnership.
+	private val ownership: AudioEngineOwnership = AudioEngineOwnership.shared,
 ) {
 
 	private data class PendingSound(val sound: Sound, val chain: Int, val x: Int, val y: Int, val line: Int)
@@ -167,6 +169,10 @@ class SoundRunner(
 	}
 
 	init {
+		// First, before anything here can fail: the preview stops, and its release is queued ahead of this
+		// runner's first start. release() gives the engine back.
+		ownership.playScreenOpening()
+		val handover = ownership.takeHandover()
 		chain.addSelectionObserver(cancelWormholesOnChainSelection)
 		val table = unipack.soundTable
 		// Take references before playback can rotate a pad's mapping during asynchronous loading.
@@ -216,6 +222,11 @@ class SoundRunner(
 					throw AudioOutputUnavailableException()
 				}
 
+				// Sounds the preview of this pack already prepared are used as they are; any it prepared that
+				// this plan does not admit, or a handover meant for another pack, are released.
+				val handed = handover?.takeIf { it.packPath == unipack.getPathString() }?.sounds.orEmpty()
+				val unused = HashMap(handover?.sounds.orEmpty()).apply { keys.retainAll { it !in handed } }
+
 				val references = pending.map { AudioReference(it.chain, it.x, it.y, it.line, it.sound.file.absolutePath) }
 				// Inspect and reserve the complete plan before any decoder can run. Neither a decoder's
 				// completion order nor an allocation failure can change a later admission decision.
@@ -259,6 +270,11 @@ class SoundRunner(
 					if (exclusion == null) waiting[selection.identity] = selection
 					else if (!settle(selection, Sound.UNDECODABLE, failureReason(exclusion))) return@launch
 				}
+				for ((path, id) in handed) if (path !in waiting) unused[path] = id
+				if (unused.isNotEmpty()) synchronized(engineLock) {
+					if (destroyed) return@launch
+					unused.values.forEach(engine::unloadSound)
+				}
 				// One decoder at a time keeps PCM growth, down-mixing and the native copy from overlapping
 				// across files. Real-device peak-memory verification remains necessary.
 				while (waiting.isNotEmpty()) {
@@ -274,6 +290,11 @@ class SoundRunner(
 					val file = File(identity)
 					var reason: FailureReason?
 					var soundId = Sound.UNDECODABLE
+					val handedId = handed[identity]
+					if (handedId != null) {
+						if (!settle(selection, handedId, null)) return@launch
+						continue
+					}
 					try {
 						val decoded = try {
 							decodeWhileVisible(file)
@@ -504,6 +525,14 @@ class SoundRunner(
 	private fun release() {
 		if (destroyed) return
 		destroyed = true
+		try {
+			releaseEngine()
+		} finally {
+			ownership.playScreenReleased()
+		}
+	}
+
+	private fun releaseEngine() {
 		// Collect unique sound IDs to avoid double-unload
 		val unloadedIds = mutableSetOf<Int>()
 		unipack.soundTable?.let { table ->

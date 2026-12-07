@@ -479,4 +479,7 @@
 	<string name="challenge_gone_text">Paket listesinden başka bir paket seçin.</string>
 	<string name="challenge_go_to_list">Paket listesine git</string>
 	<string name="challenge_target_description">Şimdiki hedef, satır %1$d, sütun %2$d, %4$d hedeften %3$d tamamlandı</string>
+	<string name="preview_name">Ön dinleme</string>
+	<string name="preview_playing">Çalıyor</string>
+	<string name="preview_stopped">Durduruldu</string>
 </resources>

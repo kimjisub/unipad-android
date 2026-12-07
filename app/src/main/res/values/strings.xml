@@ -592,4 +592,7 @@
 	<string name="challenge_go_to_list">Go to pack list</string>
 	<!-- Coordinates and a progress ratio, with no count-dependent nouns. -->
 	<string name="challenge_target_description" tools:ignore="PluralsCandidate">Current target, row %1$d, column %2$d, %3$d of %4$d complete</string>
+	<string name="preview_name">Preview</string>
+	<string name="preview_playing">Playing</string>
+	<string name="preview_stopped">Stopped</string>
 </resources>

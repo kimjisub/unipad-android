@@ -481,4 +481,7 @@
 	<string name="challenge_gone_text">Escolha outro pack na lista.</string>
 	<string name="challenge_go_to_list">Ir para a lista de packs</string>
 	<string name="challenge_target_description">Alvo atual, linha %1$d, coluna %2$d, %3$d de %4$d concluídos</string>
+	<string name="preview_name">Prévia</string>
+	<string name="preview_playing">Tocando</string>
+	<string name="preview_stopped">Parado</string>
 </resources>

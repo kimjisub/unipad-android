@@ -32,7 +32,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -42,6 +46,7 @@ import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.ui.theme.BrandOrange
 import com.kimjisub.launchpad.ui.theme.OnBrandOrange
 import com.kimjisub.launchpad.ui.theme.PadCyan
+import com.kimjisub.launchpad.unipack.runner.PackPreviewController
 
 internal val MainRowShape = RoundedCornerShape(8.dp)
 private val RowMinHeight = 56.dp
@@ -62,6 +67,8 @@ fun MainPackRow(
 	selected: Boolean,
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
+	preview: PackPreviewController.State? = null,
+	onPreviewClick: () -> Unit = {},
 ) {
 	val colors = MaterialTheme.colorScheme
 	Row(
@@ -117,13 +124,49 @@ fun MainPackRow(
 		// The AutoPlay sign keeps a full touch-sized place, the same in every row, so a control can
 		// later take this place in the chosen row without moving anything.
 		Box(Modifier.padding(start = 4.dp).width(MainTouchSize), contentAlignment = Alignment.Center) {
-			if (hasAutoPlay) Icon(
-				painterResource(R.drawable.sym_autoplay),
-				contentDescription = stringResource(R.string.autoPlay),
-				modifier = Modifier.size(20.dp),
-				tint = colors.onSurfaceVariant,
-			)
+			when {
+				// The chosen row's preview control takes the sign's place; a pack found to have nothing to
+				// hear in its auto play shows neither.
+				selected && hasAutoPlay && preview != null ->
+					if (preview != PackPreviewController.State.HIDDEN) PreviewButton(preview == PackPreviewController.State.PLAYING, onPreviewClick)
+				hasAutoPlay -> Icon(
+					painterResource(R.drawable.sym_autoplay),
+					contentDescription = stringResource(R.string.autoPlay),
+					modifier = Modifier.size(20.dp),
+					tint = colors.onSurfaceVariant,
+				)
+			}
 		}
+	}
+}
+
+/**
+ * Listening shows a waveform, stopped shows the auto play sign: the shape tells the state, not only
+ * the colour. Screen readers hear the name with its state.
+ */
+@Composable
+private fun PreviewButton(playing: Boolean, onClick: () -> Unit) {
+	val name = stringResource(R.string.preview_name)
+	val state = stringResource(if (playing) R.string.preview_playing else R.string.preview_stopped)
+	Box(
+		Modifier
+			.size(MainTouchSize)
+			.clip(CircleShape)
+			.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+			.clickable(role = Role.Button, onClick = onClick)
+			.semantics {
+				contentDescription = name
+				stateDescription = state
+			}
+			.testTag("main_preview_button"),
+		contentAlignment = Alignment.Center,
+	) {
+		Icon(
+			painterResource(if (playing) R.drawable.sym_graphic_eq else R.drawable.sym_autoplay),
+			contentDescription = null,
+			modifier = Modifier.size(24.dp),
+			tint = MaterialTheme.colorScheme.onSurface,
+		)
 	}
 }
 
