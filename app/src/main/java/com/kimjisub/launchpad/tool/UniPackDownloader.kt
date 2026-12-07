@@ -34,6 +34,7 @@ class UniPackDownloader(
 	scope: CoroutineScope,
 	/** Waits before a broken connection is tried again; tests replace it. */
 	waitBeforeRetry: suspend (Long) -> Unit = { delay(it) },
+	resolveUrl: suspend (String) -> String = { it },
 ) {
 	companion object {
 		private const val PROGRESS_UPDATE_INTERVAL_MS = 20
@@ -81,7 +82,8 @@ class UniPackDownloader(
 				download = downloadFolder
 				val unipackFile = File(downloadFolder, ARCHIVE_NAME)
 
-				PackDownload(url, unipackFile, contentResolver, waitBeforeRetry, object : PackDownload.Listener {
+				stage = FailureStage.NETWORK
+				PackDownload(resolveUrl(url), unipackFile, contentResolver, waitBeforeRetry, object : PackDownload.Listener {
 					private var prevPercent = -1
 					private var prevMillis = 0L
 

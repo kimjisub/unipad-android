@@ -14,6 +14,9 @@ import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityWindowInfo
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -107,6 +110,55 @@ class FeatureScreen {
         }
         return controls
     }
+    /**
+     * [freshControls], read once every control lies on a clickable element the app itself laid out
+     * there. After a 180-degree rotation the window keeps its frame, so [freshControls] can pass
+     * while accessibility still maps the new layout through the previous rotation and reports every
+     * control mirrored across the screen (seen on API 37: the main screen's top bar read along its
+     * bottom edge). The app's own layout is read from its views and Compose semantics.
+     */
+    fun controlsWhereLaidOut(): List<UiObject2> {
+        var controls = emptyList<UiObject2>()
+        var stray = emptyList<Rect>()
+        var laidOut = emptyList<Rect>()
+        var mismatches = 0
+        var firstStray = emptyList<Rect>()
+        await({ "Controls $stray lie on none of the clickable elements the app laid out: $laidOut" }) {
+            controls = freshControls()
+            laidOut = onMain { clickablesLaidOut(resumed().window.decorView) }
+            stray = try {
+                controls.map { it.visibleBounds }.filterNot { b -> laidOut.any { it.contains(b.centerX(), b.centerY()) } }
+            } catch (_: StaleObjectException) {
+                // The screen changed while it was read; read it again.
+                return@await false
+            }
+            if (stray.isNotEmpty() && mismatches++ == 0) firstStray = stray
+            stray.isEmpty()
+        }
+        if (mismatches > 0) {
+            println("controls_where_laid_out waited out $mismatches reads with controls off the app's layout; " +
+                "first read $firstStray, laid out $laidOut")
+        }
+        return controls
+    }
+    /** Screen bounds of the clickable views and Compose elements under [decor], as the app laid them out. */
+    private fun clickablesLaidOut(decor: View): List<Rect> {
+        val window = bounds(decor)
+        return views(decor).flatMap { view ->
+            val own = if (view.isClickable && view.isShown) listOf(bounds(view)) else emptyList()
+            val composed = (view as? ViewRootForTest)?.let { root ->
+                clickableSemantics(root.semanticsOwner.unmergedRootSemanticsNode).map {
+                    val inWindow = it.boundsInWindow
+                    Rect(inWindow.left.toInt(), inWindow.top.toInt(), inWindow.right.toInt(), inWindow.bottom.toInt())
+                        .apply { offset(window.left, window.top) }
+                }
+            }.orEmpty()
+            own + composed
+        }
+    }
+    private fun clickableSemantics(node: SemanticsNode): List<SemanticsNode> =
+        (if (node.config.contains(SemanticsActions.OnClick)) listOf(node) else emptyList()) +
+            node.children.flatMap(::clickableSemantics)
     fun node(selector: BySelector): UiObject2 = device.wait(
         Condition<UiDevice, UiObject2?> { freshNode(selector) }, 10000
     )
@@ -346,7 +398,7 @@ class FeatureScreen {
         assertTrue("Recent apps key injection failed", device.pressKeyCode(android.view.KeyEvent.KEYCODE_APP_SWITCH))
         val identity = By.pkg(launcher).desc(cardLabel)
         // Newer launchers label the snapshot inside the clickable task card.
-        val card = if (recentAppsNode(launcher, identity).isClickable) identity.clickable(true)
+        val card = if (recentAppsNode(launcher, identity) { it.isClickable }) identity.clickable(true)
         else By.pkg(launcher).clickable(true).hasDescendant(identity)
         capture("recent-apps-before-return-${SystemClock.uptimeMillis()}")
         click(card)
@@ -359,13 +411,19 @@ class FeatureScreen {
      * "Select text and images to copy, share, and more"). While it is open the launcher exposes only
      * the tip to accessibility, so no card can be found, and a tap anywhere passes through to whatever
      * lies under it. The tip closes by itself about 10 s later; the usual wait starts again from then.
+     * [read] runs on the node as found: recent apps may still be animating and rebuild its views, so a
+     * node gone stale before [read] finishes is looked up again within the same wait.
      */
-    private fun recentAppsNode(launcher: String, selector: BySelector): UiObject2 {
+    private fun <T> recentAppsNode(launcher: String, selector: BySelector, read: (UiObject2) -> T): T {
         val tip = By.pkg(launcher).hasChild(By.res(launcher, "arrow"))
         var tipShownAt = 0L
         var deadline = SystemClock.elapsedRealtime() + 10000
         while (SystemClock.elapsedRealtime() < deadline) {
-            freshNode(selector)?.let { return it }
+            try {
+                freshNode(selector)?.let { return read(it) }
+            } catch (_: StaleObjectException) {
+                // Replaced between lookup and read; the next iteration finds the current node.
+            }
             if (freshNode(tip) != null) {
                 val now = SystemClock.elapsedRealtime()
                 if (tipShownAt == 0L) {

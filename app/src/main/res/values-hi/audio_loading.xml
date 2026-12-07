@@ -1,28 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="audio_load_failed_title">इस पैक की आवाज़ें नहीं खोली जा सकतीं</string>
-    <string name="audio_load_details">विवरण देखें</string>
-    <string name="audio_load_close">बंद करें</string>
     <string name="audio_load_retry">फिर कोशिश करें</string>
-    <string name="audio_load_pack_list">पैक सूची</string>
     <string name="audio_load_reason_limit">बहुत लंबी या बड़ी आवाज़</string>
     <string name="audio_load_reason_unreadable">फ़ाइल पढ़ी नहीं जा सकती</string>
     <string name="audio_load_reason_decode">आवाज़ चलाई नहीं जा सकती</string>
     <string name="audio_load_reason_memory">डिवाइस की मेमोरी कम है</string>
-    <plurals name="audio_load_limit">
-        <item quantity="one">%1$d आवाज़ बहुत लंबी या बड़ी है और नहीं चलेगी</item>
-        <item quantity="other">%1$d आवाज़ें बहुत लंबी या बड़ी हैं और नहीं चलेंगी</item>
-    </plurals>
-    <plurals name="audio_load_unreadable">
-        <item quantity="one">%1$d आवाज़ की फ़ाइल पढ़ी नहीं जा सकती</item>
-        <item quantity="other">%1$d आवाज़ों की फ़ाइलें पढ़ी नहीं जा सकतीं</item>
-    </plurals>
-    <plurals name="audio_load_decode">
-        <item quantity="one">%1$d आवाज़ चलाई नहीं जा सकती</item>
-        <item quantity="other">%1$d आवाज़ें चलाई नहीं जा सकतीं</item>
-    </plurals>
     <plurals name="audio_load_memory">
         <item quantity="one">डिवाइस की मेमोरी कम होने के कारण %1$d आवाज़ लोड नहीं हुई। दूसरे ऐप बंद करके पैक फिर खोलें।</item>
         <item quantity="other">डिवाइस की मेमोरी कम होने के कारण %1$d आवाज़ें लोड नहीं हुईं। दूसरे ऐप बंद करके पैक फिर खोलें।</item>
     </plurals>
+    <string name="sound_prep_progress">लोड हो रहा है %1$d%%</string>
+    <string name="sound_prep_progress_spoken">आवाज़ें लोड हो रही हैं, %1$d%%</string>
+    <string name="sound_prep_pressed">आवाज़ अभी लोड हो रही है\nथोड़ी देर बाद फिर दबाएं</string>
+    <string name="sound_prep_release">आवाज़ तैयार है\nछोड़कर फिर दबाएं</string>
+    <string name="sound_prep_all_ready">सभी आवाज़ें तैयार हैं</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="one">%1$d आवाज़ लोड नहीं हुई</item>
+        <item quantity="other">%1$d आवाज़ें लोड नहीं हुईं</item>
+    </plurals>
+    <string name="autoplay_sounds_loading">ऑटोप्ले के लिए\nआवाज़ें लोड हो रही हैं</string>
+    <string name="autoplay_sounds_ready">ऑटोप्ले तैयार है\n▶ दबाएं</string>
+    <string name="autoplay_sounds_needed_ready">ऑटोप्ले के लिए ज़रूरी\nआवाज़ें तैयार हैं\n▶ दबाएं</string>
+    <string name="autoplay_sounds_ready_without_some">कुछ आवाज़ों के बिना\nऑटोप्ले शुरू हो सकता है\n▶ दबाएं</string>
+    <string name="autoplay_sounds_ready_without_sound">बिना आवाज़ के\nऑटोप्ले शुरू हो सकता है\n▶ दबाएं</string>
+    <string name="autoplay_sounds_playing_without_some">कुछ आवाज़ों के बिना\nऑटोप्ले चल रहा है</string>
+    <string name="autoplay_sounds_playing_without_sound">बिना आवाज़ के\nऑटोप्ले चल रहा है</string>
+    <string name="cd_autoplay_play_waiting">चलाएं, ज़रूरी आवाज़ें लोड हो रही हैं</string>
+    <string name="cd_autoplay_play_without_some">चलाएं, कुछ आवाज़ों के बिना</string>
+    <string name="cd_autoplay_play_output_lost">चलाएं, ऑडियो आउटपुट उपलब्ध नहीं</string>
+    <string name="cd_autoplay_play_without_sound">चलाएं, बिना आवाज़ के</string>
+    <string name="sound_output_lost">ऑडियो आउटपुट उपलब्ध न होने से\nप्लेबैक रुक गया\nपैक फिर खोलें</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="one">मेनू, %1$d आवाज़ लोड नहीं हुई</item>
+        <item quantity="other">मेनू, %1$d आवाज़ें लोड नहीं हुईं</item>
+    </plurals>
+    <string name="menu_back">वापस</string>
+    <string name="sound_retry_confirm">इससे प्लेबैक रुक जाएगा और इस पैक की आवाज़ें फिर से लोड होंगी</string>
+    <string name="sound_retry_load_again">फिर से लोड करें</string>
+    <string name="cd_chain">चेन %1$d</string>
+    <string name="cd_chain_sounds">चेन %1$d, %2$d%% आवाज़ें तैयार</string>
 </resources>

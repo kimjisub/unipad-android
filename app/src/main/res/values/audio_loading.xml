@@ -1,28 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">Cannot open this pack’s sounds</string>
-    <string name="audio_load_details">Details</string>
-    <string name="audio_load_close">Close</string>
-    <string name="audio_load_retry">Retry</string>
-    <string name="audio_load_pack_list">Pack list</string>
+    <string name="audio_load_failed_title">Can\'t open this pack\'s sounds</string>
+    <string name="audio_load_retry">Try again</string>
     <string name="audio_load_reason_limit">Too long or too large</string>
     <string name="audio_load_reason_unreadable">File cannot be read</string>
     <string name="audio_load_reason_decode">Sound cannot be played</string>
     <string name="audio_load_reason_memory">Insufficient device memory</string>
-    <plurals name="audio_load_limit">
-        <item quantity="one">%1$d sound is too long or large and will not play</item>
-        <item quantity="other">%1$d sounds are too long or large and will not play</item>
-    </plurals>
-    <plurals name="audio_load_unreadable">
-        <item quantity="one">%1$d sound file cannot be read</item>
-        <item quantity="other">%1$d sound files cannot be read</item>
-    </plurals>
-    <plurals name="audio_load_decode">
-        <item quantity="one">%1$d sound cannot be played</item>
-        <item quantity="other">%1$d sounds cannot be played</item>
-    </plurals>
     <plurals name="audio_load_memory">
         <item quantity="one">Device memory is low. %1$d sound could not be loaded. Close other apps and reopen the pack.</item>
         <item quantity="other">Device memory is low. %1$d sounds could not be loaded. Close other apps and reopen the pack.</item>
     </plurals>
+    <!-- The play indicator in the top-left corner while sounds are prepared; the pads stay usable. -->
+    <string name="sound_prep_progress">Loading %1$d%%</string>
+    <string name="sound_prep_progress_short" translatable="false">%1$d%%</string>
+    <string name="sound_prep_progress_spoken">Loading sounds, %1$d%%</string>
+    <string name="sound_prep_pressed">Sound still loading\nTry again in a moment</string>
+    <string name="sound_prep_release">Sound ready\nRelease and press again</string>
+    <string name="sound_prep_all_ready">All sounds are ready</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="one">%1$d sound didn\'t load</item>
+        <item quantity="other">%1$d sounds didn\'t load</item>
+    </plurals>
+    <string name="autoplay_sounds_loading">Loading sounds\nfor auto-play</string>
+    <string name="autoplay_sounds_ready">Auto-play is ready\nPress ▶</string>
+    <string name="autoplay_sounds_needed_ready">The sounds needed\nfor auto-play\nare ready\nPress ▶</string>
+    <string name="autoplay_sounds_ready_without_some">Auto-play can start\nwithout some sounds\nPress ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">Auto-play can start\nwithout sound\nPress ▶</string>
+    <string name="autoplay_sounds_playing_without_some">Auto-play is playing\nwithout some sounds</string>
+    <string name="autoplay_sounds_playing_without_sound">Auto-play is playing\nwithout sound</string>
+    <string name="cd_autoplay_play_waiting">Play, loading needed sounds</string>
+    <string name="cd_autoplay_play_without_some">Play, without some sounds</string>
+    <string name="cd_autoplay_play_output_lost">Play, audio output unavailable</string>
+    <string name="cd_autoplay_play_without_sound">Play, without sound</string>
+    <string name="sound_output_lost">Playback stopped\nbecause audio\noutput is unavailable\nTry opening the pack again</string>
+    <!-- The menu: its "!" while sounds failed, their list and the retry inside the menu panel. -->
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="one">Menu, %1$d sound didn\'t load</item>
+        <item quantity="other">Menu, %1$d sounds didn\'t load</item>
+    </plurals>
+    <string name="menu_back">Back</string>
+    <string name="sound_retry_confirm">This stops playback and loads this pack\'s sounds again</string>
+    <string name="sound_retry_load_again">Load again</string>
+    <!-- Screen-reader text of a chain button. -->
+    <string name="cd_chain">Chain %1$d</string>
+    <string name="cd_chain_sounds">Chain %1$d, %2$d%% of sounds ready</string>
 </resources>

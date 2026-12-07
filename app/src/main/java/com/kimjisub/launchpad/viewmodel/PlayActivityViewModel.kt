@@ -31,21 +31,32 @@ import com.kimjisub.launchpad.tool.UniPackAutoMapper
 import com.kimjisub.launchpad.tool.AutoPlayFileReplacer
 import com.kimjisub.launchpad.unipack.UniPack
 import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.challenge.FoundSection
+import com.kimjisub.launchpad.unipack.challenge.ListedSections
+import com.kimjisub.launchpad.unipack.challenge.SectionCatalog
+import com.kimjisub.launchpad.unipack.challenge.SectionFingerprint
+import com.kimjisub.launchpad.unipack.challenge.SectionTarget
 import com.kimjisub.launchpad.unipack.runner.AutoPlayRunner
 import com.kimjisub.launchpad.unipack.runner.ChainObserver
 import com.kimjisub.launchpad.unipack.runner.LedChangeQueue
 import com.kimjisub.launchpad.unipack.runner.LedRunner
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
+import com.kimjisub.launchpad.unipack.struct.Sound
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 
 enum class PlayMode {
 	None,
@@ -63,9 +74,24 @@ class PlayActivityViewModel(
 	private val crashKeys: PlayCrashKeys = PlayCrashKeys(FirebaseCrashContext),
 	private val appVisible: StateFlow<Boolean> = AppVisibility.process.visible,
 	firstPlayGuide: FirstPlayGuide? = null,
+	private val sections: SectionCatalog = SectionCatalog(ListedSections.all),
 ) : ViewModel() {
 
+	/** The play indicator's auto play line: the rows of the sound preparation guidance. */
+	enum class AutoPlaySoundNotice {
+		LOADING,
+		READY,
+		/** The files auto play uses are all prepared, but not every other file of the pack. */
+		NEEDED_READY,
+		READY_WITHOUT_SOME,
+		READY_WITHOUT_SOUND,
+		PLAYING_WITHOUT_SOME,
+		PLAYING_WITHOUT_SOUND,
+	}
+
 	companion object {
+		const val SOUND_PENDING_PRESS_NOTICE_MS = 3_000L
+
 		// Launchpad LED velocity color codes
 		const val LED_RED_DIM = 1
 		const val LED_RED = 3
@@ -91,6 +117,10 @@ class PlayActivityViewModel(
 
 		// A few milliseconds of main-thread work per task, so touches get through a large LED backlog.
 		const val LED_CHANGES_PER_DRAIN = 1024
+
+		// Section challenge: how long preparing waits for the audio output to open.
+		private const val OUTPUT_WAIT_TRIES = 50
+		private const val OUTPUT_WAIT_MS = 100L
 	}
 
 	// Compose checkbox state holder
@@ -136,6 +166,7 @@ class PlayActivityViewModel(
 		fun sendGuideLedToLaunchpad(x: Int, y: Int, velocity: Int)
 		fun cancelPadTouches() {}
 		fun onRequestRelayout()
+		fun closeScreen() {}
 	}
 
 	var uiCallback: UiCallback? = null
@@ -191,21 +222,95 @@ class PlayActivityViewModel(
 	var loadingPhaseIndex by mutableIntStateOf(0)
 	var loadingPhaseTotal by mutableIntStateOf(1)
 
-	// Sound loading state
+	// Sound loading state. Progress counts distinct files: every file with a result, and the prepared
+	// ones among them. The pads and chains stay usable throughout.
 	var soundLoadingActive by mutableStateOf(false)
 	var soundLoadingProgress by mutableIntStateOf(0)
 	var soundLoadingMax by mutableIntStateOf(0)
+	var soundLoadedFiles by mutableIntStateOf(0)
+		private set
+	/** No file of the pack is still waiting for its result (prepared, failed or excluded). */
+	var soundResultsSettled by mutableStateOf(true)
+		private set
+
+	/** Prepared files out of all the pack's files, rounded down, so 100 means every file was prepared. */
+	val soundLoadingPercent: Int
+		get() = if (soundLoadingMax > 0) soundLoadedFiles * 100 / soundLoadingMax else 0
+
+	/** A person pressed a pad whose sound was still being prepared; shown for about three seconds after the last such press. */
+	var soundPendingPressNoticeVisible by mutableStateOf(false)
+		private set
+	private var soundPendingPressNoticeJob: Job? = null
+
+	/** A pad pressed before its sound was prepared is still held now that it is: release and press again to hear it. */
+	var soundReleaseNoticeVisible by mutableStateOf(false)
+		private set
+	// The sound each held press was waiting for, by pad and input; it never plays for that press.
+	private val pressesAwaitingSound = mutableMapOf<Pair<Pair<Int, Int>, PadInput>, Sound>()
+
+	private fun refreshReleaseNotice() {
+		soundReleaseNoticeVisible = pressesAwaitingSound.values.any { it.id >= 0 }
+	}
+
+	/**
+	 * Results of the files auto play's own presses use, or null while one of them is still waiting for
+	 * its result. Auto play starts only once this is known; the other files never hold it back.
+	 */
+	var autoPlaySounds by mutableStateOf<SoundRunner.AutoPlaySounds?>(SoundRunner.AutoPlaySounds(0, 0))
+		private set
+
+	/** Auto play was asked for while its sounds were still being prepared; the guidance stays until ▶ or closing auto play. */
+	private var autoPlayAwaitingSounds by mutableStateOf(false)
+
+	/** Auto play is chosen but cannot start yet: ▶ is dimmed. */
+	val autoPlayWaitingForSounds: Boolean
+		get() = playMode == PlayMode.AutoPlay && !isAutoPlayPlaying && autoPlaySounds == null
+
+	/** What the play indicator tells about auto play and its sounds, or null for nothing. */
+	val autoPlaySoundNotice: AutoPlaySoundNotice?
+		get() {
+			val sounds = autoPlaySounds
+			val report = soundLoadReport
+			return when {
+				playMode != PlayMode.AutoPlay -> null
+				isAutoPlayPlaying -> when {
+					sounds == null || sounds.complete -> null
+					sounds.loaded == 0 -> AutoPlaySoundNotice.PLAYING_WITHOUT_SOUND
+					else -> AutoPlaySoundNotice.PLAYING_WITHOUT_SOME
+				}
+				!autoPlayAwaitingSounds -> null
+				sounds == null -> AutoPlaySoundNotice.LOADING
+				sounds.loaded == 0 && sounds.files > 0 -> AutoPlaySoundNotice.READY_WITHOUT_SOUND
+				!sounds.complete -> AutoPlaySoundNotice.READY_WITHOUT_SOME
+				soundResultsSettled && report?.failures.isNullOrEmpty() -> AutoPlaySoundNotice.READY
+				else -> AutoPlaySoundNotice.NEEDED_READY
+			}
+		}
 
 	var soundLoadReport by mutableStateOf<SoundRunner.LoadReport?>(null)
 		private set
-	var soundLoadNoticeVisible by mutableStateOf(false)
-	var soundLoadDetailsVisible by mutableStateOf(false)
 
-	fun closeSoundLoadDetails() {
-		soundLoadDetailsVisible = false
-		if (soundLoadReport?.allFailed != true) soundLoadNoticeVisible = false
+	/** What the menu panel shows: the menu itself, or the sounds that failed and the retry inside it. */
+	enum class MenuPage { MAIN, SOUND_FAILURES, RETRY_CONFIRM }
+	var menuPage by mutableStateOf(MenuPage.MAIN)
+
+	/** Opens the menu at the list of sounds that failed, as the indicator's failure line does. */
+	fun openSoundFailures() {
+		menuPage = MenuPage.SOUND_FAILURES
+		toggleOptionWindow(true)
 	}
 
+	/**
+	 * The audio output could not be opened again while the pack was open, so nothing can sound: every
+	 * sound and held input was let go and auto play stopped. Cleared once the output opens again.
+	 */
+	var audioOutputLost by mutableStateOf(false)
+		private set
+
+	/** Prepared sounds of chain [c] in percent, or null when the chain has none or nothing is loading them. */
+	fun chainSoundPercent(c: Int): Int? = soundRunner?.chainLoadedPercent(c)
+
+	/** Playback stops only here, once the person confirmed loading the pack's sounds again. */
 	fun prepareSoundRetry() {
 		enable = false
 		autoPlayRunner?.stop()
@@ -291,7 +396,10 @@ class PlayActivityViewModel(
 	var screenVisible = false
 		set(value) {
 			field = value
-			if (!value) soundRunner?.cancelPendingWormholes()
+			if (!value) {
+				challenge.pause()
+				soundRunner?.cancelPendingWormholes()
+			}
 			syncLedRunner()
 			syncSoundStream()
 		}
@@ -309,12 +417,22 @@ class PlayActivityViewModel(
 
 	val audioFocusPolicy = AudioFocusPolicy(object : AudioFocusPolicy.Target {
 		override fun pauseAutoPlay() {
-			if (interruptedMode == null && playMode != PlayMode.None) interruptedMode = playMode
-			autoPlayRunner?.suspendPlayback()
-			isAutoPlayPlaying = false
+			challenge.pause()
+			suspendAutoPlay()
 		}
 		override fun silence() = silenceAllInputs()
 	})
+
+	private fun suspendAutoPlay() {
+		if (interruptedMode == null && playMode != PlayMode.None) interruptedMode = playMode
+		autoPlayRunner?.suspendPlayback()
+		isAutoPlayPlaying = false
+	}
+
+	private fun suspendForLostOutput() {
+		suspendAutoPlay()
+		silenceAllInputs()
+	}
 
 	fun interruptPlayback() = audioFocusPolicy.onFocusChange(android.media.AudioManager.AUDIOFOCUS_LOSS)
 
@@ -395,6 +513,7 @@ class PlayActivityViewModel(
 		chain.range = 0 until unipack.chain
 		channelManager = ChannelManager(unipack.buttonX, unipack.buttonY)
 		log("[04] Start ledTask (isKeyLed = ${unipack.keyLedExist})")
+		challenge.packOpened()
 	}
 
 	fun setupCheckBoxVisibility() {
@@ -485,6 +604,11 @@ class PlayActivityViewModel(
 
 		initAutoPlayRunner()
 
+		// Loading starts now, on the caller's thread: the runner reports its file count from its own
+		// thread, and nobody waiting for the end of loading may see it as already over before that.
+		soundResultsSettled = false
+		soundLoadingActive = true
+		autoPlaySounds = null
 		soundRunner = SoundRunner(
 			unipack = unipack,
 			chain = chain,
@@ -496,14 +620,22 @@ class PlayActivityViewModel(
 						loadingPhase = "audio"
 						soundLoadingMax = soundCount
 						soundLoadingProgress = 0
+						soundLoadedFiles = 0
 						soundLoadingActive = true
 						unipackLoading = false
+					}
+				}
+
+				override fun onFileLoaded() {
+					viewModelScope.launch {
+						soundLoadedFiles++
 					}
 				}
 
 				override fun onProgressTick() {
 					viewModelScope.launch {
 						soundLoadingProgress++
+						refreshReleaseNotice()
 					}
 				}
 
@@ -512,36 +644,44 @@ class PlayActivityViewModel(
 						playSession.loadFailed(UsageErrorType.SOUND_ENGINE, canPlay = !report.allFailed)
 					}
 					viewModelScope.launch {
+						// Failures are told by the indicator and the menu; nothing opens over the pads, and
+						// even with no sound at all the pads, chains, lights and auto play stay usable.
 						soundLoadReport = report
-						soundLoadNoticeVisible = report.failures.isNotEmpty()
-						soundLoadDetailsVisible = false
-						if (report.allFailed) {
-							enable = false
-							silenceAllInputs()
-							autoPlayRunner?.stop()
-							ledRunner?.stop()
-						}
 					}
+				}
+
+				override fun onOutputChanged(available: Boolean) {
+					viewModelScope.launch {
+						audioOutputLost = !available
+						// Auto play does not start again by itself when the output returns.
+						if (!available) suspendForLostOutput()
+					}
+				}
+
+				override fun onAutoPlaySoundsSettled(sounds: SoundRunner.AutoPlaySounds) {
+					viewModelScope.launch { autoPlaySounds = sounds }
 				}
 
 				override fun onEnd() {
 					// A report already settled a partial failure; this callback only records
 					// success when no compatibility failure was reported.
 					playSession.loadSucceeded()
+					soundsSettled.value = true
 					viewModelScope.launch {
 						soundLoadingActive = false
-						if (enable) firstPlayTip.start(::readySoundPad)
+						soundResultsSettled = true
+						if (enable && soundLoadReport?.allFailed != true) firstPlayTip.start(::readySoundPad)
 					}
 				}
 
 				override fun onException(throwable: Throwable) {
 					playSession.loadFailed(UsageErrorType.SOUND_ENGINE)
+					soundsSettled.value = true
 					viewModelScope.launch {
 						soundLoadingActive = false
-						if (throwable is SoundRunner.NoPlayableSoundsException && throwable.report != null) return@launch
+						soundResultsSettled = true
 						uiCallback?.finishWithNotice(
 							when (throwable) {
-								is SoundRunner.NoPlayableSoundsException -> string.pack_no_playable_sounds
 								is SoundRunner.AudioOutputUnavailableException -> string.audio_output_unavailable
 								else -> string.outOfCPU
 							}
@@ -563,7 +703,7 @@ class PlayActivityViewModel(
 					}
 
 				// Record chain change
-				if (scbRecord.isChecked()) {
+				if (scbRecord.isChecked() && !challenge.active) {
 					val currTime = SystemClock.elapsedRealtime()
 					addLog("d ${currTime - recPrevEventMs}")
 					addLog("chain ${curr + 1}")
@@ -600,6 +740,10 @@ class PlayActivityViewModel(
 	/** User-selected chains outside the pack do nothing; scripted chain changes retain their clamping. */
 	fun selectChain(c: Int) {
 		if (c !in chain.range) return
+		if (challenge.active) {
+			challenge.chainRequested()
+			return
+		}
 		soundRunner?.cancelPendingWormholes()
 		chain.value = c
 	}
@@ -637,8 +781,29 @@ class PlayActivityViewModel(
 		ledInitInOrder()
 	}
 
+	/**
+	 * A person's press of a pad whose next sound is still being prepared stays silent and is never
+	 * played later. It tells them so for a few seconds, and remembers the sound for as long as they
+	 * hold the pad, so they can be told to press again once it is ready.
+	 */
+	private fun notePressBeforeSound(pad: Pair<Int, Int>, input: PadInput) {
+		val sound = unipack.soundGet(chain.value, pad.first, pad.second) ?: return
+		if (sound.id != Sound.NOT_LOADED) return
+		pressesAwaitingSound[pad to input] = sound
+		soundPendingPressNoticeVisible = true
+		soundPendingPressNoticeJob?.cancel()
+		soundPendingPressNoticeJob = viewModelScope.launch {
+			delay(SOUND_PENDING_PRESS_NOTICE_MS)
+			soundPendingPressNoticeVisible = false
+		}
+	}
+
 	/** A pad the person pressed or released on the screen. */
 	fun padTouch(x: Int, y: Int, upDown: Boolean, pointerId: Long = 0) {
+		if (challenge.active) {
+			if (upDown) challenge.press(x, y, pointerId) else challenge.release(pointerId)
+			return
+		}
 		if (upDown && isOptionWindowVisible) return
 		padEvent(x, y, upDown, PlayTrigger.PAD, InputSource.SCREEN, pointerId = pointerId)
 	}
@@ -654,6 +819,10 @@ class PlayActivityViewModel(
 	 * window stays cancelled until its release, even if the window closes first.
 	 */
 	fun controllerPadTouch(x: Int, y: Int, upDown: Boolean) {
+		if (challenge.active) {
+			if (upDown) challenge.otherInput()
+			return
+		}
 		val pad = x to y
 		if (upDown) {
 			if (isOptionWindowVisible) controllerCancelledPads += pad
@@ -723,6 +892,7 @@ class PlayActivityViewModel(
 					autoPlayRunner?.stepPadPressed(x, y)
 				}
 				val requestsSound = pressedBy == PlayTrigger.PAD && firstPlayTip.visible && soundReady(x, y)
+				if (pressedBy == PlayTrigger.PAD) notePressBeforeSound(x to y, input)
 				soundRunner?.soundOn(x, y, followWormhole = pressedBy != PlayTrigger.AUTOPLAY)
 				if (pressedBy == PlayTrigger.PAD) firstPlayTip.padPressed(requestsSound)
 				if (scbRecord.isChecked()) {
@@ -742,6 +912,7 @@ class PlayActivityViewModel(
 				val pad = x to y
 				val sources = heldPads[pad] ?: return
 				if (!sources.remove(input)) return
+				if (pressesAwaitingSound.remove(pad to input) != null) refreshReleaseNotice()
 				// Sound and pack lights belong to the input that started them. Press feedback
 				// stays on independently until every input holding this pad has released it.
 				if (padOutputOwner[pad] == input) {
@@ -871,7 +1042,13 @@ class PlayActivityViewModel(
 	}
 
 	fun toggleOptionWindow(bool: Boolean = !isOptionWindowVisible) {
+		if (bool && challenge.active) {
+			challenge.otherInput()
+			return
+		}
 		val opening = bool && !isOptionWindowVisible
+		// A closed menu opens at its first page next time; the failure line opens it at the list itself.
+		if (!bool) menuPage = MenuPage.MAIN
 		isOptionWindowVisible = bool
 		if (opening) {
 			// Cancel the gesture as well as its output so a held finger cannot slide onto another pad.
@@ -954,7 +1131,10 @@ class PlayActivityViewModel(
 	// autoPlay
 
 	fun switchPlayMode(mode: PlayMode) {
-		if (autoMappingActive && mode != PlayMode.None) return
+		if ((autoMappingActive || challenge.active) && mode != PlayMode.None) return
+		// With the output lost nothing can sound and the indicator asks to open the pack again: the chosen
+		// mode can still be turned off (choosing it again does), but no other mode can start.
+		if (audioOutputLost && mode != PlayMode.None && mode != playMode) return
 		log("switchPlayMode: $mode")
 		val runner = autoPlayRunner ?: return
 		val currentMode = playMode
@@ -966,6 +1146,7 @@ class PlayActivityViewModel(
 		}
 
 		if (mode == PlayMode.None) {
+			autoPlayAwaitingSounds = false
 			interruptedMode = null
 			runner.practiceGuide = false
 			runner.stepMode = false
@@ -1007,8 +1188,17 @@ class PlayActivityViewModel(
 			PlayMode.AutoPlay -> {
 				autoPlayRemoveGuide()
 				isPracticeMode = false
-				isAutoPlayPlaying = true
-				runner.startAutoPlay()
+				if (autoPlaySounds != null) {
+					autoPlayAwaitingSounds = false
+					isAutoPlayPlaying = true
+					runner.startAutoPlay()
+				} else {
+					// Auto play opens at the start of the song and waits: ▶ starts it from there once every
+					// file it uses has its result. Nothing starts by itself when preparation ends.
+					autoPlayAwaitingSounds = true
+					isAutoPlayPlaying = false
+					runner.holdAutoPlayAtStart()
+				}
 			}
 			PlayMode.GuidePlay -> {
 				autoPlayRemoveGuide()
@@ -1028,6 +1218,11 @@ class PlayActivityViewModel(
 	}
 
 	fun cyclePlayMode() {
+		// With the output lost the key only turns the chosen mode off.
+		if (audioOutputLost) {
+			if (playMode != PlayMode.None) switchPlayMode(PlayMode.None)
+			return
+		}
 		val next = when (playMode) {
 			PlayMode.None -> PlayMode.AutoPlay
 			PlayMode.AutoPlay -> PlayMode.GuidePlay
@@ -1038,9 +1233,17 @@ class PlayActivityViewModel(
 	}
 
 	fun autoPlayResume() {
-		if (autoMappingActive) return
+		if (autoMappingActive || challenge.active) return
 		log("autoPlayResume")
 		val runner = autoPlayRunner ?: return
+		// Nothing can sound until the output opens again; the indicator says to open the pack again.
+		if (audioOutputLost) return
+		if (autoPlaySounds == null && playMode == PlayMode.AutoPlay) {
+			// The dimmed ▶: say what it waits for, and do not queue a start.
+			autoPlayAwaitingSounds = true
+			return
+		}
+		autoPlayAwaitingSounds = false
 		if (!acquirePlaybackAudio()) return
 		val interrupted = interruptedMode
 		if (interrupted != null) {
@@ -1235,6 +1438,136 @@ class PlayActivityViewModel(
 		created = autoPlayRunner
 	}
 
+	// Section challenge
+
+	private val soundsSettled = MutableStateFlow(false)
+
+	/** What free play looked like when the challenge was opened. */
+	private class FreePlay(val chain: Int, val feedbackLight: Boolean, val led: Boolean)
+	private var freePlay: FreePlay? = null
+
+	// Leave the existing playback scope untouched until the challenge is first used.
+	val challenge: SectionChallenge by lazy { createChallenge() }
+
+	private fun createChallenge() = SectionChallenge(viewModelScope, object : SectionChallenge.Host {
+		override suspend fun findSection(): FoundSection? = withContext(Dispatchers.IO) {
+			try {
+				sections.find(unipack)
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				Log.err("Section lookup failed", e)
+				null
+			}
+		}
+
+		override suspend fun prepare(found: FoundSection): SectionChallenge.Preparation {
+			soundsSettled.first { it }
+			val content = withContext(Dispatchers.IO) { checkSection(found) }
+			if (content != SectionChallenge.Preparation.READY) return content
+			// Returning to the screen reopens the output on another thread. A hidden screen keeps it
+			// closed, so only the time the screen is shown counts toward giving up.
+			var waited = 0
+			while (waited < OUTPUT_WAIT_TRIES) {
+				if (outputToken() != null) return SectionChallenge.Preparation.READY
+				delay(OUTPUT_WAIT_MS)
+				if (screenVisible) waited++
+			}
+			return SectionChallenge.Preparation.FAILED
+		}
+
+		override fun outputToken(): Int? = soundRunner?.outputToken()
+
+		override fun silence() {
+			silenceAllInputs()
+			padInit()
+		}
+
+		override fun enter(found: FoundSection) {
+			freePlay = FreePlay(chain.value, scbFeedbackLight.checked, scbLed.checked)
+			if (playMode != PlayMode.None) switchPlayMode(PlayMode.None)
+			freePlay?.let(::restoreLights)
+			silence()
+			toggleOptionWindow(false)
+			chain.value = found.section.chain
+			uiCallback?.updateTraceLogOverlay()
+		}
+
+		override suspend fun leave(): Boolean {
+			val path = unipack.getPathString()
+			val packThere = withContext(Dispatchers.IO) { File(path).isDirectory }
+			freePlay?.let {
+				chain.value = it.chain
+				restoreLights(it)
+			}
+			freePlay = null
+			return packThere
+		}
+
+		override fun left() {
+			uiCallback?.updateTraceLogOverlay()
+			refreshWatermark()
+		}
+
+		override fun dropTouches() {
+			uiCallback?.cancelPadTouches()
+		}
+
+		override fun play(target: SectionTarget): Boolean {
+			val c = chain.value
+			unipack.soundPush(c, target.x, target.y, target.num)
+			unipack.ledPush(c, target.x, target.y, target.num)
+			if (soundRunner?.soundOn(target.x, target.y, followWormhole = false) != true) return false
+			playSession.playTriggered(PlayTrigger.PAD, InputSource.SCREEN)
+			if (scbFeedbackLight.isChecked()) {
+				channelManager.add(target.x, target.y, Channel.PRESSED, ChannelManager.NO_COLOR, LED_RED)
+				uiCallback?.setLedPad(target.x, target.y)
+			}
+			ledRunner?.eventOn(target.x, target.y, SystemClock.elapsedRealtime())
+			return true
+		}
+
+		override fun release(x: Int, y: Int) {
+			soundRunner?.soundOff(x, y)
+			ledRunner?.eventOff(x, y, SystemClock.elapsedRealtime())
+			channelManager.remove(x, y, Channel.PRESSED)
+			uiCallback?.setLedPad(x, y)
+		}
+
+		override fun requestOutput(): Boolean = acquirePlaybackAudio()
+
+		override fun closeScreen() {
+			uiCallback?.closeScreen()
+		}
+	})
+
+	private fun restoreLights(state: FreePlay) {
+		if (scbFeedbackLight.checked != state.feedbackLight) scbFeedbackLight.forceSetChecked(state.feedbackLight)
+		if (scbLed.checked != state.led) scbLed.forceSetChecked(state.led)
+	}
+
+	/** Whether the section is still what was listed, and every sound it needs is loaded. */
+	private fun checkSection(found: FoundSection): SectionChallenge.Preparation {
+		val now = SectionCatalog.matchLayout(unipack, found.listing)?.section ?: return SectionChallenge.Preparation.NO_SECTION
+		try {
+			// The same files with other bytes: the copy on the device was damaged.
+			if (SectionFingerprint.sounds(unipack, now) != found.listing.fingerprint.sounds) return SectionChallenge.Preparation.DAMAGED
+		} catch (e: IOException) {
+			Log.err("Section sounds could not be read", e)
+			return SectionChallenge.Preparation.FAILED
+		}
+		val reasons = soundLoadReport?.failures.orEmpty().associate { it.file.absolutePath to it.reason }
+		for (target in now.targets) {
+			val sound = unipack.soundGet(now.chain, target.x, target.y, target.num) ?: return SectionChallenge.Preparation.NO_SECTION
+			if (sound.id >= 0) continue
+			return when (reasons[sound.file.absolutePath]) {
+				SoundRunner.FailureReason.DECODE, SoundRunner.FailureReason.UNREADABLE -> SectionChallenge.Preparation.DAMAGED
+				else -> SectionChallenge.Preparation.FAILED
+			}
+		}
+		return SectionChallenge.Preparation.READY
+	}
+
 	fun autoMapping() = changeAutoPlay(restore = false)
 
 	fun restoreAutoPlay() = changeAutoPlay(restore = true)
@@ -1242,7 +1575,7 @@ class PlayActivityViewModel(
 	private fun changeAutoPlay(restore: Boolean) {
 		val folder = unipack as? UniPackFolder ?: return
 		val file = folder.autoPlayFile ?: return
-		if (autoMappingActive || (restore && !autoPlayBackupAvailable)) return
+		if (autoMappingActive || challenge.active || (restore && !autoPlayBackupAvailable)) return
 
 		autoMappingActive = true
 		autoMappingProgress = 0
@@ -1285,6 +1618,7 @@ class PlayActivityViewModel(
 			}
 			autoPlayBackupAvailable = true
 			initAutoPlayRunner()
+			challenge.packOpened()
 			uiCallback?.showToast(if (restore) string.autoPlayRestored else string.autoMappingSaved)
 		}
 	}
@@ -1305,10 +1639,11 @@ class PlayActivityViewModel(
 		private val crashKeys: PlayCrashKeys,
 		private val soundEngine: SoundRunner.Engine = SoundRunner.OboeEngine,
 		private val firstPlayGuide: FirstPlayGuide? = null,
+		private val sections: SectionCatalog = SectionCatalog(ListedSections.all),
 	) : ViewModelProvider.Factory {
 		@Suppress("UNCHECKED_CAST")
 		override fun <T : ViewModel> create(modelClass: Class<T>): T {
-			return PlayActivityViewModel(unipackRepo, usage, soundEngine, crashKeys = crashKeys, firstPlayGuide = firstPlayGuide) as T
+			return PlayActivityViewModel(unipackRepo, usage, soundEngine, crashKeys = crashKeys, firstPlayGuide = firstPlayGuide, sections = sections) as T
 		}
 	}
 }

@@ -114,7 +114,7 @@ class PlayActivityViewModelPlaybackSetupTest {
         assertFalse(vm.scbFeedbackLight.checked)
     }
 
-    @Test fun unplayablePackKeepsTheExplanationAndRetryInsteadOfEnteringPlayback() {
+    @Test fun unplayablePackKeepsTheExplanationAndRetryWhileThePadsStayUsable() {
         load(square = true, playable = false)
         val deadline = System.nanoTime() + 5_000_000_000L
         while (vm.soundLoadReport == null && System.nanoTime() < deadline) {
@@ -125,9 +125,33 @@ class PlayActivityViewModelPlaybackSetupTest {
         assertEquals(true, vm.soundLoadReport?.allFailed)
         assertEquals(1, vm.soundLoadReport!!.failures.size) // three pad references share one file
         assertEquals(listOf(SoundRunner.FailureReason.DECODE), vm.soundLoadReport!!.failures.map { it.reason })
-        assertTrue(vm.soundLoadNoticeVisible)
-        assertFalse(vm.enable)
+        // Nothing opens over the pads: the failure and its retry wait in the menu.
+        assertEquals(PlayActivityViewModel.MenuPage.MAIN, vm.menuPage)
+        assertFalse(vm.isOptionWindowVisible)
+        vm.openSoundFailures()
+        assertTrue(vm.isOptionWindowVisible)
+        assertEquals(PlayActivityViewModel.MenuPage.SOUND_FAILURES, vm.menuPage)
+        vm.toggleOptionWindow(false)
+        assertEquals("A closed menu opens at its first page", PlayActivityViewModel.MenuPage.MAIN, vm.menuPage)
+        assertTrue(vm.enable)
         assertFalse(vm.soundLoadingActive)
+        verify(exactly = 0) { vm.uiCallback?.finishWithNotice(any()) }
+    }
+
+    @Test fun unplayablePackStillAcceptsPadsAndKeepsItsLightRunner() {
+        load(square = true, playable = false)
+        vm.screenVisible = true
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while ((vm.soundLoadReport == null || vm.soundLoadingActive) && System.nanoTime() < deadline) {
+            main.runAll()
+            Thread.sleep(5)
+        }
+        main.runAll()
+        assertEquals(true, vm.soundLoadReport?.allFailed)
+        assertTrue("Sound failure must preserve pad input", vm.enable)
+        assertTrue("Sound failure must preserve pack lights", vm.ledRunner?.active == true)
+        vm.padTouch(0, 0, true)
+        vm.padTouch(0, 0, false)
         verify(exactly = 0) { vm.uiCallback?.finishWithNotice(any()) }
     }
 

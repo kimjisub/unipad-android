@@ -1,10 +1,6 @@
 package com.kimjisub.launchpad
 
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.app.UiAutomation
-import android.os.Build
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -12,7 +8,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import com.kimjisub.launchpad.activity.MidiSelectActivity
 import org.junit.Assert.assertTrue
@@ -28,60 +23,29 @@ import org.junit.runners.model.Statement
  * The order TalkBack steps through the Korean selection screen, before and after the help opens:
  * status, help entry, the help (title, close, every question, web guide), then the selected model.
  *
- * Compose links the items in reading order only while a screen reader runs, so TalkBack (in the
- * Google APIs emulator image) is enabled for the test; the order is read from those links with
- * TalkBack's rules ([ScreenReaderOrder]). Its speech is not heard.
+ * Compose links the items in reading order only while a screen reader runs, so TalkBack is enabled
+ * for the test ([ScreenReader]); the order is read from those links with TalkBack's rules
+ * ([ScreenReaderOrder]). Its speech is not heard.
  */
 class MidiSelectScreenReaderOrderTest {
     private val compose = createAndroidComposeRule<MidiSelectActivity>()
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val device get() = UiDevice.getInstance(instrumentation)
-    // A connection without FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES would switch TalkBack off; UiDevice
-    // reconnects with Configurator's flags, so they carry it too.
-    private val automation get() = instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags)
+    private val automation get() = ScreenReader.automation()
     private fun str(id: Int) = compose.activity.getString(id)
 
     private val talkBackInKorean = object : TestRule {
         override fun apply(base: Statement, description: Description) = object : Statement() {
             override fun evaluate() {
-                val config = Configurator.getInstance()
-                val oldFlags = config.uiAutomationFlags
-                config.setUiAutomationFlags(oldFlags or UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-                val oldServices = device.executeShellCommand("settings get secure enabled_accessibility_services").trim()
-                val oldEnabled = device.executeShellCommand("settings get secure accessibility_enabled").trim()
                 val oldLanguage = AppLanguage.get()
-                fun restore(key: String, value: String) {
-                    device.executeShellCommand(if (value == "null") "settings delete secure $key" else "settings put secure $key $value")
-                }
-                // On a fresh image TalkBack's first start asks for notifications over the app.
-                val grantNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    !device.executeShellCommand("dumpsys package $TALKBACK").contains("$NOTIFICATIONS: granted=true")
                 try {
-                    if (grantNotifications) device.executeShellCommand("pm grant $TALKBACK $NOTIFICATIONS")
+                    // The language is set before TalkBack starts, so the screen it first reads is already Korean.
                     AppLanguage.set("ko-KR")
-                    val services = oldServices.takeUnless { it == "null" || it.isEmpty() }
-                        ?.split(':').orEmpty().toMutableSet()
-                    services.add("$TALKBACK/.TalkBackService")
-                    device.executeShellCommand("settings put secure enabled_accessibility_services ${services.joinToString(":")}")
-                    device.executeShellCommand("settings put secure accessibility_enabled 1")
-                    val manager = requireNotNull(instrumentation.targetContext.getSystemService(AccessibilityManager::class.java))
-                    val deadline = SystemClock.uptimeMillis() + 20_000L
-                    while (manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-                            .none { it.resolveInfo.serviceInfo.packageName == TALKBACK }) {
-                        check(SystemClock.uptimeMillis() < deadline) { "TalkBack did not start" }
-                        SystemClock.sleep(100)
-                    }
-                    base.evaluate()
+                    // Only items on screen are read, and a phone shorter than the emulator scrolls the selected
+                    // model out of the left panel; read it at the emulator's display.
+                    ScreenReader.with(device) { DisplaySettings.withPhoneDisplay(device, 1080 to 2400, 420) { base.evaluate() } }
                 } finally {
-                    restore("enabled_accessibility_services", oldServices)
-                    restore("accessibility_enabled", oldEnabled)
-                    if (grantNotifications) {
-                        device.executeShellCommand("pm revoke $TALKBACK $NOTIFICATIONS")
-                        device.executeShellCommand("pm clear-permission-flags $TALKBACK $NOTIFICATIONS user-set user-fixed")
-                    }
                     AppLanguage.set(oldLanguage)
-                    config.setUiAutomationFlags(oldFlags)
-                    instrumentation.getUiAutomation(oldFlags)
                 }
             }
         }
@@ -142,7 +106,7 @@ class MidiSelectScreenReaderOrderTest {
             problem = expected.firstNotNullOfOrNull { want ->
                 val at = (from until stops.size).firstOrNull { want.matches(stops[it]) }
                 if (at == null) "${want.label} missing after item $from" else { from = at + 1; null }
-            } ?: stops.firstOrNull { it.actionable && it.name.isBlank() }?.let { "a control has no name: $it" }
+            } ?: stops.firstOrNull { it.actionable && it.name.isBlank() && !it.labelOutOfView }?.let { "a control has no name: $it" }
             if (problem == null) return stops
             SystemClock.sleep(200)
         } while (SystemClock.uptimeMillis() < deadline)
@@ -150,5 +114,3 @@ class MidiSelectScreenReaderOrderTest {
     }
 }
 
-private const val TALKBACK = "com.google.android.marvin.talkback"
-private const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"

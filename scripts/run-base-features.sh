@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 results="${CI_RESULTS_DIR:-.ci-results/base-features}"
 # Only the exit handler writes this, so a run that stops before it leaves none, not an earlier verdict.
 rm -f "$results/ui-status.txt" "$results/process-recovery.txt" "$results/process-recovery-setup.txt"
-rm -rf "$results/process-recovery"
+rm -rf "$results/process-recovery" "$results/captures" "$results/captures-pull.txt"
 serial="${1:-${ANDROID_SERIAL:-}}"
 if [[ -z "$serial" ]]; then
   echo 'Pass the test device serial from adb devices (or set ANDROID_SERIAL).' >&2
@@ -34,10 +34,46 @@ done
 device_settings() {
   python3 scripts/prepare_device_settings.py "$1" --adb "$adb_bin" --serial "$serial" --results "$results"
 }
+captures_on_device=/data/local/tmp/unipad_tests/basefeatures-captures
+captures_cleared=0
+# Prints present or absent; when adb itself fails, prints what adb reported instead.
+# adb's own notices (such as a restarted server) go to stderr and are ignored while adb succeeds.
+captures_state() {
+  local state errors="$results/captures-check-errors.txt"
+  if state="$("$adb_bin" -s "$serial" shell "if [ -d $captures_on_device ]; then echo present; else echo absent; fi" 2> "$errors")"; then
+    state="$(tr -d '\r' <<< "$state")"
+  else
+    state="$(cat "$errors")${state:+$'\n'$state}"
+  fi
+  rm -f "$errors"
+  printf '%s\n' "$state"
+}
+# Copies the screens and window dumps the suite saved; never changes the verdict.
+copy_captures() {
+  local log="$results/captures-pull.txt" state
+  if [[ "$captures_cleared" -ne 1 ]]; then
+    echo "Not copied: the run stopped before the device folder was cleared." > "$log"
+    return 0
+  fi
+  state="$(captures_state)"
+  case "$state" in
+    absent) echo "No screens were saved on the device." > "$log" ;;
+    present)
+      if ! "$adb_bin" -s "$serial" pull "$captures_on_device" "$results/captures" > "$log" 2>&1; then
+        echo "Copy failed: captures/ may hold only some of this run's screens." >> "$log"
+        echo "Could not copy $captures_on_device; see captures-pull.txt" >&2
+      fi ;;
+    *)
+      printf 'Could not check %s on the device:\n%s\n' "$captures_on_device" "$state" > "$log"
+      echo "Could not check $captures_on_device on the device; see captures-pull.txt" >&2 ;;
+  esac
+  return 0
+}
 SECONDS=0
 finish() {
   result=$?
   trap - EXIT
+  copy_captures
   if ! device_settings finish; then
     if [[ "$result" -eq 0 ]]; then result=1; fi
   fi
@@ -52,6 +88,15 @@ trap 'exit 143' TERM
 device_settings prepare
 # Do not pull captures from a prior run if this driver cannot even start.
 "$adb_bin" -s "$serial" shell rm -rf /data/local/tmp/unipad_tests/process-recovery
+# Screens an earlier run left on the device must never be copied as this run's.
+# A failed removal is reported by the check below, which names what is left.
+"$adb_bin" -s "$serial" shell rm -rf "$captures_on_device" || true
+state="$(captures_state)"
+if [[ "$state" != absent ]]; then
+  printf 'Could not clear %s on the device (after removing it: %s)\n' "$captures_on_device" "$state" >&2
+  exit 1
+fi
+captures_cleared=1
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --continue --console=plain 2>&1 | tee "$results/gradle-ui.txt"
 "$adb_bin" -s "$serial" install -r app/build/outputs/apk/debug/app-debug.apk
 "$adb_bin" -s "$serial" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

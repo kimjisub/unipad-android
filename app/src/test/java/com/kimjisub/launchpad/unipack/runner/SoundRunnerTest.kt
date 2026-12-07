@@ -277,7 +277,8 @@ class SoundRunnerTest {
 			engine.peakPendingBuffers <= decodePermits,
 		)
 		assertEquals(null, listener.failure)
-		assertEquals(fileCount * 2, listener.ticks.get())
+		// Pads sharing a file are one file to prepare.
+		assertEquals(fileCount, listener.ticks.get())
 		assertEquals(fileCount, engine.liveIds.size)
 
 		val idsByFile = unipack.sounds().groupBy({ it.file }, { it.id })
@@ -303,17 +304,17 @@ class SoundRunnerTest {
 	}
 
 	@Test
-	fun everyDecodeFailed_reportsFailureInsteadOfOpeningASilentPack() {
+	fun everyDecodeFailed_reportsItAndStillEndsSoThePadsStayUsable() {
 		val unipack = pack(fileCount = 2)
 		val engine = FakeEngine(failingFiles = setOf("0.wav", "1.wav"))
 		val listener = RecordingListener(engine)
 		val runner = SoundRunner(unipack, ChainObserver(), listener, scope, engine)
 		try {
 			runBlocking { withTimeout(5_000) { scopeJob.children.toList().joinAll() } }
-			assertEquals("No decodable sound must report one loading failure", 1, listener.failureCount.get())
-			assertEquals("Loading must not report success", 1L, listener.ended.count)
-			assertTrue(listener.failure is SoundRunner.NoPlayableSoundsException)
-			assertEquals(0, listener.engineCallsAtFailure)
+			assertEquals("No decodable sound is a report, not a loading failure", 0, listener.failureCount.get())
+			assertEquals("Loading must end so the pads and lights stay usable", 0L, listener.ended.count)
+			assertTrue(listener.report!!.allFailed)
+			assertEquals(2, listener.report!!.failures.size)
 			assertTrue(uncaught.isEmpty())
 		} finally {
 			runner.destroy()
