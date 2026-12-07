@@ -1,4 +1,4 @@
-"""Stop a runner script the way a killed agent run or lost session does: SIGKILL, no exit handler."""
+"""Stop a runner script the way a killed agent run or lost session (SIGKILL) or a time limit (SIGTERM) does."""
 import contextlib
 import os
 from pathlib import Path
@@ -7,8 +7,11 @@ import subprocess
 import time
 
 
-def kill_once_started(command, cwd, env, marker, timeout=30):
-    """Start `command`, wait until its fake test step creates `marker` in `cwd`, then SIGKILL its process group."""
+def kill_once_started(command, cwd, env, marker, timeout=30, sig=signal.SIGKILL):
+    """Start `command`, wait until its fake test step creates `marker` in `cwd`, then send `sig` to its process group.
+
+    SIGKILL leaves no exit handler; SIGTERM reaches the script and its Gradle together, as `timeout` sends it.
+    """
     with subprocess.Popen(command, cwd=cwd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                           start_new_session=True) as runner:
         try:
@@ -19,6 +22,6 @@ def kill_once_started(command, cwd, env, marker, timeout=30):
                 time.sleep(0.05)
         finally:
             with contextlib.suppress(ProcessLookupError):
-                os.killpg(runner.pid, signal.SIGKILL)
+                os.killpg(runner.pid, sig)
             runner.wait()
     return runner.returncode

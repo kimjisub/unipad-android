@@ -6,7 +6,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
 import org.junit.Test
 import org.junit.runner.Description
 import org.junit.runner.RunWith
@@ -35,8 +34,9 @@ class MidiSelectRotationTest {
     ) {
         val original = settings()
         try {
-            // Reading the preference must not connect UiAutomation before the screen opens:
-            // that would change the rotation its eventual disconnect restores.
+            // Reading through the content resolver needs no UiAutomation. It is connected before the
+            // screen opens all the same: by the shell writes below when the settings differ, and
+            // otherwise by the fixture's own rotation rule, as when MidiSelectScreenTest runs alone.
             if (original != expected) restore(expected)
             val fixture = MidiSelectScreenTest()
             val body = object : Statement() {
@@ -55,7 +55,14 @@ class MidiSelectRotationTest {
                     MidiSelectScreenTest::class.java, "koreanRotationFixture",
                 )).evaluate()
             }
-            if (failure == null) result.getOrThrow() else assertSame(failure, result.exceptionOrNull())
+            if (failure == null) {
+                result.getOrThrow()
+            } else {
+                val thrown = result.exceptionOrNull()
+                if (thrown !== failure) {
+                    throw AssertionError("The screen test's failure did not survive cleanup; got ${thrown ?: "no exception"}", thrown)
+                }
+            }
             // Allow a late system write after Activity close to be observed too.
             SystemClock.sleep(1000)
             assertEquals("Rotation after the MIDI screen fixture", expected, settings())
