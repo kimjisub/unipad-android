@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.IntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
@@ -113,6 +114,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         compose.waitForIdle()
         val before = offset()
         assertTrue("Fixture must be scrolled: $before", before > 0)
+        val viewport = viewport()
         val firstRow = firstVisibleRow(name, lazy)
         screen.capture("resize-$name-before")
         rotate(portrait = true)
@@ -126,6 +128,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
             assertTrue("The original pack must also be visible", visibleTexts().any { it.text == FeatureScreen.TITLE })
         }
         rotate(portrait = false)
+        awaitViewport(name, viewport)
         screen.capture("resize-$name-after-rotation")
         assertEquals("$name lost scroll position after rotation", before, offset(), 0.02f)
         assertEquals("$name changed the first visible row", firstRow, firstVisibleRow(name, lazy))
@@ -134,10 +137,29 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         screen.capture("resize-$name-wide")
         screen.device.executeShellCommand("wm size 1600x2560")
         settle()
+        awaitViewport(name, viewport)
         screen.capture("resize-$name-after-window-resize")
         assertEquals("$name lost scroll position after window resize", before, offset(), 0.02f)
         assertEquals(firstRow, firstVisibleRow(name, lazy))
         println("Resize scroll $name: offset=$before first=$firstRow preserved across rotation and resize")
+    }
+
+    private fun viewport(): IntSize = scroll().fetchSemanticsNode().size
+
+    /**
+     * Waits until the list is measured at [expected] again before its position is compared. On Android
+     * 13 the taskbar comes back some time after `wm size` restores the display: until then the window
+     * is a taskbar taller, the offset is clamped to the shorter range (538 read as 418), and the screen
+     * restores the position only once the list has its earlier height. A list that never gets that
+     * height back fails here with the size it kept.
+     */
+    private fun awaitViewport(name: String, expected: IntSize) {
+        var seen: IntSize? = null
+        screen.await({ "$name list did not return to its height before resizing: expected $expected, last $seen" }) {
+            compose.waitForIdle()
+            viewport().also { seen = it } == expected
+        }
+        compose.waitForIdle()
     }
 
     private data class VisibleText(val bounds: Rect, val text: String)
