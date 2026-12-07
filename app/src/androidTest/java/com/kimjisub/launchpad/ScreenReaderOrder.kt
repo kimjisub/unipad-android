@@ -58,8 +58,10 @@ object ScreenReaderOrder {
     private fun items(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
         val found = mutableListOf<AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo, speakingAncestor: Boolean) {
-            // The automation connection serves nodes from its cache, which a change can outlast: the
-            // update notice was read with its earlier text for ten seconds after it had changed.
+            // The automation connection serves nodes from its cache, which only the app's change events
+            // clear. Compose sends none while no accessibility service is enabled, as in these tests or
+            // while an automation connection without FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES holds
+            // TalkBack off, so the update notice was read with its earlier text after it had changed.
             node.refresh()
             if (!node.isVisibleToUser) return
             val item = if (isFocusable(node)) true else !speakingAncestor && hasOwnSpeech(node)
