@@ -157,10 +157,10 @@ class MainActivity : BaseActivity() {
 		/** The released app. The test build has its own id, no store page and no in-app update. */
 		private const val STORE_APP_ID = "com.kimjisub.launchpad"
 
-		/** Same filter as iOS (.zip); picking an MP3 used to fail deep inside zip4j. */
 		/** How much of auto play a preview reads: its length, and as much again for sounds that cannot be read. */
 		private const val PREVIEW_READ_MS = PackPreview.LENGTH_MS * 2
 
+		/** Same filter as iOS (.zip); picking an MP3 used to fail deep inside zip4j. */
 		private val PACK_ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
 
 		/** Device tests put Play's fake update manager here before the list opens. */
