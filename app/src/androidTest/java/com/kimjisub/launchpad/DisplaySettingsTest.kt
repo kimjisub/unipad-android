@@ -115,6 +115,16 @@ class DisplaySettingsTest {
         assertTrue("gave up at ${display.time} ms", display.time >= DisplaySettings.APPLY_TIMEOUT_MS)
     }
 
+    /** [DisplaySettings.keepUserRotation] checks no layout, so it reads the windows only to name them in a failure. */
+    @Test fun withoutALayoutCheckTheWindowsAreReadOnlyForAFailure() {
+        val kept = FakeRotation(lateBy = 145, checksLayout = false)
+        kept.await()
+        assertEquals("window reads", 0, kept.windowReads)
+        val replaced = FakeRotation(replacedAfter = 40, checksLayout = false)
+        assertThrows(AssertionError::class.java) { replaced.await() }
+        assertEquals("window reads", 1, replaced.windowReads)
+    }
+
     /**
      * A user rotation of `free` written to `lock 1` on a clock of its own: every shell call takes
      * [CALL_MS]. A read within [lateBy] of a write still returns `free`; from [replacedAfter] after
@@ -125,9 +135,11 @@ class DisplaySettingsTest {
         val replacedAfter: Long? = null,
         val replacedWrites: Int = Int.MAX_VALUE,
         val settles: Boolean = true,
+        val checksLayout: Boolean = true,
     ) {
         var time = 0L
         val writes = mutableListOf<Long>()
+        var windowReads = 0
 
         fun await() = DisplaySettings.awaitUserRotation(
             rotation = WRITTEN,
@@ -139,8 +151,8 @@ class DisplaySettingsTest {
                 val replaced = replacedAfter != null && writes.size <= replacedWrites && since >= replacedAfter
                 if (since < lateBy || replaced) BEFORE else WRITTEN
             },
-            windows = { time += CALL_MS; "windows" },
-            applied = { _, userRotation -> settles && userRotation == WRITTEN },
+            windows = { time += CALL_MS; windowReads++; "windows" },
+            applied = if (checksLayout) { _, userRotation -> settles && userRotation == WRITTEN } else null,
             now = { time },
             sleep = { time += it },
         )

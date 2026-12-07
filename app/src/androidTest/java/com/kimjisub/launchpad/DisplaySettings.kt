@@ -237,7 +237,7 @@ internal object DisplaySettings {
         write = { writeUserRotation(device, rotation) },
         read = { device.executeShellCommand("wm user-rotation").trim() },
         windows = { device.executeShellCommand("dumpsys window displays") },
-        applied = { _, _ -> true },
+        applied = null,
     )
 
     /**
@@ -245,7 +245,8 @@ internal object DisplaySettings {
      * its own. A read that differs from [rotation] within [ROTATION_READ_LAG_MS] of the last write
      * may still be the value from before it, so it is read again rather than written over; one that
      * still differs after that is Android replacing it, and is written again. Running out of time
-     * names the last value read and the number of writes.
+     * names the last value read and the number of writes. Without an [applied] check, as for
+     * [keepUserRotation], the window configuration is read only for that failure message.
      */
     internal fun awaitUserRotation(
         rotation: String,
@@ -253,7 +254,7 @@ internal object DisplaySettings {
         write: () -> Unit,
         read: () -> String,
         windows: () -> String,
-        applied: (windows: String, userRotation: String) -> Boolean,
+        applied: ((windows: String, userRotation: String) -> Boolean)?,
         now: () -> Long = SystemClock::elapsedRealtime,
         sleep: (Long) -> Unit = SystemClock::sleep,
     ) {
@@ -285,10 +286,11 @@ internal object DisplaySettings {
                 }
                 continue
             }
-            shown = windows()
-            if (applied(shown, userRotation) && now() - writtenAt >= ROTATION_HOLD_MS) return
+            if (applied != null) shown = windows()
+            if ((applied == null || applied(shown, userRotation)) && now() - writtenAt >= ROTATION_HOLD_MS) return
             sleep(100)
         } while (now() < deadline)
+        if (applied == null) shown = windows()
         throw AssertionError(
             "Display did not reach $target with userRotation=$rotation within ${APPLY_TIMEOUT_MS}ms " +
                 "(last read userRotation=$userRotation after $writes writes): $shown",
