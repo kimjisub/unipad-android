@@ -22,6 +22,7 @@ import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.activity.SettingsActivity
 import com.kimjisub.launchpad.activity.FBStoreActivity
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.FirebaseStoreCatalog
 import com.kimjisub.launchpad.network.fb.StoreVO
@@ -56,7 +57,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
             rotate(portrait = false)
             assertEquals("Sorting must clear the old resize position", 0f, offset(), 0.02f)
         } finally {
-            prefs.sortOrder = originalOrder
+            prefs.restore(PreferenceManager::sortOrder, originalOrder)
         }
     }
 
@@ -97,7 +98,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         } finally {
             screen.close()
             loadKoinModules(module { factory<StoreCatalog> { FirebaseStoreCatalog() } })
-            prefs.prevStoreCount = previousStoreCount
+            prefs.restore(PreferenceManager::prevStoreCount, previousStoreCount)
         }
     }
 

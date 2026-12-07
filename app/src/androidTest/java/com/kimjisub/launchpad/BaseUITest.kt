@@ -56,6 +56,7 @@ abstract class BaseUITest {
         const val FILE_PICKER_TIMEOUT = 15000L
         private const val PLAY_FLAG_TAP_DP = 50
         private const val SNACKBAR_TIMEOUT = 5000L
+        private const val STALE_LIST_RETRIES = 5
         // The resource package differs between build types, so match the id alone.
         private val SNACKBAR_TEXT = Pattern.compile(".*:id/snackbar_text")
         private const val SCREENSHOT_DIR = TestCaptures.DIRECTORY
@@ -358,9 +359,15 @@ abstract class BaseUITest {
         device.click(flagCenterX, bounds.centerY())
     }
 
+    /** The play screen's menu button; with sounds that failed its description also gives their count. */
+    protected fun menuDescription(): java.util.regex.Pattern =
+        java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(str(R.string.menu)) + "(,.*)?")
+
+    protected fun menuButton() = By.desc(menuDescription())
+
     /** PlayActivity is ready when its menu button is shown (after the loading overlay). */
     protected fun waitForPlayScreen(timeoutMs: Long = PLAY_TIMEOUT): Boolean =
-        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).desc(str(R.string.menu))), timeoutMs)
+        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).desc(menuDescription())), timeoutMs)
 
     /** Tap Menu until the option panel is open; Menu fades back in after the panel closes. */
     protected fun openPlayOptions() {
@@ -368,7 +375,7 @@ abstract class BaseUITest {
             if (device.hasObject(By.res("play_options"))) {
                 isPlayOptionsOpen() // Wait for slide-in, without toggling Menu during the animation.
             } else {
-                clickFresh { device.findObject(By.desc(str(R.string.menu))) }
+                clickFresh { device.findObject(menuButton()) }
                 false
             }
         }
@@ -390,14 +397,32 @@ abstract class BaseUITest {
     private fun findPlayControl(labelRes: Int, selector: androidx.test.uiautomator.BySelector): UiObject2 {
         device.wait(Until.findObject(selector), 1000L)?.let { return it }
         for (direction in listOf(Direction.DOWN, Direction.UP)) {
-            // Reacquire the panel for each search: switches and scrolling recompose its nodes.
-            val found = device.findObject(By.res("play_options"))
-                ?.scrollUntil(direction, Until.findObject(selector))
-            if (found != null) return found
+            // Switches and scrolling recompose the panel's nodes.
+            scrollUntilFound(By.res("play_options"), direction, selector)?.let { return it }
         }
         val row = device.findObject(selector)
         assertNotNull("Play option '${str(labelRes)}' not found", row)
         return row!!
+    }
+
+    /**
+     * Scroll the list [container] finds towards [direction] until [selector] appears, or null at its
+     * end. A redraw can replace the list part-way, leaving the node held for the scroll stale; the
+     * list is then found again and the scroll goes on from where it stopped.
+     */
+    protected fun scrollUntilFound(
+        container: androidx.test.uiautomator.BySelector,
+        direction: Direction,
+        selector: androidx.test.uiautomator.BySelector,
+    ): UiObject2? {
+        repeat(STALE_LIST_RETRIES) {
+            try {
+                return device.findObject(container)?.scrollUntil(direction, Until.findObject(selector))
+            } catch (_: StaleObjectException) {
+                device.findObject(selector)?.let { return it }
+            }
+        }
+        return null
     }
 
     /**
@@ -452,7 +477,7 @@ abstract class BaseUITest {
 
     /** The play screen is shown: its Menu button, or its option panel when that is open. */
     protected fun isOnPlayScreen(): Boolean =
-        device.hasObject(By.pkg(PACKAGE_NAME).desc(str(R.string.menu))) || isPlayOptionsOpen()
+        device.hasObject(By.pkg(PACKAGE_NAME).desc(menuDescription())) || isPlayOptionsOpen()
 
     /** Leave the play screen with the option panel's Quit (Back only toggles the panel). */
     protected fun quitPlayToMain() {

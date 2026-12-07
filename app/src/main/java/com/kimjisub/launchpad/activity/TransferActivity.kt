@@ -10,7 +10,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
-import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -93,7 +92,7 @@ import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 import java.io.File
 
-class TransferActivity : AppCompatActivity() {
+class TransferActivity : FontCappedActivity() {
 
 	companion object {
 		const val EXTRA_SOURCE_TYPE = "source_type"
@@ -127,6 +126,10 @@ class TransferActivity : AppCompatActivity() {
 			}
 		}
 	}
+
+	// Loading, the user's preparation choices, the running transfer and its result all belong to
+	// this screen. Keep them until it closes; the next screen applies the cap.
+	override fun fontScaleRecreateBlocked() = true
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)

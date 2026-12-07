@@ -19,6 +19,7 @@ import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.manager.LaunchpadColor
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import org.junit.Assert.*
 import org.junit.Test
@@ -189,8 +190,8 @@ class LogoLedEvidenceTest : PlaybackScreenTest() {
             captureColor("new-pack-without-logo-commands", off)
             noLogoPack.close()
         } finally {
-            prefs.selectedTheme = originalTheme
-            prefs.watermark = originalWatermark
+            prefs.restore(PreferenceManager::selectedTheme, originalTheme)
+            prefs.restore(PreferenceManager::watermark, originalWatermark)
             themeDir.deleteRecursively()
             noLogoFolder.deleteRecursively()
             screen.repo.delete(noLogoFolder.name)

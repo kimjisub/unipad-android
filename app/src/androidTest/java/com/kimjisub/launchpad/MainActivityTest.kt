@@ -117,8 +117,8 @@ class MainActivityTest : BaseUITest() {
             assertTrue("Main screen lost after sorting", waitForMainScreen(3000L))
             takeScreenshot("sorting_test_end")
         } finally {
-            prefs.sortMethod = originalMethod
-            prefs.sortOrder = originalOrder
+            prefs.restore(PreferenceManager::sortMethod, originalMethod)
+            prefs.restore(PreferenceManager::sortOrder, originalOrder)
         }
     }
 
@@ -139,7 +139,7 @@ class MainActivityTest : BaseUITest() {
                     device.wait(Until.hasObject(By.text(str(R.string.sort_download_date))), 5000L)
                 )
             } finally {
-                prefs.sortMethod = originalMethod
+                prefs.restore(PreferenceManager::sortMethod, originalMethod)
             }
             return
         }
@@ -174,7 +174,7 @@ class MainActivityTest : BaseUITest() {
             takeScreenshot("sort_names_korean_after_relaunch")
         } finally {
             AppLanguage.set(originalLocales)
-            prefs.sortMethod = originalMethod
+            prefs.restore(PreferenceManager::sortMethod, originalMethod)
         }
     }
 

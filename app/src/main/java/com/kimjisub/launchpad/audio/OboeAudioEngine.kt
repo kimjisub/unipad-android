@@ -58,6 +58,9 @@ object OboeAudioEngine {
 	fun stopVoice(stopKey: Int) = nativeStopVoice(stopKey)
 	fun stopAllVoices() = nativeStopAllVoices()
 
+	/** Identifies the open output; null while none is open. Losing the output changes it. */
+	fun outputToken(): Int? = nativeOutputToken().takeIf { it != 0 }
+
 	// ---- Native methods ----
 	private external fun nativeStart(): Boolean
 	private external fun nativeStop()
@@ -67,6 +70,7 @@ object OboeAudioEngine {
 	private external fun nativePlay(soundId: Int, volumeL: Float, volumeR: Float, loop: Int): Int
 	private external fun nativeStopVoice(stopKey: Int)
 	private external fun nativeStopAllVoices()
+	private external fun nativeOutputToken(): Int
 
 	// ---- Audio decoding ----
 

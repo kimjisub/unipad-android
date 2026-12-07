@@ -331,6 +331,58 @@ class WorkspaceManagerTest {
 		assertEquals(expected, runBlocking { manager.getAvailableWorkspacesSize() })
 	}
 
+	private fun createSdCardWithPacks(count: Int): File {
+		val sdCardDir = File(tempDir, "sdcard").apply { mkdirs() }
+		repeat(count) { i ->
+			val pack = File(sdCardDir, "pack $i").apply { mkdirs() }
+			File(pack, "info").writeText("title=Pack $i\nproducerName=Tester\nbuttonX=8\nbuttonY=8\nchain=1\n")
+			File(pack, "sounds").mkdirs()
+			File(pack, "sounds/a.wav").writeBytes(ByteArray(100 + i))
+			File(pack, "sounds/b.wav").writeBytes(ByteArray(7 * i))
+		}
+		return sdCardDir
+	}
+
+	// One walk per pack at once took every IO thread when hundreds of packs were installed.
+	@Test
+	fun getAvailableWorkspacesSize_walksAtMostTheLimitOfPacksAtOnce() {
+		val sdCardDir = createSdCardWithPacks(24)
+		val running = java.util.concurrent.atomic.AtomicInteger()
+		val mostAtOnce = java.util.concurrent.atomic.AtomicInteger()
+		// The walk recurses through the same call: count only the walks of whole packs.
+		coEvery { FileManager.getFolderSize(any()) } coAnswers {
+			if (firstArg<File>().parentFile != sdCardDir) return@coAnswers callOriginal()
+			mostAtOnce.accumulateAndGet(running.incrementAndGet(), ::maxOf)
+			try {
+				Thread.sleep(30)
+				callOriginal()
+			} finally {
+				running.decrementAndGet()
+			}
+		}
+		val expected = sdCardDir.walk().filter { it.isFile }.sumOf { it.length() }
+		val manager = managerWithExternalDirs(sdCardDir)
+
+		assertEquals(expected, runBlocking { manager.getAvailableWorkspacesSize() })
+		assertTrue("walked ${mostAtOnce.get()} packs at once", mostAtOnce.get() <= WorkspaceManager.SIZE_WALK_PARALLELISM)
+		assertTrue("never walked packs side by side", mostAtOnce.get() > 1)
+	}
+
+	@Test
+	fun getAvailableWorkspacesSize_sumsEveryPackAndSkipsInstallsInProgress() {
+		val sdCardDir = createSdCardWithPacks(40)
+		File(sdCardDir, "to import later.zip").writeBytes(ByteArray(300))
+		val expected = sdCardDir.walk().filter { it.isFile }.sumOf { it.length() }
+		runBlocking {
+			File(PackStaging.create(sdCardDir), "download.zip").writeBytes(ByteArray(4000))
+			PackStaging.setAsideLeftovers(sdCardDir)
+			File(PackStaging.create(sdCardDir), "download.zip").writeBytes(ByteArray(2000))
+		}
+		val manager = managerWithExternalDirs(sdCardDir)
+
+		assertEquals(expected, runBlocking { manager.getAvailableWorkspacesSize() })
+	}
+
 	// The total panel calls this from the main thread; listing workspaces there created folders on it.
 	@Test
 	fun getAvailableWorkspacesSize_listsWorkspacesOffTheCallingThread() {

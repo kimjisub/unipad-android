@@ -78,6 +78,7 @@ class PlayActivityViewModelStepToAutoPlayTest(
         vm.soundRunner = fixtureMock<SoundRunner>().also { sound ->
             every { sound.soundOn(any(), any(), any()) } answers {
                 if (!thirdArg<Boolean>()) plays += firstArg<Int>() to scheduler.currentTime
+                true
             }
         }
         vm.ledRunner = fixtureMock<LedRunner>().also { led ->

@@ -43,7 +43,7 @@ class ThemePreviewLayoutTest {
             checkRealPreview()
             assertEquals("Preview check must restore the saved theme", "asset://sskin", prefs.selectedTheme)
         } finally {
-            prefs.selectedTheme = originalTheme
+            prefs.restore(PreferenceManager::selectedTheme, originalTheme)
         }
     }
 
@@ -88,7 +88,7 @@ class ThemePreviewLayoutTest {
             assertTrue("Could not save theme preview", TestCaptures.screenshot(device, capture))
             assertPreviewFits()
         } finally {
-            prefs.selectedTheme = originalTheme
+            prefs.restore(PreferenceManager::selectedTheme, originalTheme)
             scenario?.close()
             if (rotation != null) {
                 device.executeShellCommand("wm user-rotation ${previousRotation.takeIf { it.matches(Regex("free|lock [0-3]")) } ?: "free"}")

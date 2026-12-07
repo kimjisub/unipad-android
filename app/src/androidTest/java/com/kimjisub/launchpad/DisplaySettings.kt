@@ -5,11 +5,16 @@ import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.SystemClock
 import android.view.Surface
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 
 /** Device-wide display overrides, restored only after their window configuration has settled. */
 internal object DisplaySettings {
     private const val APPLY_TIMEOUT_MS = 10000L
+    /** How long a written user rotation must stay as written before it counts as kept. */
+    private const val ROTATION_HOLD_MS = 500L
+    /** Writes of one user rotation, the first included, before Android replacing it is a failure. */
+    private const val ROTATION_WRITES = 3
     private val SIZE = Regex("""(\d+)x(\d+)""")
     private val ROTATION_FIELDS = listOf("mDisplayRotation", "mRotation")
         .map { Regex("\\b$it=ROTATION_(0|90|180|270)\\b") }
@@ -102,8 +107,7 @@ internal object DisplaySettings {
         override fun close() {
             val state = previous ?: return
             previous = null
-            device.executeShellCommand("wm user-rotation ${state.rotation}")
-            awaitApplied(device, state.size, state.density, state.rotation)
+            setUserRotation(device, state.size, state.density, state.rotation)
         }
     }
 
@@ -183,8 +187,7 @@ internal object DisplaySettings {
         try {
             if (size != null) setSize(device, size)
             if (density != null) setDensity(device, density)
-            if (rotation != null) device.executeShellCommand("wm user-rotation $applied")
-            awaitApplied(device, size ?: previous.size, density ?: previous.density, applied)
+            setUserRotation(device, size ?: previous.size, density ?: previous.density, applied, write = rotation != null)
             return block()
         } catch (t: Throwable) {
             failure = t
@@ -193,8 +196,7 @@ internal object DisplaySettings {
             try {
                 if (size != null) setSize(device, previous.sizeOverride)
                 if (density != null) setDensity(device, previous.densityOverride)
-                if (rotation != null) device.executeShellCommand("wm user-rotation ${previous.rotation}")
-                awaitApplied(device, previous.size, previous.density, previous.rotation)
+                setUserRotation(device, previous.size, previous.density, previous.rotation, write = rotation != null)
             } catch (t: Throwable) {
                 failure?.addSuppressed(t) ?: throw t
             }
@@ -202,23 +204,85 @@ internal object DisplaySettings {
     }
 
     /**
-     * Reads the applied window configuration, rather than the overrides the shell just accepted.
-     * The user rotation lock is a preference: a portrait-only launcher or a landscape activity can
-     * override it. Wait for size, density and layout at the actual rotation; callers that require a
-     * particular orientation check it after opening their activity. The preference itself must read
-     * back exactly as written before the same deadline, even when the activity ignores it.
+     * Writes the user rotation preference [rotation] (`free` or `lock N`) and waits until the display
+     * has applied it. With [write] false nothing is written: the preference found is only waited for,
+     * as where [with] leaves the rotation to the app.
+     *
+     * Android 15 puts back a rotation it saved earlier. When a screen that fixes its orientation
+     * (`nosensor`, as a phone's home screen does) comes to the front while the rotation is locked,
+     * `DisplayRotationReversionController` saves the locked rotation, and when that screen leaves the
+     * front it writes the saved rotation again if the rotation is still locked, over any lock written
+     * in between; a save can also be left over from earlier. A lock written while the home screen is
+     * in front was overwritten 38–56 ms later, once during a density change and once when an app
+     * opened. So a home screen in front is left for a blank screen of this test app
+     * while the rotation is written (see [writeUserRotation]), and a rotation the system replaces
+     * is written again, [ROTATION_WRITES] writes in all, before failing with the reason.
+     *
+     * The rest reads the applied window configuration, rather than the overrides the shell just
+     * accepted. The user rotation lock is a preference: a portrait-only launcher or a landscape
+     * activity can override it. Wait for size, density and layout at the actual rotation; callers
+     * that require a particular orientation check it after opening their activity. The preference
+     * itself must read back exactly as written, and still so [ROTATION_HOLD_MS] after it was last
+     * written, before the same deadline, even when the activity ignores it.
      */
-    private fun awaitApplied(device: UiDevice, size: Pair<Int, Int>, density: Int, expectedUserRotation: String) {
+    private fun setUserRotation(
+        device: UiDevice,
+        size: Pair<Int, Int>,
+        density: Int,
+        rotation: String,
+        write: Boolean = true,
+    ) {
+        val deadline = SystemClock.elapsedRealtime() + APPLY_TIMEOUT_MS
+        var writes = 0
+        var writtenAt = 0L
+        fun writeOnce() {
+            writeUserRotation(device, rotation)
+            writes++
+            writtenAt = SystemClock.elapsedRealtime()
+        }
+        if (write) writeOnce()
         var windows = ""
         var userRotation = ""
-        val deadline = SystemClock.elapsedRealtime() + APPLY_TIMEOUT_MS
         do {
             userRotation = device.executeShellCommand("wm user-rotation").trim()
+            if (write && userRotation != rotation) {
+                if (writes >= ROTATION_WRITES) {
+                    throw AssertionError(
+                        "Android replaced the user rotation $rotation with $userRotation after each of $writes writes " +
+                            "(Android 15 puts back a rotation it saved while a fixed-orientation screen such as the " +
+                            "home screen was in front): ${device.executeShellCommand("dumpsys window displays")}",
+                    )
+                }
+                writeOnce()
+                continue
+            }
             windows = device.executeShellCommand("dumpsys window displays")
-            if (applied(windows, size, density, userRotation, expectedUserRotation)) return
+            if (applied(windows, size, density, userRotation, rotation) &&
+                SystemClock.elapsedRealtime() - writtenAt >= ROTATION_HOLD_MS
+            ) return
             SystemClock.sleep(100)
         } while (SystemClock.elapsedRealtime() < deadline)
-        throw AssertionError("Display did not reach size=$size density=$density userRotation=$expectedUserRotation (was $userRotation) at the actual rotation within ${APPLY_TIMEOUT_MS}ms: $windows")
+        throw AssertionError("Display did not reach size=$size density=$density userRotation=$rotation (was $userRotation) at the actual rotation within ${APPLY_TIMEOUT_MS}ms: $windows")
+    }
+
+    /**
+     * Writes the user rotation. With the home screen in front, it first opens [RotationNeutralActivity],
+     * so the home screen's saved rotation is put back before the write rather than over it, and then
+     * brings the home screen back, which saves the rotation just written. The screen in front
+     * afterwards is the one before; the blank screen, which keeps no history, closes as it leaves.
+     */
+    internal fun writeUserRotation(device: UiDevice, rotation: String) {
+        val home = SystemWindowState.homeActivity(device)
+        val homeInFront = home != null &&
+            SystemWindowState.home(home, device.executeShellCommand("dumpsys activity activities"), "").inFront
+        if (!homeInFront) {
+            device.executeShellCommand("wm user-rotation $rotation")
+            return
+        }
+        val neutral = "${InstrumentationRegistry.getInstrumentation().context.packageName}/${RotationNeutralActivity::class.java.name}"
+        device.executeShellCommand("am start -W -n $neutral")
+        device.executeShellCommand("wm user-rotation $rotation")
+        device.executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME")
     }
 
     /**
