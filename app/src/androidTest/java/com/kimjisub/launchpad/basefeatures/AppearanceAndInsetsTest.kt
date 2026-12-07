@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiObject2
 import com.kimjisub.design.view.ChainView
 import com.kimjisub.design.view.PadView
@@ -22,11 +23,13 @@ import com.kimjisub.launchpad.activity.ThemeActivity
 import com.kimjisub.launchpad.activity.TransferActivity
 import com.kimjisub.launchpad.adapter.ThemeTool
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.Locale
+import com.kimjisub.launchpad.activity.cappedFontScale
 
 @RunWith(AndroidJUnit4::class)
 class AppearanceAndInsetsTest : PlaybackScreenTest() {
@@ -92,7 +95,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             assertTrue("Selected skin did not reach rendered pad pixels", expected.btn!!.toBitmap().sameAs(actual.toBitmap()))
             screen.capture("play-selected-skin")
         } finally {
-            prefs.selectedTheme = theme
+            prefs.restore(PreferenceManager::selectedTheme, theme)
             localeManager.applicationLocales = oldLocales
         }
     }
@@ -246,10 +249,14 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                         screen.await("Requested rotation did not reach window") {
                             screen.onMain { screen.resumed().display!!.rotation == expected }
                         }
+                        // A half turn keeps the window's frame; until accessibility maps the new layout
+                        // through the new rotation, lists and controls read mirrored, so wait for that
+                        // before dragging a list and again before checking the controls.
+                        screen.controlsWhereLaidOut()
                         // With gesture navigation the handle's strip runs along the bottom. A list may
                         // run on under it as long as its end scrolls clear, as with the tablet's bottom bar.
                         screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true)).forEach(::scrollToEnd)
-                        val controls = screen.freshControls()
+                        val controls = screen.controlsWhereLaidOut()
                         val safe = screen.onMain { freeArea(screen.resumed().window.decorView)!! }
                         assertTrue("No controls on ${type.simpleName} (navigation_mode=$navigationMode)", controls.isNotEmpty())
                         val name = "existing-navigation-${iteration}-${type.simpleName}-${orientation}"
@@ -258,11 +265,20 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                             it.writeText(screen.device.executeShellCommand("dumpsys window windows"))
                             true
                         }
-                        controls.forEach {
-                            assertTrue(
-                                "${type.simpleName} control ${it.visibleBounds} outside $safe (navigation_mode=$navigationMode)",
-                                safe.contains(it.visibleBounds),
-                            )
+                        val outside = controls.map { it to it.visibleBounds }.filterNot { (_, bounds) -> safe.contains(bounds) }
+                        if (outside.isNotEmpty()) {
+                            // The hierarchy names each control the screenshot shows, with its class and parents.
+                            com.kimjisub.launchpad.TestCaptures.save(screen.device, "basefeatures-captures/$name.xml") {
+                                screen.device.dumpWindowHierarchy(it)
+                                true
+                            }
+                            val rotation = if (orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) "landscape" else "reverse-landscape"
+                            fail(outside.joinToString(
+                                "; ",
+                                prefix = "${type.simpleName} (iteration ${iteration + 1} of 10, $rotation, navigation_mode=$navigationMode, capture $name): ",
+                            ) { (control, bounds) ->
+                                "control ${describe(control)} $bounds outside $safe"
+                            })
                         }
                     }
                     screen.close()
@@ -337,7 +353,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                         safe != null && safe.bottom < activity.windowManager.maximumWindowMetrics.bounds.bottom
                     }
                 }
-                assertEquals(LARGEST_FONT_SCALE.toFloat(), screen.onMain { screen.resumed().resources.configuration.fontScale })
+                assertEquals(cappedFontScale(LARGEST_FONT_SCALE.toFloat()), screen.onMain { screen.resumed().resources.configuration.fontScale })
                 scrollToEnd(guide)
                 screen.node(By.clickable(true).hasDescendant(By.text(screen.text(R.string.guide_import_external))))
                 val controls = screen.freshControls()
@@ -443,14 +459,37 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         // consume a drag near the bottom edge. Start in the middle and scroll to the same list end.
         list.setGestureMarginsPercentage(0.1f, 0.1f, 0.1f, 0.5f)
         // Compose may report no scroll event before reaching the end. Check the rendered rows instead.
-        var rows = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+        var rows = rowBounds(list)
         for (drag in 1..MAX_DRAGS) {
             list.scroll(Direction.DOWN, 1f)
             screen.instrumentation.waitForIdleSync()
-            val moved = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+            val moved = rowBounds(list)
             if (moved == rows) break
             rows = moved
         }
+    }
+
+    /**
+     * A drag can keep recycling rows after the main looper first becomes idle. Accept the bounds
+     * only once two reads agree; a stale row invalidates the whole snapshot. This uses the same
+     * readiness deadline as the other screen checks and still fails if the rows never settle.
+     */
+    private fun rowBounds(list: UiObject2): List<android.graphics.Rect> {
+        var previous: List<android.graphics.Rect>? = null
+        var settled: List<android.graphics.Rect>? = null
+        screen.await("Scrollable list rows did not settle after a drag") {
+            try {
+                val bounds = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+                val unchanged = bounds == previous
+                previous = bounds
+                if (unchanged) settled = bounds
+                unchanged
+            } catch (_: StaleObjectException) {
+                previous = null
+                false
+            }
+        }
+        return checkNotNull(settled)
     }
 
     /**
@@ -503,13 +542,17 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         val shortest = minOf(width, height)
         if (width < height && shortest * 160 / settings.density <= PHONE_SMALLEST_WIDTH_DP) return block(false)
         // A naturally landscape tablet needs portrait natural dimensions as well as phone density.
-        // It can still ignore activity requests, so its display is rotated in each assertion too.
+        // It can still ignore activity requests, so its display is rotated in each assertion too,
+        // where a rotation lock survives the density change. Before Android 15 the rebuilt
+        // navigation bar overwrites any lock (DisplaySettings.keepsRotationLock), so there the
+        // rotation is left free and the activity's own landscape requests turn the display.
+        val lock = DisplaySettings.landscapeLock
         return DisplaySettings.with(
             screen.device,
             size = shortest to maxOf(width, height),
             density = shortest * 160 / PHONE_SMALLEST_WIDTH_DP,
-            rotation = android.view.Surface.ROTATION_90,
-        ) { block(true) }
+            rotation = lock,
+        ) { block(lock != null) }
     }
 
     /** Tablet metrics settle before switching navigation mode, and restore after its teardown. */
@@ -518,7 +561,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         return DisplaySettings.with(
             screen.device,
             density = minOf(width, height) * 160 / TABLET_SMALLEST_WIDTH_DP,
-            rotation = android.view.Surface.ROTATION_90,
+            rotation = DisplaySettings.landscapeLock,
         ) {
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, block = block)
         }
@@ -573,6 +616,13 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     private fun transferFolderName(index: Int) = "$TRANSFER_FOLDER_PREFIX%02d".format(index)
+
+    /** A control's description, resource name or text, then its class, so a failure says which control it is. */
+    private fun describe(control: UiObject2): String {
+        val label = control.contentDescription ?: control.resourceName ?: control.text
+            ?: control.children.firstNotNullOfOrNull { it.contentDescription ?: it.text }
+        return "${label ?: "(unlabelled)"} [${control.className}]"
+    }
 
     /** The window's area on screen that neither a system bar nor the display cutout covers. */
     private fun freeArea(decor: android.view.View): android.graphics.Rect? {

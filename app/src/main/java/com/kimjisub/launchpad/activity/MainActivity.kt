@@ -244,6 +244,10 @@ class MainActivity : BaseActivity() {
 		}
 	}
 
+	// Keep both the work and its result until the user closes the result dialog.
+	override fun fontScaleRecreateBlocked() =
+		importingState || deletingPack || importResult != null || deleteFailed
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		configureSearchWindowInsets(window)
@@ -335,8 +339,8 @@ class MainActivity : BaseActivity() {
 								lifecycleScope.launch(Dispatchers.IO) {
 									val result = ws.deleteUnipack(item.unipack)
 									withContext(Dispatchers.Main) {
-										deletingPack = false
 										deleteFailed = result != WorkspaceManager.DeleteResult.DELETED
+										deletingPack = false
 										update()
 									}
 								}
@@ -509,6 +513,8 @@ class MainActivity : BaseActivity() {
 	// UniPack import
 
 	private fun importUniPack(unipackUri: Uri) {
+		// A document provider may take time to return its name, before onImportStart.
+		importingState = true
 		UniPackImporter(
 			context = applicationContext,
 			uri = unipackUri,
@@ -519,18 +525,18 @@ class MainActivity : BaseActivity() {
 				}
 
 				override fun onImportComplete(folder: File, unipack: UniPack, byteSize: Long) {
-					importingState = false
 					importResult = when (unipack.errorDetail) {
 						null -> ImportResult.Success(folder, unipack, byteSize)
 						else -> ImportResult.Warning(unipack.errorDetail.orEmpty())
 					}
+					importingState = false
 					// Warning packs are kept too and must appear without another resume.
 					update()
 				}
 
 				override fun onException(throwable: Throwable) {
-					importingState = false
 					importResult = ImportResult.Error(throwable.toString())
+					importingState = false
 				}
 			},
 			usage = usageAnalytics.packImport(PackImportSource.FILE),

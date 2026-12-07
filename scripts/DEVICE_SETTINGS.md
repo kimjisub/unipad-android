@@ -45,6 +45,11 @@ its exit handler: a folder without `ui-status.txt` holds a run that never finish
 
 The exit handler records all six values again after success or failure; it
 does not rewrite them or conceal test failures. Termination signals use that same
-handler. A forced kill or a disconnected device can prevent the final read; the
+handler. Before it reads anything, the handler force-stops Orchestrator, the app and the test
+packages and waits up to 10 seconds until none of their processes, nor an `am instrument` that
+started one, is left on the device: a run stopped by a time limit or a signal ends on the computer,
+but the tests it started keep running on the device and could change settings after the handler
+restored them. `test_apps=stopped` or `test_apps=failed` on the summary line records the outcome,
+and a failure fails the run. A forced kill or a disconnected device can prevent the final read; the
 next invocation always records and prepares the device afresh. This preparation
 belongs to the repository runners and does not change external device lending tools.

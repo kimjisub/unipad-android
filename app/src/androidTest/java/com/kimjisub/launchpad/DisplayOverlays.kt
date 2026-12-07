@@ -25,6 +25,12 @@ import kotlin.math.roundToInt
  * navigation wait first lets it settle from any earlier change, and after the change waits until it
  * has relaunched and drawn again (see [SystemWindowState.home]). A home app behind another screen
  * relaunches only when it comes back to the front, which the next navigation change waits for.
+ *
+ * Before switching a navigation overlay the wait also lets the bar finish whatever mode the enabled
+ * overlays already define, so a restore an earlier test could not see through is finished, or named
+ * as the failure, before this test changes anything. Every one of these waits on the system gives
+ * up by [SystemWait]: after [APPLY_TIMEOUT_MS] in which what it reads stays the same, not counting
+ * time the device took to answer a read at all, and in any case after [APPLY_LIMIT_MS].
  */
 object DisplayOverlays {
     private const val NAVIGATION = "com.android.internal.systemui.navbar."
@@ -33,31 +39,34 @@ object DisplayOverlays {
     const val GESTURAL_NAVIGATION = NAVIGATION + "gestural"
     const val HOLE_CUTOUT = CUTOUT + "hole"
     private const val APPLY_TIMEOUT_MS = 10000L
+    private const val APPLY_LIMIT_MS = 300000L
+    private const val READ_STALL_MS = 2000L
     private const val POLL_MS = 100L
     private const val HOME_STEADY_MS = 500L
     private const val TASKBAR_MIN_SMALLEST_WIDTH_DP = 600
     private const val TAG = "DisplayOverlays"
     private val CAN_LOOK_UP_OVERLAYS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    private const val EXTRA_NAVIGATION_BAR = "ITYPE_EXTRA_NAVIGATION_BAR"
     private val NAVIGATION_BAR_SOURCE =
-        Regex("""InsetsSource [^\n]*type=(?:ITYPE_NAVIGATION_BAR|navigationBars) frame=\[(-?\d+),(-?\d+)]\[(-?\d+),(-?\d+)][^\n]*""")
+        Regex("""InsetsSource [^\n]*type=(ITYPE_NAVIGATION_BAR|$EXTRA_NAVIGATION_BAR|navigationBars) frame=\[(-?\d+),(-?\d+)]\[(-?\d+),(-?\d+)][^\n]*""")
 
     fun <T> with(device: UiDevice, vararg overlays: String, block: () -> T): T {
         val previous = overlays.map(::categoryOf).associateWith { enabledIn(device, it) }
         val waits = NAVIGATION in previous && CAN_LOOK_UP_OVERLAYS
-        val awaitApplied = {
+        val awaitApplied = { step: String ->
             if (waits) {
-                awaitNavigationBar(device)
+                awaitNavigationBar(device, step)
                 awaitHomeSettled(device)
             }
         }
         var failure: Throwable? = null
         try {
-            if (waits) awaitHomeSettled(device)
+            awaitApplied("before switching to ${overlays.joinToString()}")
             overlays.forEach {
                 val result = device.executeShellCommand("cmd overlay enable-exclusive --category $it")
                 check(result.isBlank()) { "Could not enable $it: $result" }
             }
-            awaitApplied()
+            awaitApplied("after switching to ${overlays.joinToString()}")
             return block()
         } catch (t: Throwable) {
             failure = t
@@ -68,7 +77,7 @@ object DisplayOverlays {
                 else enabledIn(device, category)?.let { device.executeShellCommand("cmd overlay disable $it") }
             }
             try {
-                awaitApplied()
+                awaitApplied("after restoring ${previous.entries.joinToString { (category, overlay) -> overlay ?: "no ${category}* overlay" }}")
             } catch (t: Throwable) {
                 failure?.addSuppressed(t) ?: throw t
             }
@@ -78,9 +87,10 @@ object DisplayOverlays {
     /**
      * Waits until SystemUI reports the navigation mode the overlays now define and the navigation bar
      * window is as thick as that mode makes it: a bar along the bottom takes the bar height for the
-     * display's orientation, a bar on a side takes the bar width.
+     * display's orientation, a bar on a side takes the bar width. Each different state it reads is
+     * logged, so a run that passes slowly shows what the system went through as well.
      */
-    private fun awaitNavigationBar(device: UiDevice) {
+    private fun awaitNavigationBar(device: UiDevice, step: String) {
         val mode = lookup(device, "integer/config_navBarInteractionMode")
         val heightDp = dip(lookup(device, "dimen/navigation_bar_height"))
         val landscapeHeightDp = dip(lookup(device, "dimen/navigation_bar_height_landscape"))
@@ -100,33 +110,50 @@ object DisplayOverlays {
             val homePackage = checkNotNull(SystemWindowState.homeActivity(device)).substringBefore('/')
             dip(lookup(device, "dimen/transient_taskbar_stashed_height", homePackage))
         }
-        var state = ""
-        val deadline = SystemClock.elapsedRealtime() + APPLY_TIMEOUT_MS
-        do {
+        var state: String
+        val wait = SystemWait(SystemClock.elapsedRealtime(), APPLY_TIMEOUT_MS, APPLY_LIMIT_MS, READ_STALL_MS)
+        while (true) {
+            val readStart = SystemClock.elapsedRealtime()
             val reported = device.executeShellCommand("settings get secure navigation_mode").trim()
-            val source = NAVIGATION_BAR_SOURCE.find(device.executeShellCommand("dumpsys window displays"))
-            val bar = source?.destructured?.toList()?.map(String::toInt)
+            // On an Android 13 tablet the ITYPE_NAVIGATION_BAR source stays empty and the taskbar is
+            // reported as ITYPE_EXTRA_NAVIGATION_BAR, which apps receive as their navigation bar inset.
+            val sources = NAVIGATION_BAR_SOURCE.findAll(device.executeShellCommand("dumpsys window displays")).toList()
+            val readEnd = SystemClock.elapsedRealtime()
+            val source = sources.firstOrNull { it.frame().let { (l, t, r, b) -> r > l && b > t } } ?: sources.firstOrNull()
+            val type = source?.groupValues?.get(1)
+            val bar = source?.frame()
             val flags = source?.value.orEmpty().substringAfter("flags=", "").substringBefore(' ')
-            state = "mode=$reported bar=$bar flags=$flags"
+            state = "mode=$reported type=$type bar=$bar flags=$flags sources=${sources.map { it.groupValues[1] to it.frame() }}"
+            val giveUp = wait.giveUpAfter(state, readStart, readEnd)
+            if (wait.changed) Log.i(TAG, "Navigation bar $step, ${readEnd - readStart}ms read: $state")
             if (reported == mode && bar != null) {
                 val (left, top, right, bottom) = bar
                 val width = right - left
                 val height = bottom - top
                 val expected = when {
                     width <= height -> widthDp
+                    // The Android 13 taskbar keeps the same height in gesture navigation: it has no
+                    // transient form yet, so only the reported mode tells the two apart.
+                    type == EXTRA_NAVIGATION_BAR -> checkNotNull(taskbarHeightDp) { "Taskbar inset on a display that is not a tablet: $state" }
                     tablet && mode == "0" -> taskbarHeightDp!!
                     tablet && mode == "2" && "ANIMATE_RESIZING" in flags -> transientTaskbarHeightDp
                     tablet && mode == "2" && "SUPPRESS_SCRIM" in flags && "INSETS_ROUNDED_CORNER" in flags -> taskbarHeightDp!!
                     width >= longestSide -> landscapeHeightDp
                     else -> heightDp
                 }
-                if (minOf(width, height) == (expected * scale).roundToInt()) return
+                if (minOf(width, height) == (expected * scale).roundToInt()) {
+                    Log.i(TAG, "Navigation bar reached mode $mode $step: ${wait.describe(readEnd)}")
+                    return
+                }
             }
+            if (giveUp) break
             SystemClock.sleep(POLL_MS)
-        } while (SystemClock.elapsedRealtime() < deadline)
+        }
+        val described = wait.describe(SystemClock.elapsedRealtime())
         throw AssertionError(
             "Navigation bar did not reach mode $mode (height ${heightDp}dp, landscape ${landscapeHeightDp}dp, " +
-                "width ${widthDp}dp, taskbar ${taskbarHeightDp}dp) within ${APPLY_TIMEOUT_MS}ms: $state" + SystemWindowState.describeNotResponding(device),
+                "width ${widthDp}dp, taskbar ${taskbarHeightDp}dp) $step; gave up $described: $state " +
+                "(enabled navigation overlay: ${enabledIn(device, NAVIGATION)})" + SystemWindowState.describeNotResponding(device),
         )
     }
 
@@ -138,10 +165,11 @@ object DisplayOverlays {
     private fun awaitHomeSettled(device: UiDevice) {
         val home = SystemWindowState.homeActivity(device) ?: return
         var steadySince: Long? = null
-        var detail = ""
+        var detail: String
         val start = SystemClock.elapsedRealtime()
-        val deadline = start + APPLY_TIMEOUT_MS
-        do {
+        val wait = SystemWait(start, APPLY_TIMEOUT_MS, APPLY_LIMIT_MS, READ_STALL_MS)
+        while (true) {
+            val readStart = SystemClock.elapsedRealtime()
             val state = SystemWindowState.home(
                 home,
                 device.executeShellCommand("dumpsys activity activities"),
@@ -150,20 +178,23 @@ object DisplayOverlays {
             if (!state.inFront) return
             detail = state.detail
             val now = SystemClock.elapsedRealtime()
+            val giveUp = wait.giveUpAfter("settled=${state.settled} $detail", readStart, now)
             if (!state.settled) {
                 steadySince = null
             } else {
                 val since = steadySince ?: now.also { steadySince = it }
                 if (now - since >= HOME_STEADY_MS) {
-                    Log.i(TAG, "Home app $home settled ${since - start}ms after the wait began")
+                    Log.i(TAG, "Home app $home settled ${since - start}ms after the wait began: ${wait.describe(now)}")
                     return
                 }
             }
+            if (giveUp) break
             SystemClock.sleep(POLL_MS)
-        } while (SystemClock.elapsedRealtime() < deadline)
+        }
         throw AssertionError(
-            "Home app $home did not settle within ${APPLY_TIMEOUT_MS}ms around a navigation overlay change " +
-                "(a wait on the system, not on the app under test): $detail" + SystemWindowState.describeNotResponding(device),
+            "Home app $home did not settle around a navigation overlay change " +
+                "(a wait on the system, not on the app under test); gave up ${wait.describe(SystemClock.elapsedRealtime())}: $detail" +
+                SystemWindowState.describeNotResponding(device),
         )
     }
 
@@ -176,6 +207,8 @@ object DisplayOverlays {
     }
 
     private fun dip(value: String) = value.removeSuffix("dip").toFloat()
+
+    private fun MatchResult.frame() = groupValues.drop(2).map(String::toInt)
 
     private fun categoryOf(overlay: String) = listOf(NAVIGATION, CUTOUT).first { overlay.startsWith(it) }
 

@@ -1,32 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="audio_load_failed_title">Não foi possível abrir os sons deste pack</string>
-    <string name="audio_load_details">Ver detalhes</string>
-    <string name="audio_load_close">Fechar</string>
     <string name="audio_load_retry">Tentar novamente</string>
-    <string name="audio_load_pack_list">Lista de packs</string>
     <string name="audio_load_reason_limit">Muito longo ou grande</string>
     <string name="audio_load_reason_unreadable">Não foi possível ler o arquivo</string>
     <string name="audio_load_reason_decode">Não foi possível reproduzir o som</string>
     <string name="audio_load_reason_memory">Memória do dispositivo insuficiente</string>
-    <plurals name="audio_load_limit">
-        <item quantity="one">%1$d som é muito longo ou grande e não será reproduzido</item>
-        <item quantity="other">%1$d sons são muito longos ou grandes e não serão reproduzidos</item>
-        <item quantity="many">%1$d sons são muito longos ou grandes e não serão reproduzidos</item>
-    </plurals>
-    <plurals name="audio_load_unreadable">
-        <item quantity="one">Não foi possível ler %1$d arquivo de som</item>
-        <item quantity="other">Não foi possível ler %1$d arquivos de som</item>
-        <item quantity="many">Não foi possível ler %1$d arquivos de som</item>
-    </plurals>
-    <plurals name="audio_load_decode">
-        <item quantity="one">Não foi possível reproduzir %1$d som</item>
-        <item quantity="other">Não foi possível reproduzir %1$d sons</item>
-        <item quantity="many">Não foi possível reproduzir %1$d sons</item>
-    </plurals>
     <plurals name="audio_load_memory">
         <item quantity="one">Memória insuficiente para carregar %1$d som. Feche outros aplicativos e abra o pack novamente.</item>
         <item quantity="other">Memória insuficiente para carregar %1$d sons. Feche outros aplicativos e abra o pack novamente.</item>
         <item quantity="many">Memória insuficiente para carregar %1$d sons. Feche outros aplicativos e abra o pack novamente.</item>
     </plurals>
+    <string name="sound_prep_progress">Carregando %1$d%%</string>
+    <string name="sound_prep_progress_spoken">Carregando sons, %1$d%%</string>
+    <string name="sound_prep_pressed">Som ainda carregando\nTente de novo em instantes</string>
+    <string name="sound_prep_release">Som pronto\nSolte e pressione de novo</string>
+    <string name="sound_prep_all_ready">Todos os sons estão prontos</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="one">%1$d som não carregou</item>
+        <item quantity="other">%1$d sons não carregaram</item>
+        <item quantity="many">%1$d sons não carregaram</item>
+    </plurals>
+    <string name="autoplay_sounds_loading">Carregando sons\npara a reprodução\nautomática</string>
+    <string name="autoplay_sounds_ready">A reprodução automática\nestá pronta\nToque em ▶</string>
+    <string name="autoplay_sounds_needed_ready">Os sons necessários\npara a reprodução\nautomática estão prontos\nToque em ▶</string>
+    <string name="autoplay_sounds_ready_without_some">A reprodução automática\npode começar\nsem alguns sons\nToque em ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">A reprodução automática\npode começar sem som\nToque em ▶</string>
+    <string name="autoplay_sounds_playing_without_some">Reprodução automática\nem andamento sem alguns sons</string>
+    <string name="autoplay_sounds_playing_without_sound">Reprodução automática\nem andamento sem som</string>
+    <string name="cd_autoplay_play_waiting">Reproduzir, carregando os sons necessários</string>
+    <string name="cd_autoplay_play_without_some">Reproduzir, sem alguns sons</string>
+    <string name="cd_autoplay_play_output_lost">Reproduzir, saída de áudio indisponível</string>
+    <string name="cd_autoplay_play_without_sound">Reproduzir, sem som</string>
+    <string name="sound_output_lost">A reprodução parou\nporque a saída de áudio\nnão está disponível\nAbra o pack novamente</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="one">Menu, %1$d som não carregou</item>
+        <item quantity="other">Menu, %1$d sons não carregaram</item>
+        <item quantity="many">Menu, %1$d sons não carregaram</item>
+    </plurals>
+    <string name="menu_back">Voltar</string>
+    <string name="sound_retry_confirm">Isso para a reprodução e carrega os sons deste pack novamente</string>
+    <string name="sound_retry_load_again">Carregar novamente</string>
+    <string name="cd_chain">Cadeia %1$d</string>
+    <string name="cd_chain_sounds">Cadeia %1$d, %2$d%% dos sons prontos</string>
 </resources>

@@ -19,18 +19,39 @@ class SoundLoadingNoticeTest {
     }
     @After fun tearDown() { if (::screen.isInitialized) screen.close() }
 
+    private fun failedCount(failed: Int) = By.text(screen.plural(R.plurals.sound_prep_failed, failed))
+
+    /**
+     * Nothing opens over the pads by itself: the menu button carries the "!", and the menu's first row
+     * opens the list of files that failed inside the menu panel.
+     */
+    private fun openFailureList(failed: Int) {
+        org.junit.Assert.assertFalse("A failure notice opened by itself", screen.has(By.text(screen.text(R.string.warning))))
+        screen.click(By.desc(screen.plural(R.plurals.cd_menu_sounds_failed, failed)))
+        screen.click(By.res("menu_sound_failures"))
+        screen.node(By.res("menu_sound_failure_list"))
+    }
+
+    /** Asks for the retry in the menu and confirms it there, which reopens the pack. */
+    private fun confirmRetry() {
+        screen.click(By.res("menu_sound_retry"))
+        screen.node(By.text(screen.text(R.string.sound_retry_confirm)))
+        screen.clickText(R.string.sound_retry_load_again)
+    }
+
     @Test fun aPartialFailureShowsItsCountAndFileDetails() {
         File(screen.pack(), "sounds/broken.wav").writeText("not an audio file")
         File(screen.pack(), "keySound").writeText("1 1 1 silence.wav\n1 1 2 broken.wav\n")
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         screen.await("Audio did not finish loading") { screen.onMain { !screen.vm().soundLoadingActive && screen.vm().uiLoaded } }
         screen.capture("audio-partial-before-details")
-        screen.node(By.textContains(screen.plural(R.plurals.audio_load_unreadable, 1)))
-        screen.clickText(R.string.audio_load_details)
+        screen.node(failedCount(1))
+        openFailureList(1)
         screen.node(By.textContains("broken.wav"))
+        screen.node(By.text(screen.text(R.string.audio_load_reason_unreadable)))
         screen.capture("audio-partial-details")
-        screen.clickText(R.string.audio_load_close)
-        screen.node(By.desc(screen.text(R.string.menu)))
+        screen.clickDescription(R.string.menu_back)
+        screen.node(By.res("menu_sound_failures"))
     }
 
     @Test fun aliasedFailuresKeepOriginalFileNamesInDetails() {
@@ -45,8 +66,8 @@ class SoundLoadingNoticeTest {
             }
             com.kimjisub.launchpad.manager.PackArchive.extract(archive, screen.pack())
             screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-            screen.node(By.text(screen.plural(R.plurals.audio_load_unreadable, 2)))
-            screen.clickText(R.string.audio_load_details)
+            screen.node(failedCount(2))
+            openFailureList(2)
             screen.node(By.textContains("end.wav"))
             screen.capture("audio-colliding-filename-details")
             screen.node(By.textContains("END.wav"))
@@ -60,11 +81,21 @@ class SoundLoadingNoticeTest {
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         screen.capture("audio-all-failed-before-notice")
         screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
+        openFailureList(1)
         screen.node(By.text(screen.text(R.string.audio_load_retry)))
         screen.capture("audio-all-failed-notice")
-        screen.clickText(R.string.audio_load_retry)
+        // Asking is not enough: playback stops only once the retry is confirmed.
+        screen.click(By.res("menu_sound_retry"))
+        screen.node(By.text(screen.text(R.string.sound_retry_confirm)))
+        screen.capture("audio-retry-confirm")
+        val before = screen.onMain { screen.vm() }
+        screen.clickText(R.string.cancel)
+        screen.node(By.res("menu_sound_failure_list"))
+        org.junit.Assert.assertTrue(screen.onMain { screen.vm() === before && before.enable })
+        confirmRetry()
+        // While one screen replaces the other, no play screen is resumed for a moment.
+        screen.await("The retry did not open the pack again") { runCatching { screen.vm() !== before }.getOrDefault(false) }
         screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
-        screen.clickText(R.string.audio_load_pack_list)
     }
 
     @Test fun retryReinspectsTheFileAndCanOpenTheRecoveredPack() {
@@ -76,8 +107,10 @@ class SoundLoadingNoticeTest {
         org.junit.Assert.assertEquals("not an audio file", file.readText())
         // A user repairing the source is external to the app. Retry must not reuse the old rejection.
         file.writeBytes(File(screen.pack(), "sounds/silence.wav").readBytes())
-        screen.clickText(R.string.audio_load_retry)
+        openFailureList(1)
+        confirmRetry()
         screen.node(By.desc(screen.text(R.string.menu)))
+        screen.await("The recovered pack did not finish loading") { screen.onMain { screen.vm().soundLoadReport != null } }
         org.junit.Assert.assertEquals(1, screen.onMain { screen.vm().soundLoadReport!!.loadedFiles })
         org.junit.Assert.assertTrue(screen.onMain { screen.vm().soundLoadReport!!.failures.isEmpty() })
         screen.capture("audio-retry-recovered")
@@ -87,7 +120,7 @@ class SoundLoadingNoticeTest {
         File(screen.pack(), "sounds/broken.wav").writeText("not audio")
         File(screen.pack(), "keySound").writeText("1 1 1 silence.wav\n1 1 2 broken.wav\n")
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-        screen.node(By.text(screen.plural(R.plurals.audio_load_unreadable, 1)))
+        screen.node(failedCount(1))
         // Exercise report rendering independently of disk/decoder cost. This is not a physical
         // low-memory device measurement, and no production hook is added for the synthetic report.
         val failures = List(100_000) { index ->
@@ -101,12 +134,12 @@ class SoundLoadingNoticeTest {
                 as androidx.compose.runtime.MutableState<com.kimjisub.launchpad.unipack.runner.SoundRunner.LoadReport?>
             state.value = com.kimjisub.launchpad.unipack.runner.SoundRunner.LoadReport(100_001, 1, failures, 0)
         }
-        screen.node(By.text(screen.plural(R.plurals.audio_load_unreadable, 100_000)))
-        screen.clickText(R.string.audio_load_details)
+        screen.node(failedCount(100_000))
+        openFailureList(100_000)
         screen.node(By.textContains("missing-0.wav"))
         screen.capture("audio-large-failure-list")
-        screen.clickText(R.string.audio_load_close)
-        screen.node(By.desc(screen.text(R.string.menu)))
+        screen.clickDescription(R.string.menu_back)
+        screen.node(By.res("menu_sound_failures"))
     }
 
     @Test fun multipleReasonsAreCountedOnceAndSurviveRecreation() = checkMixed("en")
@@ -134,22 +167,32 @@ class SoundLoadingNoticeTest {
             wave("long.wav", 700, 60)
             File(screen.pack(), "keySound").writeText("1 1 1 silence.wav\n1 1 2 broken.wav\n1 1 3 long.wav\n1 1 4 decode.wav\n1 1 5 memory.wav\n1 1 6 broken.wav\n")
             val scenario = screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-            val summaries = if (language == "ko") listOf("너무 길거나 큰 소리 1개는 재생하지 않습니다", "소리 1개의 파일을 읽을 수 없습니다", "소리 1개를 재생할 수 없습니다", "기기 메모리가 부족해 소리 1개를 불러오지 못했습니다. 다른 앱을 닫고 팩을 다시 열어 보세요")
-                else listOf("1 sound is too long or large and will not play", "1 sound file cannot be read", "1 sound cannot be played", "Device memory is low. 1 sound could not be loaded. Close other apps and reopen the pack.")
-            summaries.forEach { screen.node(By.text(it)) }
+            val failedLine = if (language == "ko") "소리 4개 준비 실패" else "4 sounds didn't load"
+            val details = if (language == "ko") listOf("너무 길거나 큰 소리", "파일을 읽을 수 없습니다", "재생할 수 없습니다", "기기 메모리 부족", "기기 메모리가 부족해 소리 1개를 불러오지 못했습니다. 다른 앱을 닫고 팩을 다시 열어 보세요")
+                else listOf("Too long or too large", "File cannot be read", "Sound cannot be played", "Insufficient device memory", "Device memory is low. 1 sound could not be loaded. Close other apps and reopen the pack.")
+            screen.node(By.text(failedLine))
             org.junit.Assert.assertEquals(listOf("silence.wav", "decode.wav", "memory.wav"), decoded.toList())
             org.junit.Assert.assertEquals(5, screen.onMain { screen.vm().soundLoadReport!!.usedFiles })
             org.junit.Assert.assertEquals(4, screen.onMain { screen.vm().soundLoadReport!!.failures.size })
             screen.capture("audio-multiple-$language")
             scenario.recreate()
-            summaries.forEach { screen.node(By.text(it)) }
-            screen.click(By.text(if (language == "ko") "자세히 보기" else "Details"))
-            for (name in listOf("broken.wav", "long.wav", "decode.wav", "memory.wav")) screen.node(By.textContains(name))
+            screen.node(By.text(failedLine))
+            screen.click(By.desc(if (language == "ko") "메뉴, 소리 4개 준비 실패" else "Menu, 4 sounds didn't load"))
+            screen.click(By.res("menu_sound_failures"))
+            // The memory advice heads the list; each file follows with its reason under it. A phone shows
+            // only part of the list at once, so it is read from the top down.
+            screen.node(By.text(details.last()))
             screen.capture("audio-multiple-details-$language")
-            screen.click(By.text(if (language == "ko") "닫기" else "Close"))
-            screen.node(By.desc(screen.onMain { screen.resumed().getString(R.string.menu) }))
+            val rows = listOf("broken.wav" to details[1], "long.wav" to details[0], "decode.wav" to details[2], "memory.wav" to details[3])
+            for ((name, reason) in rows) {
+                screen.scrollTo(By.textContains(name), androidx.test.uiautomator.Direction.DOWN)
+                screen.scrollTo(By.text(reason), androidx.test.uiautomator.Direction.DOWN)
+            }
             scenario.recreate()
-            org.junit.Assert.assertFalse(screen.onMain { screen.vm().soundLoadNoticeVisible })
+            // The list stays open in the menu across recreation, and Back leads out of it step by step.
+            screen.node(By.res("menu_sound_failure_list"))
+            screen.click(By.desc(if (language == "ko") "뒤로" else "Back"))
+            screen.node(By.res("menu_sound_failures"))
         } finally {
             screen.close()
             org.koin.core.context.unloadKoinModules(binding)
@@ -183,13 +226,12 @@ class SoundLoadingNoticeTest {
         org.koin.core.context.loadKoinModules(binding)
         try {
             screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
-            screen.node(By.text(screen.plural(R.plurals.audio_load_limit, 1)))
+            screen.node(failedCount(1))
             org.junit.Assert.assertEquals(listOf("claimed-700.wav" to 240_000), decoded.toList())
             org.junit.Assert.assertEquals(480_000L, screen.onMain { screen.vm().soundLoadReport!!.reservedCost })
             org.junit.Assert.assertTrue(screen.onMain { screen.vm().unipack.soundTable!![0][0][0]!![0].id >= 0 })
             screen.capture("audio-physical-duration")
-            screen.clickText(R.string.audio_load_close)
-            screen.node(By.desc(screen.text(R.string.menu)))
+            screen.node(By.desc(screen.plural(R.plurals.cd_menu_sounds_failed, 1)))
         } finally {
             screen.close()
             org.koin.core.context.unloadKoinModules(binding)
@@ -213,22 +255,20 @@ class SoundLoadingNoticeTest {
             }
             val failures = screen.onMain { screen.vm().soundLoadReport!!.failures.size }
             val menu = By.desc(screen.text(R.string.menu))
-            val warning = By.text(screen.text(R.string.warning))
-            val notice = By.text(screen.plural(R.plurals.audio_load_decode, failures))
+            val notice = failedCount(failures)
             // Loading state can finish before Compose draws its result. Wait for the actual window;
             // a decoder without retries must also leave a visible failure before its value check fails.
             screen.await("The completed audio result was not shown") {
                 !screen.has(By.text(screen.text(R.string.loading))) &&
-                    !screen.has(By.textStartsWith(screen.text(R.string.loading_phase_audio))) &&
-                    (if (failures > 0) screen.has(warning) && screen.has(notice)
-                    else screen.has(menu) && !screen.has(warning))
+                    !screen.has(By.textStartsWith(screen.text(R.string.sound_prep_progress).substringBefore('%'))) &&
+                    (if (failures > 0) screen.has(notice) else screen.has(menu) && !screen.has(failedCount(1)))
             }
             screen.capture("audio-decoder-replaced")
             org.junit.Assert.assertEquals(3, screen.onMain { screen.vm().soundLoadReport!!.loadedFiles })
             org.junit.Assert.assertEquals("one decoder per file and one replacement", 4, created.get())
             screen.node(menu)
             org.junit.Assert.assertTrue(screen.onMain { screen.vm().soundLoadReport!!.failures.isEmpty() })
-            org.junit.Assert.assertFalse(screen.onMain { screen.vm().soundLoadNoticeVisible })
+            org.junit.Assert.assertFalse(screen.onMain { screen.vm().isOptionWindowVisible })
             org.junit.Assert.assertTrue(screen.onMain { (0 until 3).all { y -> screen.vm().unipack.soundTable!![0][0][y]!![0].id >= 0 } })
         } finally {
             screen.close()

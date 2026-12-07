@@ -1,24 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="audio_load_failed_title">이 팩의 소리를 열 수 없습니다</string>
-    <string name="audio_load_details">자세히 보기</string>
-    <string name="audio_load_close">닫기</string>
     <string name="audio_load_retry">다시 시도</string>
-    <string name="audio_load_pack_list">팩 목록</string>
     <string name="audio_load_reason_limit">너무 길거나 큰 소리</string>
     <string name="audio_load_reason_unreadable">파일을 읽을 수 없습니다</string>
     <string name="audio_load_reason_decode">재생할 수 없습니다</string>
     <string name="audio_load_reason_memory">기기 메모리 부족</string>
-    <plurals name="audio_load_limit">
-        <item quantity="other">너무 길거나 큰 소리 %1$d개는 재생하지 않습니다</item>
-    </plurals>
-    <plurals name="audio_load_unreadable">
-        <item quantity="other">소리 %1$d개의 파일을 읽을 수 없습니다</item>
-    </plurals>
-    <plurals name="audio_load_decode">
-        <item quantity="other">소리 %1$d개를 재생할 수 없습니다</item>
-    </plurals>
     <plurals name="audio_load_memory">
         <item quantity="other">기기 메모리가 부족해 소리 %1$d개를 불러오지 못했습니다. 다른 앱을 닫고 팩을 다시 열어 보세요</item>
     </plurals>
+    <string name="sound_prep_progress">소리 준비 중 %1$d%%</string>
+    <string name="sound_prep_progress_spoken">소리 준비 중 %1$d%%</string>
+    <string name="sound_prep_pressed">준비 중인 소리예요\n잠시 뒤 다시 눌러 주세요</string>
+    <string name="sound_prep_release">준비됐어요\n손을 떼고 다시 눌러 주세요</string>
+    <string name="sound_prep_all_ready">모든 소리가 준비됐어요</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="other">소리 %1$d개 준비 실패</item>
+    </plurals>
+    <string name="autoplay_sounds_loading">자동 연주에 필요한\n소리를 준비 중이에요</string>
+    <string name="autoplay_sounds_ready">자동 연주가 준비됐어요\n▶를 눌러 주세요</string>
+    <string name="autoplay_sounds_needed_ready">자동 연주에 필요한\n소리가 준비됐어요\n▶를 눌러 주세요</string>
+    <string name="autoplay_sounds_ready_without_some">일부 소리 없이\n자동 연주할 수 있어요\n▶를 눌러 주세요</string>
+    <string name="autoplay_sounds_ready_without_sound">소리 없이\n자동 연주할 수 있어요\n▶를 눌러 주세요</string>
+    <string name="autoplay_sounds_playing_without_some">일부 소리 없이\n자동 연주 중이에요</string>
+    <string name="autoplay_sounds_playing_without_sound">소리 없이\n자동 연주 중이에요</string>
+    <string name="cd_autoplay_play_waiting">재생, 필요한 소리 준비 중</string>
+    <string name="cd_autoplay_play_without_some">재생, 일부 소리 없음</string>
+    <string name="cd_autoplay_play_output_lost">재생, 소리를 낼 수 없음</string>
+    <string name="sound_output_unavailable_state">소리를 낼 수 없음</string>
+    <string name="cd_autoplay_play_without_sound">재생, 소리 없음</string>
+    <string name="sound_output_lost">소리를 낼 수 없어\n연주를 멈췄어요\n팩을 다시 열어 주세요</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="other">메뉴, 소리 %1$d개 준비 실패</item>
+    </plurals>
+    <string name="menu_back">뒤로</string>
+    <string name="sound_retry_confirm">연주를 멈추고 이 팩의 소리를 다시 준비해요</string>
+    <string name="sound_retry_load_again">다시 준비</string>
+    <string name="cd_chain">체인 %1$d</string>
+    <string name="cd_chain_sounds">체인 %1$d, 소리 %2$d%% 준비됨</string>
 </resources>

@@ -2,6 +2,7 @@ package com.kimjisub.launchpad.basefeatures
 
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.os.Build
 import android.os.SystemClock
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.IntSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
@@ -24,6 +26,7 @@ import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.activity.SettingsActivity
 import com.kimjisub.launchpad.activity.FBStoreActivity
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.FirebaseStoreCatalog
 import com.kimjisub.launchpad.network.fb.StoreVO
@@ -41,7 +44,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
     @get:Rule val compose = createEmptyComposeRule()
 
     @Test fun libraryKeepsItsFirstVisibleRow() = withTablet {
-        repeat(15) { index ->
+        repeat(LIBRARY_PACKS) { index ->
             val target = File(screen.workspace, "resize-pack-$index")
             screen.pack().copyRecursively(target, overwrite = true)
             File(target, "info").appendText("\ntitle=Resize Pack ${index.toString().padStart(2, '0')}\n")
@@ -61,7 +64,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
             rotate(portrait = false)
             assertEquals("Sorting must clear the old resize position", 0f, offset(), 0.02f)
         } finally {
-            prefs.sortOrder = originalOrder
+            prefs.restore(PreferenceManager::sortOrder, originalOrder)
         }
     }
 
@@ -102,7 +105,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         } finally {
             screen.close()
             loadKoinModules(module { factory<StoreCatalog> { FirebaseStoreCatalog() } })
-            prefs.prevStoreCount = previousStoreCount
+            prefs.restore(PreferenceManager::prevStoreCount, previousStoreCount)
         }
     }
 
@@ -123,6 +126,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         compose.waitForIdle()
         val before = offset()
         assertTrue("Fixture must be scrolled: $before", before > 0)
+        val viewport = viewport()
         val firstRow = firstVisibleRow(name, lazy)
         screen.capture("resize-$name-before")
         rotate(portrait = true)
@@ -131,11 +135,12 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         println("Resize scroll $name tall: offset=${offset()} max=$tallRange")
         if (name == "library") {
             // Trailing padding can leave a few pixels of range even when every row is visible.
-            assertEquals("All added library rows must be visible in the taller window", 15,
+            assertEquals("All added library rows must be visible in the taller window", LIBRARY_PACKS,
                 visibleTexts().count { it.text.startsWith("Resize Pack") })
             assertTrue("The original pack must also be visible", visibleTexts().any { it.text == FeatureScreen.TITLE })
         }
         rotate(portrait = false)
+        awaitViewport(name, viewport)
         screen.capture("resize-$name-after-rotation")
         assertEquals("$name lost scroll position after rotation", before, offset(), 0.02f)
         assertEquals("$name changed the first visible row", firstRow, firstVisibleRow(name, lazy))
@@ -144,10 +149,29 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         screen.capture("resize-$name-wide")
         screen.device.executeShellCommand("wm size 1600x2560")
         settle()
+        awaitViewport(name, viewport)
         screen.capture("resize-$name-after-window-resize")
         assertEquals("$name lost scroll position after window resize", before, offset(), 0.02f)
         assertEquals(firstRow, firstVisibleRow(name, lazy))
         println("Resize scroll $name: offset=$before first=$firstRow preserved across rotation and resize")
+    }
+
+    private fun viewport(): IntSize = scroll().fetchSemanticsNode().size
+
+    /**
+     * Waits until the list is measured at [expected] again before its position is compared. On Android
+     * 13 the taskbar comes back some time after `wm size` restores the display: until then the window
+     * is a taskbar taller, the offset is clamped to the shorter range (538 read as 418), and the screen
+     * restores the position only once the list has its earlier height. A list that never gets that
+     * height back fails here with the size it kept.
+     */
+    private fun awaitViewport(name: String, expected: IntSize) {
+        var seen: IntSize? = null
+        screen.await({ "$name list did not return to its height before resizing: expected $expected, last $seen" }) {
+            compose.waitForIdle()
+            viewport().also { seen = it } == expected
+        }
+        compose.waitForIdle()
     }
 
     private data class VisibleText(val bounds: Rect, val text: String)
@@ -206,5 +230,15 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
             screen.device.executeShellCommand("wm density $density")
             screen.device.unfreezeRotation()
         }
+    }
+
+    private companion object {
+        /**
+         * Packs added to the library: the wide window must scroll and the tall one must show every row.
+         * Android 13 keeps the taskbar in gesture navigation and keeps the window out of the camera
+         * cutout, so the tall window is two rows shorter there. The counts are fixed rather than read
+         * from the screen, so a list that shrinks still fails.
+         */
+        val LIBRARY_PACKS = if (Build.VERSION.SDK_INT == Build.VERSION_CODES.TIRAMISU) 13 else 15
     }
 }

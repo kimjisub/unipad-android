@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">Loading sounds…</string>
 	<string name="loading_phase_keyled">Loading LEDs…</string>
 	<string name="loading_phase_autoplay">Loading autoplay…</string>
-	<string name="loading_phase_audio">Loading audio…</string>
 	<string name="download">Download</string>
 	<string name="downloadWaiting">Download Waiting</string>
 	<string name="downloaded">Downloaded</string>
@@ -343,7 +342,6 @@
 	<string name="midi_dual_pad_mode" tools:ignore="MissingTranslation">Dual Pad Mode</string>
 	<string name="midi_reflected" tools:ignore="MissingTranslation">Reflected</string>
 	<string name="midi_swap_sides" tools:ignore="MissingTranslation">Swap Sides</string>
-	<string name="pack_no_playable_sounds">This pack has no playable sounds. Its sound files may be damaged or unsupported.</string>
 	<string name="trace_display_style">Trace display style</string>
 	<string name="trace_numbers">Numbers</string>
 	<string name="trace_lines">Lines and dots</string>
@@ -534,4 +532,64 @@
 	<string name="first_play_menu_help_desc">If there\'s no sound</string>
 	<string name="first_play_set_title">Show first-play tips again</string>
 	<string name="first_play_set_desc">Shows the tips once more: in the Store if you have no packs, and the next time you open a pack</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">Section challenge</string>
+	<string name="challenge_section_name">Section %1$d</string>
+	<string name="challenge_select_title">A section at your own pace</string>
+	<string name="challenge_select_detail">%1$s · %2$s · Easy</string>
+	<string name="challenge_select_text">We\'ll wait for the correct pad.</string>
+	<string name="challenge_prepare">Prepare</string>
+	<string name="challenge_back_to_free_play">Back to free play</string>
+	<string name="challenge_back_short">Back</string>
+	<string name="challenge_preparing_title">Preparing sounds</string>
+	<string name="challenge_preparing_text">You can select Start when preparation is complete.</string>
+	<string name="challenge_start">Start</string>
+	<string name="challenge_ready_title">Ready to start</string>
+	<string name="challenge_ready_text">The 1 inside the solid outline marks the current target. The 2 inside the dashed outline marks the next target. These are not pad positions or chain numbers. There is no time limit or score.</string>
+	<!-- Progress ratios have no count-dependent nouns. -->
+	<string name="challenge_progress" tools:ignore="PluralsCandidate">%1$d / %2$d complete</string>
+	<string name="challenge_progress_short" tools:ignore="PluralsCandidate">%1$d/%2$d complete</string>
+	<string name="challenge_current_target">Current target:</string>
+	<string name="challenge_press_text">Press 1 inside the solid outline.</string>
+	<string name="challenge_pause">Pause</string>
+	<string name="challenge_target_short_before">Target</string>
+	<string name="challenge_target_short_after">· solid</string>
+	<string name="challenge_pause_short">Pause</string>
+	<string name="challenge_paused_title">Paused</string>
+	<string name="challenge_paused_text">Select Continue to wait at the next target.</string>
+	<string name="challenge_continue">Continue</string>
+	<string name="challenge_start_over">Start over</string>
+	<string name="challenge_lost_title">Paused because preparation was lost</string>
+	<string name="challenge_lost_text">Check the sounds and section data again.</string>
+	<string name="challenge_prepare_again">Prepare again</string>
+	<string name="challenge_preparing_again_text">The game won\'t start automatically when preparation is complete.</string>
+	<string name="challenge_ready_again_title">Ready to start over</string>
+	<string name="challenge_ready_again_text">The previous attempt stopped because preparation was lost.</string>
+	<string name="challenge_start_from_beginning">Start from beginning</string>
+	<string name="challenge_failed_title">Couldn\'t prepare the game</string>
+	<string name="challenge_failed_text">Try preparing again or return to free play.</string>
+	<string name="challenge_failed_retry">Try again</string>
+	<string name="challenge_damaged_title">Couldn\'t prepare damaged game data</string>
+	<string name="challenge_damaged_text">You can still use free play with a pack that can be opened.</string>
+	<string name="challenge_none_title">No prepared game for this pack</string>
+	<string name="challenge_none_text">You can still play freely.</string>
+	<string name="challenge_unconfirmed_title">Couldn\'t confirm sound playback</string>
+	<string name="challenge_unconfirmed_text">Please prepare again.</string>
+	<string name="challenge_completed_title">Section complete</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">You played %1$d target at your own pace.</item>
+		<item quantity="other">You played all %1$d targets at your own pace.</item>
+	</plurals>
+	<string name="challenge_try_again">Try again</string>
+	<string name="challenge_retry_title">Prepare to try again</string>
+	<string name="challenge_retry_text">Play the same section from the beginning.</string>
+	<string name="challenge_chain_title">Return to free play?</string>
+	<string name="challenge_chain_text">Leave the game to change chains.</string>
+	<string name="challenge_keep_playing">Keep playing</string>
+	<string name="challenge_gone_title">Couldn\'t open the original pack</string>
+	<string name="challenge_gone_text">Choose another pack from the pack list.</string>
+	<string name="challenge_go_to_list">Go to pack list</string>
+	<!-- Coordinates and a progress ratio, with no count-dependent nouns. -->
+	<string name="challenge_target_description" tools:ignore="PluralsCandidate">Current target, row %1$d, column %2$d, %3$d of %4$d complete</string>
 </resources>

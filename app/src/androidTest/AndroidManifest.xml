@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <provider android:name="com.kimjisub.launchpad.FontScaleImportProvider"
+            android:authorities="com.kimjisub.launchpad.dev.test.fontimport" android:exported="true" />
         <service android:name="com.kimjisub.launchpad.midi.MidiFixtureService"
             android:permission="android.permission.BIND_MIDI_DEVICE_SERVICE"
             android:exported="true" android:process=":midiFixture">
@@ -13,6 +15,10 @@
             <intent-filter><action android:name="android.media.midi.MidiDeviceService" /></intent-filter>
             <meta-data android:name="android.media.midi.MidiDeviceService" android:resource="@xml/midi_fixture" />
         </service>
+        <!-- A blank screen DisplaySettings opens in front of the home screen while it writes the rotation. -->
+        <activity android:name="com.kimjisub.launchpad.RotationNeutralActivity"
+            android:exported="true" android:process=":rotationNeutral" android:noHistory="true"
+            android:excludeFromRecents="true" android:taskAffinity="com.kimjisub.launchpad.dev.test.neutral" />
         <activity android:name="com.kimjisub.launchpad.midi.MidiFixturePadActivity"
             android:exported="true" android:process=":midiFixture"
             android:resizeableActivity="true" android:taskAffinity="com.kimjisub.launchpad.dev.test.pad" />

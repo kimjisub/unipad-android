@@ -51,6 +51,8 @@ import org.junit.rules.TestRule
 import org.junit.rules.Timeout
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
+import com.kimjisub.launchpad.activity.cappedFontScale
+import kotlin.math.abs
 
 /**
  * The "apps on this phone" tab against the test-only MIDI services running in their own processes,
@@ -85,7 +87,7 @@ class MidiAppConnectionTest {
 		try { performScrollTo() } catch (_: AssertionError) { this }
 	private fun capture(name: String) {
 		compose.waitForIdle()
-		assertTrue(TestCaptures.screenshot(device, "midi/apps-$name.png"))
+		assertTrue(TestCaptures.screenshot(device, "basefeatures-captures/midi-apps-$name.png"))
 	}
 	private fun awaitUi(message: String, condition: (VirtualMidiPicker.Ui) -> Boolean) {
 		try { compose.waitUntil(15_000) { condition(ui()) } }
@@ -270,7 +272,8 @@ class MidiAppConnectionTest {
 		val originalScale = device.executeShellCommand("settings get system font_scale").trim()
 		try {
 			device.executeShellCommand("settings put system font_scale 2.0")
-			compose.waitUntil(10_000) { compose.activity.resources.configuration.fontScale >= 1.99f }
+			// The screen is recreated at the app's cap; the phone keeps its 2.0 setting.
+			compose.waitUntil(10_000) { abs(compose.activity.resources.configuration.fontScale - cappedFontScale(2f)) < 0.01f }
 			compose.activityRule.scenario.onActivity { activity ->
 				val density = activity.resources.displayMetrics.density
 				activity.window.setLayout((480 * density).toInt(), (360 * density).toInt())

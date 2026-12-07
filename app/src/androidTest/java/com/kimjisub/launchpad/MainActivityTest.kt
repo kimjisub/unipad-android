@@ -111,8 +111,8 @@ class MainActivityTest : BaseUITest() {
             assertTrue("Main screen lost after sorting", waitForMainScreen(3000L))
             takeScreenshot("sorting_test_end")
         } finally {
-            prefs.sortMethod = originalMethod
-            prefs.sortOrder = originalOrder
+            prefs.restore(PreferenceManager::sortMethod, originalMethod)
+            prefs.restore(PreferenceManager::sortOrder, originalOrder)
         }
     }
 
@@ -132,7 +132,7 @@ class MainActivityTest : BaseUITest() {
                 assertEquals("Sort menu does not choose the download date", titles[2], chosenSortName(titles))
                 device.pressBack()
             } finally {
-                prefs.sortMethod = originalMethod
+                prefs.restore(PreferenceManager::sortMethod, originalMethod)
             }
             return
         }
@@ -163,7 +163,7 @@ class MainActivityTest : BaseUITest() {
             device.pressBack()
         } finally {
             AppLanguage.set(originalLocales)
-            prefs.sortMethod = originalMethod
+            prefs.restore(PreferenceManager::sortMethod, originalMethod)
         }
     }
 

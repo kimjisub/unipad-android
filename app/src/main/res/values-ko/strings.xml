@@ -18,7 +18,6 @@
 	<string name="loading_phase_keysound">사운드 로딩 중…</string>
 	<string name="loading_phase_keyled">LED 로딩 중…</string>
 	<string name="loading_phase_autoplay">오토플레이 로딩 중…</string>
-	<string name="loading_phase_audio">오디오 로딩 중…</string>
 	<string name="download">다운로드</string>
 	<string name="downloadWaiting">다운로드 대기중</string>
 	<string name="downloaded">다운로드 됨</string>
@@ -330,7 +329,6 @@
 	<string name="midi_dual_pad_mode">두 장치 사용</string>
 	<string name="midi_reflected">둘째 장치 좌우 반전</string>
 	<string name="midi_swap_sides">좌우 바꾸기</string>
-	<string name="pack_no_playable_sounds">이 팩에서 재생할 수 있는 소리를 찾지 못했습니다. 소리 파일이 손상되었거나 지원하지 않는 형식일 수 있습니다.</string>
 	<string name="trace_display_style">흔적 표시 방식</string>
 	<string name="trace_numbers">숫자</string>
 	<string name="trace_lines">선과 점</string>
@@ -521,4 +519,61 @@
 	<string name="first_play_menu_help_desc">소리가 안 날 때</string>
 	<string name="first_play_set_title">첫 연주 안내 다시 보기</string>
 	<string name="first_play_set_desc">팩이 없으면 다음 상점 방문 때, 그리고 다음에 팩을 열 때 안내를 한 번씩 다시 보여 줘요</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">한 구간 도전</string>
+	<string name="challenge_section_name">구간 %1$d</string>
+	<string name="challenge_select_title">내 속도로 한 구간</string>
+	<string name="challenge_select_detail">%1$s · %2$s · 쉬움</string>
+	<string name="challenge_select_text">맞는 패드를 누를 때까지 기다려요.</string>
+	<string name="challenge_prepare">준비하기</string>
+	<string name="challenge_back_to_free_play">자유 연주로 돌아가기</string>
+	<string name="challenge_back_short">돌아가기</string>
+	<string name="challenge_preparing_title">소리를 준비하고 있어요</string>
+	<string name="challenge_preparing_text">준비가 끝나면 ‘시작’을 누를 수 있어요.</string>
+	<string name="challenge_start">시작</string>
+	<string name="challenge_ready_title">시작할 준비가 됐어요</string>
+	<string name="challenge_ready_text">실선 안의 1은 지금 목표, 점선 안의 2는 다음 목표예요. 패드 위치나 체인 번호가 아니에요. 시간 제한과 점수는 없어요.</string>
+	<string name="challenge_progress">%1$d / %2$d 완료</string>
+	<string name="challenge_progress_short">%1$d/%2$d 완료</string>
+	<string name="challenge_current_target">현재 목표:</string>
+	<string name="challenge_press_text">실선 안의 1을 눌러요.</string>
+	<string name="challenge_pause">잠시 멈춤</string>
+	<string name="challenge_target_short_before">목표</string>
+	<string name="challenge_target_short_after">· 실선</string>
+	<string name="challenge_pause_short">멈춤</string>
+	<string name="challenge_paused_title">잠시 멈췄어요</string>
+	<string name="challenge_paused_text">이어 하기를 누르면 다음 목표부터 기다려요.</string>
+	<string name="challenge_continue">이어 하기</string>
+	<string name="challenge_start_over">처음부터</string>
+	<string name="challenge_lost_title">연주 준비가 끊겨 잠시 멈췄어요</string>
+	<string name="challenge_lost_text">소리와 구간 자료를 다시 확인해 주세요.</string>
+	<string name="challenge_prepare_again">다시 준비</string>
+	<string name="challenge_preparing_again_text">준비가 끝나도 자동으로 시작하지 않아요.</string>
+	<string name="challenge_ready_again_title">처음부터 다시 시작할 수 있어요</string>
+	<string name="challenge_ready_again_text">앞선 도전은 준비가 끊겨 멈췄어요.</string>
+	<string name="challenge_start_from_beginning">처음부터 시작</string>
+	<string name="challenge_failed_title">게임을 준비하지 못했어요</string>
+	<string name="challenge_failed_text">다시 준비하거나 자유 연주로 돌아갈 수 있어요.</string>
+	<string name="challenge_failed_retry">다시 시도</string>
+	<string name="challenge_damaged_title">게임 자료가 손상돼 준비하지 못했어요</string>
+	<string name="challenge_damaged_text">자유 연주는 사용할 수 있는 팩으로 계속할 수 있어요.</string>
+	<string name="challenge_none_title">이 팩에는 준비된 게임이 없어요</string>
+	<string name="challenge_none_text">자유롭게 연주할 수 있어요.</string>
+	<string name="challenge_unconfirmed_title">소리를 확인하지 못했어요</string>
+	<string name="challenge_unconfirmed_text">다시 준비해 주세요.</string>
+	<string name="challenge_completed_title">한 구간을 끝냈어요</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">%1$d개 목표를 내 속도로 연주했어요.</item>
+	</plurals>
+	<string name="challenge_try_again">다시 도전</string>
+	<string name="challenge_retry_title">다시 도전할 준비를 해요</string>
+	<string name="challenge_retry_text">같은 구간을 처음부터 연주해요.</string>
+	<string name="challenge_chain_title">자유 연주로 돌아갈까요?</string>
+	<string name="challenge_chain_text">체인을 바꾸려면 게임을 나가야 해요.</string>
+	<string name="challenge_keep_playing">계속 도전</string>
+	<string name="challenge_gone_title">원래 팩을 열지 못했어요</string>
+	<string name="challenge_gone_text">팩 목록에서 다른 팩을 골라 주세요.</string>
+	<string name="challenge_go_to_list">팩 목록으로</string>
+	<string name="challenge_target_description">현재 목표, %1$d행 %2$d열, %3$d/%4$d 완료</string>
 </resources>

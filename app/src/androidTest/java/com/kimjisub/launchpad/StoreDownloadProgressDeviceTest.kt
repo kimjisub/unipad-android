@@ -80,8 +80,8 @@ class StoreDownloadProgressDeviceTest {
         client?.let { it.dispatcher.executorService.shutdown(); it.connectionPool.evictAll() }
         override?.let { unloadKoinModules(it) }
         loadKoinModules(module { factory<StoreCatalog> { FirebaseStoreCatalog() } })
-        prefs.prevStoreCount = oldCount
-        prefs.downloadStoragePath = oldPath
+        prefs.restore(PreferenceManager::prevStoreCount, oldCount)
+        prefs.restore(PreferenceManager::downloadStoragePath, oldPath)
         workspace.listFiles().orEmpty().filter { it.name.startsWith(id) }.forEach { check(it.deleteRecursively()) }
     }
 

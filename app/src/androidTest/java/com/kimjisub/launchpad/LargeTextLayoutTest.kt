@@ -29,6 +29,7 @@ import androidx.test.uiautomator.By
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import com.kimjisub.launchpad.activity.MainActivity
+import com.kimjisub.launchpad.activity.cappedFontScale
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertEquals
 import androidx.test.uiautomator.Until
@@ -72,7 +73,8 @@ class LargeTextLayoutTest : BaseUITest() {
             instrumentation.runOnMainSync {
                 val config = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
                     .filterIsInstance<MainActivity>().single().resources.configuration
-                assertEquals("Font scale not applied", scale, config.fontScale, 0.01f)
+                // Settings above the app's cap draw at the cap; the phone's setting itself stays.
+                assertEquals("Font scale not applied", cappedFontScale(scale), config.fontScale, 0.01f)
                 assertEquals("Display density not applied", density, config.densityDpi)
                 assertEquals("Language not applied", language, config.locales[0].language)
                 println("Device API ${android.os.Build.VERSION.SDK_INT}, ${device.displayWidth}x${device.displayHeight}, language=$language, fontScale=${config.fontScale}, density=${config.densityDpi}")

@@ -11,6 +11,7 @@ import com.kimjisub.design.view.PadView
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.manager.ChannelManager.Channel
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -43,7 +44,7 @@ abstract class MultiTouchPlaybackTest(private val slideMode: Boolean) : Playback
         try {
             if (this::fingers.isInitialized) fingers.cancelRemaining()
         } finally {
-            if (this::prefs.isInitialized) prefs.slideMode = savedSlideMode
+            if (this::prefs.isInitialized) prefs.restore(PreferenceManager::slideMode, savedSlideMode)
         }
     }
 
