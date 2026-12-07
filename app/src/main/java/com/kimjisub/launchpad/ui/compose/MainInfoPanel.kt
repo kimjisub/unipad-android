@@ -235,6 +235,7 @@ fun MainPackInfoPanel(
 				PanelButton(R.drawable.sym_language, stringResource(R.string.cd_website)) { vm.websiteClick() }
 			}
 		}
+		val playName = stringResource(R.string.unipack_play)
 		val play: @Composable () -> Unit = {
 			Box(
 				Modifier
@@ -243,6 +244,8 @@ fun MainPackInfoPanel(
 					.focusRing(CircleShape)
 					.clip(CircleShape)
 					.clickable(role = Role.Button, onClick = onPlayClick)
+					// The button itself carries the name, so a screen reader's Play item is the whole circle.
+					.semantics { contentDescription = playName }
 					.testTag("main_play"),
 			) { PlayCircle(MainPlaySize, 36.dp) }
 		}

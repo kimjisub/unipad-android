@@ -153,7 +153,8 @@ internal fun PlayCircle(size: Dp, iconSize: Dp) {
 	) {
 		Icon(
 			painterResource(R.drawable.sym_play_arrow_fill1),
-			contentDescription = stringResource(R.string.unipack_play),
+			// Named by the button that holds it.
+			contentDescription = null,
 			tint = OnBrandOrange,
 			modifier = Modifier.size(iconSize),
 		)

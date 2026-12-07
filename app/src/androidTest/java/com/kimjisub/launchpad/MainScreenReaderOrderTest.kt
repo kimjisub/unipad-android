@@ -66,6 +66,9 @@ class MainScreenReaderOrderTest : BaseUITest() {
                     play < 0 -> "the panel has no Play button"
                     play != stops.lastIndex -> "Play is not the panel's last item"
                     !stops[play].actionable -> "the Play button cannot be activated"
+                    // The screen reader's Play item is the whole 64dp button, not the icon inside it.
+                    minOf(stops[play].bounds.width(), stops[play].bounds.height()) < 48 * context.resources.displayMetrics.density ->
+                        "the Play item is smaller than 48dp: ${stops[play].bounds}"
                     else -> null
                 }
             }
