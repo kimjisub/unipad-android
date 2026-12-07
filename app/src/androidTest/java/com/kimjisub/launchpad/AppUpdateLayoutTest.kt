@@ -135,13 +135,15 @@ class AppUpdateLayoutTest : BaseUITest() {
             launchToMainScreen()
             val notice = device.wait(Until.findObject(By.res("app_update_notice")), 5000L)
             assertNotNull("compact update control missing", notice)
-            // The panel's own scrolling part, above the notice; the rail beside it scrolls too.
+            // The panel's own scrolling part, above the notice; the rail beside it scrolls too. Text
+            // drawn at most 1.3 times its size can fit the panel whole: then its last fact is checked.
             val information = device.findObjects(By.scrollable(true))
                 .filter { it.visibleBounds.left < notice.visibleBounds.centerX() && it.visibleBounds.right > notice.visibleBounds.centerX() }
                 .minByOrNull { it.visibleBounds.left }
-            assertNotNull("large text information is not scrollable", information)
+                ?: device.findObject(By.desc(str(R.string.MPT_playCount)))
+            assertNotNull("large text information is neither scrollable nor whole", information)
             takeScreenshot("update_information_above_notice")
-            assertTrue("scrolling information extends behind the update control: ${information!!.visibleBounds}, ${notice.visibleBounds}",
+            assertTrue("information extends behind the update control: ${information!!.visibleBounds}, ${notice.visibleBounds}",
                 information.visibleBounds.bottom <= notice.visibleBounds.top)
         } finally {
             MainActivity.appUpdateSourceForTest = null

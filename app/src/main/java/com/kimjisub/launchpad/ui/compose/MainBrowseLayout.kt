@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -27,11 +26,10 @@ internal val MainStackedBelow = 560.dp
 internal fun mainPanelUnderList(width: Dp) = width < MainStackedBelow
 
 /**
- * The panel's share beside the list, against the list's 1. Up to text 1.3 times the normal size it
- * stays narrow so pack titles keep at least the width they had before the rail; larger text needs
- * the wider panel to show dates and sizes whole, and cuts titles early anyway.
+ * The panel's share beside the list, against the list's 1: narrow enough that pack titles keep at
+ * least the width they had before the rail. Text is drawn at most 1.3 times its normal size.
  */
-internal fun mainPanelWeight(fontScale: Float): Float = if (fontScale > 1.3f) 0.8f else 0.6f
+internal const val MainPanelWeight = 0.6f
 
 /**
  * How tall the panel under the list is: two fifths of the window, but never so little that the
@@ -71,7 +69,7 @@ fun MainBrowseLayout(
 				list(Modifier.weight(1f).fillMaxHeight(), true)
 				panel(
 					Modifier
-						.weight(mainPanelWeight(LocalDensity.current.fontScale))
+						.weight(MainPanelWeight)
 						.fillMaxHeight()
 						.windowInsetsPadding(bottomInsets)
 						.padding(start = 4.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
