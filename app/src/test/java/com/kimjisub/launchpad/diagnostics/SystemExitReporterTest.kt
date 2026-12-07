@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.diagnostics
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
+import android.app.ApplicationStartInfo
 import android.content.Context
 import android.content.SharedPreferences
 import com.google.firebase.crashlytics.CustomKeysAndValues
@@ -37,6 +38,7 @@ class SystemExitReporterTest {
 	private var checkpoint: Long? = null
 	private var pendingCheckpoint = 0L
 	private var history = emptyList<ApplicationExitInfo>()
+	private var starts = emptyList<ApplicationStartInfo>()
 	private var backgroundScreen: String? = null
 	private var backgroundProcessStartedAt = 0L
 	private var backgroundBinders = -1
@@ -52,9 +54,11 @@ class SystemExitReporterTest {
 		every { context.getSharedPreferences(any(), Context.MODE_PRIVATE) } returns preferences
 		every { context.getSystemService(ActivityManager::class.java) } returns manager
 		every { manager.getHistoricalProcessExitReasons("com.example.app", 0, 0) } answers { history }
+		every { manager.getHistoricalProcessStartReasons(0) } answers { starts }
 		every { preferences.contains("last_processed_timestamp") } answers { checkpoint != null }
 		every { preferences.getLong("last_processed_timestamp", 0) } answers { checkpoint ?: 0 }
 		every { preferences.getString("background_screen", null) } answers { backgroundScreen }
+		every { preferences.getString("process_starts", null) } returns null
 		every { preferences.getBoolean("background_pack_open", false) } returns true
 		every { preferences.getLong("background_since", 0) } returns 12
 		every { preferences.getInt("background_pid", 0) } returns EXIT_PID
@@ -365,6 +369,111 @@ class SystemExitReporterTest {
 		assertFalse(values.keys.any { it.startsWith("exit_foreground_") || it == "exit_process_ms" })
 	}
 
+	@Test fun exitOnAndroid15CarriesHowTheSystemStartedItsProcess() {
+		// The system leaves a new process's pid out of its start record; only an activity opened in a
+		// process already running carries the pid, and that record says nothing of how the process started.
+		starts = listOf(
+			start(reason = 6, component = 1, state = 1, pid = EXIT_PID, forkedAtMs = null),
+			start(reason = 6, component = 1, state = 2, forkedAtMs = 850),
+			start(),
+		)
+		val values = reportedOn(36)
+		assertEquals("job", values["exit_start_reason"])
+		assertEquals("service", values["exit_start_component"])
+		assertEquals("started", values["exit_start_state"])
+		assertEquals("5", values["exit_start_age_ms"])
+
+		// Android 15 has no start component to read, so the report leaves it out.
+		starts = listOf(start())
+		val android15 = reportedOn(35)
+		verify(exactly = 0) { starts[0].startComponent }
+		assertEquals("job", android15["exit_start_reason"])
+		assertEquals("started", android15["exit_start_state"])
+		assertFalse("exit_start_component" in android15)
+
+		// The record's clock is not named by the system: a fork within the start on the other clock counts.
+		starts = listOf(start(reason = 6, component = 1, state = 2, forkedAtMs = 5_250))
+		val launched = reportedOn(37)
+		assertEquals("launcher", launched["exit_start_reason"])
+		assertEquals("activity", launched["exit_start_component"])
+		assertEquals("first_frame_drawn", launched["exit_start_state"])
+	}
+
+	@Test fun exitStartIsLeftOutWithoutExactlyOneStartOfTheExitedProcess() {
+		val cases = listOf(
+			emptyList(),
+			listOf(start(forkedAtMs = 899)),
+			listOf(start(forkedAtMs = 1_301)),
+			listOf(start(forkedAtMs = null)),
+			listOf(start(processName = "com.example.app:other")),
+			listOf(start(reason = 6), start(reason = 5, forkedAtMs = 5_100)),
+		)
+		for (case in cases) {
+			starts = case
+			assertNoStartKeys(reportedOn(35))
+		}
+		starts = listOf(start())
+		// Without the exited process's own mark nothing tells which record is its start.
+		assertNoStartKeys(reportedOn(35, marks = mark(pid = EXIT_PID + 2)))
+		assertNoStartKeys(reportedOn(35, marks = null))
+		// A mark of a process that started after the exit is not the exited process's.
+		assertNoStartKeys(reportedOn(35, marks = mark(startedAt = 25)))
+		// The pid is now the reporting process's own; its mark is not the exited process's.
+		assertNoStartKeys(reportedOn(35, pid = EXIT_PID, marks = mark(pid = EXIT_PID)))
+		// Unreadable marks leave the keys out rather than stopping the report.
+		assertNoStartKeys(reportedOn(35, marks = "7,15,x;;1,2"))
+	}
+
+	@Test fun aReusedPidsOlderMarkIsNotTheExitedProcesssStart() {
+		starts = listOf(start())
+		checkpoint = 10
+		// The process with this pid that exited at 500 left the mark; the one that exited at 1000 left none.
+		history = listOf(exit(9, 1_000, "excessive binder traffic during cached", importance = 400), exit(10, 500))
+		every { preferences.getString("process_starts", null) } returns mark(startedAt = 300)
+		val keys = slot<CustomKeysAndValues>()
+		every { crashlytics.recordException(any<Throwable>(), capture(keys)) } returns Unit
+		SystemExitReporter.collect(context, sdkInt = 35, pid = EXIT_PID + 1, bootCount = { BOOT })
+		assertNoStartKeys(keys.captured.values())
+
+		every { preferences.getString("process_starts", null) } returns mark(startedAt = 450)
+		checkpoint = 10
+		SystemExitReporter.collect(context, sdkInt = 35, pid = EXIT_PID + 1, bootCount = { BOOT })
+		assertEquals("job", keys.captured.values()["exit_start_reason"])
+		assertEquals("550", keys.captured.values()["exit_start_age_ms"])
+	}
+
+	@Test fun aMarkFromAnotherBootIsNotTheExitedProcesssStart() {
+		starts = listOf(start())
+		// The clock since boot reads 0 here, so this boot began as the report runs: the exit at 20 came before it.
+		assertEquals("job", reportedOn(35, marks = mark(boot = BOOT - 1))["exit_start_reason"])
+		// After a reboot a new process can be given the pid of an earlier boot's process, and die before saving
+		// its own mark; that mark is not its start.
+		assertNoStartKeys(reportedOn(35, marks = mark(boot = BOOT - 1), exitAt = Long.MAX_VALUE / 2))
+		assertNoStartKeys(reportedOn(35, marks = mark(boot = BOOT - 2)))
+		// Without a boot count no mark can be placed in a boot.
+		assertNoStartKeys(reportedOn(35, bootCount = -1))
+		assertNoStartKeys(reportedOn(35, marks = mark(boot = -1)))
+	}
+
+	@Test fun exitStartIsNotReadBeforeAndroid15WithoutMarksOrWhenTheHistoryFails() {
+		starts = listOf(start())
+		assertNoStartKeys(reportedOn(34))
+		assertNoStartKeys(reportedOn(35, marks = null))
+		verify(exactly = 0) { manager.getHistoricalProcessStartReasons(any()) }
+
+		every { manager.getHistoricalProcessStartReasons(any()) } throws SecurityException()
+		assertNoStartKeys(reportedOn(35))
+		assertEquals(20L, checkpoint)
+	}
+
+	@Test fun unknownStartValuesAreNamedByTheirNumber() {
+		starts = listOf(start(reason = 40, component = 9, state = -1))
+		val values = reportedOn(36)
+		assertEquals("unknown_40", values["exit_start_reason"])
+		assertEquals("unknown_9", values["exit_start_component"])
+		assertEquals("unknown_-1", values["exit_start_state"])
+	}
+
 	@Test fun unavailableHistoryLeavesCheckpointForTheNextLaunch() {
 		checkpoint = 10
 		every { manager.getHistoricalProcessExitReasons(any(), any(), any()) } throws SecurityException()
@@ -387,10 +496,53 @@ class SystemExitReporterTest {
 		every { info.pss } returns 4096
 		every { info.rss } returns 8192
 		every { info.pid } returns EXIT_PID
+		every { info.processName } returns PROCESS
 		return info
+	}
+
+	/** A start record as the system keeps it: a new process's record has no pid, only when it was forked. */
+	private fun start(reason: Int = 5, component: Int = 4, state: Int = 0, processName: String = PROCESS,
+		forkedAtMs: Long? = 1_100, pid: Int = 0): ApplicationStartInfo {
+		val info = mockk<ApplicationStartInfo>()
+		every { info.pid } returns pid
+		every { info.processName } returns processName
+		every { info.reason } returns reason
+		every { info.startComponent } returns component
+		every { info.startupState } returns state
+		every { info.startupTimestamps } returns buildMap {
+			put(ApplicationStartInfo.START_TIMESTAMP_LAUNCH, 800_000_000L)
+			forkedAtMs?.let { put(ApplicationStartInfo.START_TIMESTAMP_FORK, it * 1_000_000 + 999_999) }
+		}
+		return info
+	}
+
+	/**
+	 * The exited process's saved start: its pid, when it started on the exit records' clock, and its start
+	 * from request to running on the uptime clock (1000 to 1200) and the elapsed clock (5000 to 5200).
+	 */
+	private fun mark(pid: Int = EXIT_PID, startedAt: Long = 15, boot: Int = BOOT) = "${EXIT_PID + 1},16,$BOOT,1500,1600,5500,5600;" +
+		"$pid,$startedAt,$boot,1000,1200,5000,5200"
+
+	private fun reportedOn(
+		sdkInt: Int, pid: Int = EXIT_PID + 1, marks: String? = mark(), bootCount: Int = BOOT, exitAt: Long = 20,
+	): Map<String, String> {
+		checkpoint = 10
+		history = listOf(exit(9, exitAt, "excessive binder traffic during cached", importance = 400))
+		every { preferences.getString("process_starts", null) } returns marks
+		val keys = slot<CustomKeysAndValues>()
+		every { crashlytics.recordException(any<Throwable>(), capture(keys)) } returns Unit
+		SystemExitReporter.collect(context, sdkInt = sdkInt, pid = pid, bootCount = { bootCount })
+		return keys.captured.values()
+	}
+
+	private fun assertNoStartKeys(values: Map<String, String>) {
+		assertEquals("9", values["exit_reason"])
+		assertFalse(values.keys.any { it.startsWith("exit_start_") })
 	}
 
 	private companion object {
 		const val EXIT_PID = 7
+		const val BOOT = 42
+		const val PROCESS = "com.example.app"
 	}
 }

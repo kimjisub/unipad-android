@@ -137,6 +137,49 @@ class DisplaySettingsTest {
     }
 
     /**
+     * Android 15 writes back a rotation it saved while a fixed-orientation home screen was in front
+     * once that screen leaves, over a lock written in between. A save of rotation 0 left over from
+     * earlier (locked to 0 while an app showed, then home, then free) must not replace a lock to 1
+     * that [DisplaySettings.with] wrote on the home screen when an app opens.
+     */
+    @Test fun rotationLockWrittenOnTheHomeScreenSurvivesOpeningAnApp() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return rotationLockIsRefusedBeforeAndroid13(device)
+        val original = DisplaySettings.read(device)
+        try {
+            ActivityScenario.launch(MidiSelectActivity::class.java).use {
+                device.executeShellCommand("wm user-rotation lock 0")
+                showHome(device)
+                device.executeShellCommand("wm user-rotation free")
+            }
+            ActivityScenario.launch(MidiSelectActivity::class.java).use { showHome(device) }
+            DisplaySettings.with(device, rotation = 1) {
+                ActivityScenario.launch(MidiSelectActivity::class.java).use {
+                    val until = SystemClock.elapsedRealtime() + LOCK_KEPT_MS
+                    do {
+                        assertEquals("user rotation after an app opened over the home screen",
+                            "lock 1", device.executeShellCommand("wm user-rotation").trim())
+                        SystemClock.sleep(50)
+                    } while (SystemClock.elapsedRealtime() < until)
+                }
+            }
+        } finally {
+            DisplaySettings.writeUserRotation(device, original.rotation)
+        }
+        assertEquals(original.rotation, DisplaySettings.read(device).rotation)
+    }
+
+    private fun showHome(device: UiDevice) {
+        val home = checkNotNull(SystemWindowState.homeActivity(device)) { "No home screen resolves" }
+        device.pressHome()
+        val deadline = SystemClock.elapsedRealtime() + HOME_TIMEOUT_MS
+        while (!SystemWindowState.home(home, device.executeShellCommand("dumpsys activity activities"), "").inFront) {
+            check(SystemClock.elapsedRealtime() < deadline) { "The home screen did not come to the front" }
+            SystemClock.sleep(100)
+        }
+    }
+
+    /**
      * Below Android 13 the phone display changes only size and density, and restores both. The
      * rotation setting found (free or locked to the natural rotation) must survive both exits.
      */
@@ -219,6 +262,8 @@ class DisplaySettingsTest {
 
         /** An Android 12 emulator re-locked the rotation about 0.3 s after a display change. */
         const val SYSTEM_UI_RELOCK_MS = 2000L
+        const val LOCK_KEPT_MS = 1000L
+        const val HOME_TIMEOUT_MS = 10000L
     }
 
     private fun awaitRotation(scenario: ActivityScenario<MidiSelectActivity>, expected: Int) {

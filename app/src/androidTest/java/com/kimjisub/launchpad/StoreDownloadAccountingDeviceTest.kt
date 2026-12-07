@@ -204,8 +204,8 @@ class StoreDownloadAccountingDeviceTest {
             accounting.close()
             backend.close()
             unloadKoinModules(override)
-            prefs.downloadStoragePath = oldPath
-            prefs.prevStoreCount = oldCount
+            prefs.restore(PreferenceManager::downloadStoragePath, oldPath)
+            prefs.restore(PreferenceManager::prevStoreCount, oldCount)
             workspace.setWritable(true)
             workspace.listFiles().orEmpty().filter { it.name.startsWith(id) }.forEach { check(it.deleteRecursively()) }
             if (!workspaceExisted) workspace.delete()

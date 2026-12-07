@@ -98,7 +98,7 @@ class StoreTest : BaseUITest() {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         mainScenario?.close()
         loadKoinModules(module { factory<StoreCatalog> { FirebaseStoreCatalog() } })
-        PreferenceManager(context).prevStoreCount = previousStoreCount
+        PreferenceManager(context).restore(PreferenceManager::prevStoreCount, previousStoreCount)
     }
 
     /** Browse both ends, select a known pack, check its actual detail, close detail then store. */

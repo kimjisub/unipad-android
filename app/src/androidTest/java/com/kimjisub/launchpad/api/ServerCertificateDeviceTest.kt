@@ -20,6 +20,7 @@ import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.activity.FBStoreActivity
 import com.kimjisub.launchpad.api.file.FileApi
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import com.kimjisub.launchpad.network.FirebaseStoreCatalog
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.fb.StoreVO
@@ -84,8 +85,8 @@ class ServerCertificateDeviceTest {
         server.close()
         override?.let { unloadKoinModules(it) }
         loadKoinModules(module { factory<StoreCatalog> { FirebaseStoreCatalog() } })
-        prefs.prevStoreCount = oldCount
-        prefs.downloadStoragePath = oldPath
+        prefs.restore(PreferenceManager::prevStoreCount, oldCount)
+        prefs.restore(PreferenceManager::downloadStoragePath, oldPath)
         workspace.listFiles().orEmpty().filter { it.name.startsWith(id) }.forEach { check(it.deleteRecursively()) }
     }
 

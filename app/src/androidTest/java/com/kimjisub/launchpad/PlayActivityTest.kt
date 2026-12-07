@@ -652,7 +652,7 @@ class PlayActivityTest : BaseUITest() {
             quitPlayToMain()
         } finally {
             setTapOrderChoice(original)
-            prefs.selectedTheme = originalTheme
+            prefs.restore(PreferenceManager::selectedTheme, originalTheme)
         }
     }
 
@@ -683,7 +683,7 @@ class PlayActivityTest : BaseUITest() {
             }
         } finally {
             setTapOrderChoice(original)
-            prefs.selectedTheme = originalTheme
+            prefs.restore(PreferenceManager::selectedTheme, originalTheme)
         }
     }
 

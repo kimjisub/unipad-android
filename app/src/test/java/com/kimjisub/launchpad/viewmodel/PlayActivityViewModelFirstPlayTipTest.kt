@@ -79,7 +79,8 @@ class PlayActivityViewModelFirstPlayTipTest {
 		File(folder, "sounds").mkdir()
 		File(folder, "sounds/a.wav").writeText("")
 		File(folder, "keySound").writeText("1 5 1 a.wav\n2 2 7 a.wav\n")
-		File(folder, "autoPlay").writeText("delay 60000\n")
+		// Keep a pending pad and an unread trailing delay while switching practice modes.
+		File(folder, "autoPlay").writeText("delay 60000\non 5 1\noff 5 1\ndelay 60000\n")
 		vm = PlayActivityViewModel(mockk<UnipackRepository>(relaxed = true), UsageAnalytics { _, _ -> }, engine, firstPlayGuide = guide)
 		vm.unipack = UniPackFolder(folder).load().loadDetail()
 		vm.initState()
@@ -169,8 +170,34 @@ class PlayActivityViewModelFirstPlayTipTest {
 
 	@Test fun thePracticeModesKeepTheTipAndADirectPressThereStillCounts() {
 		open()
+		var stepGuideShown = false
+		var timedGuideShown = false
+		vm.uiCallback = mockk<PlayActivityViewModel.UiCallback>(relaxed = true).also { ui ->
+			every { ui.startGuideAnimation(4, 0, any()) } answers {
+				if (thirdArg<Long>() == 0L) stepGuideShown = true else timedGuideShown = true
+			}
+		}
 		for (mode in listOf(PlayMode.StepPractice, PlayMode.GuidePlay)) {
 			vm.switchPlayMode(mode)
+			if (mode == PlayMode.GuidePlay) {
+				// Leaving step practice before any pad was played keeps the song at 0 ms, and the pad is due
+				// at 60 s. Move the frozen clock into the guide's 800 ms lookahead, short of the pad's time and
+				// of the trailing delay, so the timed hint is shown and the worker keeps waiting.
+				clock.addAndGet(59_500)
+			}
+			// Observe each guide from the worker, including its first timed pass after the switch.
+			val deadline = System.nanoTime() + 5_000_000_000L
+			while (!(if (mode == PlayMode.StepPractice) stepGuideShown else timedGuideShown) && System.nanoTime() < deadline) {
+				main.runAll()
+				Thread.sleep(1)
+			}
+			assertTrue("The worker must show the $mode guide before checking the tip; mode=${vm.playMode}",
+				if (mode == PlayMode.StepPractice) stepGuideShown else timedGuideShown)
+			assertTrue("The practice worker must remain active in $mode", vm.autoPlayRunner?.active == true)
+			if (mode == PlayMode.StepPractice) {
+				assertTrue("A trailing delay must remain unread during the step-to-timed switch",
+					vm.autoPlayRunner!!.progress < vm.unipack.autoPlayTable!!.elements.size)
+			}
 			main.runAll()
 			assertEquals(mode, vm.playMode)
 			assertTrue("$mode is practice, not auto play", vm.firstPlayTip.visible)

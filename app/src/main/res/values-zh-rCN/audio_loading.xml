@@ -9,4 +9,32 @@
     <plurals name="audio_load_memory">
         <item quantity="other">设备内存不足，无法加载%1$d个声音。请关闭其他应用后重新打开音效包。</item>
     </plurals>
+    <string name="sound_prep_progress">加载中 %1$d%%</string>
+    <string name="sound_prep_progress_spoken">正在加载声音，%1$d%%</string>
+    <string name="sound_prep_pressed">声音仍在加载\n请稍后再按</string>
+    <string name="sound_prep_release">声音已就绪\n请松开后再按一次</string>
+    <string name="sound_prep_all_ready">所有声音已就绪</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="other">%1$d个声音未能加载</item>
+    </plurals>
+    <string name="autoplay_sounds_loading">正在加载\n自动播放所需的声音</string>
+    <string name="autoplay_sounds_ready">自动播放已就绪\n请按 ▶</string>
+    <string name="autoplay_sounds_needed_ready">自动播放所需的\n声音已就绪\n请按 ▶</string>
+    <string name="autoplay_sounds_ready_without_some">可在缺少部分声音时\n自动播放\n请按 ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">可以无声\n自动播放\n请按 ▶</string>
+    <string name="autoplay_sounds_playing_without_some">自动播放中\n（缺少部分声音）</string>
+    <string name="autoplay_sounds_playing_without_sound">自动播放中\n（无声音）</string>
+    <string name="cd_autoplay_play_waiting">播放，正在加载所需声音</string>
+    <string name="cd_autoplay_play_without_some">播放，缺少部分声音</string>
+    <string name="cd_autoplay_play_output_lost">播放，音频输出不可用</string>
+    <string name="cd_autoplay_play_without_sound">播放，无声音</string>
+    <string name="sound_output_lost">音频输出不可用\n已停止播放\n请重新打开音效包</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="other">菜单，%1$d个声音未能加载</item>
+    </plurals>
+    <string name="menu_back">返回</string>
+    <string name="sound_retry_confirm">这将停止播放并重新加载此音效包的声音</string>
+    <string name="sound_retry_load_again">重新加载</string>
+    <string name="cd_chain">第 %1$d 页</string>
+    <string name="cd_chain_sounds">第 %1$d 页，声音已就绪 %2$d%%</string>
 </resources>

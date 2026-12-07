@@ -57,6 +57,8 @@ abstract class BaseUITest {
         private const val PLAY_FLAG_TAP_DP = 50
         private const val SNACKBAR_TIMEOUT = 5000L
         private const val STALE_LIST_RETRIES = 5
+        // Share of a list's height kept clear above an upward scroll's drag (see scrollUntilFound).
+        private const val UP_SCROLL_TOP_MARGIN = 0.3f
         // The resource package differs between build types, so match the id alone.
         private val SNACKBAR_TEXT = Pattern.compile(".*:id/snackbar_text")
         private const val SCREENSHOT_DIR = TestCaptures.DIRECTORY
@@ -409,6 +411,10 @@ abstract class BaseUITest {
      * Scroll the list [container] finds towards [direction] until [selector] appears, or null at its
      * end. A redraw can replace the list part-way, leaving the node held for the scroll stale; the
      * list is then found again and the scroll goes on from where it stopped.
+     *
+     * Scrolling up drags downwards from the list's top. A list that reaches the top of the screen,
+     * as the play option panel does, would start that drag at the screen edge, where the system
+     * pulls down its notification shade instead and hides the list. Start it lower.
      */
     protected fun scrollUntilFound(
         container: androidx.test.uiautomator.BySelector,
@@ -417,7 +423,9 @@ abstract class BaseUITest {
     ): UiObject2? {
         repeat(STALE_LIST_RETRIES) {
             try {
-                return device.findObject(container)?.scrollUntil(direction, Until.findObject(selector))
+                val list = device.findObject(container) ?: return null
+                if (direction == Direction.UP) list.setGestureMarginsPercentage(0.1f, UP_SCROLL_TOP_MARGIN, 0.1f, 0.1f)
+                return list.scrollUntil(direction, Until.findObject(selector))
             } catch (_: StaleObjectException) {
                 device.findObject(selector)?.let { return it }
             }
@@ -479,13 +487,17 @@ abstract class BaseUITest {
     protected fun isOnPlayScreen(): Boolean =
         device.hasObject(By.pkg(PACKAGE_NAME).desc(menuDescription())) || isPlayOptionsOpen()
 
-    /** Leave the play screen with the option panel's Quit (Back only toggles the panel). */
+    /**
+     * Leave the play screen with the option panel's Quit (Back only toggles the panel). Quit sits in
+     * the panel's header, so a panel left scrolled down to a lower row must be scrolled back up.
+     * Scroll the tagged panel itself, as the option lookups do: the panel's node is not always
+     * reported as scrollable, and a search for any scrollable node then finds nothing.
+     */
     protected fun quitPlayToMain() {
         if (!isPlayOptionsOpen()) openPlayOptions()
+        val quit = By.desc(str(R.string.quit))
         val clicked = clickFresh {
-            device.findObject(By.desc(str(R.string.quit)))
-                ?: device.findObject(By.pkg(PACKAGE_NAME).scrollable(true))
-                    ?.scrollUntil(Direction.UP, Until.findObject(By.desc(str(R.string.quit))))
+            device.findObject(quit) ?: scrollUntilFound(By.res("play_options"), Direction.UP, quit)
         }
         assertTrue("Quit not found in the play option panel", clicked)
         assertTrue("Did not return to the main screen after quitting play", waitForMainScreen())

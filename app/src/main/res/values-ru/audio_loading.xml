@@ -12,4 +12,38 @@
         <item quantity="many">Недостаточно памяти для загрузки звуков: %1$d. Закройте другие приложения и снова откройте пак.</item>
         <item quantity="other">Недостаточно памяти для загрузки звуков: %1$d. Закройте другие приложения и снова откройте пак.</item>
     </plurals>
+    <string name="sound_prep_progress">Загрузка %1$d %%</string>
+    <string name="sound_prep_progress_spoken">Загрузка звуков, %1$d %%</string>
+    <string name="sound_prep_pressed">Звук ещё загружается\nПопробуйте чуть позже</string>
+    <string name="sound_prep_release">Звук готов\nОтпустите и нажмите снова</string>
+    <string name="sound_prep_all_ready">Все звуки готовы</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="one">Не загружено звуков: %1$d</item>
+        <item quantity="few">Не загружено звуков: %1$d</item>
+        <item quantity="many">Не загружено звуков: %1$d</item>
+        <item quantity="other">Не загружено звуков: %1$d</item>
+    </plurals>
+    <string name="autoplay_sounds_loading">Загрузка звуков\nдля автовоспроизведения</string>
+    <string name="autoplay_sounds_ready">Автовоспроизведение\nготово\nНажмите ▶</string>
+    <string name="autoplay_sounds_needed_ready">Звуки для\nавтовоспроизведения\nготовы\nНажмите ▶</string>
+    <string name="autoplay_sounds_ready_without_some">Автовоспроизведение\nможно начать\nбез некоторых звуков\nНажмите ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">Автовоспроизведение\nможно начать без звука\nНажмите ▶</string>
+    <string name="autoplay_sounds_playing_without_some">Автовоспроизведение\nидёт без некоторых звуков</string>
+    <string name="autoplay_sounds_playing_without_sound">Автовоспроизведение\nидёт без звука</string>
+    <string name="cd_autoplay_play_waiting">Воспроизвести, загружаются нужные звуки</string>
+    <string name="cd_autoplay_play_without_some">Воспроизвести, без некоторых звуков</string>
+    <string name="cd_autoplay_play_output_lost">Воспроизвести, аудиовыход недоступен</string>
+    <string name="cd_autoplay_play_without_sound">Воспроизвести, без звука</string>
+    <string name="sound_output_lost">Воспроизведение\nостановлено:\nаудиовыход недоступен\nОткройте пак снова</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="one">Меню, не загружено звуков: %1$d</item>
+        <item quantity="few">Меню, не загружено звуков: %1$d</item>
+        <item quantity="many">Меню, не загружено звуков: %1$d</item>
+        <item quantity="other">Меню, не загружено звуков: %1$d</item>
+    </plurals>
+    <string name="menu_back">Назад</string>
+    <string name="sound_retry_confirm">Воспроизведение остановится, и звуки этого пака загрузятся заново</string>
+    <string name="sound_retry_load_again">Загрузить снова</string>
+    <string name="cd_chain">Цепочка %1$d</string>
+    <string name="cd_chain_sounds">Цепочка %1$d, готово %2$d %% звуков</string>
 </resources>

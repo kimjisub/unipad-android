@@ -9,6 +9,7 @@ import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.FBStoreActivity
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import org.junit.Assert.*
 import org.junit.Test
@@ -52,7 +53,7 @@ class StoreDownloadTest {
         } finally {
             screen.close()
             unloadKoinModules(network.module)
-            prefs.prevStoreCount = oldCount
+            prefs.restore(PreferenceManager::prevStoreCount, oldCount)
         }
     }
 
