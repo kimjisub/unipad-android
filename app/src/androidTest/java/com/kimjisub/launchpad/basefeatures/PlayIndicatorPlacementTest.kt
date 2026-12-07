@@ -25,8 +25,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Where the play indicator goes in the window the play screen has, told through a lost audio output,
  * whose guidance stays until the pack is left: beside the pads where 40 dp are free there, else above
- * them in its short form; where neither has room it is not drawn, and the menu button carries the mark
- * and the menu reads the sentence at its top. In every case it covers no pad, chain or menu button and
+ * them in its short form; where neither has room it is not drawn, and the menu button carries the mark,
+ * through "Hide UI" too, and the menu reads the sentence at its top. A box above the pads is left out
+ * while the menu is open over it, and the menu then reads the sentence too. In every case it covers no pad, chain or menu button and
  * its announcer stays for screen readers, over the drawn line or, while nothing is drawn or the menu is
  * open, in a one-dp corner. The test takes whatever window the device gives and prints
  * the room it measured and the case it found, so runs on narrower windows show the other cases.
@@ -198,8 +199,29 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
             val expected = if (indicator == null) screen.text(R.string.sound_output_unavailable_state) else null
             assertEquals("The menu button's state", expected, state)
         }
+        if (indicator == null) {
+            // "Hide UI" hides the logo and the menu column, but not the menu button that tells the lost
+            // output where the indicator has no room.
+            val logo = screen.has(By.res("play_logo"))
+            screen.onMain { screen.vm().scbHideUI.setChecked(true) }
+            try {
+                if (logo) screen.await("Hide UI left the logo") { !screen.has(By.res("play_logo")) }
+                assertTrue("Hide UI hid the menu button that tells the lost output", screen.has(By.desc(screen.text(R.string.menu))))
+                screen.capture("$name-hide-ui")
+            } finally {
+                screen.onMain { screen.vm().scbHideUI.setChecked(false) }
+            }
+        }
         screen.options()
-        assertEquals("The menu's lost-output row", indicator == null, screen.has(By.res("menu_output_lost")))
+        // The menu tells the lost output at its top where the box has no room, and where the box lies above
+        // the pads, under the menu's translucent panel, which leaves it out while it is open.
+        val inMenuRow = indicator == null || case == "above the pads"
+        screen.await("The menu's lost-output row should be ${if (inMenuRow) "shown" else "absent"}") {
+            screen.has(By.res("menu_output_lost")) == inMenuRow
+        }
+        if (case == "above the pads") {
+            screen.await("The box above the pads shows under the open menu") { !screen.has(By.res("play_indicator")) }
+        }
         // The open menu covers the line, so the announcer waits in its corner rather than lying over the
         // menu's title, where touching it would read the guidance instead.
         val panel = screen.node(By.res("play_options")).visibleBounds

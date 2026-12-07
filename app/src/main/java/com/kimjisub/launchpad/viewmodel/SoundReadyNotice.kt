@@ -28,8 +28,8 @@ class SoundReadyNotice {
 	 * Guidance shown at the moment every sound becomes ready decides by how long it stays:
 	 * - [lastingGuidance] (auto play's line, a lost output) stays until the person acts, maybe minutes;
 	 *   it takes this sentence's turn, which is not told when it goes, as the news would be old then.
-	 * - [passingGuidance] (a press or release notice) goes within seconds; the sentence waits for it and
-	 *   is told once it has gone.
+	 * - [passingGuidance] (a press notice, gone within seconds, or a release notice, gone once the finger
+	 *   lifts) ends with the person's own press; the sentence waits for it and is told once it has gone.
 	 */
 	fun begin(allReady: Boolean, lastingGuidance: Boolean = false, passingGuidance: Boolean = false): Boolean {
 		if (!allReady || told) return false

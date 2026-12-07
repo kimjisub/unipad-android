@@ -247,6 +247,16 @@ class PlayActivity : BaseActivity() {
 	 * the menu tells a lost output instead. Written while the play screen is measured.
 	 */
 	private var indicatorDrawn by mutableStateOf(true)
+	/**
+	 * The indicator's box is left out while the menu is open over it: above the pads it lies under the
+	 * menu's translucent panel, where its words would show beside the menu's title. The menu then tells
+	 * a lost output at its top, as where the box has no room. [indicatorDrawn] itself is kept.
+	 */
+	private val indicatorUnderMenu: Boolean
+		get() = vm.isOptionWindowVisible && indicatorAbove && indicatorDrawn
+	/** The menu tells a lost output: the indicator's box has no room or is under the open menu. */
+	private val outputLostInMenu: Boolean
+		get() = vm.audioOutputLost && (!indicatorDrawn || indicatorUnderMenu)
 	/** What the play screen's announcer tells screen readers; null for nothing. */
 	private var announcerText by mutableStateOf<String?>(null)
 	/** The drawn guidance line the announcer lies over, in [screenCoordinates]; null while none is drawn. */
@@ -697,7 +707,7 @@ class PlayActivity : BaseActivity() {
 		val lastingGuidance = vm.audioOutputLost || autoPlayNotice != null
 		val passingGuidance = vm.soundReleaseNoticeVisible || vm.soundPendingPressNoticeVisible
 		LaunchedEffect(allReady, lastingGuidance, passingGuidance) {
-			if (readyNotice.begin(allReady, lastingGuidance, passingGuidance)) {
+			if (readyNotice.begin(allReady, lastingGuidance = lastingGuidance, passingGuidance = passingGuidance)) {
 				try {
 					delay(PLAY_INDICATOR_READY_SPOKEN_MS)
 				} finally {
@@ -734,7 +744,7 @@ class PlayActivity : BaseActivity() {
 			Box(
 				Modifier.layout { measurable, constraints ->
 					val placeable = measurable.measure(constraints)
-					layout(placeable.width, placeable.height) { if (indicatorDrawn) placeable.place(0, 0) }
+					layout(placeable.width, placeable.height) { if (indicatorDrawn && !indicatorUnderMenu) placeable.place(0, 0) }
 				}
 			) {
 				AnimatedVisibility(
@@ -949,7 +959,10 @@ class PlayActivity : BaseActivity() {
 								} },
 								modifier = Modifier.wrapContentSize()
 							)
-							if (!vm.isOptionWindowVisible && vm.optionViewVisible && !vm.challenge.active) {
+							// A lost output the indicator has no room for keeps the menu button and its "!" on
+							// screen through "Hide UI", as the indicator itself stays in a wider window.
+							val chromeShown = vm.optionViewVisible || (vm.audioOutputLost && !indicatorDrawn)
+							if (!vm.isOptionWindowVisible && chromeShown && !vm.challenge.active) {
 								ChromeColumn()
 							} else {
 								Spacer(modifier = Modifier.size(0.dp))
@@ -1245,7 +1258,6 @@ class PlayActivity : BaseActivity() {
 			// Sounds that failed keep a "!" on the menu, where their list and the retry are. So does a lost
 			// output while the indicator has no room to tell it: the menu then tells it at its top.
 			val failed = vm.soundLoadReport?.failures?.size ?: 0
-			val outputLostInMenu = vm.audioOutputLost && !indicatorDrawn
 			val outputLostState = stringResource(string.sound_output_unavailable_state)
 			PressOverlayIconButton(onClick = { vm.toggleOptionWindow(true) }, modifier = Modifier.focusRing(CircleShape).size(36.dp)) {
 				Box {
@@ -1491,7 +1503,7 @@ class PlayActivity : BaseActivity() {
 	 */
 	@Composable
 	private fun OutputLostRow(textColor: Color) {
-		if (!vm.audioOutputLost || indicatorDrawn) return
+		if (!outputLostInMenu) return
 		Row(
 			modifier = Modifier
 				.fillMaxWidth()
