@@ -62,7 +62,14 @@ The real Store list and one real download are checked on the release candidate i
 
 `scripts/ci-connected-tests.sh` saves `accelerometer_rotation` and `user_rotation` as found,
 without normalizing them. Its exit handler restores both after instrumentation has stopped,
-including when a test fails; absent settings are deleted again. `device-settings.json` records
+including when a test fails; absent settings are deleted again. When a time limit or a signal
+stops the run, Gradle ends but the instrumentation it started keeps running on the device and
+could write the rotation again later, so the handler first force-stops Orchestrator, the app and
+both test packages and waits until neither their processes nor the `am instrument` that started
+them are left (`test_apps=stopped` in `ui-status.txt`). A package that cannot be stopped, or a test
+process still running 10 seconds later, fails the run (`test_apps=failed`); the settings are then
+still restored. When preparation stopped before reading the rotation, nothing is restored and the
+summary says `rotation_restore=not_saved`. `device-settings.json` records
 the initial values, the values before restoration and the read-back. A failed write or a read-back
 that differs fails the run. This final guard also covers rotation written by instrumentation's
 own disconnect after JUnit cleanup. `MidiSelectScreenTest` additionally restores the two

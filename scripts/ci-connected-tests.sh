@@ -90,6 +90,11 @@ remove_probe_packages() {
 finish() {
   result=$?
   trap - EXIT
+  # A run cut short ends on the computer, but the tests it started keep running on the device and
+  # could still write settings after they are restored: stop them before anything else is read.
+  if ! device_settings stop; then
+    if [[ "$result" -eq 0 ]]; then result=1; fi
+  fi
   if [[ "$probe_installed" -eq 1 ]]; then
     if ! remove_probe_packages; then
       if [[ "$result" -eq 0 ]]; then result=1; fi
