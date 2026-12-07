@@ -108,7 +108,7 @@ internal object DisplaySettings {
         fun show(orientation: Int) {
             if (!ignoresOrientationRequests(context)) return
             if (previous == null) previous = read(device)
-            setUserRotation(device, "lock ${rotationShowing(device, orientation)}")
+            keepUserRotation(device, "lock ${rotationShowing(device, orientation)}")
         }
 
         override fun close() {
@@ -217,7 +217,7 @@ internal object DisplaySettings {
     private fun setUserRotation(device: UiDevice, size: Pair<Int, Int>, density: Int, rotation: String) =
         awaitUserRotation(
             rotation = rotation,
-            target = "size=$size density=$density",
+            target = "size=$size density=$density at the actual rotation",
             write = { writeUserRotation(device, rotation) },
             read = { device.executeShellCommand("wm user-rotation").trim() },
             windows = { device.executeShellCommand("dumpsys window displays") },
@@ -226,13 +226,19 @@ internal object DisplaySettings {
 
     /**
      * Writes the user rotation preference [rotation] (`free` or `lock N`) as [setUserRotation] does,
-     * at the display's current size and density, which a test that turns the display while its own
-     * screen is in front leaves as they are.
+     * leaving a home screen in front for the write and writing again a rotation Android replaces,
+     * and returns once it has read back as written for [ROTATION_HOLD_MS]. It does not wait for the
+     * window layout: a test that turns the display under its own screen waits for what it checks
+     * itself, and with some screens in front the display kept a layout pending for over 10 s.
      */
-    fun setUserRotation(device: UiDevice, rotation: String) {
-        val metrics = readMetrics(device)
-        setUserRotation(device, metrics.size, metrics.density, rotation)
-    }
+    fun keepUserRotation(device: UiDevice, rotation: String) = awaitUserRotation(
+        rotation = rotation,
+        target = "a kept user rotation (layout not awaited)",
+        write = { writeUserRotation(device, rotation) },
+        read = { device.executeShellCommand("wm user-rotation").trim() },
+        windows = { device.executeShellCommand("dumpsys window displays") },
+        applied = { _, _ -> true },
+    )
 
     /**
      * The wait of [setUserRotation], apart from the device so it can be checked against a clock of
@@ -284,7 +290,7 @@ internal object DisplaySettings {
             sleep(100)
         } while (now() < deadline)
         throw AssertionError(
-            "Display did not reach $target userRotation=$rotation at the actual rotation within ${APPLY_TIMEOUT_MS}ms " +
+            "Display did not reach $target with userRotation=$rotation within ${APPLY_TIMEOUT_MS}ms " +
                 "(last read userRotation=$userRotation after $writes writes): $shown",
         )
     }

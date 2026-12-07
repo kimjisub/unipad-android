@@ -72,7 +72,7 @@ class ThemePreviewLayoutTest {
             }
             if (rotation != null) {
                 device.executeShellCommand("wm fixed-to-user-rotation enabled")
-                DisplaySettings.setUserRotation(device, "lock $rotation")
+                DisplaySettings.keepUserRotation(device, "lock $rotation")
             }
             scenario = ActivityScenario.launch(ThemeActivity::class.java)
             compose.waitUntil(timeoutMillis = 10000) {
@@ -93,7 +93,7 @@ class ThemePreviewLayoutTest {
             try {
                 if (rotation != null) {
                     try {
-                        DisplaySettings.setUserRotation(device, previousRotation.takeIf { it.matches(Regex("free|lock [0-3]")) } ?: "free")
+                        DisplaySettings.keepUserRotation(device, previousRotation.takeIf { it.matches(Regex("free|lock [0-3]")) } ?: "free")
                     } finally {
                         device.executeShellCommand("wm fixed-to-user-rotation ${previousFixed.takeIf { it in listOf("default", "enabled", "disabled") } ?: "default"}")
                     }
