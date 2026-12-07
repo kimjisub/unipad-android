@@ -416,7 +416,25 @@ gesture taskbar advertises `ANIMATE_RESIZING` and uses the home app's
 `transient_taskbar_stashed_height`; a pinned gesture taskbar uses the taskbar height when its source
 also reports `SUPPRESS_SCRIM` and `INSETS_ROUNDED_CORNER`. Phone navigation keeps its existing
 orientation-specific dimensions. The wait still requires the requested navigation mode and the
-exact pixel thickness, within the same ten seconds.
+exact pixel thickness.
+
+These waits on the system (the navigation bar and the home app) give up after ten seconds in which
+what they read stays the same (`SystemWait`). Two kinds of time do not count towards those ten
+seconds. One is a read the device takes more than two seconds to answer: on a busy Android 13
+emulator, restoring gesture navigation after `settingsScreenEndsAboveTabletNavigationBar`, one
+`dumpsys window displays` took 16 seconds, so a deadline counted from the overlay command gave up
+on the only read it had made, a second after the command, while the system switched mode 18.7
+seconds after it. The other is a change in what the wait reads: each different state restarts the
+ten seconds, because the system is still applying the change. On an Android 17 emulator the mode
+switched within three seconds but the home app, which owns the taskbar, kept rebuilding it (and
+skipped 257 frames) for more than ten seconds. A restore that never lands leaves the state where it
+is and still fails after ten seconds; any wait fails after five minutes whatever it reads. Each
+different state a navigation wait reads is logged under `DisplayOverlays`, with how long the read
+took, and a failure names how long the wait ran, how much of it the device did not answer, how
+many reads and changes it saw and the navigation overlay enabled at that point.
+Before switching a navigation overlay, `DisplayOverlays` also waits until the bar matches the
+overlays already enabled, so a restore the previous test could not see through to the end is
+finished (or named as this test's failure) before this test changes anything.
 
 The theme side-bar check temporarily gives a tablet portrait natural dimensions and a smallest
 width of 480 dp. Density alone cannot give a naturally landscape tablet a side bar at rotation 0.
