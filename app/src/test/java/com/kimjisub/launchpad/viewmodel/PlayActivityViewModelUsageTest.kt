@@ -745,11 +745,11 @@ class PlayActivityViewModelUsageTest {
     @Test
     fun aNewViewModelTellsThatEverySoundIsReady() {
         val first = newVm()
-        assertEquals(true, first.soundReadyNotice.begin(allReady = true, otherGuidance = false))
+        assertEquals(true, first.soundReadyNotice.begin(allReady = true))
         first.soundReadyNotice.end()
-        assertEquals("Told once for the sounds this view model prepared", false, first.soundReadyNotice.begin(allReady = true, otherGuidance = false))
+        assertEquals("Told once for the sounds this view model prepared", false, first.soundReadyNotice.begin(allReady = true))
         // A pack opened again after the process ended prepares its sounds in a new view model.
-        assertEquals(true, newVm().soundReadyNotice.begin(allReady = true, otherGuidance = false))
+        assertEquals(true, newVm().soundReadyNotice.begin(allReady = true))
     }
 
     @Test

@@ -204,9 +204,9 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
         // menu's title, where touching it would read the guidance instead.
         val panel = screen.node(By.res("play_options")).visibleBounds
         var inMenu = Rect()
-        screen.await({ "The announcer $inMenu lies over the open menu $panel" }) {
+        screen.await({ "The announcer $inMenu is not in its corner while the menu $panel is open" }) {
             inMenu = screen.node(By.res("play_indicator_announcer")).visibleBounds
-            inMenu.height() <= density + 1
+            inMenu.height() <= density + 1 && !Rect.intersects(inMenu, panel)
         }
         screen.capture("$name-menu")
     }

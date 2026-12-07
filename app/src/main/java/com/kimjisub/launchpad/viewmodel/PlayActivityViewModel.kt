@@ -1268,7 +1268,10 @@ class PlayActivityViewModel(
 
 	private fun refuseModeKey() {
 		if (!isChannelManagerInitialized) return
-		modeKeyRefusalJob?.cancel()
+		// The previous press's timer is let go before it is cancelled, so its ending leaves the light on.
+		val previous = modeKeyRefusalJob
+		modeKeyRefusalJob = null
+		previous?.cancel()
 		// The guide channel, as nothing else lights this key then and it is shown whether or not the menu
 		// or the watermark is: the chain channel, which shares the press channel's slot, is hidden with them.
 		channelManager.add(-1, MODE_KEY, Channel.GUIDE, ChannelManager.NO_COLOR, LED_RED)

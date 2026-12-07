@@ -689,12 +689,15 @@ class PlayActivity : BaseActivity() {
 			vm.soundPendingPressNoticeVisible -> stringResource(string.sound_prep_pressed)
 			else -> autoPlayNotice
 		}
-		// Every sound prepared is told to screen readers only, for a few seconds after it happens, once
-		// no other guidance is told; guidance that comes and goes meanwhile ends it for good.
+		// Every sound prepared is told to screen readers only, for a few seconds. A press or release notice
+		// shown then is waited for; auto play's line or a lost output, which stay until the person acts,
+		// take its turn instead. Guidance that appears while it is told ends it for good.
 		val allReady = vm.soundResultsSettled && vm.soundLoadingMax > 0 && failed == 0
 		val readyNotice = vm.soundReadyNotice
-		LaunchedEffect(allReady, guidance == null) {
-			if (readyNotice.begin(allReady, otherGuidance = guidance != null)) {
+		val lastingGuidance = vm.audioOutputLost || autoPlayNotice != null
+		val passingGuidance = vm.soundReleaseNoticeVisible || vm.soundPendingPressNoticeVisible
+		LaunchedEffect(allReady, lastingGuidance, passingGuidance) {
+			if (readyNotice.begin(allReady, lastingGuidance, passingGuidance)) {
 				try {
 					delay(PLAY_INDICATOR_READY_SPOKEN_MS)
 				} finally {
@@ -1100,9 +1103,7 @@ class PlayActivity : BaseActivity() {
 								Constraints(maxWidth = (rowRight - tipLeft).coerceAtLeast(0), maxHeight = constraints.maxHeight)
 							)
 							val fits = rowRight > tipLeft && placeable.height <= rowHeight
-							// The open menu folds the menu column away; its row is kept until the menu closes, so
-							// the menu's own lost-output row does not go while it is read.
-							if (indicatorDrawn != fits && !vm.isOptionWindowVisible) indicatorDrawn = fits
+							if (indicatorDrawn != fits) indicatorDrawn = fits
 							placeable
 						}
 						if (vm.challenge.active) {
