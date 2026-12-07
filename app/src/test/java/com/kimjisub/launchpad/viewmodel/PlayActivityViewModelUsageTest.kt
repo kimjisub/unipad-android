@@ -716,6 +716,33 @@ class PlayActivityViewModelUsageTest {
     }
 
     @Test
+    fun aSecondRefusedPressKeepsItsOwnRedLight() {
+        val reopenFails = java.util.concurrent.atomic.AtomicBoolean(false)
+        val engine = object : SoundRunner.Engine by FakeEngine() {
+            override fun start() = !reopenFails.get()
+        }
+        val vm = newVm(engine)
+        load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
+        startPlayback(vm)
+        vm.screenVisible = true
+        runUntil { vm.soundResultsSettled }
+        fun modeKey() = vm.channelManager.get(-1, PlayActivityViewModel.MODE_KEY)
+        reopenFails.set(true)
+        hideAndShow(vm)
+        runUntil { vm.audioOutputLost }
+        vm.cyclePlayMode()
+        main.runAll()
+        runFor(300)
+        // The second press cancels the first one's timer, whose ending must not put out the new light.
+        vm.cyclePlayMode()
+        main.runAll()
+        runFor(300)
+        assertEquals("The second press's light went out with the first one's", PlayActivityViewModel.LED_RED, modeKey()?.code)
+        runUntil { modeKey() == null }
+        assertEquals(null, modeKey())
+    }
+
+    @Test
     fun aNewViewModelTellsThatEverySoundIsReady() {
         val first = newVm()
         assertEquals(true, first.soundReadyNotice.begin(allReady = true, otherGuidance = false))

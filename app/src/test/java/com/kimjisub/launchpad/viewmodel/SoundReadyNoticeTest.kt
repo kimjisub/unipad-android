@@ -34,9 +34,12 @@ class SoundReadyNoticeTest {
 	}
 
 	@Test
-	fun guidanceShownWhenEverySoundIsReady_isLetFinishFirst() {
+	fun guidanceShownWhenEverySoundIsReady_takesItsTurn() {
+		// Auto play's "ready, press play" is shown when the last sound is prepared…
 		assertEquals(false, notice.begin(allReady = true, otherGuidance = true))
-		assertEquals(false, notice.told)
-		assertEquals(true, notice.begin(allReady = true, otherGuidance = false))
+		assertEquals(true, notice.told)
+		// …and minutes later play is pressed and it goes: the old news is not told then.
+		assertEquals(false, notice.begin(allReady = true, otherGuidance = false))
+		assertEquals(false, notice.speaking)
 	}
 }

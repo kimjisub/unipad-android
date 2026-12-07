@@ -27,7 +27,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * whose guidance stays until the pack is left: beside the pads where 40 dp are free there, else above
  * them in its short form; where neither has room it is not drawn, and the menu button carries the mark
  * and the menu reads the sentence at its top. In every case it covers no pad, chain or menu button and
- * its announcer stays for screen readers. The test takes whatever window the device gives and prints
+ * its announcer stays for screen readers, over the drawn line or, while nothing is drawn or the menu is
+ * open, in a one-dp corner. The test takes whatever window the device gives and prints
  * the room it measured and the case it found, so runs on narrower windows show the other cases.
  */
 @RunWith(AndroidJUnit4::class)
@@ -199,6 +200,14 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
         }
         screen.options()
         assertEquals("The menu's lost-output row", indicator == null, screen.has(By.res("menu_output_lost")))
+        // The open menu covers the line, so the announcer waits in its corner rather than lying over the
+        // menu's title, where touching it would read the guidance instead.
+        val panel = screen.node(By.res("play_options")).visibleBounds
+        var inMenu = Rect()
+        screen.await({ "The announcer $inMenu lies over the open menu $panel" }) {
+            inMenu = screen.node(By.res("play_indicator_announcer")).visibleBounds
+            inMenu.height() <= density + 1
+        }
         screen.capture("$name-menu")
     }
 

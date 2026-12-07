@@ -710,7 +710,11 @@ class PlayActivity : BaseActivity() {
 		// line, which is not read itself, so touching the words or moving through the screen reads it once.
 		// The line's box belongs to its sentence, so a new sentence never borrows the place of the one before.
 		var guidanceArea by remember { mutableStateOf<Pair<String, IntRect>?>(null) }
-		val lineArea = guidanceArea?.takeIf { (sentence, _) -> sentence == guidance && indicatorDrawn && !vm.challenge.active }?.second
+		// The open menu and the section challenge cover the line, so the announcer then waits in its corner
+		// instead of lying over them, where touching the menu's title would read the guidance.
+		val lineArea = guidanceArea?.takeIf { (sentence, _) ->
+			sentence == guidance && indicatorDrawn && !vm.challenge.active && !vm.isOptionWindowVisible
+		}?.second
 		SideEffect {
 			announcerText = announcement
 			announcerArea = lineArea
@@ -1096,7 +1100,9 @@ class PlayActivity : BaseActivity() {
 								Constraints(maxWidth = (rowRight - tipLeft).coerceAtLeast(0), maxHeight = constraints.maxHeight)
 							)
 							val fits = rowRight > tipLeft && placeable.height <= rowHeight
-							if (indicatorDrawn != fits) indicatorDrawn = fits
+							// The open menu folds the menu column away; its row is kept until the menu closes, so
+							// the menu's own lost-output row does not go while it is read.
+							if (indicatorDrawn != fits && !vm.isOptionWindowVisible) indicatorDrawn = fits
 							placeable
 						}
 						if (vm.challenge.active) {

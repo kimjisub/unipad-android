@@ -1274,11 +1274,16 @@ class PlayActivityViewModel(
 		channelManager.add(-1, MODE_KEY, Channel.GUIDE, ChannelManager.NO_COLOR, LED_RED)
 		uiCallback?.setLedChain(MODE_KEY)
 		modeKeyRefusalJob = viewModelScope.launch {
+			val self = coroutineContext[Job]
 			try {
 				delay(MODE_KEY_REFUSAL_MS)
 			} finally {
-				channelManager.remove(-1, MODE_KEY, Channel.GUIDE)
-				uiCallback?.setLedChain(MODE_KEY)
+				// A second press cancels this one after lighting the key again; its light stays.
+				if (modeKeyRefusalJob === self) {
+					modeKeyRefusalJob = null
+					channelManager.remove(-1, MODE_KEY, Channel.GUIDE)
+					uiCallback?.setLedChain(MODE_KEY)
+				}
 			}
 		}
 	}

@@ -24,10 +24,13 @@ class SoundReadyNotice {
 	/**
 	 * Starts telling it once every sound is ready and no other guidance is shown. Returns whether it
 	 * started; the caller ends it with [end] after a few seconds, or as soon as other guidance appears.
+	 * Other guidance shown at the moment every sound becomes ready takes its turn: it is not told later,
+	 * when that guidance goes, as the news would be old by then.
 	 */
 	fun begin(allReady: Boolean, otherGuidance: Boolean): Boolean {
-		if (!allReady || otherGuidance || told) return false
+		if (!allReady || told) return false
 		told = true
+		if (otherGuidance) return false
 		speaking = true
 		return true
 	}
