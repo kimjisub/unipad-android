@@ -55,7 +55,7 @@ internal class SystemWait(
 
     /** What the wait saw, for its failure message and log. */
     fun describe(now: Long) =
-        "${now - start}ms after the change, the state unchanged for the last ${unchangedMs}ms of it " +
+        "${now - start}ms into the wait, the state unchanged for the last ${unchangedMs}ms of it " +
             "(limit ${quietMs}ms), ${stalledMs}ms of it in reads the device took over ${stallMs}ms to answer, " +
             "$reads reads, $changes changes"
 }
