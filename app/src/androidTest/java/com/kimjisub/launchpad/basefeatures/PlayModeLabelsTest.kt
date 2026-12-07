@@ -136,7 +136,8 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
     private fun openOptions() {
         compose.onNodeWithContentDescription(screen.text(R.string.menu)).performClick()
         compose.waitForIdle()
-        compose.onNode(hasTestTag(PlayModeSelectorTags.SELECTOR)).assertIsDisplayed()
+        // Large text can put this section below the menu's initial viewport.
+        compose.onNode(hasTestTag(PlayModeSelectorTags.SELECTOR)).performScrollTo().assertIsDisplayed()
     }
 
     private fun assertLabelsAndTargets(keepOneRow: Boolean) {
