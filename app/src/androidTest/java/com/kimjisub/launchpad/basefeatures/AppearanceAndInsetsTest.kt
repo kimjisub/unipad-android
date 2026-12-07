@@ -536,13 +536,17 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         val shortest = minOf(width, height)
         if (width < height && shortest * 160 / settings.density <= PHONE_SMALLEST_WIDTH_DP) return block(false)
         // A naturally landscape tablet needs portrait natural dimensions as well as phone density.
-        // It can still ignore activity requests, so its display is rotated in each assertion too.
+        // It can still ignore activity requests, so its display is rotated in each assertion too,
+        // where a rotation lock survives the density change. Before Android 15 the rebuilt
+        // navigation bar overwrites any lock (DisplaySettings.keepsRotationLock), so there the
+        // rotation is left free and the activity's own landscape requests turn the display.
+        val lock = DisplaySettings.landscapeLock
         return DisplaySettings.with(
             screen.device,
             size = shortest to maxOf(width, height),
             density = shortest * 160 / PHONE_SMALLEST_WIDTH_DP,
-            rotation = android.view.Surface.ROTATION_90,
-        ) { block(true) }
+            rotation = lock,
+        ) { block(lock != null) }
     }
 
     /** Tablet metrics settle before switching navigation mode, and restore after its teardown. */
@@ -551,7 +555,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         return DisplaySettings.with(
             screen.device,
             density = minOf(width, height) * 160 / TABLET_SMALLEST_WIDTH_DP,
-            rotation = android.view.Surface.ROTATION_90,
+            rotation = DisplaySettings.landscapeLock,
         ) {
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, block = block)
         }
