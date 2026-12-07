@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+# The fake runs start many processes each; run a few tests at a time (see concurrent_tests.py).
+from concurrent_tests import load_tests_side_by_side as load_tests, run_alone  # noqa: F401
 from forced_stop import kill_once_started
 
 RUNNER = Path(__file__).resolve().parents[1] / "ci-connected-tests.sh"
@@ -66,6 +68,7 @@ def passed(count, class_name="ExampleTest"):
 
 
 class ConnectedTestRunnerTest(unittest.TestCase):
+    @run_alone  # Patches subprocess.run for the whole process while it builds the fixture.
     def test_fake_output_and_start_markers_need_no_cat_or_touch_processes(self):
         text = "DEVICE_SETTINGS_READY\nINSTRUMENTATION_CODE: -1\n' %s $HOME $(exit 99)\n\n"
         # Build fresh fixtures without running the full driver a second time just to test them.
