@@ -118,22 +118,55 @@ class DisplaySettingsTest {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return rotationLockIsRefusedBeforeAndroid13(device)
         val original = DisplaySettings.read(device)
+        val ignoresRequests = ignoresOrientationRequests(device)
         val (width, height) = original.size
         val shortest = minOf(width, height)
-        // Phone dimensions make activity orientation requests effective on large-screen devices too.
-        DisplaySettings.with(device, shortest to maxOf(width, height), shortest * 160 / 480, 0) {
-            ActivityScenario.launch(MidiSelectActivity::class.java).use { scenario ->
-                val locked = DisplaySettings.read(device)
-                assertEquals("lock 0", locked.rotation)
-                DisplaySettings.with(device, density = locked.density + 1, rotation = 1) {
-                    scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
-                    awaitRotation(scenario, 1)
+        var failure: Throwable? = null
+        try {
+            // A large-screen display may be set to ignore every activity's orientation request and
+            // letterbox the activity instead, even at phone dimensions: the display then follows the
+            // restored portrait lock. Honour requests here, so the landscape activity keeps rotation 1.
+            setIgnoresOrientationRequests(device, false)
+            // Phone dimensions keep Android 16 from ignoring the request of an app targeting API 36
+            // on a display at least 600dp wide.
+            DisplaySettings.with(device, shortest to maxOf(width, height), shortest * 160 / 480, 0) {
+                ActivityScenario.launch(MidiSelectActivity::class.java).use { scenario ->
+                    val locked = DisplaySettings.read(device)
+                    assertEquals("lock 0", locked.rotation)
+                    DisplaySettings.with(device, density = locked.density + 1, rotation = 1) {
+                        scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+                        awaitRotation(scenario, 1)
+                    }
+                    assertEquals(locked, DisplaySettings.read(device))
+                    scenario.onActivity { assertEquals(1, it.display!!.rotation) }
                 }
-                assertEquals(locked, DisplaySettings.read(device))
-                scenario.onActivity { assertEquals(1, it.display!!.rotation) }
+            }
+        } catch (t: Throwable) {
+            failure = t
+            throw t
+        } finally {
+            try {
+                setIgnoresOrientationRequests(device, ignoresRequests)
+            } catch (t: Throwable) {
+                failure?.addSuppressed(t) ?: throw t
             }
         }
         assertEquals(original, DisplaySettings.read(device))
+    }
+
+    /** Whether the default display ignores activity orientation requests (`wm`, Android 12L and later). */
+    private fun ignoresOrientationRequests(device: UiDevice): Boolean {
+        val reply = device.executeShellCommand("wm get-ignore-orientation-request").trim()
+        return when {
+            reply.endsWith("true for displayId=0") -> true
+            reply.endsWith("false for displayId=0") -> false
+            else -> throw AssertionError("Cannot read whether the display ignores orientation requests: $reply")
+        }
+    }
+
+    private fun setIgnoresOrientationRequests(device: UiDevice, ignores: Boolean) {
+        device.executeShellCommand("wm set-ignore-orientation-request $ignores")
+        assertEquals("display ignores orientation requests", ignores, ignoresOrientationRequests(device))
     }
 
     /**
