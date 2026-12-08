@@ -24,6 +24,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -32,15 +33,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -163,7 +163,7 @@ internal fun SettingsContent(
 		appVersionInfo = appVersionInfo,
 		prefManager = prefManager,
 		workspaceManager = workspaceManager,
-		initialCategory = if (openStorage) SettingsCategory.STORAGE else SettingsCategory.INFO,
+		initialCategory = if (openStorage) SettingsCategory.STORAGE else SettingsCategory.DEVICE,
 		requestKey = requestKey,
 		highlightBackup = highlightBackup,
 		onBackClick = onBackClick,
@@ -245,7 +245,7 @@ private fun ComponentActivity.copyFcmToken() {
 
 // -- Data --
 
-private enum class SettingsCategory { INFO, STORAGE }
+private enum class SettingsCategory { DEVICE, PLAY, STORAGE, COMMUNITY, INFO }
 
 private data class CategoryItemData(
 	val category: SettingsCategory?,
@@ -254,9 +254,12 @@ private data class CategoryItemData(
 )
 
 private val categoryItems = listOf(
-	CategoryItemData(SettingsCategory.INFO, R.string.settings_info, R.drawable.ic_info),
+	CategoryItemData(SettingsCategory.DEVICE, R.string.settings_device, R.drawable.ic_pad_24dp),
+	CategoryItemData(SettingsCategory.PLAY, R.string.settings_play, R.drawable.sym_play_arrow),
 	CategoryItemData(SettingsCategory.STORAGE, R.string.settings_storage, R.drawable.ic_storage),
 	CategoryItemData(null, R.string.settings_theme, R.drawable.ic_palette),
+	CategoryItemData(SettingsCategory.COMMUNITY, R.string.community, R.drawable.sym_group),
+	CategoryItemData(SettingsCategory.INFO, R.string.settings_info, R.drawable.ic_info),
 )
 
 // -- Colors --
@@ -279,7 +282,7 @@ private fun SettingsScreen(
 	appVersionInfo: String,
 	prefManager: PreferenceManager,
 	workspaceManager: WorkspaceManager,
-	initialCategory: SettingsCategory = SettingsCategory.INFO,
+	initialCategory: SettingsCategory = SettingsCategory.DEVICE,
 	requestKey: Int = 0,
 	highlightBackup: Boolean = false,
 	onBackClick: (() -> Unit)?,
@@ -326,15 +329,12 @@ private fun SettingsScreen(
 				.fillMaxHeight(),
 		) {
 			when (selectedCategory) {
-				SettingsCategory.INFO -> InfoContent(
-					appVersionInfo = appVersionInfo,
-					onGithubClick = onGithubClick,
-					onOssLicenseClick = onOssLicenseClick,
-					onFcmTokenCopy = onFcmTokenCopy,
-					onCommunityItemClick = onCommunityItemClick,
-					onLanguageClick = onLanguageClick,
+				SettingsCategory.DEVICE -> DeviceContent(
 					onReconnectClick = onReconnectClick,
 					onComputerPadClick = onComputerPadClick,
+				)
+
+				SettingsCategory.PLAY -> PlayContent(
 					onShowFirstPlayTipsAgain = onShowFirstPlayTipsAgain,
 					traceLogClassic = traceLogClassic,
 					onTraceLogClassicChange = {
@@ -346,6 +346,16 @@ private fun SettingsScreen(
 						prefManager.slideMode = it
 						slideMode = it
 					},
+				)
+
+				SettingsCategory.COMMUNITY -> CommunityContent(onItemClick = onCommunityItemClick)
+
+				SettingsCategory.INFO -> InfoContent(
+					appVersionInfo = appVersionInfo,
+					onGithubClick = onGithubClick,
+					onOssLicenseClick = onOssLicenseClick,
+					onFcmTokenCopy = onFcmTokenCopy,
+					onLanguageClick = onLanguageClick,
 				)
 
 				SettingsCategory.STORAGE -> StorageContent(
@@ -539,150 +549,130 @@ private fun SectionLabel(text: String) {
 	)
 }
 
-// -- Info content --
+// -- Category contents --
 
+/** One category's content: its cards in a column that scrolls when they do not fit. */
 @Composable
-private fun InfoContent(
-	appVersionInfo: String,
-	onGithubClick: () -> Unit,
-	onOssLicenseClick: () -> Unit,
-	onFcmTokenCopy: () -> Unit,
-	onCommunityItemClick: (action: String, url: String) -> Unit,
-	onLanguageClick: (() -> Unit)? = null,
-	onReconnectClick: () -> Unit = {},
-	onComputerPadClick: (() -> Unit)? = null,
-	onShowFirstPlayTipsAgain: () -> Unit = {},
-	traceLogClassic: Boolean = true,
-	onTraceLogClassicChange: (Boolean) -> Unit = {},
-	slideMode: Boolean = false,
-	onSlideModeChange: (Boolean) -> Unit = {},
-) {
-	var showCommunityDialog by remember { mutableStateOf(false) }
-
+private fun CategoryColumn(content: @Composable ColumnScope.() -> Unit) {
 	Column(
 		modifier = Modifier
 			.fillMaxSize()
 			.resizeVerticalScroll()
 			.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Bottom))
 			.padding(24.dp),
-	) {
-		// -- Device section --
-		SectionLabel(stringResource(R.string.settings_device))
+		content = content,
+	)
+}
 
-		SettingsCard {
-			SettingsRow(
-				title = stringResource(R.string.midi_connect_title),
-				onClick = onReconnectClick,
-			)
-			if (onComputerPadClick != null) {
-				CardDivider()
-				SettingsRow(
-					title = stringResource(R.string.computer_pad_title),
-					subtitle = stringResource(R.string.computer_pad_entry_desc),
-					onClick = onComputerPadClick,
-				)
-			}
-		}
-
-		Spacer(Modifier.height(24.dp))
-
-		// -- Play section --
-		SectionLabel(stringResource(R.string.settings_play))
-
-		SettingsCard {
-			// Turns both first-play tips back on for their next chance; opens nothing now.
-			SettingsRow(
-				title = stringResource(R.string.first_play_set_title),
-				subtitle = stringResource(R.string.first_play_set_desc),
-				onClick = onShowFirstPlayTipsAgain,
-			)
+@Composable
+private fun DeviceContent(
+	onReconnectClick: () -> Unit,
+	onComputerPadClick: (() -> Unit)?,
+) = CategoryColumn {
+	SettingsCard {
+		SettingsRow(
+			title = stringResource(R.string.midi_connect_title),
+			onClick = onReconnectClick,
+		)
+		if (onComputerPadClick != null) {
 			CardDivider()
 			SettingsRow(
-				title = stringResource(R.string.trace_log_classic),
-				subtitle = stringResource(R.string.trace_log_classic_desc),
-				onClick = { onTraceLogClassicChange(!traceLogClassic) },
-				trailing = {
-					Switch(
-						checked = traceLogClassic,
-						onCheckedChange = onTraceLogClassicChange,
-						colors = SwitchDefaults.colors(checkedTrackColor = Accent),
-					)
-				},
-			)
-			CardDivider()
-			SettingsRow(
-				title = stringResource(R.string.slide_mode),
-				subtitle = stringResource(R.string.slide_mode_desc),
-				onClick = { onSlideModeChange(!slideMode) },
-				trailing = {
-					Switch(
-						checked = slideMode,
-						onCheckedChange = onSlideModeChange,
-						colors = SwitchDefaults.colors(checkedTrackColor = Accent),
-					)
-				},
-			)
-		}
-
-		Spacer(Modifier.height(24.dp))
-
-		// -- App section --
-		SectionLabel(stringResource(R.string.settings_info))
-
-		SettingsCard {
-			SettingsRow(
-				title = appVersionInfo,
-				subtitle = stringResource(R.string.copyright),
-			)
-			CardDivider()
-			SettingsRow(
-				title = stringResource(R.string.language),
-				subtitle = stringResource(R.string.translated_by),
-				onClick = onLanguageClick,
-			)
-			CardDivider()
-			SettingsRow(
-				title = stringResource(R.string.community),
-				onClick = { showCommunityDialog = true },
-			)
-		}
-
-		Spacer(Modifier.height(24.dp))
-
-		// -- Developer section --
-		SectionLabel(stringResource(R.string.settings_developer))
-
-		SettingsCard {
-			SettingsRow(
-				title = stringResource(R.string.github),
-				onClick = onGithubClick,
-			)
-			CardDivider()
-			SettingsRow(
-				title = stringResource(R.string.openSourceLicense),
-				onClick = onOssLicenseClick,
-			)
-			CardDivider()
-			SettingsRow(
-				title = stringResource(R.string.FCMToken),
-				subtitle = stringResource(R.string.tap_to_copy),
-				onClick = onFcmTokenCopy,
+				title = stringResource(R.string.computer_pad_title),
+				subtitle = stringResource(R.string.computer_pad_entry_desc),
+				onClick = onComputerPadClick,
 			)
 		}
 	}
+}
 
-	if (showCommunityDialog) {
-		CommunityDialog(
-			onDismiss = { showCommunityDialog = false },
-			onItemClick = { action, url ->
-				showCommunityDialog = false
-				onCommunityItemClick(action, url)
+@Composable
+private fun PlayContent(
+	onShowFirstPlayTipsAgain: () -> Unit,
+	traceLogClassic: Boolean,
+	onTraceLogClassicChange: (Boolean) -> Unit,
+	slideMode: Boolean,
+	onSlideModeChange: (Boolean) -> Unit,
+) = CategoryColumn {
+	SettingsCard {
+		// Turns both first-play tips back on for their next chance; opens nothing now.
+		SettingsRow(
+			title = stringResource(R.string.first_play_set_title),
+			subtitle = stringResource(R.string.first_play_set_desc),
+			onClick = onShowFirstPlayTipsAgain,
+		)
+		CardDivider()
+		SettingsRow(
+			title = stringResource(R.string.trace_log_classic),
+			subtitle = stringResource(R.string.trace_log_classic_desc),
+			onClick = { onTraceLogClassicChange(!traceLogClassic) },
+			trailing = {
+				Switch(
+					checked = traceLogClassic,
+					onCheckedChange = onTraceLogClassicChange,
+					colors = SwitchDefaults.colors(checkedTrackColor = Accent),
+				)
+			},
+		)
+		CardDivider()
+		SettingsRow(
+			title = stringResource(R.string.slide_mode),
+			subtitle = stringResource(R.string.slide_mode_desc),
+			onClick = { onSlideModeChange(!slideMode) },
+			trailing = {
+				Switch(
+					checked = slideMode,
+					onCheckedChange = onSlideModeChange,
+					colors = SwitchDefaults.colors(checkedTrackColor = Accent),
+				)
 			},
 		)
 	}
 }
 
-// -- Community dialog --
+/** The app itself: version, language, and what developers look for. */
+@Composable
+private fun InfoContent(
+	appVersionInfo: String,
+	onGithubClick: () -> Unit,
+	onOssLicenseClick: () -> Unit,
+	onFcmTokenCopy: () -> Unit,
+	onLanguageClick: (() -> Unit)?,
+) = CategoryColumn {
+	SettingsCard {
+		SettingsRow(
+			title = appVersionInfo,
+			subtitle = stringResource(R.string.copyright),
+		)
+		CardDivider()
+		SettingsRow(
+			title = stringResource(R.string.language),
+			subtitle = stringResource(R.string.translated_by),
+			onClick = onLanguageClick,
+		)
+	}
+
+	Spacer(Modifier.height(24.dp))
+
+	SettingsCard {
+		SettingsRow(
+			title = stringResource(R.string.github),
+			onClick = onGithubClick,
+		)
+		CardDivider()
+		SettingsRow(
+			title = stringResource(R.string.openSourceLicense),
+			onClick = onOssLicenseClick,
+		)
+		CardDivider()
+		SettingsRow(
+			title = stringResource(R.string.FCMToken),
+			subtitle = stringResource(R.string.tap_to_copy),
+			onClick = onFcmTokenCopy,
+		)
+	}
+}
+
+// -- Community --
 
 private data class CommunityItemData(
 	val titleResId: Int,
@@ -725,67 +715,45 @@ private val communityItems = listOf(
 	),
 )
 
+/** The places to meet other players, listed in the category itself rather than in a dialog. */
 @Composable
-private fun CommunityDialog(
-	onDismiss: () -> Unit,
+private fun CommunityContent(
 	onItemClick: (action: String, url: String) -> Unit,
-) {
-	AppAlertDialog(
-		onDismissRequest = onDismiss,
-		containerColor = CardBg,
-		titleContentColor = TextPrimary,
-		title = {
-			Text(
-				text = stringResource(R.string.community),
-				fontWeight = FontWeight.Bold,
-			)
-		},
-		text = {
-			Column(
-				modifier = Modifier.verticalScroll(rememberScrollState()),
+) = CategoryColumn {
+	SettingsCard {
+		communityItems.forEachIndexed { index, item ->
+			if (index > 0) CardDivider()
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				modifier = Modifier
+					.fillMaxWidth()
+					.heightIn(min = 48.dp)
+					.clickable { onItemClick(item.action, item.url) }
+					.padding(horizontal = 16.dp, vertical = 10.dp),
 			) {
-				communityItems.forEach { item ->
-					Row(
-						verticalAlignment = Alignment.CenterVertically,
-						modifier = Modifier
-							.fillMaxWidth()
-							.clip(RoundedCornerShape(8.dp))
-							.clickable { onItemClick(item.action, item.url) }
-							.padding(vertical = 10.dp, horizontal = 4.dp),
-					) {
-						Image(
-							painter = painterResource(item.iconResId),
-							contentDescription = null,
-							modifier = Modifier
-								.size(36.dp)
-								.clip(CircleShape),
-						)
-						Spacer(Modifier.width(12.dp))
-						Column {
-							Text(
-								text = stringResource(item.titleResId),
-								fontSize = 14.sp,
-								color = TextPrimary,
-							)
-							Text(
-								text = stringResource(item.subtitleResId),
-								fontSize = 12.sp,
-								color = TextSecondary,
-							)
-						}
-					}
+				Image(
+					painter = painterResource(item.iconResId),
+					contentDescription = null,
+					modifier = Modifier
+						.size(36.dp)
+						.clip(CircleShape),
+				)
+				Spacer(Modifier.width(12.dp))
+				Column {
+					Text(
+						text = stringResource(item.titleResId),
+						fontSize = 15.sp,
+						color = TextPrimary,
+					)
+					Text(
+						text = stringResource(item.subtitleResId),
+						fontSize = 12.sp,
+						color = TextSecondary,
+					)
 				}
 			}
-		},
-		confirmButton = {
-			TextButton(onClick = onDismiss) {
-				Text(
-					text = stringResource(android.R.string.ok),
-					color = Accent,
-				)
-			}
-		},
-	)
+		}
+	}
 }
 
 // -- Storage content --

@@ -62,6 +62,7 @@ class SettingsTest : BaseUITest() {
             repeat(2) {
                 launchToMainScreen()
                 openSettings()
+                openCategory(R.string.settings_play)
                 takeScreenshot("tap_order_missing_choice_$it")
                 assertTrue("An absent choice should show numbers", settingChecked(R.string.trace_log_classic))
                 assertTrue("Opening settings saved a default", !context.getSharedPreferences("data", 0).contains("TraceLogClassic"))
@@ -75,6 +76,7 @@ class SettingsTest : BaseUITest() {
             repeat(2) {
                 launchToMainScreen()
                 openSettings()
+                openCategory(R.string.settings_play)
                 assertEquals("Stored tap order choice changed", stored, settingChecked(R.string.trace_log_classic))
                 assertEquals(stored, prefs.traceLogClassic)
                 takeScreenshot("tap_order_stored_${stored}_$it")
@@ -105,6 +107,7 @@ class SettingsTest : BaseUITest() {
 
             launchToMainScreen()
             openSettings()
+            openCategory(R.string.settings_play)
             val settingsActivity = resumedActivity()
             val otherSettings = context.getSharedPreferences("data", 0).all.toMap()
 
@@ -156,6 +159,7 @@ class SettingsTest : BaseUITest() {
             takeScreenshot("settings_mod_start")
 
             openSettings()
+            openCategory(R.string.settings_play)
             takeScreenshot("settings_opened")
 
             // Toggle a play setting and check both the switch and the stored preference
@@ -172,9 +176,9 @@ class SettingsTest : BaseUITest() {
             )
             takeScreenshot("settings_item2_clicked")
 
-            device.findObject(By.text(str(R.string.settings_info))).click()
+            openCategory(R.string.settings_play)
             assertTrue(
-                "Info category did not reopen",
+                "Play category did not reopen",
                 device.wait(Until.hasObject(By.textStartsWith(str(R.string.trace_log_classic))), 5000L)
             )
 
@@ -206,6 +210,7 @@ class SettingsTest : BaseUITest() {
             takeScreenshot("settings_persistence_start")
 
             openSettings()
+            openCategory(R.string.settings_play)
             takeScreenshot("settings_persistence_opened")
 
             settingRow(R.string.slide_mode).click()
@@ -220,6 +225,7 @@ class SettingsTest : BaseUITest() {
             takeScreenshot("settings_persistence_app_restarted")
 
             openSettings()
+            openCategory(R.string.settings_play)
             assertTrue(
                 "Changed setting was not kept after relaunch",
                 waitUntil { settingChecked(R.string.slide_mode) == !original }
@@ -246,11 +252,9 @@ class SettingsTest : BaseUITest() {
     fun testInfoRowsFollowDeviceLanguage() {
         launchToMainScreen()
         openSettings()
+        openCategory(R.string.settings_info)
 
-        val content = settingsList()
-        assertNotNull("Settings content is not scrollable", content)
-        val hint = content!!.scrollUntil(Direction.DOWN, Until.findObject(By.text(str(R.string.tap_to_copy))))
-        assertNotNull("Push identifier hint '${str(R.string.tap_to_copy)}' not found", hint)
+        settingRow(R.string.tap_to_copy)
         assertNotNull(
             "Language row '${str(R.string.language)}' not found",
             device.findObject(By.text(str(R.string.language)))
@@ -275,12 +279,9 @@ class SettingsTest : BaseUITest() {
             if (modern) openOtherSystemSettingsScreen()
             launchToMainScreen()
             openSettings()
+            openCategory(R.string.settings_info)
 
-            val content = settingsList()
-            assertNotNull("Settings content is not scrollable", content)
-            val row = content!!.scrollUntil(Direction.DOWN, Until.findObject(By.text(str(R.string.language))))
-            assertNotNull("Language row not found", row)
-            row!!.click()
+            settingRow(R.string.language).click()
 
             if (!modern) {
                 assertSettingsStillOpen("language")
@@ -337,25 +338,15 @@ class SettingsTest : BaseUITest() {
         ) {
             launchToMainScreen()
             openSettings()
+            openCategory(R.string.settings_info)
 
-            val content = settingsList()
-            assertNotNull("Settings content is not scrollable", content)
-            val github = content!!.scrollUntil(Direction.DOWN, Until.findObject(By.text(str(R.string.github))))
-            assertNotNull("GitHub row not found", github)
-            github!!.click()
+            settingRow(R.string.github).click()
             takeScreenshot("settings_github_without_browser")
             assertSettingsStillOpen("GitHub")
 
-            device.findObject(By.text(str(R.string.community))).click()
-            val homepage = By.text(str(R.string.officialHomepage))
-            assertTrue("Community list not found", device.wait(Until.hasObject(homepage), 5000L))
-            // The list scrolls only when its items do not fit; on a large screen they all show at once.
-            val emailItem = By.text(str(R.string.email))
-            val email = device.findObject(emailItem)
-                ?: device.findObject(By.scrollable(true).hasDescendant(homepage))
-                    ?.scrollUntil(Direction.DOWN, Until.findObject(emailItem))
-            assertNotNull("Community e-mail item not found", email)
-            email!!.click()
+            openCategory(R.string.community)
+            assertTrue("Community list not found", device.wait(Until.hasObject(By.text(str(R.string.officialHomepage))), 5000L))
+            settingRow(R.string.email).click()
             takeScreenshot("settings_email_without_mail_app")
             assertSettingsStillOpen("community e-mail")
         }
@@ -371,13 +362,10 @@ class SettingsTest : BaseUITest() {
     fun testOpenSourceLicenseRowOpensLicenseList() {
         launchToMainScreen()
         openSettings()
+        openCategory(R.string.settings_info)
 
-        val content = settingsList()
-        assertNotNull("Settings content is not scrollable", content)
         val settingsStatusBarVisible = resumedActivityStatusBarVisible()
-        val row = content!!.scrollUntil(Direction.DOWN, Until.findObject(By.text(str(R.string.openSourceLicense))))
-        assertNotNull("Open source license row not found", row)
-        row!!.click()
+        settingRow(R.string.openSourceLicense).click()
 
         assertTrue(
             "The license screen did not open",
@@ -425,6 +413,14 @@ class SettingsTest : BaseUITest() {
             "Settings did not stay open after tapping the $link link",
             device.hasObject(By.pkg(PACKAGE_NAME).text(str(R.string.settings_storage)))
         )
+    }
+
+    /** Chooses a settings category by its name in the category list and waits for it to be shown. */
+    private fun openCategory(titleRes: Int) {
+        val category = device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(titleRes))), 5000L)
+        assertNotNull("Settings category '${str(titleRes)}' not found", category)
+        category!!.click()
+        device.waitForIdle()
     }
 
     /** The settings list. The category rail on its left is scrollable too, so take the rightmost one. */
