@@ -381,7 +381,6 @@ internal class TransferSession(
 				TransferTarget(
 					id = "ws:${ws.file.path}",
 					name = ws.name,
-					description = getWorkspaceDescription(ws),
 					file = ws.file,
 				)
 			)
@@ -391,7 +390,6 @@ internal class TransferSession(
 				TransferTarget(
 					id = "backup",
 					name = context.getString(R.string.workspace_backup_documents),
-					description = context.getString(R.string.backup_backup_description),
 					safUri = backupSafUri,
 				)
 			)
@@ -400,7 +398,6 @@ internal class TransferSession(
 				TransferTarget(
 					id = "backup",
 					name = context.getString(R.string.workspace_backup_documents),
-					description = context.getString(R.string.backup_backup_description),
 					needsSaf = true,
 				)
 			)
@@ -521,18 +518,6 @@ internal class TransferSession(
 		}
 	}
 
-	private fun getWorkspaceDescription(workspace: WorkspaceManager.Workspace): String {
-		val name = workspace.name
-		return when {
-			name == context.getString(R.string.workspace_app_storage) ->
-				context.getString(R.string.workspace_desc_app_storage)
-			name == context.getString(R.string.workspace_documents_android10) ->
-				context.getString(R.string.workspace_desc_documents_android10)
-			name.contains("SD") ->
-				context.getString(R.string.workspace_desc_external_sd)
-			else -> ""
-		}
-	}
 }
 
 /**
@@ -600,7 +585,6 @@ internal data class TransferItem(
 internal data class TransferTarget(
 	val id: String,
 	val name: String,
-	val description: String = "",
 	val file: File? = null,
 	val safUri: String? = null,
 	val needsSaf: Boolean = false,
@@ -828,14 +812,6 @@ private fun ConfigurationContent(
 										fontSize = 14.sp,
 										fontWeight = FontWeight.SemiBold,
 									)
-									if (source.description.isNotEmpty()) {
-										Text(
-											text = source.description,
-											color = TextSecondary,
-											fontSize = 11.sp,
-											modifier = Modifier.padding(top = 2.dp),
-										)
-									}
 								}
 							}
 						}
@@ -1013,13 +989,6 @@ private fun ConfigurationContent(
 								) {
 									Text(stringResource(R.string.migration_grant_access))
 								}
-							} else if (backupTarget.description.isNotEmpty()) {
-								Text(
-									text = backupTarget.description,
-									color = TextSecondary,
-									fontSize = 11.sp,
-									modifier = Modifier.padding(top = 2.dp),
-								)
 							}
 						}
 					}
@@ -1061,14 +1030,6 @@ private fun ConfigurationContent(
 									fontSize = 14.sp,
 									fontWeight = FontWeight.SemiBold,
 								)
-								if (target.description.isNotEmpty()) {
-									Text(
-										text = target.description,
-										color = if (enabled) TextSecondary else TextSecondary.copy(alpha = DisabledAlpha),
-										fontSize = 11.sp,
-										modifier = Modifier.padding(top = 2.dp),
-									)
-								}
 								if (target.needsSaf) {
 									Spacer(Modifier.height(4.dp))
 									Text(

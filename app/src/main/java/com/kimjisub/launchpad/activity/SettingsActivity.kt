@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Icon
@@ -225,7 +226,10 @@ internal fun SettingsContent(
 					onLanguageClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 						{ activity.openAppLanguageSettings() }
 					} else null,
-					onFcmTokenCopy = { activity.copyFcmToken() },
+					// A developer's tool: UniPad sends no push, so players have nothing to copy it for.
+					onFcmTokenCopy = if (BuildConfig.DEBUG) {
+						{ activity.copyFcmToken() }
+					} else null,
 					onCommunityItemClick = { action, url ->
 						activity.browse(url, action)
 					},
@@ -331,7 +335,7 @@ private fun SettingsScreen(
 	onThemeClick: () -> Unit,
 	onGithubClick: () -> Unit,
 	onOssLicenseClick: () -> Unit,
-	onFcmTokenCopy: () -> Unit,
+	onFcmTokenCopy: (() -> Unit)?,
 	onCommunityItemClick: (action: String, url: String) -> Unit,
 	onLanguageClick: (() -> Unit)? = null,
 	onReconnectClick: () -> Unit = {},
@@ -639,13 +643,11 @@ private fun PlayContent(
 		// Turns both first-play tips back on for their next chance; opens nothing now.
 		SettingsRow(
 			title = stringResource(R.string.first_play_set_title),
-			subtitle = stringResource(R.string.first_play_set_desc),
 			onClick = onShowFirstPlayTipsAgain,
 		)
 		CardDivider()
 		SettingsRow(
 			title = stringResource(R.string.trace_log_classic),
-			subtitle = stringResource(R.string.trace_log_classic_desc),
 			onClick = { onTraceLogClassicChange(!traceLogClassic) },
 			trailing = {
 				Switch(
@@ -658,7 +660,6 @@ private fun PlayContent(
 		CardDivider()
 		SettingsRow(
 			title = stringResource(R.string.slide_mode),
-			subtitle = stringResource(R.string.slide_mode_desc),
 			onClick = { onSlideModeChange(!slideMode) },
 			trailing = {
 				Switch(
@@ -677,7 +678,7 @@ private fun InfoContent(
 	appVersionInfo: String,
 	onGithubClick: () -> Unit,
 	onOssLicenseClick: () -> Unit,
-	onFcmTokenCopy: () -> Unit,
+	onFcmTokenCopy: (() -> Unit)?,
 	onLanguageClick: (() -> Unit)?,
 ) = CategoryColumn {
 	SettingsCard {
@@ -688,7 +689,6 @@ private fun InfoContent(
 		CardDivider()
 		SettingsRow(
 			title = stringResource(R.string.language),
-			subtitle = stringResource(R.string.translated_by),
 			onClick = onLanguageClick,
 		)
 	}
@@ -705,12 +705,14 @@ private fun InfoContent(
 			title = stringResource(R.string.openSourceLicense),
 			onClick = onOssLicenseClick,
 		)
-		CardDivider()
-		SettingsRow(
-			title = stringResource(R.string.FCMToken),
-			subtitle = stringResource(R.string.tap_to_copy),
-			onClick = onFcmTokenCopy,
-		)
+		if (onFcmTokenCopy != null) {
+			CardDivider()
+			SettingsRow(
+				title = stringResource(R.string.FCMToken),
+				subtitle = stringResource(R.string.tap_to_copy),
+				onClick = onFcmTokenCopy,
+			)
+		}
 	}
 }
 
@@ -718,7 +720,8 @@ private fun InfoContent(
 
 private data class CommunityItemData(
 	val titleResId: Int,
-	val subtitleResId: Int,
+	/** What tells two places apart (language, kind of help); none where it would repeat the name. */
+	val subtitleResId: Int?,
 	val iconResId: Int,
 	val url: String,
 	val action: String,
@@ -726,7 +729,7 @@ private data class CommunityItemData(
 
 private val communityItems = listOf(
 	CommunityItemData(
-		R.string.officialHomepage, R.string.officialHomepage_,
+		R.string.officialHomepage, null,
 		R.drawable.community_web, "https://unipad.io", Intent.ACTION_VIEW
 	),
 	CommunityItemData(
@@ -743,7 +746,7 @@ private val communityItems = listOf(
 		R.drawable.community_cafe, "https://cafe.naver.com/unipad", Intent.ACTION_VIEW
 	),
 	CommunityItemData(
-		R.string.discord, R.string.discord_,
+		R.string.discord, null,
 		R.drawable.community_discord, "https://discord.gg/ESDgyNs", Intent.ACTION_VIEW
 	),
 	CommunityItemData(
@@ -787,11 +790,13 @@ private fun CommunityContent(
 						fontSize = 15.sp,
 						color = TextPrimary,
 					)
-					Text(
-						text = stringResource(item.subtitleResId),
-						fontSize = 12.sp,
-						color = TextSecondary,
-					)
+					if (item.subtitleResId != null) {
+						Text(
+							text = stringResource(item.subtitleResId),
+							fontSize = 12.sp,
+							color = TextSecondary,
+						)
+					}
 				}
 			}
 		}
@@ -849,7 +854,7 @@ private fun StorageContent(
 			SettingsCard {
 				workspaces.forEachIndexed { index, workspace ->
 					val isDownloadTarget = workspace.file.path == downloadPath
-					val description = getWorkspaceDescription(workspace)
+					val isAppStorage = isAppStorage(workspace)
 					val unipackCount = unipackCounts[workspace.file.path] ?: 0
 
 					if (index > 0) CardDivider()
@@ -877,20 +882,27 @@ private fun StorageContent(
 								fontSize = 14.sp,
 								color = TextPrimary,
 							)
-							if (description.isNotEmpty()) {
+							Row(
+								verticalAlignment = Alignment.CenterVertically,
+								modifier = Modifier.padding(top = 2.dp),
+							) {
 								Text(
-									text = description,
+									text = stringResource(R.string.workspace_unipack_count, unipackCount),
 									fontSize = 12.sp,
 									color = TextSecondary,
-									modifier = Modifier.padding(top = 2.dp),
 								)
+								// Packs here go when UniPad is uninstalled: one mark on that place
+								// alone, its meaning read out by screen readers.
+								if (isAppStorage) {
+									Spacer(Modifier.width(6.dp))
+									Icon(
+										imageVector = Icons.Outlined.WarningAmber,
+										contentDescription = stringResource(R.string.workspace_desc_app_storage),
+										tint = TextSecondary,
+										modifier = Modifier.size(14.dp),
+									)
+								}
 							}
-							Text(
-								text = stringResource(R.string.workspace_unipack_count, unipackCount),
-								fontSize = 12.sp,
-								color = TextSecondary,
-								modifier = Modifier.padding(top = 2.dp),
-							)
 						}
 						Spacer(Modifier.width(8.dp))
 						TextButton(
@@ -1045,19 +1057,17 @@ private fun BackupSection(
 	SettingsCard(modifier = highlightModifier) {
 		if (backupUri != null) {
 			SettingsRow(
-				title = "Documents/Unipad",
+				title = BACKUP_FOLDER_LABEL,
 				subtitle = stringResource(R.string.workspace_unipack_count, unipackCount),
 			)
 			CardDivider()
 			SettingsRow(
 				title = stringResource(R.string.backup_backup_button),
-				subtitle = stringResource(R.string.backup_backup_description),
 				onClick = onBackupClick,
 			)
 			CardDivider()
 			SettingsRow(
 				title = stringResource(R.string.backup_restore_button),
-				subtitle = stringResource(R.string.backup_restore_description),
 				onClick = {
 					isHighlighted = false
 					onRestoreClick()
@@ -1077,7 +1087,8 @@ private fun BackupSection(
 		} else {
 			SettingsRow(
 				title = stringResource(R.string.backup_grant_access),
-				subtitle = stringResource(R.string.backup_description),
+				// The folder to choose in the picker: it must be named Unipad (BackupFolderAccess).
+				subtitle = BACKUP_FOLDER_LABEL,
 				onClick = {
 					isHighlighted = false
 					if (highlightBackup) {
@@ -1222,17 +1233,11 @@ private fun RecoveryDialog(
 }
 
 @Composable
-private fun getWorkspaceDescription(workspace: WorkspaceManager.Workspace): String {
-	val name = workspace.name
-	val appStorage = stringResource(R.string.workspace_app_storage)
-	val docsAndroid10 = stringResource(R.string.workspace_documents_android10)
-	return when {
-		name == appStorage -> stringResource(R.string.workspace_desc_app_storage)
-		name == docsAndroid10 -> stringResource(R.string.workspace_desc_documents_android10)
-		name.contains("SD") -> stringResource(R.string.workspace_desc_external_sd)
-		else -> ""
-	}
-}
+private fun isAppStorage(workspace: WorkspaceManager.Workspace): Boolean =
+	workspace.name == stringResource(R.string.workspace_app_storage)
+
+/** The backup folder as players find it in the system folder picker. */
+private const val BACKUP_FOLDER_LABEL = "Documents/${BackupFolderAccess.FOLDER_NAME}"
 
 /** The packs the backup folder at [uri] holds, counted as the restore list shows them. */
 private fun countBackupPacks(context: Context, uri: Uri): Int =

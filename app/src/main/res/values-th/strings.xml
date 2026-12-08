@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">th</string>
 	<string name="language">ไทย</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -60,7 +59,6 @@
 	<!--Community-->
 	<string name="community">ชุมชน</string>
 	<string name="officialHomepage">เว็บไซต์ทางการ</string>
-	<string name="officialHomepage_">เว็บไซต์ทางการ UniPad</string>
 	<string name="officialFacebook">Facebook ทางการ</string>
 	<string name="officialFacebook_">สนับสนุนด้านเทคนิค</string>
 	<string name="facebookCommunity">ชุมชน Facebook</string>
@@ -68,7 +66,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">เกาหลี</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk ถึง Dev. kimjisub</string>
 	<string name="kakaotalk_">นอกเหนือจากการสนับสนุนด้านเทคนิค</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -169,10 +166,7 @@
 	<string name="theme_delete_confirm">ลบ \"%s\" หรือไม่?</string>
 	<string name="theme_add_title">เพิ่มธีม</string>
 	<string name="theme_add_zip">นำเข้าไฟล์ ZIP</string>
-	<string name="theme_add_zip_desc">นำเข้าไฟล์ธีม .zip จากอุปกรณ์ของคุณ</string>
 	<string name="theme_add_create">สร้างธีมของคุณเอง</string>
-	<string name="theme_add_create_desc">เรียนรู้วิธีสร้างธีมที่กำหนดเอง</string>
-	<string name="theme_apk_deprecated">ธีมแบบ APK ไม่รองรับอีกต่อไป กรุณาใช้ธีม ZIP แทน</string>
 	<string name="theme_type_builtin">ในตัว</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -247,8 +241,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">พื้นที่จัดเก็บเฉพาะแอป ไม่ต้องขอสิทธิ์ จะถูกลบเมื่อถอนการติดตั้งแอป</string>
-	<string name="workspace_desc_documents_android10">โฟลเดอร์เอกสารที่ใช้ร่วมกัน ใช้ได้เฉพาะบน Android 10</string>
-	<string name="workspace_desc_external_sd">พื้นที่จัดเก็บบน SD Card ภายนอก สามารถย้ายระหว่างอุปกรณ์ได้</string>
 	<string name="workspace_backup_documents">Documents/UniPack (สำรองข้อมูล)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -292,16 +284,13 @@
 
 	<!--Backup-->
 	<string name="backup_section">สำรองข้อมูล</string>
-	<string name="backup_description">เชื่อมต่อกับโฟลเดอร์ Documents/Unipad</string>
 	<string name="backup_grant_access">เชื่อมต่อโฟลเดอร์สำรอง</string>
 	<string name="backup_revoke">ยกเลิกการเชื่อมต่อโฟลเดอร์สำรอง</string>
 	<string name="backup_invalid_folder">กรุณาเลือกโฟลเดอร์ Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad ไม่สามารถคงสิทธิ์เข้าถึงโฟลเดอร์นี้ได้ กรุณาเลือก Documents/Unipad อีกครั้ง</string>
 	<string name="picker_unavailable">ไม่มีแอปในอุปกรณ์นี้ที่เลือกไฟล์หรือโฟลเดอร์ได้</string>
 	<string name="backup_backup_button">สำรองข้อมูล</string>
-	<string name="backup_backup_description">คัดลอก UniPacks ไปยังโฟลเดอร์สำรอง</string>
 	<string name="backup_restore_button">กู้คืน</string>
-	<string name="backup_restore_description">คัดลอก UniPacks จากโฟลเดอร์สำรอง</string>
 	<string name="backup_guide_title">เชื่อมต่อโฟลเดอร์สำรองข้อมูล</string>
 	<string name="backup_guide_description">เชื่อมต่อโฟลเดอร์ Documents/Unipad เพื่อสำรองหรือกู้คืน UniPacks ของคุณ\nโฟลเดอร์นี้จะยังคงอยู่แม้ถอนการติดตั้งแอป</string>
 	<string name="backup_guide_step1">1. ตัวเลือกโฟลเดอร์จะเปิดขึ้น</string>
@@ -314,9 +303,7 @@
 	<string name="backup_recovery_later">ภายหลัง</string>
 	<string name="settings_play">การเล่น</string>
 	<string name="trace_log_classic">แสดงตัวเลขลำดับบนแพด</string>
-	<string name="trace_log_classic_desc">เมื่อเปิดบันทึกรอยแตะขณะเล่น จะแสดงลำดับการแตะเป็นตัวเลขบนแต่ละแพด แทนเส้นและจุด</string>
 	<string name="slide_mode">เลื่อนนิ้วข้ามแพด</string>
-	<string name="slide_mode_desc">การลากนิ้วไปยังแพดหนึ่งจะทำให้แพดนั้นดัง และหยุดแพดที่ออกมา</string>
 	<string name="no_app_for_link">ไม่มีแอปในอุปกรณ์นี้ที่เปิดลิงก์นี้ได้</string>
 	<string name="trace_display_style">รูปแบบรอยแตะ</string>
 	<string name="trace_numbers">ตัวเลข</string>
@@ -420,7 +407,6 @@
 	<string name="first_play_menu_help">วิธีใช้ขณะเล่น</string>
 	<string name="first_play_menu_help_desc">เมื่อไม่มีเสียง</string>
 	<string name="first_play_set_title">แสดงคำแนะนำการเล่นครั้งแรกอีกครั้ง</string>
-	<string name="first_play_set_desc">แสดงคำแนะนำอีกครั้ง: ในร้านค้าหากคุณยังไม่มีแพ็ค และเมื่อคุณเปิดแพ็คครั้งถัดไป</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">ท้าทายหนึ่งช่วง</string>

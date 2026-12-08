@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">it</string>
 	<string name="language">Italiano</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -60,7 +59,6 @@
 	<!--Community-->
 	<string name="community">Comunità</string>
 	<string name="officialHomepage">Sito Web Ufficiale</string>
-	<string name="officialHomepage_">Sito Web Ufficiale di UniPad</string>
 	<string name="officialFacebook">Facebook Ufficiale</string>
 	<string name="officialFacebook_">Supporto Tecnico</string>
 	<string name="facebookCommunity">Comunità Facebook</string>
@@ -68,7 +66,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Coreano</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk allo Svilupp. kimjisub</string>
 	<string name="kakaotalk_">Diverso dal Supporto Tecnico</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -171,10 +168,7 @@
 	<string name="theme_delete_confirm">Eliminare \"%s\"?</string>
 	<string name="theme_add_title">Aggiungi Tema</string>
 	<string name="theme_add_zip">Importa file ZIP</string>
-	<string name="theme_add_zip_desc">Importa un file tema .zip dal tuo dispositivo.</string>
 	<string name="theme_add_create">Crea il tuo tema</string>
-	<string name="theme_add_create_desc">Scopri come creare un tema personalizzato.</string>
-	<string name="theme_apk_deprecated">I temi APK non sono più supportati. Utilizza i temi ZIP al loro posto.</string>
 	<string name="theme_type_builtin">Integrato</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -249,8 +243,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Archivio specifico dell\'app. Nessun permesso necessario. Eliminato alla disinstallazione dell\'app.</string>
-	<string name="workspace_desc_documents_android10">Cartella Documenti condivisa. Disponibile solo su Android 10.</string>
-	<string name="workspace_desc_external_sd">Archivio su scheda SD esterna. Trasferibile tra dispositivi.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Backup)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -294,16 +286,13 @@
 
 	<!--Backup-->
 	<string name="backup_section">Backup</string>
-	<string name="backup_description">Connetti alla cartella Documents/Unipad</string>
 	<string name="backup_grant_access">Connetti cartella di backup</string>
 	<string name="backup_revoke">Disconnetti cartella di backup</string>
 	<string name="backup_invalid_folder">Seleziona la cartella Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad non è riuscito a mantenere l\'accesso a questa cartella. Scegli di nuovo Documents/Unipad.</string>
 	<string name="picker_unavailable">Nessuna app su questo dispositivo può scegliere file o cartelle.</string>
 	<string name="backup_backup_button">Backup</string>
-	<string name="backup_backup_description">Copia UniPacks nella cartella di backup</string>
 	<string name="backup_restore_button">Ripristina</string>
-	<string name="backup_restore_description">Copia UniPacks dalla cartella di backup</string>
 	<string name="backup_guide_title">Collega cartella di backup</string>
 	<string name="backup_guide_description">Collega la cartella Documents/Unipad per eseguire il backup o il ripristino dei tuoi UniPacks.\nQuesta cartella persiste anche dopo la disinstallazione.</string>
 	<string name="backup_guide_step1">1. Si aprirà un selettore di cartelle</string>
@@ -316,9 +305,7 @@
 	<string name="backup_recovery_later">Più tardi</string>
 	<string name="settings_play">Esecuzione</string>
 	<string name="trace_log_classic">Numeri dell\'ordine sui pad</string>
-	<string name="trace_log_classic_desc">Con la registrazione delle tracce attiva durante l\'esecuzione, mostra l\'ordine dei tocchi come numeri su ogni pad invece che con linee e punti</string>
 	<string name="slide_mode">Scorri sui pad</string>
-	<string name="slide_mode_desc">Trascinando un dito su un pad, questo suona e quello che si lascia si ferma</string>
 	<string name="no_app_for_link">Nessuna app su questo dispositivo può aprire questo link.</string>
 	<string name="trace_display_style">Stile delle tracce</string>
 	<string name="trace_numbers">Numeri</string>
@@ -422,7 +409,6 @@
 	<string name="first_play_menu_help">Aiuto per suonare</string>
 	<string name="first_play_menu_help_desc">Se non senti alcun suono</string>
 	<string name="first_play_set_title">Mostra di nuovo i suggerimenti iniziali</string>
-	<string name="first_play_set_desc">Mostra i suggerimenti ancora una volta: nel Negozio se non hai pack e la prossima volta che apri un pack</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Sfida di una sezione</string>

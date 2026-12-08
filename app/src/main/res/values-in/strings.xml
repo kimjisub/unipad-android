@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">in</string>
 	<string name="language">Indonesia</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -60,7 +59,6 @@
 	<!--Community-->
 	<string name="community">Komunitas</string>
 	<string name="officialHomepage">Situs Resmi</string>
-	<string name="officialHomepage_">Situs Resmi UniPad</string>
 	<string name="officialFacebook">Facebook Resmi</string>
 	<string name="officialFacebook_">Dukungan Teknis</string>
 	<string name="facebookCommunity">Komunitas Facebook</string>
@@ -68,7 +66,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Korea</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk ke Dev. kimjisub</string>
 	<string name="kakaotalk_">Selain Dukungan Teknis</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -169,10 +166,7 @@
 	<string name="theme_delete_confirm">Hapus \"%s\"?</string>
 	<string name="theme_add_title">Tambah Tema</string>
 	<string name="theme_add_zip">Impor file ZIP</string>
-	<string name="theme_add_zip_desc">Impor file tema .zip dari perangkat Anda.</string>
 	<string name="theme_add_create">Buat tema sendiri</string>
-	<string name="theme_add_create_desc">Pelajari cara membuat tema kustom.</string>
-	<string name="theme_apk_deprecated">Tema berbasis APK tidak lagi didukung. Silakan gunakan tema ZIP sebagai gantinya.</string>
 	<string name="theme_type_builtin">Bawaan</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -247,8 +241,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Penyimpanan khusus aplikasi. Tidak perlu izin. Dihapus saat aplikasi dihapus.</string>
-	<string name="workspace_desc_documents_android10">Folder Dokumen bersama. Hanya tersedia di Android 10.</string>
-	<string name="workspace_desc_external_sd">Penyimpanan kartu SD eksternal. Dapat dipindahkan antar perangkat.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Cadangan)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -292,16 +284,13 @@
 
 	<!--Backup-->
 	<string name="backup_section">Cadangan</string>
-	<string name="backup_description">Hubungkan ke folder Documents/Unipad</string>
 	<string name="backup_grant_access">Hubungkan Folder Cadangan</string>
 	<string name="backup_revoke">Putuskan Folder Cadangan</string>
 	<string name="backup_invalid_folder">Silakan pilih folder Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad tidak dapat mempertahankan akses ke folder ini. Pilih Documents/Unipad lagi.</string>
 	<string name="picker_unavailable">Tidak ada aplikasi di perangkat ini yang dapat memilih file atau folder.</string>
 	<string name="backup_backup_button">Cadangkan</string>
-	<string name="backup_backup_description">Salin UniPacks ke folder cadangan</string>
 	<string name="backup_restore_button">Pulihkan</string>
-	<string name="backup_restore_description">Salin UniPacks dari folder cadangan</string>
 	<string name="backup_guide_title">Hubungkan Folder Cadangan</string>
 	<string name="backup_guide_description">Hubungkan folder Documents/Unipad untuk mencadangkan atau memulihkan UniPacks Anda.\nFolder ini tetap ada meskipun aplikasi dihapus.</string>
 	<string name="backup_guide_step1">1. Pemilih folder akan terbuka</string>
@@ -314,9 +303,7 @@
 	<string name="backup_recovery_later">Nanti</string>
 	<string name="settings_play">Permainan</string>
 	<string name="trace_log_classic">Tampilkan nomor urutan di pad</string>
-	<string name="trace_log_classic_desc">Saat perekaman jejak aktif ketika bermain, tampilkan urutan ketukan sebagai angka di setiap pad, bukan garis dan titik</string>
 	<string name="slide_mode">Geser antar pad</string>
-	<string name="slide_mode_desc">Menggeser jari ke sebuah pad akan membunyikannya dan menghentikan pad yang ditinggalkan</string>
 	<string name="no_app_for_link">Tidak ada aplikasi di perangkat ini yang dapat membuka tautan ini.</string>
 	<string name="trace_display_style">Gaya tampilan jejak</string>
 	<string name="trace_numbers">Angka</string>
@@ -420,7 +407,6 @@
 	<string name="first_play_menu_help">Bantuan bermain</string>
 	<string name="first_play_menu_help_desc">Jika tidak ada suara</string>
 	<string name="first_play_set_title">Tampilkan lagi tips bermain pertama</string>
-	<string name="first_play_set_desc">Menampilkan tips sekali lagi: di Toko jika Anda belum punya pack, dan saat berikutnya Anda membuka pack</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Tantangan satu bagian</string>

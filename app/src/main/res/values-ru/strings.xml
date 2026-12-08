@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">ru</string>
 	<string name="language">Русский</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -60,7 +59,6 @@
 	<!--Community-->
 	<string name="community">Сообщество</string>
 	<string name="officialHomepage">Официальный сайт</string>
-	<string name="officialHomepage_">Официальный сайт UniPad</string>
 	<string name="officialFacebook">Официальный Facebook</string>
 	<string name="officialFacebook_">Техническая поддержка</string>
 	<string name="facebookCommunity">Сообщество Facebook</string>
@@ -68,7 +66,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Корейский</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk разработчику kimjisub</string>
 	<string name="kakaotalk_">Кроме технической поддержки</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -172,10 +169,7 @@
 	<string name="theme_delete_confirm">Удалить \"%s\"?</string>
 	<string name="theme_add_title">Добавить тему</string>
 	<string name="theme_add_zip">Импортировать ZIP-файл</string>
-	<string name="theme_add_zip_desc">Импортировать .zip файл темы с вашего устройства.</string>
 	<string name="theme_add_create">Создать свою тему</string>
-	<string name="theme_add_create_desc">Узнайте, как создать пользовательскую тему.</string>
-	<string name="theme_apk_deprecated">Темы на основе APK больше не поддерживаются. Пожалуйста, используйте ZIP-темы.</string>
 	<string name="theme_type_builtin">Встроенная</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -250,8 +244,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Хранилище приложения. Разрешение не требуется. Удаляется при удалении приложения.</string>
-	<string name="workspace_desc_documents_android10">Общая папка Документы. Доступна только на Android 10.</string>
-	<string name="workspace_desc_external_sd">Хранилище внешней SD-карты. Переносимое между устройствами.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Резервная копия)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -295,16 +287,13 @@
 
 	<!--Backup-->
 	<string name="backup_section">Резервное копирование</string>
-	<string name="backup_description">Подключить папку Documents/Unipad</string>
 	<string name="backup_grant_access">Подключить папку резервного копирования</string>
 	<string name="backup_revoke">Отключить папку резервного копирования</string>
 	<string name="backup_invalid_folder">Выберите папку Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad не удалось сохранить доступ к этой папке. Выберите Documents/Unipad ещё раз.</string>
 	<string name="picker_unavailable">На этом устройстве нет приложения для выбора файлов или папок.</string>
 	<string name="backup_backup_button">Резервное копирование</string>
-	<string name="backup_backup_description">Копировать UniPacks в папку резервного копирования</string>
 	<string name="backup_restore_button">Восстановить</string>
-	<string name="backup_restore_description">Копировать UniPacks из папки резервного копирования</string>
 	<string name="backup_guide_title">Подключить папку резервного копирования</string>
 	<string name="backup_guide_description">Подключите папку Documents/Unipad для резервного копирования или восстановления ваших UniPacks.\nЭта папка сохраняется даже при удалении приложения.</string>
 	<string name="backup_guide_step1">1. Откроется выбор папки</string>
@@ -317,9 +306,7 @@
 	<string name="backup_recovery_later">Позже</string>
 	<string name="settings_play">Игра</string>
 	<string name="trace_log_classic">Номера порядка нажатий на пэдах</string>
-	<string name="trace_log_classic_desc">Когда во время игры включена запись следов, порядок нажатий отображается на пэдах цифрами, а не линиями и точками</string>
 	<string name="slide_mode">Скольжение по пэдам</string>
-	<string name="slide_mode_desc">Если провести пальцем на другой пэд, он зазвучит, а покинутый остановится</string>
 	<string name="no_app_for_link">На этом устройстве нет приложения, способного открыть эту ссылку.</string>
 	<string name="trace_display_style">Вид следов</string>
 	<string name="trace_numbers">Числа</string>
@@ -423,7 +410,6 @@
 	<string name="first_play_menu_help">Помощь в игре</string>
 	<string name="first_play_menu_help_desc">Если нет звука</string>
 	<string name="first_play_set_title">Снова показать подсказки для первой игры</string>
-	<string name="first_play_set_desc">Покажет подсказки ещё раз: в Магазине, если у вас нет паков, и в следующий раз, когда вы откроете пак</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Испытание: один фрагмент</string>

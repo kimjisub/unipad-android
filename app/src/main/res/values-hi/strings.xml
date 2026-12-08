@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">hi</string>
 	<string name="language">हिन्दी</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -60,7 +59,6 @@
 	<!--Community-->
 	<string name="community">समुदाय</string>
 	<string name="officialHomepage">आधिकारिक वेबसाइट</string>
-	<string name="officialHomepage_">UniPad आधिकारिक वेबसाइट</string>
 	<string name="officialFacebook">आधिकारिक Facebook</string>
 	<string name="officialFacebook_">तकनीकी सहायता</string>
 	<string name="facebookCommunity">Facebook समुदाय</string>
@@ -68,7 +66,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">कोरियाई</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk Dev. kimjisub को</string>
 	<string name="kakaotalk_">तकनीकी सहायता के अलावा</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -170,10 +167,7 @@
 	<string name="theme_delete_confirm">\"%s\" हटाएं?</string>
 	<string name="theme_add_title">थीम जोड़ें</string>
 	<string name="theme_add_zip">ZIP फ़ाइल आयात करें</string>
-	<string name="theme_add_zip_desc">अपने डिवाइस से .zip थीम फ़ाइल आयात करें।</string>
 	<string name="theme_add_create">अपनी खुद की थीम बनाएं</string>
-	<string name="theme_add_create_desc">कस्टम थीम बनाने का तरीका जानें।</string>
-	<string name="theme_apk_deprecated">APK आधारित थीम अब समर्थित नहीं हैं। कृपया इसके बजाय ZIP थीम का उपयोग करें।</string>
 	<string name="theme_type_builtin">अंतर्निहित</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -248,8 +242,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">ऐप-विशिष्ट स्टोरेज। अनुमति अनावश्यक। ऐप अनइंस्टॉल पर हटता है।</string>
-	<string name="workspace_desc_documents_android10">साझा दस्तावेज़ फ़ोल्डर। केवल Android 10 पर उपलब्ध।</string>
-	<string name="workspace_desc_external_sd">बाहरी SD कार्ड स्टोरेज। उपकरणों के बीच पोर्टेबल।</string>
 	<string name="workspace_backup_documents">Documents/UniPack (बैकअप)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -293,16 +285,13 @@
 
 	<!--Backup-->
 	<string name="backup_section">बैकअप</string>
-	<string name="backup_description">Documents/Unipad फ़ोल्डर से कनेक्ट करें</string>
 	<string name="backup_grant_access">बैकअप फ़ोल्डर कनेक्ट करें</string>
 	<string name="backup_revoke">बैकअप फ़ोल्डर डिस्कनेक्ट करें</string>
 	<string name="backup_invalid_folder">कृपया Documents/Unipad फ़ोल्डर चुनें</string>
 	<string name="backup_permission_refused">UniPad इस फ़ोल्डर तक पहुँच बनाए नहीं रख सका। Documents/Unipad को फिर से चुनें।</string>
 	<string name="picker_unavailable">इस डिवाइस पर कोई भी ऐप फ़ाइलें या फ़ोल्डर नहीं चुन सकता।</string>
 	<string name="backup_backup_button">बैकअप</string>
-	<string name="backup_backup_description">UniPacks को बैकअप फ़ोल्डर में कॉपी करें</string>
 	<string name="backup_restore_button">पुनर्स्थापित</string>
-	<string name="backup_restore_description">बैकअप फ़ोल्डर से UniPacks कॉपी करें</string>
 	<string name="backup_guide_title">बैकअप फ़ोल्डर कनेक्ट करें</string>
 	<string name="backup_guide_description">अपने UniPacks का बैकअप या पुनर्स्थापना करने के लिए Documents/Unipad फ़ोल्डर कनेक्ट करें।\nयह फ़ोल्डर ऐप अनइंस्टॉल करने पर भी बना रहता है।</string>
 	<string name="backup_guide_step1">1. फ़ोल्डर चयनकर्ता खुलेगा</string>
@@ -315,9 +304,7 @@
 	<string name="backup_recovery_later">बाद में</string>
 	<string name="settings_play">बजाना</string>
 	<string name="trace_log_classic">पैड पर टैप क्रम की संख्या दिखाएँ</string>
-	<string name="trace_log_classic_desc">बजाते समय टैप के निशानों की रिकॉर्डिंग चालू होने पर, टैप का क्रम रेखाओं और बिंदुओं के बजाय हर पैड पर संख्याओं में दिखाएँ</string>
 	<string name="slide_mode">पैड पर स्लाइड करें</string>
-	<string name="slide_mode_desc">उँगली खींचकर किसी पैड पर लाने से वह बजता है और छोड़ा गया पैड रुक जाता है</string>
 	<string name="no_app_for_link">इस डिवाइस पर कोई भी ऐप यह लिंक नहीं खोल सकता।</string>
 	<string name="trace_display_style">निशान दिखाने का तरीका</string>
 	<string name="trace_numbers">संख्याएँ</string>
@@ -421,7 +408,6 @@
 	<string name="first_play_menu_help">बजाने में मदद</string>
 	<string name="first_play_menu_help_desc">जब आवाज़ न आए</string>
 	<string name="first_play_set_title">पहली बार बजाने के सुझाव फिर से दिखाएँ</string>
-	<string name="first_play_set_desc">सुझाव एक बार फिर दिखाता है: पैक न होने पर स्टोर में, और अगली बार पैक खोलने पर</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">एक हिस्से की चुनौती</string>

@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">fil</string>
 	<string name="language">Filipino</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -60,7 +59,6 @@
 	<!--Community-->
 	<string name="community">Komunidad</string>
 	<string name="officialHomepage">Opisyal na Website</string>
-	<string name="officialHomepage_">Opisyal na Website ng UniPad</string>
 	<string name="officialFacebook">Opisyal na Facebook</string>
 	<string name="officialFacebook_">Teknikal na Suporta</string>
 	<string name="facebookCommunity">Komunidad sa Facebook</string>
@@ -68,7 +66,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Koreano</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk kay Dev. kimjisub</string>
 	<string name="kakaotalk_">Maliban sa Teknikal na Suporta</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -159,10 +156,7 @@
 	<string name="theme_delete_confirm">Tanggalin ang \"%s\"?</string>
 	<string name="theme_add_title">Magdagdag ng Tema</string>
 	<string name="theme_add_zip">I-import ang ZIP file</string>
-	<string name="theme_add_zip_desc">Mag-import ng .zip tema file mula sa iyong device.</string>
 	<string name="theme_add_create">Gumawa ng sariling tema</string>
-	<string name="theme_add_create_desc">Alamin kung paano gumawa ng custom na tema.</string>
-	<string name="theme_apk_deprecated">Ang mga temang nakabatay sa APK ay hindi na sinusuportahan. Mangyaring gumamit ng ZIP na tema sa halip.</string>
 	<string name="theme_type_builtin">Built-in</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -237,8 +231,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">App-specific storage. Hindi kailangan ng permission. Mabubura kapag in-uninstall ang app.</string>
-	<string name="workspace_desc_documents_android10">Shared Documents folder. Available lang sa Android 10.</string>
-	<string name="workspace_desc_external_sd">External SD card storage. Maaaring ilipat sa ibang device.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Backup)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -282,16 +274,13 @@
 
 	<!--Backup-->
 	<string name="backup_section">Backup</string>
-	<string name="backup_description">Ikonekta sa Documents/Unipad folder</string>
 	<string name="backup_grant_access">Ikonekta ang Backup Folder</string>
 	<string name="backup_revoke">I-disconnect ang Backup Folder</string>
 	<string name="backup_invalid_folder">Piliin ang Documents/Unipad folder</string>
 	<string name="backup_permission_refused">Hindi napanatili ng UniPad ang access sa folder na ito. Piliin muli ang Documents/Unipad.</string>
 	<string name="picker_unavailable">Walang app sa device na ito na makakapili ng mga file o folder.</string>
 	<string name="backup_backup_button">I-backup</string>
-	<string name="backup_backup_description">Kopyahin ang UniPacks sa backup folder</string>
 	<string name="backup_restore_button">I-restore</string>
-	<string name="backup_restore_description">Kopyahin ang UniPacks mula sa backup folder</string>
 	<string name="backup_guide_title">Ikonekta ang Backup Folder</string>
 	<string name="backup_guide_description">Ikonekta ang Documents/Unipad folder para i-backup o i-restore ang iyong mga UniPack.\nAng folder na ito ay mananatili kahit i-uninstall ang app.</string>
 	<string name="backup_guide_step1">1. Magbubukas ang folder picker</string>
@@ -304,9 +293,7 @@
 	<string name="backup_recovery_later">Mamaya na</string>
 	<string name="settings_play">Pagtugtog</string>
 	<string name="trace_log_classic">Numero ng pagkakasunod sa mga pad</string>
-	<string name="trace_log_classic_desc">Kapag naka-on ang Pagrekord ng bakas habang tumutugtog, ipakita ang pagkakasunod ng pag-tap bilang mga numero sa bawat pad sa halip na mga linya at tuldok</string>
 	<string name="slide_mode">Mag-slide sa mga pad</string>
-	<string name="slide_mode_desc">Kapag hinila ang daliri papunta sa isang pad, tutunog ito at hihinto ang pad na iniwan</string>
 	<string name="no_app_for_link">Walang app sa device na ito ang makakapagbukas ng link na ito.</string>
 	<string name="trace_display_style">Estilo ng bakas</string>
 	<string name="trace_numbers">Mga numero</string>
@@ -410,7 +397,6 @@
 	<string name="first_play_menu_help">Tulong sa pagtugtog</string>
 	<string name="first_play_menu_help_desc">Kapag walang tunog</string>
 	<string name="first_play_set_title">Ipakita muli ang mga tip sa unang pagtugtog</string>
-	<string name="first_play_set_desc">Ipapakita muli ang mga tip: sa Tindahan kung wala kang pack, at sa susunod na magbukas ka ng pack</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Hamon sa isang bahagi</string>

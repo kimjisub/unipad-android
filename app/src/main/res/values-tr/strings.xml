@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">tr</string>
 	<string name="language">Türkçe</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -60,7 +59,6 @@
 	<!--Community-->
 	<string name="community">Topluluk</string>
 	<string name="officialHomepage">Resmi Web Sitesi</string>
-	<string name="officialHomepage_">UniPad Resmi Web Sitesi</string>
 	<string name="officialFacebook">Resmi Facebook</string>
 	<string name="officialFacebook_">Teknik Destek</string>
 	<string name="facebookCommunity">Facebook Topluluğu</string>
@@ -68,7 +66,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Korece</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">Geliştirici kimjisub\'a KakaoTalk</string>
 	<string name="kakaotalk_">Teknik Destek Dışında</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -170,10 +167,7 @@
 	<string name="theme_delete_confirm">\"%s\" silinsin mi?</string>
 	<string name="theme_add_title">Tema Ekle</string>
 	<string name="theme_add_zip">ZIP dosyası içe aktar</string>
-	<string name="theme_add_zip_desc">Cihazınızdan bir .zip tema dosyası içe aktarın.</string>
 	<string name="theme_add_create">Kendi temanızı oluşturun</string>
-	<string name="theme_add_create_desc">Özel tema oluşturmayı öğrenin.</string>
-	<string name="theme_apk_deprecated">APK tabanlı temalar artık desteklenmemektedir. Lütfen bunun yerine ZIP temaları kullanın.</string>
 	<string name="theme_type_builtin">Yerleşik</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -248,8 +242,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Uygulamaya özel depolama. İzin gerektirmez. Uygulama kaldırıldığında silinir.</string>
-	<string name="workspace_desc_documents_android10">Paylaşılan Belgeler klasörü. Yalnızca Android 10\'da kullanılabilir.</string>
-	<string name="workspace_desc_external_sd">Harici SD kart deposu. Cihazlar arasında taşınabilir.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Yedek)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -293,16 +285,13 @@
 
 	<!--Backup-->
 	<string name="backup_section">Yedekleme</string>
-	<string name="backup_description">Documents/Unipad klasörüne bağlan</string>
 	<string name="backup_grant_access">Yedek Klasörü Bağla</string>
 	<string name="backup_revoke">Yedek Klasörü Bağlantısını Kes</string>
 	<string name="backup_invalid_folder">Lütfen Documents/Unipad klasörünü seçin</string>
 	<string name="backup_permission_refused">UniPad bu klasöre erişimi koruyamadı. Documents/Unipad klasörünü yeniden seçin.</string>
 	<string name="picker_unavailable">Bu cihazda dosya veya klasör seçebilen bir uygulama yok.</string>
 	<string name="backup_backup_button">Yedekle</string>
-	<string name="backup_backup_description">UniPack\'ları yedek klasörüne kopyala</string>
 	<string name="backup_restore_button">Geri Yükle</string>
-	<string name="backup_restore_description">Yedek klasöründen UniPack\'ları kopyala</string>
 	<string name="backup_guide_title">Yedek Klasörü Bağla</string>
 	<string name="backup_guide_description">UniPack\'larınızı yedeklemek veya geri yüklemek için Documents/Unipad klasörünü bağlayın.\nBu klasör uygulama kaldırılsa bile korunur.</string>
 	<string name="backup_guide_step1">1. Klasör seçici açılacak</string>
@@ -315,9 +304,7 @@
 	<string name="backup_recovery_later">Daha Sonra</string>
 	<string name="settings_play">Çalma</string>
 	<string name="trace_log_classic">Dokunma sırasını padlerde numarala</string>
-	<string name="trace_log_classic_desc">Çalarken İz kaydı açıksa, dokunma sırasını çizgi ve nokta yerine her pad üzerinde sayı olarak gösterir</string>
 	<string name="slide_mode">Padler arasında kaydırma</string>
-	<string name="slide_mode_desc">Parmağı bir pad üzerine sürüklemek onu çalar ve ayrılan pad durur</string>
 	<string name="no_app_for_link">Bu cihazda bu bağlantıyı açabilecek bir uygulama yok.</string>
 	<string name="trace_display_style">İz gösterim biçimi</string>
 	<string name="trace_numbers">Sayılar</string>
@@ -421,7 +408,6 @@
 	<string name="first_play_menu_help">Çalma yardımı</string>
 	<string name="first_play_menu_help_desc">Ses gelmezse</string>
 	<string name="first_play_set_title">İlk çalma ipuçlarını yeniden göster</string>
-	<string name="first_play_set_desc">İpuçlarını bir kez daha gösterir: paketiniz yoksa Mağaza\'da ve bir sonraki paket açışınızda</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Tek bölüm meydan okuması</string>

@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -616,12 +615,6 @@ private fun AddThemePanel(
 						color = Color.White,
 						fontSize = 15.sp,
 					)
-					Spacer(modifier = Modifier.height(2.dp))
-					Text(
-						text = stringResource(R.string.theme_add_zip_desc),
-						color = Color.White.copy(alpha = 0.5f),
-						fontSize = 12.sp,
-					)
 				}
 			}
 
@@ -650,39 +643,7 @@ private fun AddThemePanel(
 						color = Color.White,
 						fontSize = 15.sp,
 					)
-					Spacer(modifier = Modifier.height(2.dp))
-					Text(
-						text = stringResource(R.string.theme_add_create_desc),
-						color = Color.White.copy(alpha = 0.5f),
-						fontSize = 12.sp,
-					)
 				}
-			}
-
-			Spacer(modifier = Modifier.height(20.dp))
-
-			// APK theme deprecation notice
-			Row(
-				verticalAlignment = Alignment.Top,
-				modifier = Modifier
-					.fillMaxWidth()
-					.clip(RoundedCornerShape(12.dp))
-					.background(Color.White.copy(alpha = 0.04f))
-					.padding(14.dp),
-			) {
-				Icon(
-					imageVector = Icons.Outlined.Info,
-					contentDescription = null,
-					tint = Color.White.copy(alpha = 0.4f),
-					modifier = Modifier.size(18.dp),
-				)
-				Spacer(modifier = Modifier.width(10.dp))
-				Text(
-					text = stringResource(R.string.theme_apk_deprecated),
-					color = Color.White.copy(alpha = 0.4f),
-					fontSize = 11.sp,
-					lineHeight = 16.sp,
-				)
 			}
 		}
 	}
