@@ -135,11 +135,21 @@ class SoundAvailabilityTest {
             }
             capture("availability-screen-loading")
             assertFalse("Sound preparation must not cover the pads", screen.has(By.text(screen.text(R.string.loading))))
+            screen.assertIndicatorDrawsNoSentence(ms = 0)
             screen.tapPad(0)
             screen.await("A screen press did not consume the pending sound") {
                 screen.onMain { screen.vm().unipack.soundGet(0, 0, 0)?.file?.name == "b.wav" }
             }
             assertEquals(emptyList<String>(), requests.toList())
+            // The press is told to screen readers only: the box keeps its percentage and bar, and the
+            // announcer stays a one-dp corner rather than lying over a drawn line.
+            screen.await("The press was not noticed") { screen.onMain { screen.vm().soundPendingPressNoticeVisible } }
+            screen.assertIndicatorDrawsNoSentence()
+            val announcer = screen.node(By.res("play_indicator_announcer"))
+            assertEquals(screen.text(R.string.sound_prep_pressed), announcer.contentDescription)
+            val corner = screen.context.resources.displayMetrics.density + 1
+            assertTrue("The announcer ${announcer.visibleBounds} lies over a drawn line", announcer.visibleBounds.height() <= corner)
+            capture("availability-screen-loading-pressed")
             decodeGate.countDown()
             screen.await("Sounds did not finish preparing") { screen.onMain { !screen.vm().soundLoadingActive } }
             assertEquals("An earlier press must not be played after preparation", emptyList<String>(), requests.toList())

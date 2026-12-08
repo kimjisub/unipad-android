@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">Hindi mabuksan ang mga tunog ng pack na ito</string>
     <string name="audio_load_retry">Subukan muli</string>
     <string name="audio_load_reason_limit">Masyadong mahaba o malaki</string>
     <string name="audio_load_reason_unreadable">Hindi mabasa ang file</string>
     <string name="audio_load_reason_decode">Hindi mapatugtog ang tunog</string>
     <string name="audio_load_reason_memory">Kulang ang memory ng device</string>
-    <plurals name="audio_load_memory">
-        <item quantity="one">Hindi na-load ang %1$d tunog dahil kulang ang memory. Isara ang ibang app at buksan muli ang pack.</item>
-        <item quantity="other">Hindi na-load ang %1$d tunog dahil kulang ang memory. Isara ang ibang app at buksan muli ang pack.</item>
-    </plurals>
-    <string name="sound_prep_progress">Naglo-load %1$d%%</string>
     <string name="sound_prep_progress_spoken">Naglo-load ang mga tunog, %1$d%%</string>
     <string name="sound_prep_pressed">Naglo-load pa ang tunog\nSubukan muli mamaya</string>
     <string name="sound_prep_release">Handa na ang tunog\nBitawan at pindutin muli</string>
@@ -30,13 +24,11 @@
     <string name="cd_autoplay_play_without_some">I-play, walang ilang tunog</string>
     <string name="cd_autoplay_play_output_lost">I-play, hindi available ang audio output</string>
     <string name="cd_autoplay_play_without_sound">I-play, walang tunog</string>
-    <string name="sound_output_lost">Huminto ang pagtugtog\ndahil hindi available\nang audio output\nBuksan muli ang pack</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="one">Menu, hindi na-load ang %1$d tunog</item>
         <item quantity="other">Menu, hindi na-load ang %1$d tunog</item>
     </plurals>
     <string name="menu_back">Bumalik</string>
-    <string name="sound_retry_confirm">Ititigil nito ang pagtugtog at ilo-load muli ang mga tunog ng pack na ito</string>
     <string name="sound_retry_load_again">I-load muli</string>
     <string name="cd_chain">Chain %1$d</string>
     <string name="cd_chain_sounds">Chain %1$d, handa na ang %2$d%% ng mga tunog</string>

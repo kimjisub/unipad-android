@@ -24,13 +24,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Where the play indicator goes in the window the play screen has, told through a lost audio output,
- * whose guidance stays until the pack is left: beside the pads where 40 dp are free there, else above
- * them in its short form; where neither has room it is not drawn, and the menu button carries the mark,
- * through "Hide UI" too, and the menu reads the sentence at its top. A box above the pads is left out
- * while the menu is open over it, and the menu then reads the sentence too. In every case it covers no pad, chain or menu button and
- * its announcer stays for screen readers, over the drawn line or, while nothing is drawn or the menu is
- * open, in a one-dp corner. The test takes whatever window the device gives and prints
- * the room it measured and the case it found, so runs on narrower windows show the other cases.
+ * whose red mark stays until the pack is left: beside the pads where 48 dp are free there, else above
+ * them; where neither has room it is not drawn, and the menu button carries the mark, through "Hide UI"
+ * too. The menu tells the lost output at its top, with "Load again", in every case, and a box above the
+ * pads is left out while the menu is open over it. In every case the box draws no words, covers no pad,
+ * chain or menu button, and its announcer stays for screen readers, over the drawn mark or, while
+ * nothing is drawn or the menu is open, in a one-dp corner. The test takes whatever window the device
+ * gives and prints the room it measured and the case it found, so runs on narrower windows show the
+ * other cases.
  */
 @RunWith(AndroidJUnit4::class)
 class PlayIndicatorPlacementTest : PlaybackScreenTest() {
@@ -40,7 +41,7 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
      * The same with Pro light mode's chains shown on every side, in the display's own window and in
      * narrower ones, as in split screen: the display's long side is cut to 60, 53 and 49 percent, still
      * longer than the short side, so the pads and chains come to fill the window's width and the room
-     * beside them narrows below 40 dp.
+     * beside them narrows below 48 dp.
      */
     @Test fun inNarrowerWindowsALostOutputIsShownWhereThereIsRoomAndOtherwiseInTheMenu() {
         openWithTheOutputLost(proLight = true)
@@ -163,7 +164,7 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
         val shown = chains.filter { it.width() > 0 && it.height() > 0 } + pads
         val leftEdge = shown.minOf { it.left }
         val topEdge = shown.minOf { it.top }
-        // The announcer moves over the drawn line a frame after the line is laid out.
+        // The announcer moves over the drawn mark a frame after the mark is laid out.
         Thread.sleep(500)
         val indicator = if (screen.within(2000) { screen.has(By.res("play_indicator")) }) {
             screen.node(By.res("play_indicator")).visibleBounds
@@ -190,9 +191,10 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
             for (obstacle in shown + menu) {
                 assertFalse("The indicator $indicator covers $obstacle", Rect.intersects(indicator, obstacle))
             }
-            assertTrue("The announcer $announcer is not over the drawn line in $indicator", indicator.contains(announcer))
+            assertTrue("The announcer $announcer is not over the drawn mark in $indicator", indicator.contains(announcer))
+            screen.assertIndicatorDrawsNoSentence()
         } else {
-            assertTrue("The announcer $announcer is drawn as a line", announcer.height() <= density + 1)
+            assertTrue("The announcer $announcer is drawn as a mark", announcer.height() <= density + 1)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val state = screen.automation().rootInActiveWindow?.let { state(it, screen.text(R.string.menu)) }
@@ -213,17 +215,14 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
             }
         }
         screen.options()
-        // The menu tells the lost output at its top where the box has no room, and where the box lies above
-        // the pads, under the menu's translucent panel, which leaves it out while it is open.
-        val inMenuRow = indicator == null || case == "above the pads"
-        screen.await("The menu's lost-output row should be ${if (inMenuRow) "shown" else "absent"}") {
-            screen.has(By.res("menu_output_lost")) == inMenuRow
-        }
+        // The menu tells the lost output at its top in every case, beside the one thing that helps.
+        screen.node(By.res("menu_output_lost"))
+        screen.node(By.res("menu_output_reload"))
         if (case == "above the pads") {
             screen.await("The box above the pads shows under the open menu") { !screen.has(By.res("play_indicator")) }
         }
-        // The open menu covers the line, so the announcer waits in its corner rather than lying over the
-        // menu's title, where touching it would read the guidance instead.
+        // The open menu covers the mark, so the announcer waits in its corner rather than lying over the
+        // menu's title, where touching it would read the lost output instead.
         val panel = screen.node(By.res("play_options")).visibleBounds
         var inMenu = Rect()
         screen.await({ "The announcer $inMenu is not in its corner while the menu $panel is open" }) {

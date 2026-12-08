@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">无法打开此音效包的声音</string>
     <string name="audio_load_retry">重试</string>
     <string name="audio_load_reason_limit">声音过长或过大</string>
     <string name="audio_load_reason_unreadable">无法读取文件</string>
     <string name="audio_load_reason_decode">无法播放声音</string>
     <string name="audio_load_reason_memory">设备内存不足</string>
-    <plurals name="audio_load_memory">
-        <item quantity="other">设备内存不足，无法加载%1$d个声音。请关闭其他应用后重新打开音效包。</item>
-    </plurals>
-    <string name="sound_prep_progress">加载中 %1$d%%</string>
     <string name="sound_prep_progress_spoken">正在加载声音，%1$d%%</string>
     <string name="sound_prep_pressed">声音仍在加载\n请稍后再按</string>
     <string name="sound_prep_release">声音已就绪\n请松开后再按一次</string>
@@ -28,12 +23,10 @@
     <string name="cd_autoplay_play_without_some">播放，缺少部分声音</string>
     <string name="cd_autoplay_play_output_lost">播放，音频输出不可用</string>
     <string name="cd_autoplay_play_without_sound">播放，无声音</string>
-    <string name="sound_output_lost">音频输出不可用\n已停止播放\n请重新打开音效包</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">菜单，%1$d个声音未能加载</item>
     </plurals>
     <string name="menu_back">返回</string>
-    <string name="sound_retry_confirm">这将停止播放并重新加载此音效包的声音</string>
     <string name="sound_retry_load_again">重新加载</string>
     <string name="cd_chain">第 %1$d 页</string>
     <string name="cd_chain_sounds">第 %1$d 页，声音已就绪 %2$d%%</string>

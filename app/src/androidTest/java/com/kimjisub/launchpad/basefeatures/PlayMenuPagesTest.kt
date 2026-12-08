@@ -67,7 +67,7 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         // The confirmation page is a page too.
         screen.click(By.res("menu_sound_failures"))
         screen.click(By.res("menu_sound_retry"))
-        screen.node(By.text(screen.text(R.string.sound_retry_confirm)))
+        screen.node(By.res("menu_retry_confirm"))
         screen.await("The confirmation's title did not take the focus") { screen.node(By.res("menu_page_title")).isFocused }
     }
 
@@ -108,8 +108,13 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         screen.await("Output did not close") { audio.stops.get() > 0 }
         screen.onMain { vm.soundRunner!!.resumeStream() }
         screen.await("The output was not lost") { screen.onMain { vm.audioOutputLost } }
+        screen.assertIndicatorDrawsNoSentence()
 
         screen.options()
+        // The menu's first row tells the state in a few words, beside the one thing that helps.
+        val row = screen.node(By.res("menu_output_lost"))
+        assertEquals(listOf(screen.text(R.string.sound_output_unavailable_state), screen.text(R.string.sound_retry_load_again)),
+            row.findObjects(By.text(java.util.regex.Pattern.compile("(?s).+"))).map { it.text })
         screen.capture("menu-output-lost-modes")
         val reason = screen.text(R.string.sound_output_unavailable_state)
         for (mode in listOf(R.string.autoPlay, R.string.guidePlay, R.string.stepPractice)) {
@@ -127,6 +132,10 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         SystemClock.sleep(500)
         assertEquals(PlayMode.None, screen.onMain { vm.playMode })
         assertTrue("The menu closed", screen.has(By.text(screen.text(R.string.autoPlay))))
+
+        // "Load again" opens the pack anew, as the failed sounds' retry does.
+        screen.click(By.res("menu_output_reload"))
+        screen.await("Load again did not open the pack again") { runCatching { screen.vm() !== vm }.getOrDefault(false) }
     }
 
     /** Nodes saying [text]; Compose's nodes are not found by a text search, so the tree is walked. */

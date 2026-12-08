@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">Bu paketin sesleri açılamıyor</string>
     <string name="audio_load_retry">Yeniden dene</string>
     <string name="audio_load_reason_limit">Çok uzun veya büyük</string>
     <string name="audio_load_reason_unreadable">Dosya okunamıyor</string>
     <string name="audio_load_reason_decode">Ses çalınamıyor</string>
     <string name="audio_load_reason_memory">Cihaz belleği yetersiz</string>
-    <plurals name="audio_load_memory">
-        <item quantity="other">Cihaz belleği yetersiz olduğundan %1$d ses yüklenemedi. Diğer uygulamaları kapatıp paketi yeniden açın.</item>
-        <item quantity="one">Cihaz belleği yetersiz olduğundan %1$d ses yüklenemedi. Diğer uygulamaları kapatıp paketi yeniden açın.</item>
-    </plurals>
-    <string name="sound_prep_progress">Yükleniyor %%%1$d</string>
     <string name="sound_prep_progress_spoken">Sesler yükleniyor, %%%1$d</string>
     <string name="sound_prep_pressed">Ses hâlâ yükleniyor\nBirazdan tekrar deneyin</string>
     <string name="sound_prep_release">Ses hazır\nBırakıp yeniden basın</string>
@@ -30,13 +24,11 @@
     <string name="cd_autoplay_play_without_some">Oynat, bazı sesler olmadan</string>
     <string name="cd_autoplay_play_output_lost">Oynat, ses çıkışı kullanılamıyor</string>
     <string name="cd_autoplay_play_without_sound">Oynat, ses olmadan</string>
-    <string name="sound_output_lost">Ses çıkışı\nkullanılamadığı için\noynatma durdu\nPaketi yeniden açın</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">Menü, %1$d ses yüklenemedi</item>
         <item quantity="one">Menü, %1$d ses yüklenemedi</item>
     </plurals>
     <string name="menu_back">Geri</string>
-    <string name="sound_retry_confirm">Oynatma durur ve bu paketin sesleri yeniden yüklenir</string>
     <string name="sound_retry_load_again">Yeniden yükle</string>
     <string name="cd_chain">Zincir %1$d</string>
     <string name="cd_chain_sounds">Zincir %1$d, seslerin %%%2$d kadarı hazır</string>

@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">Suara dalam pack ini tidak dapat dibuka</string>
     <string name="audio_load_retry">Coba lagi</string>
     <string name="audio_load_reason_limit">Terlalu panjang atau besar</string>
     <string name="audio_load_reason_unreadable">File tidak dapat dibaca</string>
     <string name="audio_load_reason_decode">Suara tidak dapat diputar</string>
     <string name="audio_load_reason_memory">Memori perangkat tidak cukup</string>
-    <plurals name="audio_load_memory">
-        <item quantity="other">Memori perangkat tidak cukup untuk memuat %1$d suara. Tutup aplikasi lain dan buka kembali pack.</item>
-    </plurals>
-    <string name="sound_prep_progress">Memuat %1$d%%</string>
     <string name="sound_prep_progress_spoken">Memuat suara, %1$d%%</string>
     <string name="sound_prep_pressed">Suara masih dimuat\nCoba lagi sebentar lagi</string>
     <string name="sound_prep_release">Suara siap\nLepas lalu tekan lagi</string>
@@ -28,12 +23,10 @@
     <string name="cd_autoplay_play_without_some">Putar, tanpa beberapa suara</string>
     <string name="cd_autoplay_play_output_lost">Putar, output audio tidak tersedia</string>
     <string name="cd_autoplay_play_without_sound">Putar, tanpa suara</string>
-    <string name="sound_output_lost">Pemutaran berhenti\nkarena output audio\ntidak tersedia\nBuka kembali pack</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">Menu, %1$d suara gagal dimuat</item>
     </plurals>
     <string name="menu_back">Kembali</string>
-    <string name="sound_retry_confirm">Pemutaran akan berhenti dan suara pack ini dimuat ulang</string>
     <string name="sound_retry_load_again">Muat ulang</string>
     <string name="cd_chain">Rantai %1$d</string>
     <string name="cd_chain_sounds">Rantai %1$d, %2$d%% suara siap</string>
