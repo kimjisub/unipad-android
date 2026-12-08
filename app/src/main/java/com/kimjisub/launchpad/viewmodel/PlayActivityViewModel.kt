@@ -77,7 +77,7 @@ class PlayActivityViewModel(
 	private val sections: SectionCatalog = SectionCatalog(ListedSections.all),
 ) : ViewModel() {
 
-	/** The play indicator's auto play line: the rows of the sound preparation guidance. */
+	/** What screen readers are told about auto play and its sounds; nothing of it is drawn. */
 	enum class AutoPlaySoundNotice {
 		LOADING,
 		READY,
@@ -300,7 +300,7 @@ class PlayActivityViewModel(
 	enum class MenuPage { MAIN, SOUND_FAILURES, RETRY_CONFIRM }
 	var menuPage by mutableStateOf(MenuPage.MAIN)
 
-	/** Opens the menu at the list of sounds that failed, as the indicator's failure line does. */
+	/** Opens the menu at the list of sounds that failed, as the indicator's red mark does. */
 	fun openSoundFailures() {
 		menuPage = MenuPage.SOUND_FAILURES
 		toggleOptionWindow(true)
@@ -1080,7 +1080,7 @@ class PlayActivityViewModel(
 			return
 		}
 		val opening = bool && !isOptionWindowVisible
-		// A closed menu opens at its first page next time; the failure line opens it at the list itself.
+		// A closed menu opens at its first page next time; the indicator's red mark opens it at the list itself.
 		if (!bool) menuPage = MenuPage.MAIN
 		isOptionWindowVisible = bool
 		if (opening) {
@@ -1165,7 +1165,7 @@ class PlayActivityViewModel(
 
 	fun switchPlayMode(mode: PlayMode) {
 		if ((autoMappingActive || challenge.active) && mode != PlayMode.None) return
-		// With the output lost nothing can sound and the indicator asks to open the pack again: the chosen
+		// With the output lost nothing can sound and the menu offers to load the pack again: the chosen
 		// mode can still be turned off (choosing it again does), but no other mode can start.
 		if (audioOutputLost && mode != PlayMode.None && mode != playMode) return
 		log("switchPlayMode: $mode")
@@ -1295,7 +1295,7 @@ class PlayActivityViewModel(
 		if (autoMappingActive || challenge.active) return
 		log("autoPlayResume")
 		val runner = autoPlayRunner ?: return
-		// Nothing can sound until the output opens again; the indicator says to open the pack again.
+		// Nothing can sound until the output opens again; the menu offers to load the pack again.
 		if (audioOutputLost) return
 		if (autoPlaySounds == null && playMode == PlayMode.AutoPlay) {
 			// The dimmed ▶: say what it waits for, and do not queue a start.

@@ -233,6 +233,28 @@ class FeatureScreen {
     /** Whether [selector] is on screen now; unlike [UiDevice.hasObject] it waits at most 0.5 s for idle and reads a fresh tree. */
     fun has(selector: BySelector): Boolean = freshNode(selector) != null
     /**
+     * The words the play indicator draws, read from a fresh tree; empty while it is not drawn. Its red
+     * mark is a drawn "!" that screen readers do not read, so it is not among them.
+     */
+    fun indicatorWords(): List<String> = runCatching {
+        freshNode(By.res("play_indicator"))?.findObjects(By.text(Pattern.compile("(?s).+")))?.mapNotNull { it.text }
+    }.getOrNull().orEmpty()
+    /**
+     * For [ms], the play indicator draws no sentence: a percentage at most, so a line drawn a moment
+     * after the state changed is still caught.
+     */
+    fun assertIndicatorDrawsNoSentence(ms: Long = 1000) {
+        val deadline = SystemClock.elapsedRealtime() + ms
+        do {
+            val words = indicatorWords()
+            if (!words.all { it.matches(Regex("\\d+%")) }) {
+                capture("indicator-sentence-${SystemClock.uptimeMillis()}")
+                fail("The play indicator draws more than a percentage: $words")
+            }
+            SystemClock.sleep(100)
+        } while (SystemClock.elapsedRealtime() < deadline)
+    }
+    /**
      * Opening an app from a tablet's launcher can show the launcher's first-use taskbar tip (Pixel
      * launcher: "Slow-swipe up to show the Taskbar") over it. The tip holds input focus until it is
      * dismissed, so the app's window cannot become ready behind it. Back goes to the focused tip and

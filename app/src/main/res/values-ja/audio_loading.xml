@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">このパックの音を開けません</string>
     <string name="audio_load_retry">再試行</string>
     <string name="audio_load_reason_limit">長すぎるか大きすぎる音</string>
     <string name="audio_load_reason_unreadable">ファイルを読み取れません</string>
     <string name="audio_load_reason_decode">音を再生できません</string>
     <string name="audio_load_reason_memory">端末のメモリ不足</string>
-    <plurals name="audio_load_memory">
-        <item quantity="other">端末のメモリ不足で音%1$d個を読み込めませんでした。他のアプリを閉じてパックを開き直してください。</item>
-    </plurals>
-    <string name="sound_prep_progress">読み込み中 %1$d%%</string>
     <string name="sound_prep_progress_spoken">音を読み込み中、%1$d%%</string>
     <string name="sound_prep_pressed">音を読み込み中です\n少し待ってからもう一度押してください</string>
     <string name="sound_prep_release">音の準備ができました\n指を離してもう一度押してください</string>
@@ -27,13 +22,12 @@
     <string name="cd_autoplay_play_waiting">再生、必要な音を読み込み中</string>
     <string name="cd_autoplay_play_without_some">再生、一部の音なし</string>
     <string name="cd_autoplay_play_output_lost">再生、音声を出力できません</string>
+    <string name="sound_output_unavailable_state">音声出力不可</string>
     <string name="cd_autoplay_play_without_sound">再生、音なし</string>
-    <string name="sound_output_lost">音声を出力できないため\n再生を停止しました\nパックを開き直してください</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">メニュー、音%1$d個を読み込めませんでした</item>
     </plurals>
     <string name="menu_back">戻る</string>
-    <string name="sound_retry_confirm">再生を停止して、このパックの音をもう一度読み込みます</string>
     <string name="sound_retry_load_again">再読み込み</string>
     <string name="cd_chain">チェーン%1$d</string>
     <string name="cd_chain_sounds">チェーン%1$d、音の%2$d%%が準備完了</string>

@@ -161,7 +161,7 @@ class SectionChallengeTest {
 				awaitPhase(Phase.SELECT)
 				val vm = screen.vm()
 				assertFalse(screen.onMain { vm.audioOutputLost })
-				val sentence = spoken(screen.text(R.string.sound_output_lost))
+				val sentence = spoken(screen.text(R.string.sound_output_unavailable_state))
 				try {
 					ScreenReader.automation().executeAndWaitForEvent(
 						{
