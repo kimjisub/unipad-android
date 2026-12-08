@@ -118,8 +118,8 @@
 	<string name="update_store_open">စတိုး ဖွင့်ရန်</string>
 	<string name="update_store_unavailable">စတိုးကို ဖွင့်၍ မရပါ။ နောက်မှ ထပ်စစ်ပါ။</string>
 
-	<string name="permissionRequire">ပရောဂျက်ဖိုင်များသိမ်းဆည်းရန် ပြင်ပသိုလှောင်ခန်းခွင့်ပြုချက်လိုအပ်သည်။\nခွင့်ပြုချက်ပေးပါ။</string>
-	<string name="permissionDenied">အက်ပ်သည် ပြင်ပသိုလှောင်ခန်းအသုံးပြုခွင့်လိုအပ်သည်။\n[ဆက်တင်] > [ခွင့်ပြုချက်] တွင် ဖွင့်ပေးပါ</string>
+	<string name="storagePermissionTitle">ပက်များ သိမ်းရန် သိုလှောင်ခန်း ခွင့်ပြုချက် လိုအပ်သည်</string>
+	<string name="openSettings">ဆက်တင်များ ဖွင့်ရန်</string>
 	<string name="guide_download_new">pack အသစ်များ ဒေါင်းလုဒ်လုပ်ရန်</string>
 	<string name="guide_import_external">ဒေါင်းလုဒ်လုပ်ထားသော pack များ တင်သွင်းရန်</string>
 	<string name="guide_restore_packs">ပျောက်ဆုံးနေသော pack များ ပြန်လည်ရယူရန်</string>
@@ -129,7 +129,8 @@
 	<string name="guide_empty_step_pads">Launchpad မရှိဘူးလား? မျက်နှာပြင်ပေါ်ရှိ pad များကို နှိပ်ရုံပါပဲ။</string>
 	<string name="guide_empty_link">စတင်အသုံးပြုနည်း လမ်းညွှန်</string>
 	<string name="unipack_play">ဖွင့်ရန်</string>
-	<string name="doYouWantToDeleteUniPack">ဤပရောဂျက်ကို ဖျက်လိုပါသလား?</string>
+	<string name="deletePackTitle">\"%1$s\" ကို ဖျက်မည်</string>
+	<string name="deleteFailed">ဖျက်၍ မရပါ</string>
 	<string name="importComplete">Pack ကို တင်သွင်းပြီးပါပြီ!</string>
 	<string name="importPlayNow">ယခု ဖွင့်ရန်</string>
 	<string name="importFailed">တင်သွင်းခြင်း မအောင်မြင်ပါ</string>
@@ -150,7 +151,6 @@
 
 	<!--Theme-->
 	<string name="theme">အပြင်အဆင်</string>
-	<string name="requireRestart">အက်ပ် ပြန်စတင်ရန် လိုအပ်သည်။</string>
 	<string name="doYouWantToRestartApp">အက်ပ် ပြန်စတင်လိုပါသလား?</string>
 
 	<string name="theme_import_success">အပြင်အဆင် အောင်မြင်စွာ ထည့်သွင်းပြီး။</string>

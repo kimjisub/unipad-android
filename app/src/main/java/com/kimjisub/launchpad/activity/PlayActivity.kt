@@ -521,8 +521,7 @@ class PlayActivity : BaseActivity() {
 				if (showRestartDialog) {
 					AppAlertDialog(
 						onDismissRequest = {},
-						title = { Text(stringResource(string.requireRestart)) },
-						text = { Text(stringResource(string.doYouWantToRestartApp)) },
+						title = { Text(stringResource(string.doYouWantToRestartApp)) },
 						confirmButton = {
 							PressOverlayTextButton(onClick = {
 								showRestartDialog = false

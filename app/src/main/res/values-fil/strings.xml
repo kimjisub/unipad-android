@@ -116,8 +116,8 @@
 	<string name="update_store_open">Buksan ang tindahan</string>
 	<string name="update_store_unavailable">Hindi mabuksan ang tindahan. Pakitingnan ulit mamaya.</string>
 
-	<string name="permissionRequire">Kailangan ang access sa external storage para sa pag-save ng mga project file.\nKumuha ng pahintulot para dito.</string>
-	<string name="permissionDenied">Kailangan ng app ang access sa external storage.\nPakibukas ang mga pahintulot sa [Settings] > [Permissions]</string>
+	<string name="storagePermissionTitle">Kailangan ng access sa imbakan para mai-save ang mga pack</string>
+	<string name="openSettings">Buksan ang mga setting</string>
 	<string name="guide_download_new">Mag-download ng bagong packs</string>
 	<string name="guide_import_external">I-import ang na-download na packs</string>
 	<string name="guide_restore_packs">I-recover ang nawawalang packs</string>
@@ -127,7 +127,8 @@
 	<string name="guide_empty_step_pads">Walang Launchpad? I-tap lang ang mga pad sa screen.</string>
 	<string name="guide_empty_link">Gabay sa pagsisimula</string>
 	<string name="unipack_play">Laruin</string>
-	<string name="doYouWantToDeleteUniPack">Gusto mo bang tanggalin ang project na ito?</string>
+	<string name="deletePackTitle">Tanggalin ang \"%1$s\"</string>
+	<string name="deleteFailed">Hindi matanggal</string>
 	<string name="importComplete">Na-import ang pack!</string>
 	<string name="importPlayNow">Laruin ngayon</string>
 	<string name="importFailed">Nabigo ang pag-import</string>
@@ -148,7 +149,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Kailangan i-restart ang app.</string>
 	<string name="doYouWantToRestartApp">Gusto mo bang i-restart ang app?</string>
 
 	<string name="theme_import_success">Matagumpay na na-import ang tema.</string>

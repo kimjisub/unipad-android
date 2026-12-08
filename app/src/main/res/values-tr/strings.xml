@@ -127,8 +127,8 @@
 	<string name="update_store_open">Mağazayı aç</string>
 	<string name="update_store_unavailable">Mağaza açılamadı. Lütfen daha sonra tekrar denetleyin.</string>
 
-	<string name="permissionRequire">Proje dosyalarını kaydetmek için harici depolama erişimi gereklidir.\nBu izni verin.</string>
-	<string name="permissionDenied">Uygulama harici depolama erişimi gerektiriyor.\nLütfen [Ayarlar] > [İzinler] bölümünden izinleri açın</string>
+	<string name="storagePermissionTitle">Paketleri kaydetmek için depolama izni gerekiyor</string>
+	<string name="openSettings">Ayarları aç</string>
 	<string name="guide_download_new">Yeni paketler indir</string>
 	<string name="guide_import_external">İndirilen paketleri içe aktar</string>
 	<string name="guide_restore_packs">Kayıp paketleri kurtar</string>
@@ -138,7 +138,8 @@
 	<string name="guide_empty_step_pads">Launchpad\'iniz yok mu? Ekrandaki padlere dokunmanız yeterli.</string>
 	<string name="guide_empty_link">Başlangıç kılavuzu</string>
 	<string name="unipack_play">Çal</string>
-	<string name="doYouWantToDeleteUniPack">Bu projeyi silmek istiyor musunuz?</string>
+	<string name="deletePackTitle">\"%1$s\" öğesini sil</string>
+	<string name="deleteFailed">Silinemedi</string>
 	<string name="importComplete">Paket içe aktarıldı!</string>
 	<string name="importPlayNow">Şimdi çal</string>
 	<string name="importFailed">İçe aktarma başarısız</string>
@@ -159,7 +160,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Uygulama yeniden başlatılmalı.</string>
 	<string name="doYouWantToRestartApp">Uygulamayı yeniden başlatmak istiyor musunuz?</string>
 
 	<string name="theme_import_success">Tema başarıyla içe aktarıldı.</string>

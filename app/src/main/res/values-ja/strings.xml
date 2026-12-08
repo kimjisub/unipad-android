@@ -126,8 +126,8 @@
 	<string name="update_store_open">ストアを開く</string>
 	<string name="update_store_unavailable">ストアを開けませんでした。後でもう一度確認してください。</string>
 
-	<string name="permissionRequire">プロジェクトファイルの保存に外部ストレージへのアクセスが必要です。\nこの権限を許可してください。</string>
-	<string name="permissionDenied">アプリは外部ストレージへのアクセスが必要です。\n[設定] > [権限]で権限をオンにしてください</string>
+	<string name="storagePermissionTitle">パックを保存するにはストレージへのアクセスが必要です</string>
+	<string name="openSettings">設定を開く</string>
 	<string name="guide_download_new">新しいパックをダウンロード</string>
 	<string name="guide_import_external">ダウンロードしたパックをインポート</string>
 	<string name="guide_restore_packs">消えたパックを復元</string>
@@ -137,7 +137,8 @@
 	<string name="guide_empty_step_pads">Launchpad がなくても、画面のパッドをタップして演奏できます。</string>
 	<string name="guide_empty_link">はじめかたガイド</string>
 	<string name="unipack_play">演奏</string>
-	<string name="doYouWantToDeleteUniPack">このプロジェクトを削除しますか？</string>
+	<string name="deletePackTitle">「%1$s」を削除</string>
+	<string name="deleteFailed">削除できませんでした</string>
 	<string name="importComplete">パックをインポートしました！</string>
 	<string name="importPlayNow">今すぐ演奏</string>
 	<string name="importFailed">インポートに失敗しました</string>
@@ -158,7 +159,6 @@
 
 	<!--Theme-->
 	<string name="theme">テーマ</string>
-	<string name="requireRestart">アプリの再起動が必要です。</string>
 	<string name="doYouWantToRestartApp">アプリを再起動しますか？</string>
 
 	<string name="theme_import_success">テーマのインポートに成功しました。</string>

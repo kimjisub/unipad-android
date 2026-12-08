@@ -126,8 +126,8 @@
 	<string name="update_store_open">打开商店</string>
 	<string name="update_store_unavailable">无法打开商店。请稍后再检查。</string>
 
-	<string name="permissionRequire">保存项目文件需要访问外部存储的权限。\n请为此权限获取权限。</string>
-	<string name="permissionDenied">应用程序需要访问外部存储。\n请在 [设置] > [权限] 中打开权限</string>
+	<string name="storagePermissionTitle">需要存储权限才能保存包</string>
+	<string name="openSettings">打开设置</string>
 	<string name="guide_download_new">下载新包</string>
 	<string name="guide_import_external">导入已下载的包</string>
 	<string name="guide_restore_packs">恢复丢失的包</string>
@@ -137,7 +137,8 @@
 	<string name="guide_empty_step_pads">没有 Launchpad？直接点按屏幕上的打击垫即可。</string>
 	<string name="guide_empty_link">入门指南</string>
 	<string name="unipack_play">演奏</string>
-	<string name="doYouWantToDeleteUniPack">您想删除此项目吗？</string>
+	<string name="deletePackTitle">删除“%1$s”</string>
+	<string name="deleteFailed">无法删除</string>
 	<string name="importComplete">包已导入！</string>
 	<string name="importPlayNow">立即演奏</string>
 	<string name="importFailed">导入失败</string>
@@ -158,7 +159,6 @@
 
 	<!--Theme-->
 	<string name="theme">主题</string>
-	<string name="requireRestart">需要重启应用。</string>
 	<string name="doYouWantToRestartApp">您想重新启动应用吗？</string>
 
 	<string name="theme_import_success">主题导入成功。</string>

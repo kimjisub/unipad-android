@@ -128,8 +128,8 @@
 	<string name="update_check_again">Comprobar de nuevo</string>
 	<string name="update_check_in_store">Comprobar en la tienda</string>
 
-	<string name="permissionRequire">Se requiere acceso al almacenamiento externo para guardar archivos del proyecto.\nObtener permiso para este privilegio.</string>
-	<string name="permissionDenied">La app requiere acceso al almacenamiento externo.\nPor favor active los permisos en [Configuración] > [Permisos]</string>
+	<string name="storagePermissionTitle">Se necesita acceso al almacenamiento para guardar packs</string>
+	<string name="openSettings">Abrir ajustes</string>
 	<string name="guide_download_new">Descargar nuevos packs</string>
 	<string name="guide_import_external">Importar packs descargados</string>
 	<string name="guide_restore_packs">Recuperar packs faltantes</string>
@@ -139,7 +139,8 @@
 	<string name="guide_empty_step_pads">¿No tienes Launchpad? Solo toca los pads en la pantalla.</string>
 	<string name="guide_empty_link">Guía de inicio</string>
 	<string name="unipack_play">Reproducir</string>
-	<string name="doYouWantToDeleteUniPack">¿Deseas eliminar este proyecto?</string>
+	<string name="deletePackTitle">Eliminar «%1$s»</string>
+	<string name="deleteFailed">No se pudo eliminar</string>
 	<string name="importComplete">¡Pack importado!</string>
 	<string name="importPlayNow">Tocar ahora</string>
 	<string name="importFailed">Error al importar</string>
@@ -160,7 +161,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Requiere reiniciar la app.</string>
 	<string name="doYouWantToRestartApp">¿Deseas reiniciar la app?</string>
 
 	<string name="theme_import_success">Tema importado exitosamente.</string>

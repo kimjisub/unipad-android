@@ -217,7 +217,7 @@ class MainActivityTest : BaseUITest() {
 
             assertTrue(
                 "Delete dialog stayed open after cancel",
-                device.wait(Until.gone(By.text(str(R.string.doYouWantToDeleteUniPack))), 5000L)
+                device.wait(Until.gone(By.text(deleteTitle())), 5000L)
             )
             assertTrue("Cancel deleted the pack files", TestUniPack.exists(context))
             assertEquals("Cancel changed the pack's history", 1L to true, history(TestUniPack.FOLDER_NAME))
@@ -227,7 +227,7 @@ class MainActivityTest : BaseUITest() {
         }
     }
 
-    /** A folder the app cannot empty: the error is shown and the history stays. */
+    /** A folder the app cannot empty: the error is shown, the history stays, and Try again deletes the same pack. */
     @Test
     fun testUnipackDeletionFailureKeepsHistory() {
         val unreachable = UnreachableFolder(File(TestUniPack.folder(context), "sounds"))
@@ -240,13 +240,21 @@ class MainActivityTest : BaseUITest() {
 
             assertTrue(
                 "Delete failure was not reported",
-                device.wait(Until.hasObject(By.text(str(R.string.errOccur))), 10000L)
+                device.wait(Until.hasObject(By.text(str(R.string.deleteFailed))), 10000L)
             )
             takeScreenshot("after_deletion_failure")
             assertTrue("Pack files are gone", TestUniPack.folder(context).exists())
             assertEquals("History was dropped although the files remain", 1L to true, history(TestUniPack.FOLDER_NAME))
-            device.findObject(By.text(str(android.R.string.ok))).click()
             assertTrue("Failure fixture left folders behind", unreachable.remove())
+
+            device.findObject(By.text(str(R.string.update_retry))).click()
+            assertTrue(
+                "Delete failure stayed open after Try again",
+                device.wait(Until.gone(By.text(str(R.string.deleteFailed))), 5000L)
+            )
+            assertTrue("Try again did not delete the pack", waitUntil(10000L) { !TestUniPack.exists(context) })
+            assertTrue("Try again left the pack's history", waitUntil(5000L) { history(TestUniPack.FOLDER_NAME) == null })
+            takeScreenshot("after_deletion_retry")
         } finally {
             unreachable.remove()
             unipackDao.delete(TestUniPack.FOLDER_NAME)
@@ -303,11 +311,14 @@ class MainActivityTest : BaseUITest() {
         deleteSelectedPack()
         assertTrue(
             "Delete confirmation dialog did not appear",
-            device.wait(Until.hasObject(By.text(str(R.string.doYouWantToDeleteUniPack))), 5000L)
+            device.wait(Until.hasObject(By.text(deleteTitle())), 5000L)
         )
         takeScreenshot("delete_dialog")
-        device.findObject(By.text(str(if (accept) R.string.accept else R.string.cancel))).click()
+        device.findObject(By.text(str(if (accept) R.string.delete else R.string.cancel))).click()
     }
+
+    /** The delete confirmation's title, which names the test pack. */
+    private fun deleteTitle(): String = AppLanguage.localized(context).getString(R.string.deletePackTitle, TestUniPack.TITLE)
 
     @Test
     fun testStoreActivityNavigation() {
@@ -424,8 +435,8 @@ class MainActivityTest : BaseUITest() {
                 target.value = item.copy(unipack = heldPack)
             }
             assertTrue("List scan never reached sorting", scanStarted.await(5, TimeUnit.SECONDS))
-            assertTrue("Delete confirmation did not open", device.wait(Until.hasObject(By.text(str(R.string.accept))), 5000L))
-            device.findObject(By.text(str(R.string.accept))).click()
+            assertTrue("Delete confirmation did not open", device.wait(Until.hasObject(By.text(str(R.string.delete))), 5000L))
+            device.findObject(By.text(str(R.string.delete))).click()
             assertTrue("Deletion never started", deleteStarted.await(5, TimeUnit.SECONDS))
             InstrumentationRegistry.getInstrumentation().runOnMainSync { requestRefresh(main) }
             allowScan.countDown()

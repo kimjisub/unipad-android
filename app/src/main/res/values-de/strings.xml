@@ -127,8 +127,8 @@
 	<string name="update_store_open">Store öffnen</string>
 	<string name="update_store_unavailable">Der Store konnte nicht geöffnet werden. Bitte prüfen Sie es später erneut.</string>
 
-	<string name="permissionRequire">Zugriff auf externen Speicher wird zum Speichern von Projektdateien benötigt.\nErteilen Sie die Berechtigung.</string>
-	<string name="permissionDenied">Die App benötigt Zugriff auf den externen Speicher.\nBitte aktivieren Sie die Berechtigungen unter [Einstellungen] > [Berechtigungen]</string>
+	<string name="storagePermissionTitle">Zum Speichern von Packs wird Speicherzugriff benötigt</string>
+	<string name="openSettings">Einstellungen öffnen</string>
 	<string name="guide_download_new">Neue Packs herunterladen</string>
 	<string name="guide_import_external">Heruntergeladene Packs importieren</string>
 	<string name="guide_restore_packs">Fehlende Packs wiederherstellen</string>
@@ -138,7 +138,8 @@
 	<string name="guide_empty_step_pads">Kein Launchpad? Tippen Sie einfach auf die Pads auf dem Bildschirm.</string>
 	<string name="guide_empty_link">Erste Schritte</string>
 	<string name="unipack_play">Spielen</string>
-	<string name="doYouWantToDeleteUniPack">Möchten Sie dieses Projekt löschen?</string>
+	<string name="deletePackTitle">„%1$s“ löschen</string>
+	<string name="deleteFailed">Löschen fehlgeschlagen</string>
 	<string name="importComplete">Pack importiert!</string>
 	<string name="importPlayNow">Jetzt spielen</string>
 	<string name="importFailed">Import fehlgeschlagen</string>
@@ -159,7 +160,6 @@
 
 	<!--Theme-->
 	<string name="theme">Design</string>
-	<string name="requireRestart">App-Neustart erforderlich.</string>
 	<string name="doYouWantToRestartApp">Möchten Sie die App neu starten?</string>
 
 	<string name="theme_import_success">Design erfolgreich importiert.</string>

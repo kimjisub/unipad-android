@@ -126,8 +126,8 @@
 	<string name="update_check_again">Periksa lagi</string>
 	<string name="update_check_in_store">Periksa di toko</string>
 
-	<string name="permissionRequire">Akses penyimpanan eksternal diperlukan untuk menyimpan file proyek.\nDapatkan izin untuk hak ini.</string>
-	<string name="permissionDenied">Aplikasi memerlukan akses ke penyimpanan eksternal.\nSilakan aktifkan izin di [Pengaturan] > [Izin]</string>
+	<string name="storagePermissionTitle">Akses penyimpanan diperlukan untuk menyimpan pack</string>
+	<string name="openSettings">Buka setelan</string>
 	<string name="guide_download_new">Unduh pack baru</string>
 	<string name="guide_import_external">Impor pack yang diunduh</string>
 	<string name="guide_restore_packs">Pulihkan pack yang hilang</string>
@@ -137,7 +137,8 @@
 	<string name="guide_empty_step_pads">Tidak punya Launchpad? Cukup ketuk pad di layar.</string>
 	<string name="guide_empty_link">Panduan memulai</string>
 	<string name="unipack_play">Main</string>
-	<string name="doYouWantToDeleteUniPack">Apakah Anda ingin menghapus proyek ini?</string>
+	<string name="deletePackTitle">Hapus \"%1$s\"</string>
+	<string name="deleteFailed">Tidak dapat menghapus</string>
 	<string name="importComplete">Pack berhasil diimpor!</string>
 	<string name="importPlayNow">Main sekarang</string>
 	<string name="importFailed">Gagal mengimpor</string>
@@ -158,7 +159,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Memerlukan restart aplikasi.</string>
 	<string name="doYouWantToRestartApp">Apakah Anda ingin memulai ulang aplikasi?</string>
 
 	<string name="theme_import_success">Tema berhasil diimpor.</string>

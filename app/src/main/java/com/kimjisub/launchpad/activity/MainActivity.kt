@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -193,7 +194,17 @@ class MainActivity : BaseActivity() {
 	private var importingState by mutableStateOf(false)
 	private var importResult by mutableStateOf<ImportResult?>(null)
 	private var deleteTargetItem by mutableStateOf<UniPackItem?>(null)
-	private var deleteFailed by mutableStateOf(false)
+	private val deletion by lazy {
+		PackDeletion<UniPackItem>(
+			scope = lifecycleScope,
+			io = Dispatchers.IO,
+			delete = { ws.deleteUnipack(it.unipack) == WorkspaceManager.DeleteResult.DELETED },
+			onBusyChange = { busy ->
+				deletingPack = busy
+				if (busy) selectedItem = null else update()
+			},
+		)
+	}
 	private var searchOpen by mutableStateOf(false)
 	private var searchQuery by mutableStateOf("")
 	private var resumed by mutableStateOf(false)
@@ -280,7 +291,7 @@ class MainActivity : BaseActivity() {
 
 	// Keep both the work and its result until the user closes the result dialog.
 	override fun fontScaleRecreateBlocked() =
-		importingState || deletingPack || importResult != null || deleteFailed
+		importingState || deletingPack || importResult != null || deletion.failed != null
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -380,23 +391,16 @@ class MainActivity : BaseActivity() {
 				deleteTargetItem?.let { item ->
 					AppAlertDialog(
 						onDismissRequest = { deleteTargetItem = null },
-						title = { Text(stringResource(string.warning)) },
-						text = { Text(stringResource(string.doYouWantToDeleteUniPack)) },
+						title = { Text(stringResource(string.deletePackTitle, item.unipack.displayTitle)) },
 						confirmButton = {
-							TextButton(onClick = {
-								deleteTargetItem = null
-								selectedItem = null
-								deletingPack = true
-								lifecycleScope.launch(Dispatchers.IO) {
-									val result = ws.deleteUnipack(item.unipack)
-									withContext(Dispatchers.Main) {
-										deleteFailed = result != WorkspaceManager.DeleteResult.DELETED
-										deletingPack = false
-										update()
-									}
-								}
-							}) {
-								Text(stringResource(string.accept))
+							TextButton(
+								onClick = {
+									deleteTargetItem = null
+									deletion.start(item)
+								},
+								colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+							) {
+								Text(stringResource(string.delete))
 							}
 						},
 						dismissButton = {
@@ -407,14 +411,18 @@ class MainActivity : BaseActivity() {
 					)
 				}
 
-				if (deleteFailed) {
+				if (deletion.failed != null) {
 					AppAlertDialog(
-						onDismissRequest = { deleteFailed = false },
-						title = { Text(stringResource(string.error)) },
-						text = { Text(stringResource(string.errOccur)) },
+						onDismissRequest = deletion::dismiss,
+						title = { Text(stringResource(string.deleteFailed)) },
 						confirmButton = {
-							TextButton(onClick = { deleteFailed = false }) {
-								Text(stringResource(android.R.string.ok))
+							TextButton(onClick = deletion::retry) {
+								Text(stringResource(string.update_retry))
+							}
+						},
+						dismissButton = {
+							TextButton(onClick = deletion::dismiss) {
+								Text(stringResource(string.update_close))
 							}
 						},
 					)
@@ -617,7 +625,7 @@ class MainActivity : BaseActivity() {
 	/** What the person sees is the bare pack list: nothing selected, searched, imported or asked. */
 	private fun listIdle(): Boolean =
 		selectedItem == null && !searchOpen && !importingState &&
-			importResult == null && deleteTargetItem == null && !deleteFailed
+			importResult == null && deleteTargetItem == null && deletion.failed == null
 
 	/** The list is in front and nothing else of the app (play screen, file work) is alive. */
 	private fun listInFront(): Boolean =
