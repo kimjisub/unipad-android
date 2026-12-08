@@ -109,6 +109,13 @@ class FirstPlayGuide(private val store: Store) {
 		const val INSTALL_PENDING = "pending"
 
 		/**
+		 * Whether this build offers the first-play tips: the tip on the play screen, the "No sound?"
+		 * row in the play menu and the Settings row that shows the tips again. Launches are still
+		 * recorded when it is off, so a build that offers them later still tells new people apart.
+		 */
+		val offered: Boolean = false
+
+		/**
 		 * Whether an earlier version of the app has run here. Every version since 4.0 opens the pack
 		 * database (`UniPad.db`, for the open count on the main screen) and creates the pack folder
 		 * (`UniPack` in the app's external files, or the older `Unipad`, or the internal `UniPack`) on

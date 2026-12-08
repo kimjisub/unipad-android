@@ -45,11 +45,11 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         val panel = screen.node(By.res("play_options")).visibleBounds
         // A slow drag, so it stops where the finger stops, short enough to keep the failure row on screen.
         val drag = (40 * screen.context.resources.displayMetrics.density).toInt()
-        val before = top("play_help")
+        val before = top("menu_sound_failures")
         screen.device.swipe(panel.centerX(), panel.centerY() + drag / 2, panel.centerX(), panel.centerY() - drag / 2, 40)
-        screen.await("The menu did not scroll") { top("play_help") < before }
+        screen.await("The menu did not scroll") { top("menu_sound_failures") < before }
         SystemClock.sleep(300)
-        val scrolled = top("play_help")
+        val scrolled = top("menu_sound_failures")
         assertTrue("The drag scrolled the failure row away", screen.has(By.res("menu_sound_failures")))
         screen.capture("menu-scrolled")
 
@@ -61,7 +61,7 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         screen.clickDescription(R.string.menu_back)
         screen.node(By.res("menu_sound_failures"))
         SystemClock.sleep(300)
-        assertEquals("Back must return to where the menu was left", scrolled, top("play_help"))
+        assertEquals("Back must return to where the menu was left", scrolled, top("menu_sound_failures"))
         screen.capture("menu-back-same-place")
 
         // The confirmation page is a page too.

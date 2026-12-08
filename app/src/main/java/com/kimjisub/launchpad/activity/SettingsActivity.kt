@@ -554,12 +554,14 @@ private fun InfoContent(
 
 		SettingsCard {
 			// Turns both first-play tips back on for their next chance; opens nothing now.
-			SettingsRow(
-				title = stringResource(R.string.first_play_set_title),
-				subtitle = stringResource(R.string.first_play_set_desc),
-				onClick = onShowFirstPlayTipsAgain,
-			)
-			CardDivider()
+			if (FirstPlayGuide.offered) {
+				SettingsRow(
+					title = stringResource(R.string.first_play_set_title),
+					subtitle = stringResource(R.string.first_play_set_desc),
+					onClick = onShowFirstPlayTipsAgain,
+				)
+				CardDivider()
+			}
 			SettingsRow(
 				title = stringResource(R.string.trace_log_classic),
 				subtitle = stringResource(R.string.trace_log_classic_desc),
