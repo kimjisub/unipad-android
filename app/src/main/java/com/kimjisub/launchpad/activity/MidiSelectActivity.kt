@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad.activity
 
+import android.content.Context
 import android.hardware.usb.UsbManager
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
@@ -47,12 +48,15 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -66,7 +70,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.midi.MidiConnection
@@ -88,136 +92,40 @@ import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import kotlin.reflect.KClass
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 class MidiSelectActivity : BaseActivity() {
 
-	private val usbManager by lazy { getSystemService(USB_SERVICE) as? UsbManager }
-	private val status = mutableStateOf(MidiConnectionStatus())
-	private val selectedIndex = mutableIntStateOf(0)
-	private val dualPadModeEnabled = mutableStateOf(false)
-	private val reflectedModeEnabled = mutableStateOf(false)
-	private val reflectedSwapSides = mutableStateOf(false)
-	private val connectedSessions = mutableStateOf<List<MidiConnection.SessionSummary>>(emptyList())
-	private val selectedSessionId = mutableStateOf<Int?>(null)
-	private val virtualDeviceName = mutableStateOf<String?>(null)
-	private val picker by lazy { VirtualMidiPicker.shared(this) }
-
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-
-		selectedSessionId.value = savedInstanceState?.takeIf { it.containsKey("selectedSessionId") }
-			?.getInt("selectedSessionId")
-		readConnectionState()
-
-		lifecycleScope.launch {
-			repeatOnLifecycle(Lifecycle.State.STARTED) {
-				while (true) {
-					readConnectionState()
-					picker.refreshUsb()
-					// Pad input needs a quick sample; without a connection each read also lists the
-					// USB devices to spot one waiting for permission, which can wait longer.
-					delay(if (status.value.connected) 250 else 1000)
-				}
-			}
-		}
 		setContent {
 			UniPadTheme {
-				var tab by rememberSaveable { mutableIntStateOf(TAB_USB) }
-				val barsAndCutout = WindowInsets.barsAndCutout
-				Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-					PrimaryTabRow(
-						selectedTabIndex = tab,
-						containerColor = MaterialTheme.colorScheme.background,
-						modifier = Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-					) {
-						Tab(selected = tab == TAB_USB, onClick = { tab = TAB_USB }, modifier = Modifier.testTag("midiTabUsb"),
-							text = { Text(stringResource(R.string.midi_tab_usb)) })
-						Tab(selected = tab == TAB_APPS, onClick = { tab = TAB_APPS }, modifier = Modifier.testTag("midiTabApps"),
-							text = { Text(stringResource(R.string.midi_tab_apps)) })
-					}
-					Box(Modifier.weight(1f).fillMaxWidth()) {
-						if (tab == TAB_APPS) {
-							// Opening the tab reads the list once; it never connects or changes a connection.
-							LaunchedEffect(Unit) { picker.open() }
-							val appUi by picker.ui.collectAsState()
-							Box(Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))) {
-								MidiAppTab(
-									ui = appUi,
-									modelNames = midiDevices.map { stringResource(it.nameResId) },
-									providerName = ::providerName,
-									actions = picker,
-									onBrowse = { browse(it) },
-									bottomPadding = barsAndCutout.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding(),
-								)
-							}
-						} else MidiSelectScreen(
-					status = status.value,
-					virtualDeviceName = virtualDeviceName.value,
-					onAllow = { MidiConnection.requestUsbPermission(this@MidiSelectActivity, status.value.sessionId) },
-					onBrowse = { browse(it) },
-					selectedIndex = selectedIndex.intValue,
-					dualPadModeEnabled = dualPadModeEnabled.value,
-					reflectedModeEnabled = reflectedModeEnabled.value,
-					reflectedSwapSides = reflectedSwapSides.value,
-					connectedSessions = connectedSessions.value,
-					selectedSessionId = selectedSessionId.value,
-					onSessionTargetSelect = { sessionId ->
-						selectedSessionId.value = sessionId
-						updateSelectedIndexForTarget()
-						status.value = MidiConnection.connectionStatus(sessionId, usbManager)
-					},
-					onDeviceSelect = { index ->
-						selectedIndex.intValue = index
-						val targetSessionId = selectedSessionId.value
-						if (targetSessionId != null && connectedSessions.value.size > 1) {
-							// More than one pad connected - target the specific device
-							// picked above, never disturbing the other connected pad.
-							val driver = midiDriverForPick(index, MidiConnection.driverForSession(targetSessionId))
-							MidiConnection.setDriverForSession(targetSessionId, driver)
-							connectedSessions.value = MidiConnection.connectedSessions
-						} else {
-							MidiConnection.driver = midiDriverForPick(index, MidiConnection.driver)
-						}
-					},
-					onDualPadModeChange = { enabled ->
-						dualPadModeEnabled.value = enabled
-						MidiConnection.dualPadModeEnabled = enabled
-					},
-					onReflectedModeChange = { enabled ->
-						reflectedModeEnabled.value = enabled
-						MidiConnection.reflectedModeEnabled = enabled
-					},
-					onReflectedSwapSidesChange = { swapped ->
-						reflectedSwapSides.value = swapped
-						MidiConnection.reflectedSwapSides = swapped
-					},
-					onClose = { finish() },
-				)
-					}
-				}
+				MidiConnectContent(onClose = { finish() })
 			}
 		}
 	}
+}
 
-	// The app offering a virtual device, by its label when this app may see it.
-	private fun providerName(packageName: String): String = try {
-		packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
-	} catch (_: Exception) { packageName }
+/**
+ * What the Launchpad connection shows, mirrored from MidiConnection, and the picks made on it. Reading
+ * never connects or applies a driver; a pick goes to the pad the status describes.
+ */
+internal class MidiSelectState(private val context: Context, initialTarget: Int?) {
+	private val usbManager = context.getSystemService(Context.USB_SERVICE) as? UsbManager
+	val status = mutableStateOf(MidiConnectionStatus())
+	val selectedIndex = mutableIntStateOf(0)
+	val dualPadModeEnabled = mutableStateOf(false)
+	val reflectedModeEnabled = mutableStateOf(false)
+	val reflectedSwapSides = mutableStateOf(false)
+	val connectedSessions = mutableStateOf<List<MidiConnection.SessionSummary>>(emptyList())
+	val selectedSessionId = mutableStateOf(initialTarget)
+	val virtualDeviceName = mutableStateOf<String?>(null)
 
-
-	override fun onSaveInstanceState(outState: Bundle) {
-		selectedSessionId.value?.let { outState.putInt("selectedSessionId", it) }
-		super.onSaveInstanceState(outState)
-	}
-
-	override fun onResume() {
-		super.onResume()
-		readConnectionState()
+	init {
+		read()
 	}
 
 	// Mirrors MidiConnection into the screen state without connecting or applying a driver.
-	private fun readConnectionState() {
+	fun read() {
 		val sessions = MidiConnection.connectedSessions
 		connectedSessions.value = sessions
 		val previousTarget = selectedSessionId.value
@@ -232,9 +140,128 @@ class MidiSelectActivity : BaseActivity() {
 		status.value = if (target == previousTarget) previousStatus else MidiConnection.connectionStatus(target, usbManager)
 	}
 
+	fun requestPermission() = MidiConnection.requestUsbPermission(context, status.value.sessionId)
+
+	fun selectTarget(sessionId: Int) {
+		selectedSessionId.value = sessionId
+		updateSelectedIndexForTarget()
+		status.value = MidiConnection.connectionStatus(sessionId, usbManager)
+	}
+
+	fun selectModel(index: Int) {
+		selectedIndex.intValue = index
+		val targetSessionId = selectedSessionId.value
+		if (targetSessionId != null && connectedSessions.value.size > 1) {
+			// More than one pad connected - target the specific device
+			// picked above, never disturbing the other connected pad.
+			val driver = midiDriverForPick(index, MidiConnection.driverForSession(targetSessionId))
+			MidiConnection.setDriverForSession(targetSessionId, driver)
+			connectedSessions.value = MidiConnection.connectedSessions
+		} else {
+			MidiConnection.driver = midiDriverForPick(index, MidiConnection.driver)
+		}
+	}
+
+	fun setDualPadMode(enabled: Boolean) {
+		dualPadModeEnabled.value = enabled
+		MidiConnection.dualPadModeEnabled = enabled
+	}
+
+	fun setReflectedMode(enabled: Boolean) {
+		reflectedModeEnabled.value = enabled
+		MidiConnection.reflectedModeEnabled = enabled
+	}
+
+	fun setReflectedSwapSides(swapped: Boolean) {
+		reflectedSwapSides.value = swapped
+		MidiConnection.reflectedSwapSides = swapped
+	}
+
 	private fun updateSelectedIndexForTarget() {
 		midiModelIndexForTarget(connectedSessions.value, selectedSessionId.value, MidiConnection.driver::class)
 			?.let { selectedIndex.intValue = it }
+	}
+}
+
+/**
+ * The Launchpad connection: the USB tab (status, help, models, two pads) and the MIDI apps tab. Shown
+ * on a screen of its own and inside the settings tab; [onClose] is its confirm button.
+ */
+@Composable
+internal fun MidiConnectContent(onClose: () -> Unit, modifier: Modifier = Modifier) {
+	val context = LocalContext.current
+	var savedTarget by rememberSaveable { mutableStateOf<Int?>(null) }
+	val state = remember { MidiSelectState(context, savedTarget) }
+	LaunchedEffect(state) {
+		snapshotFlow { state.selectedSessionId.value }.collect { savedTarget = it }
+	}
+	val picker = remember { VirtualMidiPicker.shared(context) }
+	val lifecycle = LocalLifecycleOwner.current.lifecycle
+	LaunchedEffect(state, lifecycle) {
+		// Also reads again on coming back from the USB permission dialog or another screen.
+		lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+			while (true) {
+				state.read()
+				picker.refreshUsb()
+				// Pad input needs a quick sample; without a connection each read also lists the
+				// USB devices to spot one waiting for permission, which can wait longer.
+				delay(if (state.status.value.connected) 250 else 1000)
+			}
+		}
+	}
+	// The app offering a virtual device, by its label when this app may see it.
+	fun providerName(packageName: String): String = try {
+		val pm = context.packageManager
+		pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+	} catch (_: Exception) { packageName }
+
+	var tab by rememberSaveable { mutableIntStateOf(TAB_USB) }
+	val barsAndCutout = WindowInsets.barsAndCutout
+	Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+		PrimaryTabRow(
+			selectedTabIndex = tab,
+			containerColor = MaterialTheme.colorScheme.background,
+			modifier = Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+		) {
+			Tab(selected = tab == TAB_USB, onClick = { tab = TAB_USB }, modifier = Modifier.testTag("midiTabUsb"),
+				text = { Text(stringResource(R.string.midi_tab_usb)) })
+			Tab(selected = tab == TAB_APPS, onClick = { tab = TAB_APPS }, modifier = Modifier.testTag("midiTabApps"),
+				text = { Text(stringResource(R.string.midi_tab_apps)) })
+		}
+		Box(Modifier.weight(1f).fillMaxWidth()) {
+			if (tab == TAB_APPS) {
+				// Opening the tab reads the list once; it never connects or changes a connection.
+				LaunchedEffect(Unit) { picker.open() }
+				val appUi by picker.ui.collectAsState()
+				Box(Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))) {
+					MidiAppTab(
+						ui = appUi,
+						modelNames = midiDevices.map { stringResource(it.nameResId) },
+						providerName = ::providerName,
+						actions = picker,
+						onBrowse = { context.browse(it) },
+						bottomPadding = barsAndCutout.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding(),
+					)
+				}
+			} else MidiSelectScreen(
+				status = state.status.value,
+				virtualDeviceName = state.virtualDeviceName.value,
+				onAllow = state::requestPermission,
+				onBrowse = { context.browse(it) },
+				selectedIndex = state.selectedIndex.intValue,
+				dualPadModeEnabled = state.dualPadModeEnabled.value,
+				reflectedModeEnabled = state.reflectedModeEnabled.value,
+				reflectedSwapSides = state.reflectedSwapSides.value,
+				connectedSessions = state.connectedSessions.value,
+				selectedSessionId = state.selectedSessionId.value,
+				onSessionTargetSelect = state::selectTarget,
+				onDeviceSelect = state::selectModel,
+				onDualPadModeChange = state::setDualPadMode,
+				onReflectedModeChange = state::setReflectedMode,
+				onReflectedSwapSidesChange = state::setReflectedSwapSides,
+				onClose = onClose,
+			)
+		}
 	}
 }
 

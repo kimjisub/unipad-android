@@ -166,73 +166,74 @@ internal fun SettingsContent(
 	onThemeImportCount: (Int) -> Unit = {},
 ) {
 	val appVersionInfo = remember { activity.appVersionInfo() }
-	// Themes open in place of the categories and close back to them, the rail staying where it is.
-	// Asked for again by the library's restore button, or by choosing the settings tab again.
-	var themeOpen by rememberSaveable(requestKey, topKey) { mutableStateOf(false) }
-	BackHandler(enabled = themeOpen) { themeOpen = false }
+	// Themes and the Launchpad connection open in place of the categories and close back to them, the
+	// rail staying where it is. Asked for again by the library's restore button, or by choosing the
+	// settings tab again.
+	var subScreen by rememberSaveable(requestKey, topKey) { mutableStateOf<SettingsSubScreen?>(null) }
+	BackHandler(enabled = subScreen != null) { subScreen = null }
 	val density = LocalDensity.current
-	// The categories keep the one chosen while themes are open.
+	// The categories keep the one chosen while a screen inside them is open.
 	val categoriesState = rememberSaveableStateHolder()
 	AnimatedContent(
-		targetState = themeOpen,
-		transitionSpec = { subScreenTransition(goingIn = targetState, density = density) },
+		targetState = subScreen,
+		transitionSpec = { subScreenTransition(goingIn = targetState != null, density = density) },
 		label = "settingsSubScreen",
 		modifier = modifier,
 	) { open ->
-		if (open) {
-			ThemeContent(
+		when (open) {
+			SettingsSubScreen.THEME -> ThemeContent(
 				activity = activity,
 				prefManager = prefManager,
-				onBackClick = { themeOpen = false },
+				onBackClick = { subScreen = null },
 				onImportCount = onThemeImportCount,
 			)
-			return@AnimatedContent
-		}
-		categoriesState.SaveableStateProvider("categories") {
-			SettingsScreen(
-				appVersionInfo = appVersionInfo,
-				prefManager = prefManager,
-				workspaceManager = workspaceManager,
-				initialCategory = if (openStorage) SettingsCategory.STORAGE else SettingsCategory.DEVICE,
-				requestKey = requestKey,
-				highlightBackup = highlightBackup,
-				onBackClick = onBackClick,
-				onThemeClick = { themeOpen = true },
-				onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
-				onGithubClick = { activity.browse("https://github.com/kimjisub/unipad-android") },
-				onOssLicenseClick = { activity.start<OssLicensesMenuActivity>() },
-				onLanguageClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-					{ activity.openAppLanguageSettings() }
-				} else null,
-				onFcmTokenCopy = { activity.copyFcmToken() },
-				onCommunityItemClick = { action, url ->
-					activity.browse(url, action)
-				},
-				onReconnectClick = { activity.start<MidiSelectActivity>() },
-				onComputerPadClick = if (BuildConfig.COMPUTER_PAD_ENTRY) {
-					{ activity.start<ComputerPadActivity>() }
-				} else null,
-				onTransferClick = { sourcePath ->
-					activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
-						putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "workspace")
-						putExtra(TransferActivity.EXTRA_SOURCE_PATH, sourcePath)
-					})
-				},
-				onBackupClick = {
-					activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
-						putExtra(TransferActivity.EXTRA_TARGET_TYPE, "backup")
-						putExtra(TransferActivity.EXTRA_MODE, "copy")
-						putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.backup_title))
-					})
-				},
-				onRestoreClick = {
-					activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
-						putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "backup")
-						putExtra(TransferActivity.EXTRA_MODE, "copy")
-						putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.restore_title))
-					})
-				},
-			)
+			SettingsSubScreen.MIDI -> MidiConnectContent(onClose = { subScreen = null })
+			null -> categoriesState.SaveableStateProvider("categories") {
+				SettingsScreen(
+					appVersionInfo = appVersionInfo,
+					prefManager = prefManager,
+					workspaceManager = workspaceManager,
+					initialCategory = if (openStorage) SettingsCategory.STORAGE else SettingsCategory.DEVICE,
+					requestKey = requestKey,
+					highlightBackup = highlightBackup,
+					onBackClick = onBackClick,
+					onThemeClick = { subScreen = SettingsSubScreen.THEME },
+					onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
+					onGithubClick = { activity.browse("https://github.com/kimjisub/unipad-android") },
+					onOssLicenseClick = { activity.start<OssLicensesMenuActivity>() },
+					onLanguageClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+						{ activity.openAppLanguageSettings() }
+					} else null,
+					onFcmTokenCopy = { activity.copyFcmToken() },
+					onCommunityItemClick = { action, url ->
+						activity.browse(url, action)
+					},
+					onReconnectClick = { subScreen = SettingsSubScreen.MIDI },
+					onComputerPadClick = if (BuildConfig.COMPUTER_PAD_ENTRY) {
+						{ activity.start<ComputerPadActivity>() }
+					} else null,
+					onTransferClick = { sourcePath ->
+						activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
+							putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "workspace")
+							putExtra(TransferActivity.EXTRA_SOURCE_PATH, sourcePath)
+						})
+					},
+					onBackupClick = {
+						activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
+							putExtra(TransferActivity.EXTRA_TARGET_TYPE, "backup")
+							putExtra(TransferActivity.EXTRA_MODE, "copy")
+							putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.backup_title))
+						})
+					},
+					onRestoreClick = {
+						activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
+							putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "backup")
+							putExtra(TransferActivity.EXTRA_MODE, "copy")
+							putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.restore_title))
+						})
+					},
+				)
+			}
 		}
 	}
 }
@@ -275,6 +276,9 @@ private fun ComponentActivity.copyFcmToken() {
 }
 
 // -- Data --
+
+/** A screen that opens inside the settings, in place of the categories. */
+private enum class SettingsSubScreen { THEME, MIDI }
 
 private enum class SettingsCategory { DEVICE, PLAY, STORAGE, COMMUNITY, INFO }
 
