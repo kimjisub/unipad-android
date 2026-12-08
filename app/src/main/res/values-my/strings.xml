@@ -44,6 +44,7 @@
 	<string name="midi_connect_title">MIDI စက် ချိတ်ဆက်ရန်</string>
 	<string name="import_unipack">UniPack ထည့်သွင်း</string>
 	<string name="store">စတိုး</string>
+	<string name="main_tab_library">စုစည်းမှု</string>
 
 	<!--Setting-->
 	<string name="setting">ဆက်တင်</string>

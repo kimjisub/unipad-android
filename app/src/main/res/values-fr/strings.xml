@@ -44,6 +44,7 @@
 	<string name="midi_connect_title">Connecter un appareil MIDI</string>
 	<string name="import_unipack">Importer UniPack</string>
 	<string name="store">Boutique</string>
+	<string name="main_tab_library">Bibliothèque</string>
 
 	<!--Setting-->
 	<string name="setting">Paramètres</string>

@@ -44,6 +44,7 @@
 	<string name="midi_connect_title">เชื่อมต่ออุปกรณ์ MIDI</string>
 	<string name="import_unipack">นำเข้า UniPack</string>
 	<string name="store">ร้านค้า</string>
+	<string name="main_tab_library">คลังเพลง</string>
 
 	<!--Setting-->
 	<string name="setting">ตั้งค่า</string>

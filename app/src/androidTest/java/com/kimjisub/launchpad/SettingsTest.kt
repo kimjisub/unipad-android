@@ -50,8 +50,9 @@ class SettingsTest : BaseUITest() {
         openSettings()
         takeScreenshot("settings_activity")
 
+        // Back leads from the settings tab to the library tab beside the same rail.
         device.pressBack()
-        assertTrue("Could not return to the main screen", waitForMainScreen())
+        assertTrue("Could not return to the library", waitForTab("library"))
         takeScreenshot("back_from_settings")
     }
 

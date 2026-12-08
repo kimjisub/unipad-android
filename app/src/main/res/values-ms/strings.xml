@@ -44,6 +44,7 @@
 	<string name="midi_connect_title">Sambungkan peranti MIDI</string>
 	<string name="import_unipack">Import UniPack</string>
 	<string name="store">Kedai</string>
+	<string name="main_tab_library">Koleksi</string>
 
 	<!--Setting-->
 	<string name="setting">Tetapan</string>

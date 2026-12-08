@@ -1,6 +1,15 @@
 package com.kimjisub.launchpad.activity
 
-import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import com.kimjisub.launchpad.ui.compose.MainTab
+import com.kimjisub.launchpad.ui.compose.MainRailTools
+import com.kimjisub.launchpad.ui.compose.StoreRailState
+import com.kimjisub.launchpad.ui.compose.mainTabTransition
+import com.kimjisub.launchpad.viewmodel.StoreViewModel
+import com.kimjisub.launchpad.network.StoreCatalog
+import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
+import org.koin.android.ext.android.inject
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -157,6 +166,7 @@ class MainActivity : BaseActivity() {
 
 	companion object {
 		private const val GET_STARTED_URL = "https://unipad.io/docs/get-started"
+		private const val STATE_TAB = "main_tab"
 
 		/** The released app. The test build has its own id, no store page and no in-app update. */
 		private const val STORE_APP_ID = "com.kimjisub.launchpad"
@@ -225,6 +235,12 @@ class MainActivity : BaseActivity() {
 	private var preview: PackPreviewController? = null
 	// Set while a Launchpad key moves the choice, so the preview waits for the choice to rest.
 	private var choosingByLaunchpad = false
+	private var mainTab by mutableStateOf(MainTab.LIBRARY)
+	// Opening settings from the library's restore button asks for its storage category again.
+	private var settingsRequest by mutableIntStateOf(0)
+	private var settingsOpenStorage by mutableStateOf(false)
+	private var settingsHighlightBackup by mutableStateOf(false)
+	private var storeScrollTopTrigger by mutableIntStateOf(0)
 	private var appUpdate: AppUpdatePrompter? = null
 
 	// Filters the already-loaded list; typing never re-reads the pack folders.
@@ -236,6 +252,13 @@ class MainActivity : BaseActivity() {
 
 	// ViewModels
 	private lateinit var totalPanelVM: MainTotalPanelViewModel
+	private val catalog: StoreCatalog by inject()
+	private val accounting: StoreDownloadAccounting by inject()
+	// Held by this screen, not by the store tab, so downloads go on in the other tabs and while playing.
+	private val store: StoreViewModel by lazy {
+		ViewModelProvider(this, StoreViewModel.Factory(application, catalog, accounting, ws, p, usageAnalytics))[StoreViewModel::class.java]
+	}
+	private val notificationPermission = NotificationPermissionAsker(this)
 
 	// Firebase
 	private val fbStoreCount: FirebaseManager by lazy {
@@ -276,6 +299,8 @@ class MainActivity : BaseActivity() {
 			}
 
 			override fun onFunctionKeyTouch(f: Int, upDown: Boolean) {
+				// The keys move through the pack list, so they wait while another tab is open.
+				if (mainTab != MainTab.LIBRARY) return
 				if (f == 0 && upDown) prev()
 				else if (f == 1 && upDown) next()
 				else if (f == 2 && upDown) currentClick()
@@ -296,6 +321,10 @@ class MainActivity : BaseActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		configureSearchWindowInsets(window)
+		savedInstanceState?.getString(STATE_TAB)?.let { saved ->
+			mainTab = MainTab.entries.firstOrNull { it.name == saved } ?: MainTab.LIBRARY
+		}
+		if (mainTab == MainTab.STORE) store.open()
 
 		totalPanelVM = ViewModelProvider(
 			this,
@@ -344,24 +373,17 @@ class MainActivity : BaseActivity() {
 				val packPicker = rememberZipPicker(ActivityResultContracts.OpenDocument(), PACK_ZIP_TYPES, ::importUniPack)
 				ZipFolderDialog(packPicker)
 				MainScreen(
-					onSettingsClick = {
-						startActivity(Intent(applicationContext, SettingsActivity::class.java))
-					},
-					onStoreClick = {
-						startActivity(Intent(applicationContext, FBStoreActivity::class.java))
-					},
+					onStoreClick = { selectTab(MainTab.STORE) },
 					onLoadUniPackClick = {
 						if (!packPicker.launch()) {
 							Toast.makeText(this@MainActivity, string.picker_unavailable, Toast.LENGTH_LONG).show()
 						}
 					},
 					onRestoreClick = {
-						startActivity(
-							Intent(applicationContext, SettingsActivity::class.java).apply {
-								putExtra(SettingsActivity.EXTRA_INITIAL_CATEGORY, SettingsActivity.CATEGORY_STORAGE)
-								putExtra(SettingsActivity.EXTRA_HIGHLIGHT_BACKUP, true)
-							}
-						)
+						settingsOpenStorage = true
+						settingsHighlightBackup = true
+						settingsRequest++
+						selectTab(MainTab.SETTINGS)
 					},
 					onItemClick = { item -> togglePlay(item) },
 					onPlayClick = { item -> pressPlay(item) },
@@ -433,7 +455,8 @@ class MainActivity : BaseActivity() {
 
 	// List management
 
-	private fun update() {
+	/** Reads the pack folders again; the list goes back to its top unless [keepPosition]. */
+	private fun update(keepPosition: Boolean = false) {
 		if (listBusy) {
 			refreshAgain = true
 			return
@@ -476,7 +499,7 @@ class MainActivity : BaseActivity() {
 				}
 				if (unipackList.isEmpty()) closeSearch() else dropSelectionOutsideResults()
 
-				scrollToTopTrigger++
+				if (!keepPosition) scrollToTopTrigger++
 				listLoaded = true
 				listRefreshing = false
 				if (refreshAgain) update()
@@ -524,6 +547,34 @@ class MainActivity : BaseActivity() {
 			showSelectLPUI()
 			true
 		} else false
+	}
+
+	// Tabs
+
+	/**
+	 * Opens [tab] beside the rail. Choosing the tab already open takes it back to its start: the top of
+	 * its list.
+	 */
+	private fun selectTab(tab: MainTab) {
+		if (tab == mainTab) {
+			when (tab) {
+				MainTab.LIBRARY -> scrollToTopTrigger++
+				MainTab.STORE -> storeScrollTopTrigger++
+				MainTab.SETTINGS -> {}
+			}
+			return
+		}
+		if (tab == MainTab.STORE) store.open()
+		mainTab = tab
+		// The settings may have moved the pack folder, as they could when they were a screen of their own.
+		// Coming back to the library keeps the place in its list.
+		if (tab == MainTab.LIBRARY) update(keepPosition = true)
+		showSelectLPUI()
+	}
+
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		outState.putString(STATE_TAB, mainTab.name)
 	}
 
 	// MIDI navigation
@@ -629,7 +680,7 @@ class MainActivity : BaseActivity() {
 
 	/** The list is in front and nothing else of the app (play screen, file work) is alive. */
 	private fun listInFront(): Boolean =
-		listIdle() && resumed && !listBusy && otherScreens?.anyAlive != true
+		mainTab == MainTab.LIBRARY && listIdle() && resumed && !listBusy && otherScreens?.anyAlive != true
 
 	private fun canShowAppUpdate(state: AppUpdatePrompter.State? = appUpdate?.state?.value): Boolean =
 		listInFront() && state?.dialog == null
@@ -658,7 +709,7 @@ class MainActivity : BaseActivity() {
 	private fun showSelectLPUI() {
 		// A folder refresh may finish after another screen takes over the launchpad.
 		if (controller !== midiController) return
-		val cursor = cursor()
+		val cursor = if (mainTab == MainTab.LIBRARY) cursor() else ListCursor(emptyList(), null)
 		if (cursor.hasPrev) driver.sendFunctionKeyLed(0, 63)
 		else driver.sendFunctionKeyLed(0, 5)
 		if (cursor.hasCurrent) driver.sendFunctionKeyLed(2, 61)
@@ -714,20 +765,112 @@ class MainActivity : BaseActivity() {
 	@OptIn(ExperimentalComposeUiApi::class)
 	@Composable
 	private fun MainScreen(
-		onSettingsClick: () -> Unit,
 		onStoreClick: () -> Unit,
 		onLoadUniPackClick: () -> Unit,
 		onRestoreClick: () -> Unit,
 		onItemClick: (UniPackItem) -> Unit,
 		onPlayClick: (UniPackItem) -> Unit,
 	) {
-		BackHandler(enabled = searchOpen) {
+		val library = mainTab == MainTab.LIBRARY
+		// Back leads from the store and the settings to the library, and from the library out of the app.
+		// What is open inside a tab closes first: the later handler wins.
+		BackHandler(enabled = !library) {
+			selectTab(MainTab.LIBRARY)
+		}
+		BackHandler(enabled = mainTab == MainTab.STORE && store.selectedItem != null) {
+			store.toggle(null)
+		}
+		BackHandler(enabled = library && searchOpen) {
 			closeSearch()
 		}
-		BackHandler(enabled = selectedItem != null) {
+		BackHandler(enabled = library && selectedItem != null) {
 			deselect()
 		}
 
+		// A pack the store installed appears in the library without waiting for the next resume.
+		val installed = store.installedCount
+		LaunchedEffect(installed) {
+			if (installed > 0) update(keepPosition = true)
+		}
+		LaunchedEffect(mainTab) {
+			store.visible = mainTab == MainTab.STORE
+		}
+		val downloadingItem = store.storeItems.firstOrNull { it.downloading }
+		val storeRail = when {
+			downloadingItem != null -> StoreRailState.Downloading(downloadingItem.downloadFraction)
+			store.failedWhileAway -> StoreRailState.Failed
+			else -> StoreRailState.Idle
+		}
+
+		val barsAndCutout = WindowInsets.barsAndCutout
+		val density = LocalDensity.current
+		val tabStates = rememberSaveableStateHolder()
+		Row(
+			modifier = Modifier
+				.fillMaxSize()
+				.background(MaterialTheme.colorScheme.background)
+				.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))
+				.semantics { testTagsAsResourceId = true },
+		) {
+			MainRail(
+				selectedTab = mainTab,
+				onTabSelect = ::selectTab,
+				tools = if (library) MainRailTools(
+					canSearchAndSort = !(unipackList.isEmpty() && listLoaded),
+					searchOpen = searchOpen,
+					sortTitles = totalPanelVM.sortMethodTitleResList,
+					sortMethod = totalPanelVM.sortMethod,
+					sortDescending = totalPanelVM.sortOrder,
+					onSearchClick = { toggleSearch() },
+					onSortChoice = totalPanelVM::chooseSort,
+					onImportClick = onLoadUniPackClick,
+				) else null,
+				store = storeRail,
+				modifier = Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Bottom)),
+			)
+			AnimatedContent(
+				targetState = mainTab,
+				transitionSpec = { mainTabTransition(initialState, targetState, density) },
+				label = "tab",
+				modifier = Modifier.weight(1f).fillMaxHeight(),
+			) { tab ->
+				// Each tab keeps its scroll position and choices while another one is open.
+				tabStates.SaveableStateProvider(tab.name) {
+					when (tab) {
+						MainTab.LIBRARY -> LibraryTab(onStoreClick, onLoadUniPackClick, onRestoreClick, onItemClick, onPlayClick)
+						MainTab.STORE -> StoreContent(
+							store = store,
+							onBackClick = null,
+							onDownloadStarted = notificationPermission::askIfUnanswered,
+							scrollTopKey = storeScrollTopTrigger,
+							modifier = Modifier.testTag("main_store"),
+						)
+						MainTab.SETTINGS -> SettingsContent(
+							activity = this@MainActivity,
+							prefManager = p,
+							workspaceManager = ws,
+							firstPlayGuide = firstPlayGuide,
+							openStorage = settingsOpenStorage,
+							highlightBackup = settingsHighlightBackup,
+							onBackClick = null,
+							requestKey = settingsRequest,
+							modifier = Modifier.testTag("main_settings"),
+						)
+					}
+				}
+			}
+		}
+	}
+
+	/** The library tab: the pack list with its panel, or the getting-started guide while there are no packs. */
+	@Composable
+	private fun LibraryTab(
+		onStoreClick: () -> Unit,
+		onLoadUniPackClick: () -> Unit,
+		onRestoreClick: () -> Unit,
+		onItemClick: (UniPackItem) -> Unit,
+		onPlayClick: (UniPackItem) -> Unit,
+	) {
 		val updateState = appUpdate?.state?.collectAsState()?.value
 		val updateSafe = canShowAppUpdate(updateState)
 		LaunchedEffect(updateSafe) {
@@ -744,8 +887,7 @@ class MainActivity : BaseActivity() {
 
 		// The keyboard covers the panels rather than squeezing them, but the list's end takes it in so its
 		// last rows can still be scrolled above it.
-		val barsAndCutout = WindowInsets.barsAndCutout
-		val safeBottom = barsAndCutout.only(WindowInsetsSides.Bottom)
+		val safeBottom = WindowInsets.barsAndCutout.only(WindowInsetsSides.Bottom)
 		val listBottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
 		val imeInsets = WindowInsets.ime
 		val density = LocalDensity.current
@@ -764,13 +906,7 @@ class MainActivity : BaseActivity() {
 				modifier = modifier,
 			)
 		}
-		Box(
-			modifier = Modifier
-				.fillMaxSize()
-				.background(MaterialTheme.colorScheme.background)
-				.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))
-				.semantics { testTagsAsResourceId = true },
-		) {
+		Box(modifier = Modifier.fillMaxSize()) {
 			// Until the library is first read it is not known which of the two screens it needs.
 			if (!listLoaded) MainLoading()
 			// No packs: the screen stays as it was, the library panel beside the getting-started guide.
@@ -785,7 +921,7 @@ class MainActivity : BaseActivity() {
 				) {
 					MainTotalPanelScreen(
 						vm = totalPanelVM,
-						onSettingsClick = onSettingsClick,
+						onSettingsClick = { selectTab(MainTab.SETTINGS) },
 						updateNotice = updateNotice,
 						onCheckUpdateClick = onCheckUpdateClick,
 						checkingUpdate = checkingUpdate,
@@ -818,20 +954,6 @@ class MainActivity : BaseActivity() {
 			} else MainBrowseLayout(
 				bottomInsets = safeBottom,
 				searchKeyboardOpen = searchKeyboardOpen,
-				rail = { modifier ->
-					MainRail(
-						searchOpen = searchOpen,
-						sortTitles = totalPanelVM.sortMethodTitleResList,
-						sortMethod = totalPanelVM.sortMethod,
-						sortDescending = totalPanelVM.sortOrder,
-						onSearchClick = { toggleSearch() },
-						onSortChoice = totalPanelVM::chooseSort,
-						onStoreClick = onStoreClick,
-						onImportClick = onLoadUniPackClick,
-						onSettingsClick = onSettingsClick,
-						modifier = modifier,
-					)
-				},
 				panel = { modifier ->
 					Crossfade(targetState = selectedItem, label = "panel", modifier = modifier.testTag("main_info_panel")) { item ->
 						if (item == null) MainLibraryPanel(

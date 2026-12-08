@@ -327,10 +327,12 @@ class MainActivityTest : BaseUITest() {
 
         device.findObject(By.desc(str(R.string.store))).click()
         assertTrue("Did not transition to the store screen", waitForStoreScreen())
+        assertTrue("The store tab is not the chosen one", waitForTab("store"))
         takeScreenshot("store_activity")
 
+        // Back leads from the store tab to the library tab beside the same rail.
         device.pressBack()
-        assertTrue("Could not return to the main screen", waitForMainScreen())
+        assertTrue("Could not return to the library", waitForTab("library"))
         takeScreenshot("back_from_store")
     }
 
@@ -349,7 +351,7 @@ class MainActivityTest : BaseUITest() {
         takeScreenshot("preview_name_on_long_press")
     }
 
-    /** Coming back from Store or Settings reads the pack list once. */
+    /** Coming back from the store or settings tab reads the pack list once. */
     @Test
     fun testReturningToMainReadsThePackListOnce() {
         launchToMainScreen()
@@ -358,13 +360,13 @@ class MainActivityTest : BaseUITest() {
         device.findObject(By.desc(str(R.string.store))).click()
         assertTrue("Did not transition to the store screen", waitForStoreScreen())
         device.pressBack()
-        assertTrue("Could not return to the main screen", waitForMainScreen())
+        assertTrue("Could not return to the library", waitForTab("library"))
         val afterStore = settledListRefreshes()
         assertEquals("returning from the store must re-read the list once", start + 1, afterStore)
 
         openSettings()
         device.pressBack()
-        assertTrue("Could not return to the main screen", waitForMainScreen())
+        assertTrue("Could not return to the library", waitForTab("library"))
         assertEquals("returning from settings must re-read the list once", afterStore + 1, settledListRefreshes())
     }
 

@@ -44,6 +44,7 @@
 	<string name="midi_connect_title">MIDIデバイスを接続</string>
 	<string name="import_unipack">UniPackをインポート</string>
 	<string name="store">ストア</string>
+	<string name="main_tab_library">ライブラリ</string>
 
 	<!--Setting-->
 	<string name="setting">設定</string>

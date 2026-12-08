@@ -122,8 +122,9 @@ class StoreTest : BaseUITest() {
         }
         composeTestRule.onNodeWithTag("store_list").assertIsDisplayed()
         assertTrue("Store closed on the first Back", waitForStoreScreen())
+        assertTrue("Store tab left on the first Back", waitForTab("store"))
         device.pressBack()
-        assertTrue("Could not return to the main screen from store", waitForMainScreen())
+        assertTrue("Could not return to the library from store", waitForTab("library"))
         takeScreenshot("store_browsing_end")
     }
 
@@ -132,7 +133,7 @@ class StoreTest : BaseUITest() {
         launchMain()
         openStore()
         device.pressBack()
-        assertTrue("Could not return to the main screen", waitForMainScreen())
+        assertTrue("Could not return to the library", waitForTab("library"))
         takeScreenshot("store_nav_end")
     }
 
@@ -202,7 +203,7 @@ class StoreTest : BaseUITest() {
         var safe: Rect? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                .filterIsInstance<FBStoreActivity>().single()
+                .filterIsInstance<MainActivity>().single()
             val insets = requireNotNull(ViewCompat.getRootWindowInsets(activity.window.decorView))
                 .getInsets(WindowInsetsCompat.Type.navigationBars() or WindowInsetsCompat.Type.displayCutout())
             val decor = activity.window.decorView
@@ -320,12 +321,12 @@ class StoreTest : BaseUITest() {
     private fun openStore() {
         composeTestRule.onNodeWithContentDescription(str(R.string.store)).performClick()
         composeTestRule.waitUntil(10000L) {
-            // Main's root is removed before Store registers its root. An empty set here is
-            // a pending transition; require the real list and its visibility below as before.
+            // The tab change fades the library out before the store's list joins the tree.
             composeTestRule.onAllNodesWithTag("store_list")
                 .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
         composeTestRule.onNodeWithTag("store_list").assertIsDisplayed()
         assertTrue("Did not transition to the store screen", waitForStoreScreen())
+        assertTrue("The store tab is not the chosen one", waitForTab("store"))
     }
 }

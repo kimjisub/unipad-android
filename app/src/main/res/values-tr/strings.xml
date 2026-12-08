@@ -44,6 +44,7 @@
 	<string name="midi_connect_title">MIDI cihazı bağla</string>
 	<string name="import_unipack">UniPack İçe Aktar</string>
 	<string name="store">Mağaza</string>
+	<string name="main_tab_library">Kitaplık</string>
 
 	<!--Setting-->
 	<string name="setting">Ayarlar</string>

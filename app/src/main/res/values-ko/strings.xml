@@ -44,6 +44,7 @@
 	<string name="midi_connect_title">MIDI 장치 연결</string>
 	<string name="import_unipack">유니팩 불러오기</string>
 	<string name="store">스토어</string>
+	<string name="main_tab_library">보관함</string>
 
 	<!--Setting-->
 	<string name="setting">설정</string>

@@ -44,6 +44,7 @@
 	<string name="midi_connect_title">MIDI डिवाइस कनेक्ट करें</string>
 	<string name="import_unipack">UniPack आयात करें</string>
 	<string name="store">स्टोर</string>
+	<string name="main_tab_library">लाइब्रेरी</string>
 
 	<!--Setting-->
 	<string name="setting">सेटिंग</string>

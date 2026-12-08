@@ -44,6 +44,7 @@
 	<string name="midi_connect_title">Kết nối thiết bị MIDI</string>
 	<string name="import_unipack">Nhập UniPack</string>
 	<string name="store">Cửa hàng</string>
+	<string name="main_tab_library">Thư viện</string>
 
 	<!--Setting-->
 	<string name="setting">Cài đặt</string>

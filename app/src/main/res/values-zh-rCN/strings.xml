@@ -45,6 +45,7 @@
 	<string name="midi_connect_title">连接 MIDI 设备</string>
 	<string name="import_unipack">导入 UniPack</string>
 	<string name="store">商店</string>
+	<string name="main_tab_library">资料库</string>
 
 	<!--Setting-->
 	<string name="setting">设置</string>

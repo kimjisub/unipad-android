@@ -1,6 +1,11 @@
 package com.kimjisub.launchpad.activity
 
 import android.Manifest.permission
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.ViewModelProvider
+import androidx.compose.ui.platform.LocalContext
+import com.kimjisub.launchpad.viewmodel.StoreViewModel
+import com.kimjisub.launchpad.tool.splitties.browse
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -44,7 +49,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,37 +63,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.lifecycleScope
 import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
 import com.kimjisub.launchpad.BuildConfig
 import com.kimjisub.launchpad.R
-import com.kimjisub.launchpad.adapter.UniPackItem
-import com.kimjisub.launchpad.analytics.PackImportSource
-import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
-import com.kimjisub.launchpad.network.accounting.StoreDownloadSource
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.fb.StoreVO
-import com.kimjisub.launchpad.tool.Log
-import com.kimjisub.launchpad.tool.UniPackDownloader
-import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.ui.compose.StorePackPanelContent
 import com.kimjisub.launchpad.ui.compose.StoreTotalPanelContent
 import com.kimjisub.launchpad.ui.compose.UnipackListItem
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import com.kimjisub.launchpad.ui.theme.Gray1
 import com.kimjisub.launchpad.ui.theme.Green
-import com.kimjisub.launchpad.ui.theme.Orange
 import com.kimjisub.launchpad.ui.theme.Red
 import com.kimjisub.launchpad.ui.theme.SkyBlue
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
-import com.kimjisub.launchpad.unipack.UniPack
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import com.google.android.material.snackbar.Snackbar
 import org.koin.android.ext.android.inject
-import java.io.File
 import java.text.NumberFormat
 
 class StoreItemState(
@@ -108,25 +98,17 @@ class StoreItemState(
 	var flagColorOverride by mutableStateOf<Color?>(null)
 }
 
+/** The store on its own screen. The main screen shows the same store as one of its tabs. */
 class FBStoreActivity : BaseActivity() {
-	companion object {
-		private const val DOWNLOAD_BASE_URL = "https://us-central1-unipad-e41ab.cloudfunctions.net/downloadUniPackLegacy"
-	}
-
 	private val catalog: StoreCatalog by inject()
 	private val accounting: StoreDownloadAccounting by inject()
-	private val downloadSource by lazy { StoreDownloadSource() }
-	private val storeItems = mutableStateListOf<StoreItemState>()
-	private var downloadList: List<UniPackItem> = emptyList()
-	private var requestingNotificationPermission = false
-
-	// Downloads run whatever the answer; the permission only lets their progress notification show.
-	private val notificationPermissionLauncher = registerForActivityResult(
-		ActivityResultContracts.RequestPermission()
-	) { requestingNotificationPermission = false }
+	private val store: StoreViewModel by lazy {
+		ViewModelProvider(this, StoreViewModel.Factory(application, catalog, accounting, ws, p, usageAnalytics))[StoreViewModel::class.java]
+	}
+	private val notificationPermission = NotificationPermissionAsker(this)
 
 	// Recreating the screen would cancel the downloads.
-	override fun fontScaleRecreateBlocked() = storeItems.any { it.downloading }
+	override fun fontScaleRecreateBlocked() = store.downloading
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -134,183 +116,80 @@ class FBStoreActivity : BaseActivity() {
 		// edge-to-edge on every device instead of relying on API 35 enforcing it. The store is always
 		// dark, so the navigation bar stays transparent over it instead of taking the light system scrim.
 		enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-
-		lifecycleScope.launch(Dispatchers.IO) {
-			val list = ws.getUnipacks()
-			// Store entries that arrived before this finished were flagged "not downloaded" for good.
-			withContext(Dispatchers.Main) {
-				downloadList = list
-				for (item in storeItems) {
-					item.downloaded = list.any { it.unipack.id == item.storeVO.code }
-				}
-			}
-		}
+		store.open()
 
 		setContent {
 			UniPadTheme {
-				val selectedItem = storeItems.firstOrNull { it.isToggle }
-				val hasDownloading = storeItems.any { it.downloading }
-
 				// The top arrow and system Back both close the detail first, and the store is not left
 				// mid-download: its downloads run in this screen's scope and would be cancelled.
 				val onBack = {
-					if (selectedItem != null) {
-						togglePlay(null)
-					} else if (hasDownloading) {
+					if (store.selectedItem != null) {
+						store.toggle(null)
+					} else if (store.downloading) {
 						Snackbar.make(findViewById(android.R.id.content), R.string.canNotQuitWhileDownloading, Snackbar.LENGTH_SHORT).show()
 					} else {
 						finish()
 					}
 				}
 				BackHandler(onBack = onBack)
-
-				StoreScreen(
-					storeItems = storeItems,
-					selectedItem = selectedItem,
-					onBackClick = onBack,
-					storeCount = storeItems.size,
-					downloadedCount = storeItems.count { it.downloaded },
-					onItemClick = { item -> togglePlay(item) },
-					onPlayClick = { item ->
-						if (!item.downloaded && !item.downloading) {
-							startDownload(item)
-						}
-					},
-					onDownloadClick = { item ->
-						if (!item.downloaded && !item.downloading) {
-							startDownload(item)
-						}
-					},
-					onYoutubeClick = {
-						val item = storeItems.firstOrNull { it.isToggle }
-						if (item != null) {
-							browse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("UniPad ${item.storeVO.title} ${item.storeVO.producerName}"))
-						}
-					},
-				)
+				StoreContent(store, onBackClick = onBack, onDownloadStarted = notificationPermission::askIfUnanswered)
 			}
 		}
-
-		catalog.attach(object : StoreCatalog.Listener {
-			override fun onAdded(pack: StoreVO, key: String) {
-				val isDownloaded = downloadList.any { it.unipack.id == pack.code }
-				if (storeItems.any { it.key == key }) return
-				storeItems.add(0, StoreItemState(pack, isDownloaded, key))
-			}
-
-			override fun onChanged(pack: StoreVO) {
-				val code = pack.code ?: return
-				val item = storeItems.firstOrNull { it.storeVO.code == code } ?: return
-				item.storeVO = pack
-			}
-
-			override fun onCount(count: Long) {
-				p.prevStoreCount = count
-			}
-		})
 	}
+}
 
-	private fun togglePlay(target: StoreItemState?) {
-		for (item in storeItems) {
-			if (target != null && item.storeVO.code == target.storeVO.code)
-				item.isToggle = !item.isToggle
-			else
-				item.isToggle = false
-		}
-	}
+/**
+ * Asks once for the notification permission on Android 13 and later, the first time a pack download
+ * starts. Downloads run whatever the answer; the permission only lets their progress notification show.
+ */
+class NotificationPermissionAsker(private val activity: ComponentActivity) {
+	private var asking = false
+	private val launcher = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { asking = false }
 
-	private fun startDownload(item: StoreItemState) {
-		val itemCode = item.storeVO.code ?: return
-		item.flagColorOverride = Gray1
-		item.playText = "0%"
-		item.downloadFraction = 0f
-		item.downloading = true
-
-		val attempt = accounting.begin(itemCode)
-		UniPackDownloader(
-			context = this,
-			title = item.storeVO.title ?: "",
-			// iOS/web prefer the entry's own URL and only fall back to the legacy Cloud Function.
-			url = item.storeVO.URL?.takeIf { it.startsWith("http") } ?: "$DOWNLOAD_BASE_URL?code=${android.net.Uri.encode(itemCode)}",
-			workspace = { ws.downloadWorkspace.file },
-			folderName = item.storeVO.code ?: "",
-			listener = object : UniPackDownloader.Listener {
-				override fun onInstallStart() {}
-
-				override fun onGetFileSize(
-					fileSize: Long,
-					contentLength: Long,
-					preKnownFileSize: Long,
-				) {
-					showProgress(item, 0, 0, fileSize)
-				}
-
-				override fun onDownloadProgress(
-					percent: Int,
-					downloadedSize: Long,
-					fileSize: Long,
-				) {
-					showProgress(item, percent, downloadedSize, fileSize)
-				}
-
-				override fun onDownloadProgressPercent(
-					percent: Int,
-					downloadedSize: Long,
-					fileSize: Long,
-				) {}
-
-				override fun onImportStart(zip: File) {
-					item.playText = getString(R.string.importing)
-					item.downloadFraction = null
-					item.flagColorOverride = Orange
-				}
-
-				override fun onInstallComplete(folder: File, unipack: UniPack) {
-					item.playText = getString(R.string.downloaded)
-					item.flagColorOverride = Green
-					item.downloading = false
-					item.downloaded = true
-					attempt.installed()
-				}
-
-				override fun onException(throwable: Throwable) {
-					attempt.cancelled()
-					Log.err("Store download failed", throwable)
-					item.playText = getString(R.string.failed)
-					item.flagColorOverride = Red
-					item.downloading = false
-				}
-			},
-			usage = usageAnalytics.packImport(PackImportSource.STORE),
-			scope = lifecycleScope,
-			resolveUrl = downloadSource::resolve,
-		)
-		requestNotificationPermissionIfUnanswered()
-	}
-
-	private fun showProgress(item: StoreItemState, percent: Int, downloadedSize: Long, fileSize: Long) {
-		val downloadedMB = FileManager.byteToMB(downloadedSize)
-		item.downloadFraction = UniPackDownloader.fraction(downloadedSize, fileSize)
-		item.playText = if (fileSize > 0) {
-			getString(R.string.download_progress_format, percent, downloadedMB, FileManager.byteToMB(fileSize))
-		} else {
-			"$downloadedMB MB"
-		}
-	}
-
-	private fun requestNotificationPermissionIfUnanswered() {
-		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || requestingNotificationPermission) return
-		if (ContextCompat.checkSelfPermission(this, permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+	fun askIfUnanswered() {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || asking) return
+		if (ContextCompat.checkSelfPermission(activity, permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
 		// Once denied, the system would still show the dialog one more time; skip it so a user who said no is not asked again.
-		if (shouldShowRequestPermissionRationale(permission.POST_NOTIFICATIONS)) return
-		requestingNotificationPermission = true
-		notificationPermissionLauncher.launch(permission.POST_NOTIFICATIONS)
+		if (activity.shouldShowRequestPermissionRationale(permission.POST_NOTIFICATIONS)) return
+		asking = true
+		launcher.launch(permission.POST_NOTIFICATIONS)
 	}
+}
 
-	override fun onDestroy() {
-		catalog.detach()
-		super.onDestroy()
-	}
+/**
+ * The store: its packs, the chosen pack's details and its download. [onBackClick] puts a back arrow in
+ * the header; the main screen's store tab has none, since the tab bar beside it leads away.
+ */
+@Composable
+internal fun StoreContent(
+	store: StoreViewModel,
+	onBackClick: (() -> Unit)?,
+	onDownloadStarted: () -> Unit,
+	modifier: Modifier = Modifier,
+	/** A new value scrolls the list back to its top. */
+	scrollTopKey: Any? = null,
+) {
+	val context = LocalContext.current
+	val selectedItem = store.selectedItem
+	val download = { item: StoreItemState -> if (store.download(item)) onDownloadStarted() }
+	StoreScreen(
+		storeItems = store.storeItems,
+		selectedItem = selectedItem,
+		onBackClick = onBackClick,
+		storeCount = store.storeItems.size,
+		downloadedCount = store.storeItems.count { it.downloaded },
+		onItemClick = { item -> store.toggle(item) },
+		onPlayClick = download,
+		onDownloadClick = download,
+		onYoutubeClick = {
+			val item = store.selectedItem
+			if (item != null) {
+				context.browse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("UniPad ${item.storeVO.title} ${item.storeVO.producerName}"))
+			}
+		},
+		scrollTopKey = scrollTopKey,
+		modifier = modifier,
+	)
 }
 
 private const val FLAG_ANIMATION_MS = 500
@@ -319,19 +198,21 @@ private const val FLAG_ANIMATION_MS = 500
 private fun StoreScreen(
 	storeItems: List<StoreItemState>,
 	selectedItem: StoreItemState?,
-	onBackClick: () -> Unit,
+	onBackClick: (() -> Unit)?,
 	storeCount: Int,
 	downloadedCount: Int,
 	onItemClick: (StoreItemState) -> Unit,
 	onPlayClick: (StoreItemState) -> Unit,
 	onDownloadClick: (StoreItemState) -> Unit,
 	onYoutubeClick: () -> Unit,
+	scrollTopKey: Any?,
+	modifier: Modifier = Modifier,
 ) {
 	// The window is edge-to-edge (see onCreate) on every API level.
 	val barsAndCutout = WindowInsets.barsAndCutout
 	val safeBottom = barsAndCutout.only(WindowInsetsSides.Bottom)
 	Row(
-		modifier = Modifier
+		modifier = modifier
 			.fillMaxSize()
 			.background(MaterialTheme.colorScheme.background)
 			.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)),
@@ -390,13 +271,13 @@ private fun StoreScreen(
 					.padding(start = 4.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				IconButton(onClick = onBackClick, modifier = Modifier.testTag("store_back")) {
+				if (onBackClick != null) IconButton(onClick = onBackClick, modifier = Modifier.testTag("store_back")) {
 					Icon(
 						imageVector = Icons.AutoMirrored.Filled.ArrowBack,
 						contentDescription = null,
 						tint = Color.White,
 					)
-				}
+				} else Spacer(Modifier.width(12.dp))
 				Icon(
 					painter = painterResource(R.drawable.baseline_shopping_basket_white_24),
 					contentDescription = null,
@@ -441,7 +322,7 @@ private fun StoreScreen(
 				}
 			} else {
 				LazyColumn(
-					state = rememberResizeLazyListState(),
+					state = rememberResizeLazyListState(scrollTopKey),
 					modifier = Modifier.weight(1f).testTag("store_list"),
 					// The list scrolls behind the bottom bar but its last row stops above it.
 					contentPadding = PaddingValues(

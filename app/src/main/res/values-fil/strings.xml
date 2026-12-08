@@ -44,6 +44,7 @@
 	<string name="midi_connect_title">Ikonekta ang MIDI device</string>
 	<string name="import_unipack">Mag-import ng UniPack</string>
 	<string name="store">Tindahan</string>
+	<string name="main_tab_library">Library</string>
 
 	<!--Setting-->
 	<string name="setting">Setting</string>

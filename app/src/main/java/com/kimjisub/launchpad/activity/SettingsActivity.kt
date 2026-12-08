@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.kimjisub.launchpad.BuildConfig
@@ -116,7 +118,6 @@ class SettingsActivity : FontCappedActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 
-		val appVersionInfo = getAppVersionInfo()
 		val initialCategory = when (intent.getStringExtra(EXTRA_INITIAL_CATEGORY)) {
 			CATEGORY_STORAGE -> SettingsCategory.STORAGE
 			else -> SettingsCategory.INFO
@@ -125,88 +126,119 @@ class SettingsActivity : FontCappedActivity() {
 
 		setContent {
 			UniPadTheme {
-				SettingsScreen(
-					appVersionInfo = appVersionInfo,
+				SettingsContent(
+					activity = this,
 					prefManager = prefManager,
 					workspaceManager = workspaceManager,
-					initialCategory = initialCategory,
+					firstPlayGuide = firstPlayGuide,
+					openStorage = initialCategory == SettingsCategory.STORAGE,
 					highlightBackup = highlightBackup,
 					onBackClick = { finish() },
-					onThemeClick = { start<ThemeActivity>() },
-					onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
-					onGithubClick = { browse("https://github.com/kimjisub/unipad-android") },
-					onOssLicenseClick = { start<OssLicensesMenuActivity>() },
-					onLanguageClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-						{ openAppLanguageSettings() }
-					} else null,
-					onFcmTokenCopy = { copyFcmToken() },
-					onCommunityItemClick = { action, url ->
-						browse(url, action)
-					},
-					onReconnectClick = { start<MidiSelectActivity>() },
-					onComputerPadClick = if (BuildConfig.COMPUTER_PAD_ENTRY) {
-						{ start<ComputerPadActivity>() }
-					} else null,
-					onTransferClick = { sourcePath ->
-						startActivity(Intent(this@SettingsActivity, TransferActivity::class.java).apply {
-							putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "workspace")
-							putExtra(TransferActivity.EXTRA_SOURCE_PATH, sourcePath)
-						})
-					},
-					onBackupClick = {
-						startActivity(Intent(this@SettingsActivity, TransferActivity::class.java).apply {
-							putExtra(TransferActivity.EXTRA_TARGET_TYPE, "backup")
-							putExtra(TransferActivity.EXTRA_MODE, "copy")
-							putExtra(TransferActivity.EXTRA_TITLE, getString(R.string.backup_title))
-						})
-					},
-					onRestoreClick = {
-						startActivity(Intent(this@SettingsActivity, TransferActivity::class.java).apply {
-							putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "backup")
-							putExtra(TransferActivity.EXTRA_MODE, "copy")
-							putExtra(TransferActivity.EXTRA_TITLE, getString(R.string.restore_title))
-						})
-					},
 				)
 			}
 		}
 	}
+}
 
-	private fun getAppVersionInfo(): String {
-		val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
-		} else {
-			@Suppress("DEPRECATION")
-			packageManager.getPackageInfo(packageName, 0)
-		}
-		val appName = getString(R.string.app_name)
-		val versionName = packageInfo.versionName
-		val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
-		return "$appName $versionName ($versionCode)"
+/**
+ * The settings: the categories and the chosen one's content. [onBackClick] puts a back arrow and the
+ * title above the categories; the main screen's settings tab has neither, since the tab bar beside it
+ * names it and leads away. A new [requestKey] opens the category asked for again.
+ */
+@Composable
+internal fun SettingsContent(
+	activity: ComponentActivity,
+	prefManager: PreferenceManager,
+	workspaceManager: WorkspaceManager,
+	firstPlayGuide: FirstPlayGuide,
+	openStorage: Boolean,
+	highlightBackup: Boolean,
+	onBackClick: (() -> Unit)?,
+	modifier: Modifier = Modifier,
+	requestKey: Int = 0,
+) {
+	val appVersionInfo = remember { activity.appVersionInfo() }
+	SettingsScreen(
+		appVersionInfo = appVersionInfo,
+		prefManager = prefManager,
+		workspaceManager = workspaceManager,
+		initialCategory = if (openStorage) SettingsCategory.STORAGE else SettingsCategory.INFO,
+		requestKey = requestKey,
+		highlightBackup = highlightBackup,
+		onBackClick = onBackClick,
+		onThemeClick = { activity.start<ThemeActivity>() },
+		onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
+		onGithubClick = { activity.browse("https://github.com/kimjisub/unipad-android") },
+		onOssLicenseClick = { activity.start<OssLicensesMenuActivity>() },
+		onLanguageClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			{ activity.openAppLanguageSettings() }
+		} else null,
+		onFcmTokenCopy = { activity.copyFcmToken() },
+		onCommunityItemClick = { action, url ->
+			activity.browse(url, action)
+		},
+		onReconnectClick = { activity.start<MidiSelectActivity>() },
+		onComputerPadClick = if (BuildConfig.COMPUTER_PAD_ENTRY) {
+			{ activity.start<ComputerPadActivity>() }
+		} else null,
+		onTransferClick = { sourcePath ->
+			activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
+				putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "workspace")
+				putExtra(TransferActivity.EXTRA_SOURCE_PATH, sourcePath)
+			})
+		},
+		onBackupClick = {
+			activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
+				putExtra(TransferActivity.EXTRA_TARGET_TYPE, "backup")
+				putExtra(TransferActivity.EXTRA_MODE, "copy")
+				putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.backup_title))
+			})
+		},
+		onRestoreClick = {
+			activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
+				putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "backup")
+				putExtra(TransferActivity.EXTRA_MODE, "copy")
+				putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.restore_title))
+			})
+		},
+		modifier = modifier,
+	)
+}
+
+private fun ComponentActivity.appVersionInfo(): String {
+	val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+		packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+	} else {
+		@Suppress("DEPRECATION")
+		packageManager.getPackageInfo(packageName, 0)
 	}
+	val appName = getString(R.string.app_name)
+	val versionName = packageInfo.versionName
+	val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
+	return "$appName $versionName ($versionCode)"
+}
 
-	private fun copyFcmToken() {
-		try {
-			// Token registration is deprecated in firebase-messaging 25.1 in favour of installation-ID
-			// registration, which turns tokens off for every install; that move is a separate change.
-			@Suppress("DEPRECATION")
-			val token = FirebaseMessaging.getInstance().token
-			token.addOnCompleteListener { task ->
-				// task.result throws when the token fetch failed (Crashlytics 2f4ba056:
-				// IOException TOO_MANY_REGISTRATIONS on 4.1.4), so check first.
-				if (task.isSuccessful) {
-					putClipboard(task.result)
-					Snackbar.make(findViewById(android.R.id.content), R.string.copied, Snackbar.LENGTH_SHORT).show()
-				} else {
-					val e = task.exception
-					Log.err("FCM token fetch failed", e ?: IllegalStateException("no exception"))
-					Snackbar.make(findViewById(android.R.id.content), e?.message ?: "FCM token unavailable", Snackbar.LENGTH_SHORT).show()
-				}
+private fun ComponentActivity.copyFcmToken() {
+	try {
+		// Token registration is deprecated in firebase-messaging 25.1 in favour of installation-ID
+		// registration, which turns tokens off for every install; that move is a separate change.
+		@Suppress("DEPRECATION")
+		val token = FirebaseMessaging.getInstance().token
+		token.addOnCompleteListener { task ->
+			// task.result throws when the token fetch failed (Crashlytics 2f4ba056:
+			// IOException TOO_MANY_REGISTRATIONS on 4.1.4), so check first.
+			if (task.isSuccessful) {
+				putClipboard(task.result)
+				Snackbar.make(findViewById(android.R.id.content), R.string.copied, Snackbar.LENGTH_SHORT).show()
+			} else {
+				val e = task.exception
+				Log.err("FCM token fetch failed", e ?: IllegalStateException("no exception"))
+				Snackbar.make(findViewById(android.R.id.content), e?.message ?: "FCM token unavailable", Snackbar.LENGTH_SHORT).show()
 			}
-		} catch (e: IllegalStateException) {
-			Log.err("FCM token copy failed", e)
-			Snackbar.make(findViewById(android.R.id.content), e.toString(), Snackbar.LENGTH_SHORT).show()
 		}
+	} catch (e: IllegalStateException) {
+		Log.err("FCM token copy failed", e)
+		Snackbar.make(findViewById(android.R.id.content), e.toString(), Snackbar.LENGTH_SHORT).show()
 	}
 }
 
@@ -246,8 +278,9 @@ private fun SettingsScreen(
 	prefManager: PreferenceManager,
 	workspaceManager: WorkspaceManager,
 	initialCategory: SettingsCategory = SettingsCategory.INFO,
+	requestKey: Int = 0,
 	highlightBackup: Boolean = false,
-	onBackClick: () -> Unit,
+	onBackClick: (() -> Unit)?,
 	onThemeClick: () -> Unit,
 	onGithubClick: () -> Unit,
 	onOssLicenseClick: () -> Unit,
@@ -260,13 +293,15 @@ private fun SettingsScreen(
 	onBackupClick: () -> Unit = {},
 	onRestoreClick: () -> Unit = {},
 	onShowFirstPlayTipsAgain: () -> Unit = {},
+	modifier: Modifier = Modifier,
 ) {
-	var selectedCategory by remember { mutableStateOf(initialCategory) }
+	// Kept while another tab is open, and asked for again when the library's restore button opens it.
+	var selectedCategory by rememberSaveable(requestKey) { mutableStateOf(initialCategory) }
 	var traceLogClassic by remember { mutableStateOf(prefManager.traceLogClassic) }
 	var slideMode by remember { mutableStateOf(prefManager.slideMode) }
 
 	Row(
-		modifier = Modifier
+		modifier = modifier
 			.fillMaxSize()
 			.background(ContentBg)
 			.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Horizontal)),
@@ -330,7 +365,7 @@ private fun SettingsScreen(
 private fun CategoryNav(
 	selectedCategory: SettingsCategory,
 	onCategorySelect: (SettingsCategory) -> Unit,
-	onBackClick: () -> Unit,
+	onBackClick: (() -> Unit)?,
 	onThemeClick: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
@@ -340,7 +375,7 @@ private fun CategoryNav(
 			.resizeVerticalScroll()
 			.padding(vertical = 24.dp, horizontal = 12.dp),
 	) {
-		Row(
+		if (onBackClick != null) Row(
 			verticalAlignment = Alignment.CenterVertically,
 			modifier = Modifier.padding(bottom = 24.dp),
 		) {
