@@ -1476,9 +1476,11 @@ class PlayActivityViewModel(
 					viewModelScope.launch { autoPlayProgress = progress }
 				}
 
-				override fun onEnd() {
+				override fun onEnd(runGeneration: Long) {
+					val runner = created ?: return
 					viewModelScope.launch {
-						if (created != null && created !== autoPlayRunner) return@launch
+						// Completion may have been queued before the same runner was restarted.
+						if (runner !== autoPlayRunner || runGeneration != runner.runGeneration) return@launch
 						releaseAutoPlayPads()
 						interruptedMode = null
 						isAutoPlayPlaying = false

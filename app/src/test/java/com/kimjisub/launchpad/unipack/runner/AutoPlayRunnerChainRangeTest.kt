@@ -60,7 +60,7 @@ class AutoPlayRunnerChainRangeTest {
 			override fun onRemoveGuide() {}
 			override fun chainButsRefresh() {}
 			override fun onProgressUpdate(progress: Int) {}
-			override fun onEnd() {}
+			override fun onEnd(runGeneration: Long) {}
 		}
 
 		val chain = ChainObserver().apply { range = 0 until 2 }
