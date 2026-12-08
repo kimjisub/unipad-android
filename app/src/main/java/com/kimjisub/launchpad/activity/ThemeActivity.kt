@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.activity
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -87,6 +88,7 @@ import com.kimjisub.launchpad.manager.resolveBundledThemeId
 import com.kimjisub.launchpad.manager.loadTheme
 import com.kimjisub.launchpad.tool.PlayLayout
 import com.kimjisub.launchpad.tool.ZipThemeImporter
+import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
@@ -101,11 +103,6 @@ import kotlinx.coroutines.withContext
 
 class ThemeActivity : BaseActivity() {
 
-	companion object {
-		/** Shared with the iOS app; the site picks English or Korean from the browser language. */
-		private const val THEME_GUIDE_URL = "https://unipad.io/docs/theme"
-	}
-
 	// Imports run in the screen's composition scope, which recreating the screen would cancel.
 	private var themeImports by mutableIntStateOf(0)
 
@@ -115,69 +112,94 @@ class ThemeActivity : BaseActivity() {
 		super.onCreate(savedInstanceState)
 
 		setContent {
-			// getThemePackList enumerates assets and external storage and decodes every icon; it
-			// ran inside composition on the main thread.
-			var themes by remember { mutableStateOf<List<ThemeItem>>(emptyList()) }
-			var appliedIndex by remember(themes) { mutableIntStateOf(getSavedTheme(themes)) }
-			val scope = rememberCoroutineScope()
-			suspend fun reloadThemes() {
-				themes = withContext(Dispatchers.IO) { ThemeTool.getThemePackList(applicationContext) }
-			}
-			LaunchedEffect(Unit) { reloadThemes() }
-
-			ThemeScreen(
-				themes = themes,
-				appliedIndex = appliedIndex,
+			ThemeContent(
+				activity = this,
+				prefManager = p,
 				onBackClick = { finish() },
-				onApply = { index ->
-					if (index < themes.size) {
-						p.selectedTheme = themes[index].id
-						appliedIndex = index
-					}
-				},
-				onCreateGuide = {
-					browse(THEME_GUIDE_URL)
-				},
-				onImport = { uri ->
-					// Copying and extracting the ZIP used to run inside the click handler on main.
-					themeImports++
-					scope.launch {
-						try {
-							withContext(Dispatchers.IO) { ZipThemeImporter.import(this@ThemeActivity, uri) }
-							reloadThemes()
-							Toast.makeText(this@ThemeActivity, getString(R.string.theme_import_success), Toast.LENGTH_SHORT).show()
-						} catch (e: ZipThemeImporter.InvalidThemeException) {
-							Toast.makeText(this@ThemeActivity, "${getString(R.string.theme_import_invalid)}\n${e.message}", Toast.LENGTH_SHORT).show()
-						} catch (e: Exception) {
-							Toast.makeText(this@ThemeActivity, "${getString(R.string.theme_import_failed)}\n${e.message}", Toast.LENGTH_SHORT).show()
-						} finally {
-							themeImports--
-						}
-					}
-				},
-				onDelete = { themeItem ->
-					val folderName = themeItem.id.removePrefix("zip://")
-					scope.launch {
-						val deleted = withContext(Dispatchers.IO) { ZipThemeImporter.delete(this@ThemeActivity, folderName) }
-						if (deleted) {
-							if (p.selectedTheme == themeItem.id) {
-								p.selectedTheme = packageName
-							}
-							reloadThemes()
-						}
-					}
-				},
+				onImportCount = { themeImports += it },
 			)
 		}
 	}
+}
 
-	private fun getSavedTheme(themes: List<ThemeItem>): Int {
-		val selectedThemeId = resolveBundledThemeId(p.selectedTheme) { name ->
-			themes.any { it.id == "asset://$name" }
-		}
-		val index = themes.indexOfFirst { it.id == selectedThemeId }
-		return if (index >= 0) index else 0
+/** Shared with the iOS app; the site picks English or Korean from the browser language. */
+private const val THEME_GUIDE_URL = "https://unipad.io/docs/theme"
+
+/**
+ * The themes: the list, the chosen one's preview, applying, adding from a ZIP and deleting. Shown on a
+ * screen of its own and inside the settings tab. [onImportCount] gets +1 when an import starts and -1
+ * when it ends, so the screen holding it can wait before it is recreated.
+ */
+@Composable
+internal fun ThemeContent(
+	activity: ComponentActivity,
+	prefManager: PreferenceManager,
+	onBackClick: () -> Unit,
+	onImportCount: (Int) -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	// getThemePackList enumerates assets and external storage and decodes every icon; it
+	// ran inside composition on the main thread.
+	var themes by remember { mutableStateOf<List<ThemeItem>>(emptyList()) }
+	var appliedIndex by remember(themes) { mutableIntStateOf(savedThemeIndex(prefManager, themes)) }
+	val scope = rememberCoroutineScope()
+	suspend fun reloadThemes() {
+		themes = withContext(Dispatchers.IO) { ThemeTool.getThemePackList(activity.applicationContext) }
 	}
+	LaunchedEffect(Unit) { reloadThemes() }
+
+	ThemeScreen(
+		themes = themes,
+		appliedIndex = appliedIndex,
+		onBackClick = onBackClick,
+		onApply = { index ->
+			if (index < themes.size) {
+				prefManager.selectedTheme = themes[index].id
+				appliedIndex = index
+			}
+		},
+		onCreateGuide = {
+			activity.browse(THEME_GUIDE_URL)
+		},
+		onImport = { uri ->
+			// Copying and extracting the ZIP used to run inside the click handler on main.
+			onImportCount(1)
+			scope.launch {
+				try {
+					withContext(Dispatchers.IO) { ZipThemeImporter.import(activity, uri) }
+					reloadThemes()
+					Toast.makeText(activity, activity.getString(R.string.theme_import_success), Toast.LENGTH_SHORT).show()
+				} catch (e: ZipThemeImporter.InvalidThemeException) {
+					Toast.makeText(activity, "${activity.getString(R.string.theme_import_invalid)}\n${e.message}", Toast.LENGTH_SHORT).show()
+				} catch (e: Exception) {
+					Toast.makeText(activity, "${activity.getString(R.string.theme_import_failed)}\n${e.message}", Toast.LENGTH_SHORT).show()
+				} finally {
+					onImportCount(-1)
+				}
+			}
+		},
+		onDelete = { themeItem ->
+			val folderName = themeItem.id.removePrefix("zip://")
+			scope.launch {
+				val deleted = withContext(Dispatchers.IO) { ZipThemeImporter.delete(activity, folderName) }
+				if (deleted) {
+					if (prefManager.selectedTheme == themeItem.id) {
+						prefManager.selectedTheme = activity.packageName
+					}
+					reloadThemes()
+				}
+			}
+		},
+		modifier = modifier,
+	)
+}
+
+private fun savedThemeIndex(prefManager: PreferenceManager, themes: List<ThemeItem>): Int {
+	val selectedThemeId = resolveBundledThemeId(prefManager.selectedTheme) { name ->
+		themes.any { it.id == "asset://$name" }
+	}
+	val index = themes.indexOfFirst { it.id == selectedThemeId }
+	return if (index >= 0) index else 0
 }
 
 internal data class PreviewBitmaps(
@@ -199,6 +221,7 @@ private fun ThemeScreen(
 	onCreateGuide: () -> Unit,
 	onImport: (Uri) -> Unit,
 	onDelete: (ThemeItem) -> Unit,
+	modifier: Modifier = Modifier,
 ) {
 	val context = LocalContext.current
 	// Resolved in composition so the message follows configuration changes (lint LocalContextGetResourceValueCall)
@@ -273,7 +296,7 @@ private fun ThemeScreen(
 	}
 
 	BoxWithConstraints(
-		modifier = Modifier
+		modifier = modifier
 			.fillMaxSize()
 			.background(Color(0xFF161E2B)),
 	) {

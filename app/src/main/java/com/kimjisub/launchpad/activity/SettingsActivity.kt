@@ -7,9 +7,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -64,12 +66,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.kimjisub.launchpad.BuildConfig
 import com.kimjisub.launchpad.ui.compose.resizeVerticalScroll
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
+import com.kimjisub.launchpad.ui.compose.subScreenTransition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -78,6 +82,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -157,53 +162,79 @@ internal fun SettingsContent(
 	onBackClick: (() -> Unit)?,
 	modifier: Modifier = Modifier,
 	requestKey: Int = 0,
+	topKey: Int = 0,
+	onThemeImportCount: (Int) -> Unit = {},
 ) {
 	val appVersionInfo = remember { activity.appVersionInfo() }
-	SettingsScreen(
-		appVersionInfo = appVersionInfo,
-		prefManager = prefManager,
-		workspaceManager = workspaceManager,
-		initialCategory = if (openStorage) SettingsCategory.STORAGE else SettingsCategory.DEVICE,
-		requestKey = requestKey,
-		highlightBackup = highlightBackup,
-		onBackClick = onBackClick,
-		onThemeClick = { activity.start<ThemeActivity>() },
-		onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
-		onGithubClick = { activity.browse("https://github.com/kimjisub/unipad-android") },
-		onOssLicenseClick = { activity.start<OssLicensesMenuActivity>() },
-		onLanguageClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			{ activity.openAppLanguageSettings() }
-		} else null,
-		onFcmTokenCopy = { activity.copyFcmToken() },
-		onCommunityItemClick = { action, url ->
-			activity.browse(url, action)
-		},
-		onReconnectClick = { activity.start<MidiSelectActivity>() },
-		onComputerPadClick = if (BuildConfig.COMPUTER_PAD_ENTRY) {
-			{ activity.start<ComputerPadActivity>() }
-		} else null,
-		onTransferClick = { sourcePath ->
-			activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
-				putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "workspace")
-				putExtra(TransferActivity.EXTRA_SOURCE_PATH, sourcePath)
-			})
-		},
-		onBackupClick = {
-			activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
-				putExtra(TransferActivity.EXTRA_TARGET_TYPE, "backup")
-				putExtra(TransferActivity.EXTRA_MODE, "copy")
-				putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.backup_title))
-			})
-		},
-		onRestoreClick = {
-			activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
-				putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "backup")
-				putExtra(TransferActivity.EXTRA_MODE, "copy")
-				putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.restore_title))
-			})
-		},
+	// Themes open in place of the categories and close back to them, the rail staying where it is.
+	// Asked for again by the library's restore button, or by choosing the settings tab again.
+	var themeOpen by rememberSaveable(requestKey, topKey) { mutableStateOf(false) }
+	BackHandler(enabled = themeOpen) { themeOpen = false }
+	val density = LocalDensity.current
+	// The categories keep the one chosen while themes are open.
+	val categoriesState = rememberSaveableStateHolder()
+	AnimatedContent(
+		targetState = themeOpen,
+		transitionSpec = { subScreenTransition(goingIn = targetState, density = density) },
+		label = "settingsSubScreen",
 		modifier = modifier,
-	)
+	) { open ->
+		if (open) {
+			ThemeContent(
+				activity = activity,
+				prefManager = prefManager,
+				onBackClick = { themeOpen = false },
+				onImportCount = onThemeImportCount,
+			)
+			return@AnimatedContent
+		}
+		categoriesState.SaveableStateProvider("categories") {
+			SettingsScreen(
+				appVersionInfo = appVersionInfo,
+				prefManager = prefManager,
+				workspaceManager = workspaceManager,
+				initialCategory = if (openStorage) SettingsCategory.STORAGE else SettingsCategory.DEVICE,
+				requestKey = requestKey,
+				highlightBackup = highlightBackup,
+				onBackClick = onBackClick,
+				onThemeClick = { themeOpen = true },
+				onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
+				onGithubClick = { activity.browse("https://github.com/kimjisub/unipad-android") },
+				onOssLicenseClick = { activity.start<OssLicensesMenuActivity>() },
+				onLanguageClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+					{ activity.openAppLanguageSettings() }
+				} else null,
+				onFcmTokenCopy = { activity.copyFcmToken() },
+				onCommunityItemClick = { action, url ->
+					activity.browse(url, action)
+				},
+				onReconnectClick = { activity.start<MidiSelectActivity>() },
+				onComputerPadClick = if (BuildConfig.COMPUTER_PAD_ENTRY) {
+					{ activity.start<ComputerPadActivity>() }
+				} else null,
+				onTransferClick = { sourcePath ->
+					activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
+						putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "workspace")
+						putExtra(TransferActivity.EXTRA_SOURCE_PATH, sourcePath)
+					})
+				},
+				onBackupClick = {
+					activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
+						putExtra(TransferActivity.EXTRA_TARGET_TYPE, "backup")
+						putExtra(TransferActivity.EXTRA_MODE, "copy")
+						putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.backup_title))
+					})
+				},
+				onRestoreClick = {
+					activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
+						putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "backup")
+						putExtra(TransferActivity.EXTRA_MODE, "copy")
+						putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.restore_title))
+					})
+				},
+			)
+		}
+	}
 }
 
 private fun ComponentActivity.appVersionInfo(): String {

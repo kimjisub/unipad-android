@@ -241,6 +241,10 @@ class MainActivity : BaseActivity() {
 	private var settingsOpenStorage by mutableStateOf(false)
 	private var settingsHighlightBackup by mutableStateOf(false)
 	private var storeScrollTopTrigger by mutableIntStateOf(0)
+	// Choosing the settings tab again closes the themes opened inside it.
+	private var settingsTopTrigger by mutableIntStateOf(0)
+	// Theme imports run in the settings tab's composition scope, which recreating the screen would cancel.
+	private var themeImports by mutableIntStateOf(0)
 	private var appUpdate: AppUpdatePrompter? = null
 
 	// Filters the already-loaded list; typing never re-reads the pack folders.
@@ -316,7 +320,7 @@ class MainActivity : BaseActivity() {
 
 	// Keep both the work and its result until the user closes the result dialog.
 	override fun fontScaleRecreateBlocked() =
-		importingState || deletingPack || importResult != null || deletion.failed != null
+		importingState || deletingPack || importResult != null || deletion.failed != null || themeImports > 0
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -560,7 +564,7 @@ class MainActivity : BaseActivity() {
 			when (tab) {
 				MainTab.LIBRARY -> scrollToTopTrigger++
 				MainTab.STORE -> storeScrollTopTrigger++
-				MainTab.SETTINGS -> {}
+				MainTab.SETTINGS -> settingsTopTrigger++
 			}
 			return
 		}
@@ -873,6 +877,8 @@ class MainActivity : BaseActivity() {
 							highlightBackup = settingsHighlightBackup,
 							onBackClick = null,
 							requestKey = settingsRequest,
+							topKey = settingsTopTrigger,
+							onThemeImportCount = { themeImports += it },
 							modifier = Modifier.testTag("main_settings"),
 						)
 					}

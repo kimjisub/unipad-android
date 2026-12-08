@@ -42,6 +42,9 @@ class ThemeTest : BaseUITest() {
                 "Theme screen did not open",
                 device.wait(Until.hasObject(By.desc(str(R.string.theme_add_title))), 5000L)
             )
+            // Themes open inside the settings tab: the rail stays beside them with settings chosen.
+            assertTrue("The themes covered the rail", device.hasObject(By.res("main_rail")))
+            assertTrue("The settings tab is not the chosen one beside the themes", waitForTab("settings"))
             takeScreenshot("theme_activity_opened")
 
             val rows = themeRows()

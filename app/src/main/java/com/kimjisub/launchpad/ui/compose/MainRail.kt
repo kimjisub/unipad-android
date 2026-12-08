@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.CubicBezierEasing
@@ -240,6 +241,21 @@ fun mainTabTransition(from: MainTab, to: MainTab, density: Density): ContentTran
 	val shift = with(density) { TabShift.roundToPx() } * if (to.ordinal > from.ordinal) 1 else -1
 	val enter = fadeIn(tween(TabFadeInMs, TabFadeInDelayMs, MainEasing)) +
 		slideInVertically(tween(TabFadeInMs, TabFadeInDelayMs, MainEasing)) { shift }
+	val exit = fadeOut(tween(TabFadeOutMs, easing = MainEasing))
+	return enter togetherWith exit
+}
+
+private val SubScreenShift = 16.dp
+
+/**
+ * How a screen inside a tab (themes in the settings) opens and closes: with the same timing as a tab
+ * change, the new content settles [SubScreenShift] from the right when going in and from the left
+ * when coming back.
+ */
+fun subScreenTransition(goingIn: Boolean, density: Density): ContentTransform {
+	val shift = with(density) { SubScreenShift.roundToPx() } * if (goingIn) 1 else -1
+	val enter = fadeIn(tween(TabFadeInMs, TabFadeInDelayMs, MainEasing)) +
+		slideInHorizontally(tween(TabFadeInMs, TabFadeInDelayMs, MainEasing)) { shift }
 	val exit = fadeOut(tween(TabFadeOutMs, easing = MainEasing))
 	return enter togetherWith exit
 }
