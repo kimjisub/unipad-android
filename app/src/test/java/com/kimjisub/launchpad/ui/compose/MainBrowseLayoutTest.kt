@@ -31,11 +31,38 @@ class MainBrowseLayoutTest {
 	}
 
 	@Test
-	fun factTilesShareThePanelBetweenCompactAndRoomy() {
-		assertEquals(44f, factTileHeight(200.dp, 4).value, 0.01f)
-		assertEquals(64f, factTileHeight(900.dp, 4).value, 0.01f)
-		// (400 - 96 - 8 * 4) / 4 = 68 -> 64; (360 - 96 - 32) / 4 = 58
-		assertEquals(58f, factTileHeight(360.dp, 4).value, 0.01f)
-		assertEquals(44f, factTileHeight(360.dp, 0).value, 0.01f)
+	fun factsThatFitStayWholeAndShrinkNoFurtherThanCompact() {
+		// Room to spare: the tiles keep their size.
+		assertEquals(FactPlacement(64.dp, 12.dp), factPlacement(900.dp, 100.dp, 4, 22.dp, 64.dp, 12.dp))
+		assertEquals(FactPlacement(52.dp, 8.dp), factPlacement(400.dp, 80.dp, 2, 0.dp, 52.dp, 8.dp))
+		// (360 - 100 - 12 - 8 * 3 - 20) / 4 = 51: the tiles shrink so everything, the path too, fits.
+		assertEquals(FactPlacement(51.dp, 12.dp), factPlacement(360.dp, 100.dp, 4, 20.dp, 64.dp, 12.dp))
+	}
+
+	@Test
+	fun aShortPanelEndsInsideATileNotOnAGap() {
+		// With the usual 12dp above them the facts would start 8dp above the edge, too little to see.
+		val placement = factPlacement(180.dp, 160.dp, 4, 18.dp, 64.dp, 12.dp)
+		val shows = 180.dp - 160.dp - placement.space
+		assertTrue("first tile shows ${shows.value}dp", shows >= 16.dp)
+
+		for (header in 0..240 step 7) for (extra in 20..700) for (rows in 1..8) for (tail in listOf(0, 18)) {
+			val viewport = (header + extra).dp
+			val p = factPlacement(viewport, header.dp, rows, tail.dp, 64.dp, 12.dp)
+			val factsTop = header.dp + p.space
+			val content = factsTop + p.tile * rows + 8.dp * (rows - 1) + tail.dp
+			if (content <= viewport) continue
+			val cut = (0 until rows).any { row ->
+				val top = factsTop + (p.tile + 8.dp) * row
+				viewport >= top + 16.dp && viewport <= top + p.tile - 8.dp
+			}
+			assertTrue("header $header, area $viewport, $rows rows, tail $tail: $p ends on no tile", cut)
+			assertTrue(p.tile in 44.dp..64.dp && p.space in 4.dp..16.dp)
+		}
+	}
+
+	@Test
+	fun aHeaderTallerThanTheAreaKeepsTheCompactFacts() {
+		assertEquals(FactPlacement(44.dp, 12.dp), factPlacement(150.dp, 160.dp, 4, 18.dp, 64.dp, 12.dp))
 	}
 }
