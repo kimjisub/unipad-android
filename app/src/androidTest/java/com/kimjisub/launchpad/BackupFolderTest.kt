@@ -583,7 +583,9 @@ class BackupFolderTest : BaseUITest() {
 
     private fun scrollTo(selector: BySelector): UiObject2? {
         device.wait(Until.findObject(selector), SHORT_WAIT_MS)?.let { return it }
-        val content = device.wait(Until.findObject(By.scrollable(true).pkg(PACKAGE_NAME)), WAIT_MS) ?: return null
+        // The tab bar and the settings categories on the left scroll too; the content is the rightmost.
+        device.wait(Until.hasObject(By.scrollable(true).pkg(PACKAGE_NAME)), WAIT_MS)
+        val content = device.findObjects(By.scrollable(true).pkg(PACKAGE_NAME)).maxByOrNull { it.visibleBounds.left } ?: return null
         return content.scrollUntil(Direction.DOWN, Until.findObject(selector))
     }
 

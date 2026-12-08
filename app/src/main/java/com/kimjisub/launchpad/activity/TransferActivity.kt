@@ -120,6 +120,8 @@ class TransferActivity : FontCappedActivity() {
 	// this screen. Keep them until it closes; the next screen applies the cap.
 	override fun fontScaleRecreateBlocked() = true
 
+	private lateinit var session: TransferSession
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		configureSearchWindowInsets(window)
@@ -132,7 +134,7 @@ class TransferActivity : FontCappedActivity() {
 			move = intent.getStringExtra(EXTRA_MODE) == "move",
 			title = intent.getStringExtra(EXTRA_TITLE),
 		)
-		val session = TransferSession(this, workspaceManager, prefManager, request, lifecycleScope)
+		session = TransferSession(this, workspaceManager, prefManager, request, lifecycleScope)
 		setContent {
 			UniPadTheme {
 				TransferContent(session = session, onClose = { finish() })

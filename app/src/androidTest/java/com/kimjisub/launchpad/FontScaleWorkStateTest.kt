@@ -255,13 +255,13 @@ class FontScaleWorkStateTest {
             compose.onNodeWithText(names[1]).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.workspace_internal_storage)).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.transfer_mode_move)).performScrollTo().performClick()
-            val choices = onMain { state<Any>(original, "screenState").value }
+            val choices = onMain { transferState(original) }
             capture("transfer_preparation_before")
             for (size in listOf(2f, 1f, 2f)) {
                 awayAndBack(scenario, size)
                 SystemClock.sleep(1000)
                 assertSame("Transfer preparation recreated at $size", original, screen(scenario))
-                assertEquals("Transfer choices reset at $size", choices, onMain { state<Any>(original, "screenState").value })
+                assertEquals("Transfer choices reset at $size", choices, onMain { transferState(original) })
             }
             capture("transfer_preparation_after")
             compose.onNodeWithText(context.getString(R.string.transfer_start)).performClick()
@@ -291,7 +291,7 @@ class FontScaleWorkStateTest {
             compose.onNodeWithText(names[1]).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.transfer_mode_move)).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.transfer_format_zip)).performScrollTo().performClick()
-            val choices = onMain { state<Any>(original, "screenState").value }
+            val choices = onMain { transferState(original) }
             assertEquals("ZIP", field(choices, "format").toString())
             assertEquals("MOVE", field(choices, "mode").toString())
             assertEquals("backup", field(choices, "selectedTargetId"))
@@ -300,7 +300,7 @@ class FontScaleWorkStateTest {
                 awayAndBack(scenario, size)
                 SystemClock.sleep(1000)
                 assertSame("ZIP preparation recreated at $size", original, screen(scenario))
-                assertEquals(choices, onMain { state<Any>(original, "screenState").value })
+                assertEquals(choices, onMain { transferState(original) })
             }
             capture("transfer_zip_after")
         }
@@ -356,6 +356,8 @@ class FontScaleWorkStateTest {
         scenario.onActivity { activity = it }
         return requireNotNull(activity)
     }
+    /** The transfer screen's step and choices, held by its session. */
+    private fun transferState(activity: Any): Any = state<Any>(field(activity, "session")!!, "state").value
     private fun field(target: Any, name: String): Any? = target.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(target)
     @Suppress("UNCHECKED_CAST")
     private fun <T> state(target: Any, name: String) = field(target, "$name\$delegate") as MutableState<T>
