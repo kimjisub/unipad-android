@@ -11,7 +11,6 @@
 	<string name="warning">သတိပေးချက်</string>
 	<string name="error">အမှား</string>
 	<string name="errOccur">အမှားတစ်ခုဖြစ်ပွားခဲ့သည်။</string>
-	<string name="wait_a_sec">ခဏစောင့်ပါ…</string>
 	<string name="importing">ထည့်သွင်းနေသည်</string>
 	<string name="loading">ဖွင့်နေသည်</string>
 	<string name="loading_phase_info">အချက်အလက် ဖတ်နေသည်…</string>
@@ -133,6 +132,12 @@
 	<string name="importComplete">Pack ကို တင်သွင်းပြီးပါပြီ!</string>
 	<string name="importPlayNow">ယခု ဖွင့်ရန်</string>
 	<string name="importFailed">တင်သွင်းခြင်း မအောင်မြင်ပါ</string>
+	<string name="import_not_zip">zip ဖိုင် မဟုတ်ပါ</string>
+	<string name="import_not_unipack">UniPack မဟုတ်ပါ</string>
+	<string name="import_cannot_open">ဤဖိုင်ကို ဖွင့်၍မရပါ</string>
+	<string name="import_pick_another">အခြားဖိုင် ရွေးရန်</string>
+	<string name="import_pack_structure">Pack ဖွဲ့စည်းပုံ</string>
+	<string name="close">ပိတ်ရန်</string>
 	<string name="copied">ကလစ်ဘုတ်သို့ ကူးယူပြီး။</string>
 	<string name="skinMemoryErr">Skin အသုံးပြုခြင်း မအောင်မြင်ပါ။\nအက်ပ် ပြန်စတင်ပါ။</string>
 	<string name="skinErr">Skin အသုံးပြုခြင်း မအောင်မြင်ပါ။\nSkin ပြန်လည်သတ်မှတ်ပါ။</string>

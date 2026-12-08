@@ -11,7 +11,6 @@
 	<string name="warning">경고</string>
 	<string name="error">에러</string>
 	<string name="errOccur">문제가 발생하였습니다.</string>
-	<string name="wait_a_sec">잠시만 기다려주세요…</string>
 	<string name="importing">불러오는 중</string>
 	<string name="loading">로딩중</string>
 	<string name="loading_phase_info">정보 읽는 중…</string>
@@ -140,6 +139,12 @@
 	<string name="importComplete">불러오기 성공!</string>
 	<string name="importPlayNow">지금 연주</string>
 	<string name="importFailed">불러오기 실패…</string>
+	<string name="import_not_zip">압축 파일이 아니에요</string>
+	<string name="import_not_unipack">유니팩이 아니에요</string>
+	<string name="import_cannot_open">이 파일을 열 수 없어요</string>
+	<string name="import_pick_another">다른 파일 고르기</string>
+	<string name="import_pack_structure">팩 구조 보기</string>
+	<string name="close">닫기</string>
 	<string name="copied">클립보드에 복사되었습니다.</string>
 	<string name="no_app_for_link">이 링크를 열 수 있는 앱이 없습니다.</string>
 	<string name="skinMemoryErr">스킨을 불러오는 도중 메모리 문제가 발생하였습니다.\n앱을 재시작합니다.</string>
@@ -292,7 +297,6 @@
 	<string name="migration_same_as_source">원본과 동일</string>
 	<string name="migration_result">결과</string>
 	<string name="picker_unavailable">이 기기에는 파일이나 폴더를 고를 수 있는 앱이 없습니다.</string>
-	<string name="zip_folder_pick_hint">zip 파일이 있는 폴더(예: Download)를 연 다음 \'선택\'을 누르세요.</string>
 	<string name="zip_folder_title">불러올 zip 파일 고르기</string>
 	<string name="zip_folder_empty">이 폴더에는 zip 파일이 없습니다.</string>
 	<string name="zip_folder_failed">이 폴더를 읽지 못했습니다. 폴더를 다시 골라 주세요.</string>

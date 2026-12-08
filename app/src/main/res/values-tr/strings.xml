@@ -11,7 +11,6 @@
 	<string name="warning">Uyarı</string>
 	<string name="error">HATA</string>
 	<string name="errOccur">Bir hata oluştu.</string>
-	<string name="wait_a_sec">Bir an bekleyin…</string>
 	<string name="importing">İçe aktarılıyor</string>
 	<string name="loading">Yükleniyor</string>
 	<string name="loading_phase_info">Bilgi okunuyor…</string>
@@ -142,6 +141,12 @@
 	<string name="importComplete">Paket içe aktarıldı!</string>
 	<string name="importPlayNow">Şimdi çal</string>
 	<string name="importFailed">İçe aktarma başarısız</string>
+	<string name="import_not_zip">ZIP dosyası değil</string>
+	<string name="import_not_unipack">UniPack değil</string>
+	<string name="import_cannot_open">Bu dosya açılamıyor</string>
+	<string name="import_pick_another">Başka dosya seç</string>
+	<string name="import_pack_structure">Paket yapısı</string>
+	<string name="close">Kapat</string>
 	<string name="copied">Panoya kopyalandı.</string>
 	<string name="skinMemoryErr">Tema uygulanamadı.\nUygulamayı yeniden başlatın.</string>
 	<string name="skinErr">Tema uygulanamadı.\nTemayı sıfırlayın.</string>

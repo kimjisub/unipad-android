@@ -11,7 +11,6 @@
 	<string name="warning">警告</string>
 	<string name="error">エラー</string>
 	<string name="errOccur">エラーが発生しました。</string>
-	<string name="wait_a_sec">少々お待ちください…</string>
 	<string name="importing">インポート中</string>
 	<string name="loading">読み込み中</string>
 	<string name="loading_phase_info">情報を読み込み中…</string>
@@ -141,6 +140,12 @@
 	<string name="importComplete">パックをインポートしました！</string>
 	<string name="importPlayNow">今すぐ演奏</string>
 	<string name="importFailed">インポートに失敗しました</string>
+	<string name="import_not_zip">ZIPファイルではありません</string>
+	<string name="import_not_unipack">UniPackではありません</string>
+	<string name="import_cannot_open">このファイルを開けません</string>
+	<string name="import_pick_another">別のファイルを選ぶ</string>
+	<string name="import_pack_structure">パックの構成</string>
+	<string name="close">閉じる</string>
 	<string name="copied">クリップボードにコピーしました。</string>
 	<string name="skinMemoryErr">スキンの適用に失敗しました。\nアプリを再起動します。</string>
 	<string name="skinErr">スキンの適用に失敗しました。\nスキンをリセットします。</string>

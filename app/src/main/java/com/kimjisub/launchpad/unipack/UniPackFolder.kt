@@ -197,6 +197,10 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 			criticalError = true
 	}
 
+	/** True when info or keySound is missing, so the folder is not a UniPack at all. */
+	val coreFilesMissing: Boolean
+		get() = infoFile == null || keySoundFile == null
+
 	override fun delete(): Boolean {
 		FileManager.deleteDirectory(rootFolder)
 		return !rootFolder.exists()

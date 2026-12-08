@@ -105,6 +105,7 @@ import com.kimjisub.launchpad.ui.compose.AppUpdateActions
 import com.kimjisub.launchpad.ui.compose.AppUpdateBadge
 import com.kimjisub.launchpad.ui.compose.AppUpdateDialog
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
+import com.kimjisub.launchpad.tool.ImportFailure
 import com.kimjisub.launchpad.ui.compose.ImportProgressDialog
 import com.kimjisub.launchpad.ui.compose.ImportResult
 import com.kimjisub.launchpad.ui.compose.ImportResultDialog
@@ -153,6 +154,7 @@ class MainActivity : BaseActivity() {
 	companion object {
 		private const val FLAG_ANIMATION_MS = 500
 		private const val GET_STARTED_URL = "https://unipad.io/docs/get-started"
+		private const val PACK_STRUCTURE_URL = "https://unipad.io/docs/unipack"
 
 		/** The released app. The test build has its own id, no store page and no in-app update. */
 		private const val STORE_APP_ID = "com.kimjisub.launchpad"
@@ -289,6 +291,11 @@ class MainActivity : BaseActivity() {
 			UniPadTheme {
 				val packPicker = rememberZipPicker(ActivityResultContracts.OpenDocument(), PACK_ZIP_TYPES, ::importUniPack)
 				ZipFolderDialog(packPicker)
+				val pickPack = {
+					if (!packPicker.launch()) {
+						Toast.makeText(this@MainActivity, string.picker_unavailable, Toast.LENGTH_LONG).show()
+					}
+				}
 				MainScreen(
 					onSettingsClick = {
 						startActivity(Intent(applicationContext, SettingsActivity::class.java))
@@ -296,11 +303,7 @@ class MainActivity : BaseActivity() {
 					onStoreClick = {
 						startActivity(Intent(applicationContext, FBStoreActivity::class.java))
 					},
-					onLoadUniPackClick = {
-						if (!packPicker.launch()) {
-							Toast.makeText(this@MainActivity, string.picker_unavailable, Toast.LENGTH_LONG).show()
-						}
-					},
+					onLoadUniPackClick = pickPack,
 					onRestoreClick = {
 						startActivity(
 							Intent(applicationContext, SettingsActivity::class.java).apply {
@@ -325,6 +328,11 @@ class MainActivity : BaseActivity() {
 							importResult = null
 							playUniPack(success.folder.path)
 						},
+						onPickAnother = {
+							importResult = null
+							pickPack()
+						},
+						onOpenPackStructure = { browse(PACK_STRUCTURE_URL) },
 					)
 				}
 
@@ -542,7 +550,7 @@ class MainActivity : BaseActivity() {
 				}
 
 				override fun onException(throwable: Throwable) {
-					importResult = ImportResult.Error(throwable.toString())
+					importResult = ImportResult.Error(ImportFailure.of(throwable))
 					importingState = false
 				}
 			},

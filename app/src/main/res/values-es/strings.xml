@@ -11,7 +11,6 @@
 	<string name="warning">Advertencia</string>
 	<string name="error">ERROR</string>
 	<string name="errOccur">Ha ocurrido un error.</string>
-	<string name="wait_a_sec">Espera un momento…</string>
 	<string name="importing">Importando</string>
 	<string name="loading">Cargando</string>
 	<string name="loading_phase_info">Leyendo información…</string>
@@ -143,6 +142,12 @@
 	<string name="importComplete">¡Pack importado!</string>
 	<string name="importPlayNow">Tocar ahora</string>
 	<string name="importFailed">Error al importar</string>
+	<string name="import_not_zip">No es un archivo ZIP</string>
+	<string name="import_not_unipack">No es un UniPack</string>
+	<string name="import_cannot_open">No se puede abrir este archivo</string>
+	<string name="import_pick_another">Elegir otro archivo</string>
+	<string name="import_pack_structure">Estructura del pack</string>
+	<string name="close">Cerrar</string>
 	<string name="copied">Copiado al portapapeles.</string>
 	<string name="skinMemoryErr">Error al aplicar el skin.\nReiniciar app.</string>
 	<string name="skinErr">Error al aplicar el skin.\nRestablecer skin.</string>

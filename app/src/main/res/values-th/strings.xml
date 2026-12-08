@@ -11,7 +11,6 @@
 	<string name="warning">คำเตือน</string>
 	<string name="error">ข้อผิดพลาด</string>
 	<string name="errOccur">เกิดข้อผิดพลาด</string>
-	<string name="wait_a_sec">กรุณารอสักครู่…</string>
 	<string name="importing">กำลังนำเข้า</string>
 	<string name="loading">กำลังโหลด</string>
 	<string name="loading_phase_info">กำลังอ่านข้อมูล…</string>
@@ -141,6 +140,12 @@
 	<string name="importComplete">นำเข้าแพ็คแล้ว!</string>
 	<string name="importPlayNow">เล่นเลย</string>
 	<string name="importFailed">นำเข้าล้มเหลว</string>
+	<string name="import_not_zip">ไม่ใช่ไฟล์ zip</string>
+	<string name="import_not_unipack">ไม่ใช่ UniPack</string>
+	<string name="import_cannot_open">เปิดไฟล์นี้ไม่ได้</string>
+	<string name="import_pick_another">เลือกไฟล์อื่น</string>
+	<string name="import_pack_structure">โครงสร้างแพ็ก</string>
+	<string name="close">ปิด</string>
 	<string name="copied">คัดลอกไปยังคลิปบอร์ดแล้ว</string>
 	<string name="skinMemoryErr">ไม่สามารถใช้สกินได้\nเริ่มแอปใหม่</string>
 	<string name="skinErr">ไม่สามารถใช้สกินได้\nรีเซ็ตสกิน</string>

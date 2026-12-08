@@ -11,7 +11,6 @@
 	<string name="warning">चेतावनी</string>
 	<string name="error">त्रुटि</string>
 	<string name="errOccur">एक त्रुटि हुई है।</string>
-	<string name="wait_a_sec">कृपया प्रतीक्षा करें…</string>
 	<string name="importing">आयात हो रहा है</string>
 	<string name="loading">लोड हो रहा है</string>
 	<string name="loading_phase_info">जानकारी पढ़ रहा है…</string>
@@ -142,6 +141,12 @@
 	<string name="importComplete">पैक आयात हो गया!</string>
 	<string name="importPlayNow">अभी बजाएँ</string>
 	<string name="importFailed">आयात विफल</string>
+	<string name="import_not_zip">यह zip फ़ाइल नहीं है</string>
+	<string name="import_not_unipack">यह UniPack नहीं है</string>
+	<string name="import_cannot_open">यह फ़ाइल नहीं खुल सकती</string>
+	<string name="import_pick_another">दूसरी फ़ाइल चुनें</string>
+	<string name="import_pack_structure">पैक की संरचना</string>
+	<string name="close">बंद करें</string>
 	<string name="copied">क्लिपबोर्ड पर कॉपी हुआ।</string>
 	<string name="skinMemoryErr">स्किन लागू करने में विफल।\nऐप पुनः आरंभ करें।</string>
 	<string name="skinErr">स्किन लागू करने में विफल।\nस्किन रीसेट करें।</string>
