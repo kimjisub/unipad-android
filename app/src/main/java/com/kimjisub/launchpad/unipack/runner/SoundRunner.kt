@@ -168,11 +168,14 @@ class SoundRunner(
 		override fun outputToken() = OboeAudioEngine.outputToken()
 	}
 
+	// What the preview of a pack left loaded for this screen; released here if the output never opens.
+	private val handover: AudioEngineOwnership.Handover?
+
 	init {
 		// First, before anything here can fail: the preview stops, and its release is queued ahead of this
 		// runner's first start. release() gives the engine back.
 		ownership.playScreenOpening()
-		val handover = ownership.takeHandover()
+		handover = ownership.takeHandover()
 		chain.addSelectionObserver(cancelWormholesOnChainSelection)
 		val table = unipack.soundTable
 		// Take references before playback can rotate a pad's mapping during asynchronous loading.
@@ -213,6 +216,7 @@ class SoundRunner(
 						// the screen was hidden first; the stream is then closed again until resumeStream().
 						engine.start().also {
 							engineStarted = it
+							if (it) ownership.playScreenOutputTaken()
 							streamOpen = it
 							applyStreamState()
 						}
@@ -529,6 +533,8 @@ class SoundRunner(
 			releaseEngine()
 		} finally {
 			ownership.playScreenReleased()
+			// The output a preview left open, when this screen never opened it as its own.
+			ownership.releaseUnclaimedNow(engine)
 		}
 	}
 
@@ -558,6 +564,15 @@ class SoundRunner(
 			engine.unloadAll()
 			engine.stop()
 			streamOpen = false
+		} else {
+			// Without an output the handed sounds were never used: the screen closed first, or it failed to open.
+			handover?.sounds?.values?.forEach {
+				try {
+					engine.unloadSound(it)
+				} catch (e: RuntimeException) {
+					Log.err("Sound unload failed", e)
+				}
+			}
 		}
 	}
 }

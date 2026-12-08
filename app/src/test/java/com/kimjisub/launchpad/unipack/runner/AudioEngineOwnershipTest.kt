@@ -187,4 +187,66 @@ class AudioEngineOwnershipTest {
 		assertEquals(listOf(0), engine.unloaded.toList())
 		assertEquals(4, engine.events.count { it.startsWith("load") })
 	}
+
+	private fun handedOverPreview(engine: PackPreviewTest.PreviewEngine, ownership: AudioEngineOwnership, packPath: String = "/pack") {
+		val heard = firstSoundLatch()
+		val preview = PackPreview(PreviewTimeline.of(pack(listOf(on(0), delay(5_000), on(1))), 10_000), engine, object : PackPreview.Listener {
+			override fun onFirstSound() = heard.countDown()
+			override fun onFinished() {}
+		}, ownership, stream, lengthMs = 10_000)
+		preview.start()
+		assertTrue(heard.await(5, TimeUnit.SECONDS))
+		preview.stop(packPath)
+		awaitStream()
+		assertTrue(engine.open)
+	}
+
+	@Test
+	fun whatAPlayScreenLeftWhileLoadingNeverTookIsReleasedOnReturn() {
+		val engine = PackPreviewTest.PreviewEngine()
+		val ownership = AudioEngineOwnership()
+		handedOverPreview(engine, ownership)
+		// Back pressed while the pack was still being read: no runner was ever made.
+		ownership.releaseUnclaimed(engine, stream)
+		awaitStream()
+		assertFalse("the output stayed open on the main screen", engine.open)
+		// Both sounds the preview prepared (it reads five seconds ahead), each released once.
+		assertEquals(listOf(0, 1), engine.unloaded.sorted())
+		assertEquals(null, ownership.takeHandover())
+	}
+
+	@Test
+	fun aPlayScreenWhoseOutputNeverOpenedReleasesWhatThePreviewHandedIt() {
+		val engine = PackPreviewTest.PreviewEngine()
+		val ownership = AudioEngineOwnership()
+		handedOverPreview(engine, ownership)
+		engine.startRefused = true
+		val done = CountDownLatch(1)
+		val r = runner(engine, ownership, done = done)
+		assertTrue(done.await(5, TimeUnit.SECONDS))
+		r.destroy()
+		awaitStream()
+		assertFalse("the output stayed open", engine.open)
+		// Both sounds the preview prepared (it reads five seconds ahead), each released once.
+		assertEquals(listOf(0, 1), engine.unloaded.sorted())
+	}
+
+	@Test
+	fun nothingIsReleasedWhileAPlayScreenHoldsTheEngine() {
+		val engine = PackPreviewTest.PreviewEngine()
+		val ownership = AudioEngineOwnership()
+		handedOverPreview(engine, ownership)
+		val done = CountDownLatch(1)
+		val r = runner(engine, ownership, done = done)
+		assertTrue(done.await(5, TimeUnit.SECONDS))
+		awaitStream()
+		engine.events.clear()
+		ownership.releaseUnclaimed(engine, stream)
+		awaitStream()
+		assertTrue(engine.open)
+		assertTrue(engine.events.toString(), engine.events.isEmpty())
+		r.destroy()
+		awaitStream()
+		assertFalse(engine.open)
+	}
 }

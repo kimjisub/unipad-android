@@ -1,5 +1,8 @@
 package com.kimjisub.launchpad.unipack.runner
 
+import com.kimjisub.launchpad.tool.Log
+import java.util.concurrent.Executor
+
 /**
  * Decides who drives the process-wide audio engine: a play screen's [SoundRunner] or the main screen's
  * pack preview, never both. The engine's stop, start and unloadAll reach every sound and voice, so a
@@ -10,7 +13,9 @@ package com.kimjisub.launchpad.unipack.runner
  * - A preview waits until every play screen has released the engine (a play screen that is closing
  *   releases after the main screen is already back), then opens the output on the stream thread.
  * - A preview stopped by Play can hand the sounds it prepared to the play screen of the same pack
- *   instead of releasing them.
+ *   instead of releasing them, and leaves the output open for it.
+ * - An output a preview opened stays the preview's until a play screen's runner opens it as its own.
+ *   What nobody came for, the output and the handed sounds, is released by [releaseUnclaimed].
  *
  * Only [AudioStreamThread] runs the queued steps, so they happen in the order they were asked for.
  */
@@ -22,6 +27,7 @@ class AudioEngineOwnership {
 	private var preview: (() -> Unit)? = null // guarded by lock
 	private var handover: Handover? = null // guarded by lock
 	private var previewSerial = 0 // guarded by lock
+	private var previewOutput = false // guarded by lock; the output is open and a preview opened it
 
 	/** Sounds a stopped preview left loaded for the play screen of [packPath]: file path to engine id. */
 	class Handover(val packPath: String, val sounds: Map<String, Int>)
@@ -66,10 +72,49 @@ class AudioEngineOwnership {
 		synchronized(lock) { if (preview === stop) preview = null }
 	}
 
-	/** Whether a preview newer than [serial] was asked for; the older one then leaves the output open for it. */
-	internal fun newerPreview(serial: Int): Boolean = synchronized(lock) { previewSerial != serial }
+	/** A preview opened the output, or found it open. Stream thread. */
+	internal fun previewOutputOpened() = synchronized(lock) { previewOutput = true }
 
-	internal fun hasPlayScreen(): Boolean = synchronized(lock) { playScreens > 0 }
+	/** A play screen's runner opened the output; its own release closes it. Stream thread. */
+	internal fun playScreenOutputTaken() = synchronized(lock) { previewOutput = false }
+
+	/**
+	 * Whether the preview of [serial], just stopped, closes the output now: a preview opened it, no newer
+	 * preview was asked for, and no play screen is opening. When true the output is no longer the preview's.
+	 * Stream thread.
+	 */
+	internal fun previewOutputToClose(serial: Int): Boolean = synchronized(lock) {
+		if (!previewOutput || previewSerial != serial || playScreens > 0) return false
+		previewOutput = false
+		true
+	}
+
+	/**
+	 * Releases what nobody came for, on [streamThread]: sounds handed to a play screen that never took
+	 * them (it was left while loading, or failed to load) and the output a preview left open. Nothing is
+	 * touched while a preview runs or a play screen holds the engine.
+	 */
+	fun releaseUnclaimed(engine: SoundRunner.Engine, streamThread: Executor = AudioStreamThread) {
+		streamThread.execute { releaseUnclaimedNow(engine) }
+	}
+
+	/** [releaseUnclaimed] on the stream thread itself. */
+	internal fun releaseUnclaimedNow(engine: SoundRunner.Engine) {
+		val (sounds, close) = synchronized(lock) {
+			if (playScreens > 0 || preview != null) return
+			val sounds = handover?.sounds?.values.orEmpty()
+			handover = null
+			val close = previewOutput
+			previewOutput = false
+			sounds to close
+		}
+		try {
+			sounds.forEach(engine::unloadSound)
+			if (close) engine.stop()
+		} catch (e: Throwable) {
+			Log.err("Releasing what the preview left failed", e)
+		}
+	}
 
 	/** Keeps [sounds] for the play screen of [packPath]; an older unclaimed handover is returned to be released. */
 	internal fun handOver(packPath: String, sounds: Map<String, Int>): Handover? = synchronized(lock) {

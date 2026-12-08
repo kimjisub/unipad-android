@@ -82,6 +82,7 @@ import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.runtime.snapshotFlow
 import com.kimjisub.launchpad.audio.PreviewPlatform
 import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.runner.AudioEngineOwnership
 import com.kimjisub.launchpad.unipack.runner.PackPreview
 import com.kimjisub.launchpad.unipack.runner.PackPreviewController
 import com.kimjisub.launchpad.unipack.runner.PreviewTimeline
@@ -662,6 +663,8 @@ class MainActivity : BaseActivity() {
 		super.onResume()
 		resumed = true
 		playOpening = false
+		// A play screen left before it took what the preview handed it (back while loading, a failed load).
+		AudioEngineOwnership.shared.releaseUnclaimed(SoundRunner.OboeEngine)
 		controller = midiController
 		fbStoreCount.attachEventListener(true)
 		update()

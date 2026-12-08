@@ -33,11 +33,18 @@ class PackPreviewTest {
 		val unloaded = CopyOnWriteArrayList<Int>()
 		val events = CopyOnWriteArrayList<String>()
 		@Volatile var open = false
+		/** What start() throws, as a device whose native audio library did not load would. */
+		@Volatile var startThrows: Throwable? = null
+		@Volatile var startRefused = false
 		@Volatile var decodeGate: CountDownLatch? = null
 		val decodeEntered = CountDownLatch(1)
 
 		override fun inspect(file: File): AudioInspection = AudioInspection.Readable(AudioFileFacts(sampleRate, 2, frames.toLong()))
-		override fun start(): Boolean { events += "start"; open = true; return true }
+		override fun start(): Boolean {
+			startThrows?.let { throw it }
+			if (startRefused) return false
+			events += "start"; open = true; return true
+		}
 		override fun stop() { events += "stop"; open = false }
 		override fun outputToken(): Int? = if (open) 1 else null
 		override fun decode(file: File, interrupted: () -> Boolean): OboeAudioEngine.DecodedAudio? {
@@ -77,6 +84,31 @@ class PackPreviewTest {
 					table.getOrNull(arg(0))?.getOrNull(arg(1))?.getOrNull(arg(2))?.firstOrNull()
 				}
 			}
+		}
+
+		/** A one-chain pack whose pad (0, i) plays the file [files] names for it. */
+		fun packOf(files: List<String>, lines: List<AutoPlay.Element>): UniPack {
+			val table = Array(1) { Array(8) { arrayOfNulls<ArrayDeque<Sound>>(8) } }
+			files.forEachIndexed { i, name -> table[0][0][i] = ArrayDeque(listOf(Sound(File("/pack/sounds/$name"), 0L))) }
+			return mockk<UniPack>(relaxed = true).also {
+				every { it.soundTable } returns table
+				every { it.autoPlayTable } returns AutoPlay(ArrayList(lines))
+				every { it.soundGet(any(), any(), any(), any()) } answers {
+					table.getOrNull(arg(0))?.getOrNull(arg(1))?.getOrNull(arg(2))?.firstOrNull()
+				}
+			}
+		}
+
+		/** The most sounds the engine held at once. */
+		fun peakLoaded(events: List<String>): Int {
+			var live = 0
+			var peak = 0
+			for (e in events) {
+				if (e.startsWith("load")) live++
+				if (e.startsWith("unload ")) live--
+				peak = maxOf(peak, live)
+			}
+			return peak
 		}
 
 		fun on(y: Int) = AutoPlay.Element.On(0, y, 0, 0)
@@ -246,5 +278,69 @@ class PackPreviewTest {
 		assertEquals(null, ownership.takeHandover())
 		next.stop(null)
 		awaitStream()
+	}
+
+	@Test
+	fun soundsTheStartNeedsThatDoNotFitAreSkippedAndThePreviewStillStarts() {
+		// Three sounds of 19,200 bytes start together, with room for two. Nothing can be released before the
+		// start, so the third is skipped rather than waited for.
+		val engine = PreviewEngine(frames = 4_800, sampleRate = 48_000)
+		val listener = Finished()
+		val t = PreviewTimeline.of(pack(listOf(on(0), on(1), on(2), delay(100), on(3))), 10_000)
+		preview(t, engine, listener, lengthMs = 1_500, budget = 2 * 19_200).start()
+		assertTrue("the preview never started", listener.done.await(5, TimeUnit.SECONDS))
+		assertEquals(listOf("0.wav", "1.wav", "3.wav"), engine.plays.toList())
+		assertTrue(engine.events.toString(), peakLoaded(engine.events) <= 2)
+	}
+
+	@Test
+	fun aSoundTwoPadsPressForTheLastTimeAtOnceCountsOffTheBudgetOnce() {
+		// Pads 0 and 1 share a.wav and press it together for the last time; b.wav stays in use. With room for
+		// two sounds, c.wav and d.wav cannot both be prepared beside b.wav.
+		val engine = PreviewEngine(frames = 4_800, sampleRate = 48_000)
+		val listener = Finished()
+		val p = packOf(listOf("a.wav", "a.wav", "b.wav", "c.wav", "d.wav"), listOf(on(0), on(1), on(2), delay(700), on(3), on(4), delay(1_300), on(2)))
+		val t = PreviewTimeline.of(p, 10_000)
+		preview(t, engine, listener, lengthMs = 2_500, budget = 2 * 19_200).start()
+		assertTrue(listener.done.await(10, TimeUnit.SECONDS))
+		assertTrue(engine.events.toString(), peakLoaded(engine.events) <= 2)
+		assertTrue(engine.plays.toString(), engine.plays.containsAll(listOf("a.wav", "b.wav", "c.wav", "d.wav")))
+	}
+
+	@Test
+	fun anOutputThatCannotOpenEndsThePreviewInsteadOfLeavingTheStreamThread() {
+		val engine = PreviewEngine()
+		engine.startThrows = NoClassDefFoundError("com/kimjisub/launchpad/audio/OboeAudioEngine")
+		val listener = Finished()
+		val t = PreviewTimeline.of(pack(listOf(on(0), delay(60), on(1))), 1_000)
+		preview(t, engine, listener, lengthMs = 5_000).start()
+		// The row's control returns to stopped; nothing was heard.
+		assertTrue(listener.done.await(5, TimeUnit.SECONDS))
+		awaitStream()
+		assertTrue(engine.plays.isEmpty())
+	}
+
+	@Test
+	fun aPreviewStoppedBeforeItOpenedClosesTheOutputTheEarlierOneLeftForIt() {
+		val engine = PreviewEngine()
+		val ownership = AudioEngineOwnership()
+		val firstSound = CountDownLatch(1)
+		val t = PreviewTimeline.of(pack(listOf(on(0), delay(5_000), on(1))), 10_000)
+		val a = preview(t, engine, object : PackPreview.Listener {
+			override fun onFirstSound() = firstSound.countDown()
+			override fun onFinished() {}
+		}, ownership, lengthMs = 10_000)
+		a.start()
+		assertTrue(firstSound.await(5, TimeUnit.SECONDS))
+		// Another pack is chosen, and that choice ends before its preview reached the output.
+		val gate = CountDownLatch(1)
+		stream.execute { gate.await() }
+		a.stop(null)
+		val b = preview(t, engine, Finished(), ownership, lengthMs = 10_000)
+		b.start()
+		b.stop(null)
+		gate.countDown()
+		awaitStream()
+		assertFalse("the output stayed open with no preview", engine.open)
 	}
 }

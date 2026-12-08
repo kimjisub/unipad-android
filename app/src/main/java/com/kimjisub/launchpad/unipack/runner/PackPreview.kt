@@ -19,7 +19,9 @@ import kotlin.concurrent.thread
  * Sounds are prepared in the order auto play first uses them, at most [aheadMs] of song time ahead,
  * and those of the first [prebufferMs] before the first press. A sound is released once its last
  * press in the preview has ended, and what is prepared at once stays within [budgetBytes]. A sound
- * that cannot be read is skipped; when the very first one cannot, the preview starts at the next.
+ * that cannot be read is skipped; when the very first one cannot, the preview starts at the next. A
+ * sound of the first [prebufferMs] that does not fit beside those before it is skipped too, as nothing
+ * is released before the start.
  *
  * The output opens and closes on [streamThread] and only while [ownership] lets the preview drive the
  * engine; the caller's thread never waits for it.
@@ -50,7 +52,6 @@ class PackPreview(
 	private val changed = lock.newCondition()
 	private var stopped = false // guarded by lock
 	private var outputReady = false // guarded by lock
-	private var outputOpened = false // stream thread only
 	private val loaded = HashMap<String, Int>() // guarded by lock; Sound.UNDECODABLE when it failed
 	private val bytes = HashMap<String, Long>() // guarded by lock
 	private val lengths = HashMap<String, Long>() // guarded by lock; milliseconds
@@ -72,19 +73,27 @@ class PackPreview(
 		streamThread.execute {
 			ownership.whenNoPlayScreen {
 				lock.withLock { if (stopped) return@whenNoPlayScreen }
-				// Sounds an earlier preview handed to a play screen that never came for them; every play
-				// screen takes its handover as it opens, so none is on its way now.
-				ownership.takeHandover()?.sounds?.values?.forEach(engine::unloadSound)
-				// A preview stopped just before this one left the output open for it.
-				val opened = engine.outputToken() != null || engine.start()
-				outputOpened = opened
-				if (!opened) Log.err("Preview could not open the audio output")
+				// The stream thread is shared with the play screen: nothing thrown here may leave it.
+				val opened = try {
+					// Sounds an earlier preview handed to a play screen that never came for them; every play
+					// screen takes its handover as it opens, so none is on its way now.
+					ownership.takeHandover()?.sounds?.values?.forEach(engine::unloadSound)
+					// A preview stopped just before this one left the output open for it.
+					(engine.outputToken() != null || engine.start()).also { if (it) ownership.previewOutputOpened() }
+				} catch (e: Throwable) {
+					Log.err("Preview output failed", e)
+					false
+				}
 				lock.withLock {
 					outputReady = opened
 					changed.signalAll()
 				}
-				if (!opened) finish()
-				Log.play("Preview output ready (serial $mySerial)")
+				if (opened) {
+					Log.play("Preview output ready (serial $mySerial)")
+				} else {
+					Log.err("Preview could not open the audio output")
+					finish()
+				}
 			}
 		}
 		thread(name = "UniPadPreviewLoad", isDaemon = true) { guarded { load() } }
@@ -115,7 +124,7 @@ class PackPreview(
 				stale?.sounds?.values?.forEach(engine::unloadSound)
 				release.values.forEach(engine::unloadSound)
 				// The play screen opens its own output; a newer preview keeps this one rather than reopening.
-				if (outputOpened && handOverTo == null && !ownership.newerPreview(mySerial) && !ownership.hasPlayScreen()) engine.stop()
+				if (handOverTo == null && ownership.previewOutputToClose(mySerial)) engine.stop()
 			} catch (e: Throwable) {
 				Log.err("Preview release failed", e)
 			}
@@ -166,12 +175,13 @@ class PackPreview(
 				settle(use.path, Sound.UNDECODABLE, 0)
 				continue
 			}
-			// Waits for released sounds to make room; a sound larger than the whole budget is skipped.
-			if (estimate > budgetBytes) {
+			// Waits for released sounds to make room. A sound larger than the whole budget is skipped, and so
+			// is one the start waits for that does not fit, as nothing is released before the start.
+			if (estimate > budgetBytes || !awaitRoom(use, estimate)) {
+				if (isStopped()) return
 				settle(use.path, Sound.UNDECODABLE, 0)
 				continue
 			}
-			while (lock.withLock { liveBytes + estimate > budgetBytes }) if (!pause(5)) return
 			val decoded = try {
 				engine.decode(use.file) { isStopped() }
 			} catch (_: OboeAudioEngine.DecodeInterruptedException) {
@@ -196,6 +206,17 @@ class PackPreview(
 				liveBytes += size
 				changed.signalAll()
 			}
+		}
+	}
+
+	/** Waits until [estimate] fits in the budget; false when it cannot before the start, or once stopped. */
+	private fun awaitRoom(use: PreviewTimeline.FileUse, estimate: Long): Boolean {
+		while (true) {
+			val beforeStart = lock.withLock {
+				if (liveBytes + estimate <= budgetBytes) return true
+				startNs == 0L && (firstReadyMs < 0 || use.firstMs <= firstReadyMs + prebufferMs)
+			}
+			if (beforeStart || !pause(5)) return false
 		}
 	}
 
@@ -325,7 +346,8 @@ class PackPreview(
 			lock.withLock {
 				if (stopped) return
 				val id = loaded.remove(path) ?: return@withLock
-				liveBytes -= bytes[path] ?: 0
+				// Two pads may press a sound for the last time at once; it counts off the budget only once.
+				liveBytes -= bytes.remove(path) ?: 0
 				// A sound may still be ringing on another pad; stopping is left to its own release.
 				if (id >= 0) engine.unloadSound(id)
 				loaded[path] = Sound.UNDECODABLE
