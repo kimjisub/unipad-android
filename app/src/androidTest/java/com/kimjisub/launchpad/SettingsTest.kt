@@ -59,6 +59,33 @@ class SettingsTest : BaseUITest() {
     }
 
     @Test
+    fun testMovePacksOpensInsideSettingsTab() {
+        launchToMainScreen()
+        openSettings()
+        openCategory(R.string.settings_storage)
+        val move = device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_button))), 5000L)
+        assertNotNull("No storage location offers moving its packs", move)
+        move!!.click()
+
+        // Moving packs opens beside the rail, the settings tab still chosen, instead of over it.
+        assertTrue(
+            "The move screen did not open",
+            device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_start))), 5000L)
+        )
+        assertTrue("The move screen covered the rail", device.hasObject(By.res("main_rail")))
+        assertTrue("The settings tab is not the chosen one beside the move screen", waitForTab("settings"))
+        takeScreenshot("move_inside_settings")
+
+        // Back returns to the storage category, still in the settings tab.
+        device.pressBack()
+        assertTrue(
+            "Back did not return to the storage category",
+            device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_button))), 5000L)
+        )
+        assertTrue("Back left the settings tab", waitForTab("settings"))
+    }
+
+    @Test
     fun testMissingTapOrderChoiceShowsNumbersWithoutSaving() {
         withTapOrderChoice(null) {
             repeat(2) {

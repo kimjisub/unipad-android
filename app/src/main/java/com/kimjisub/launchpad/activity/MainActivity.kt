@@ -245,6 +245,8 @@ class MainActivity : BaseActivity() {
 	private var settingsTopTrigger by mutableIntStateOf(0)
 	// Theme imports run in the settings tab's composition scope, which recreating the screen would cancel.
 	private var themeImports by mutableIntStateOf(0)
+	// The settings' move, backup or restore screen: null while closed, true while a transfer runs.
+	private var transferScreen by mutableStateOf<Boolean?>(null)
 	private var appUpdate: AppUpdatePrompter? = null
 
 	// Filters the already-loaded list; typing never re-reads the pack folders.
@@ -320,7 +322,8 @@ class MainActivity : BaseActivity() {
 
 	// Keep both the work and its result until the user closes the result dialog.
 	override fun fontScaleRecreateBlocked() =
-		importingState || deletingPack || importResult != null || deletion.failed != null || themeImports > 0
+		importingState || deletingPack || importResult != null || deletion.failed != null || themeImports > 0 ||
+			transferScreen != null
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -560,6 +563,8 @@ class MainActivity : BaseActivity() {
 	 * its list.
 	 */
 	private fun selectTab(tab: MainTab) {
+		// A running transfer cannot be left, as when it was a screen of its own.
+		if (transferScreen == true) return
 		if (tab == mainTab) {
 			when (tab) {
 				MainTab.LIBRARY -> scrollToTopTrigger++
@@ -846,6 +851,7 @@ class MainActivity : BaseActivity() {
 					onImportClick = onLoadUniPackClick,
 				) else null,
 				store = storeRail,
+				locked = transferScreen == true,
 				modifier = Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Bottom)),
 			)
 			AnimatedContent(
@@ -879,6 +885,7 @@ class MainActivity : BaseActivity() {
 							requestKey = settingsRequest,
 							topKey = settingsTopTrigger,
 							onThemeImportCount = { themeImports += it },
+							onTransferScreen = { transferScreen = it },
 							modifier = Modifier.testTag("main_settings"),
 						)
 					}

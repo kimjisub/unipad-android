@@ -61,6 +61,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -126,6 +127,7 @@ fun MainRail(
 	tools: MainRailTools?,
 	store: StoreRailState,
 	modifier: Modifier = Modifier,
+	locked: Boolean = false,
 ) {
 	val tabTops = remember { mutableStateMapOf<MainTab, Float>() }
 	var railCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -156,6 +158,7 @@ fun MainRail(
 						icon = icon,
 						label = stringResource(label),
 						selected = selectedTab == t,
+						enabled = !locked,
 						onClick = { onTabSelect(t) },
 						badge = if (t == MainTab.STORE) store else StoreRailState.Idle,
 						modifier = Modifier.onGloballyPositioned { coordinates ->
@@ -224,6 +227,7 @@ fun MainRail(
 }
 
 private const val TabBarSlideMs = 200
+private const val DisabledAlpha = 0.38f
 
 /** Decelerating, without overshoot: the main screen's one motion curve. */
 internal val MainEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -271,6 +275,7 @@ private fun RailTab(
 	@DrawableRes icon: Int,
 	label: String,
 	selected: Boolean,
+	enabled: Boolean,
 	onClick: () -> Unit,
 	badge: StoreRailState,
 	modifier: Modifier = Modifier,
@@ -291,9 +296,12 @@ private fun RailTab(
 						else -> Color.Transparent
 					},
 				)
+				// Dimmed and held while something in a tab must not be left (a running transfer).
+				.alpha(if (enabled) 1f else DisabledAlpha)
 				.combinedClickable(
 					interactionSource = interaction,
 					indication = ripple(color = colors.onSurface),
+					enabled = enabled,
 					role = Role.Tab,
 					onLongClick = showName,
 					onClick = onClick,

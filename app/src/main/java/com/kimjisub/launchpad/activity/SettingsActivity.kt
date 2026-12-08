@@ -58,6 +58,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -164,12 +165,15 @@ internal fun SettingsContent(
 	requestKey: Int = 0,
 	topKey: Int = 0,
 	onThemeImportCount: (Int) -> Unit = {},
+	onTransferScreen: (running: Boolean?) -> Unit = {},
 ) {
 	val appVersionInfo = remember { activity.appVersionInfo() }
-	// Themes and the Launchpad connection open in place of the categories and close back to them, the
-	// rail staying where it is. Asked for again by the library's restore button, or by choosing the
-	// settings tab again.
+	// Themes, the Launchpad connection and moving, backing up or restoring packs open in place of the
+	// categories and close back to them, the rail staying where it is. Asked for again by the library's
+	// restore button, or by choosing the settings tab again.
 	var subScreen by rememberSaveable(requestKey, topKey) { mutableStateOf<SettingsSubScreen?>(null) }
+	// The storage location a move starts from.
+	var moveSource by rememberSaveable(requestKey, topKey) { mutableStateOf<String?>(null) }
 	BackHandler(enabled = subScreen != null) { subScreen = null }
 	val density = LocalDensity.current
 	// The categories keep the one chosen while a screen inside them is open.
@@ -188,6 +192,23 @@ internal fun SettingsContent(
 				onImportCount = onThemeImportCount,
 			)
 			SettingsSubScreen.MIDI -> MidiConnectContent(onClose = { subScreen = null })
+			SettingsSubScreen.MOVE, SettingsSubScreen.BACKUP, SettingsSubScreen.RESTORE -> {
+				val request = when (open) {
+					SettingsSubScreen.BACKUP -> TransferRequest.backup(stringResource(R.string.backup_title))
+					SettingsSubScreen.RESTORE -> TransferRequest.restore(stringResource(R.string.restore_title))
+					else -> TransferRequest.moveFrom(moveSource.orEmpty())
+				}
+				// The transfer is cancelled if the screen goes, as it was with a screen of its own; while it
+				// runs, Back and the rail are held so it cannot be left.
+				val scope = rememberCoroutineScope()
+				val session = remember(request) { TransferSession(activity, workspaceManager, prefManager, request, scope) }
+				val running = session.executing
+				DisposableEffect(running) {
+					onTransferScreen(running)
+					onDispose { onTransferScreen(null) }
+				}
+				TransferContent(session = session, onClose = { subScreen = null })
+			}
 			null -> categoriesState.SaveableStateProvider("categories") {
 				SettingsScreen(
 					appVersionInfo = appVersionInfo,
@@ -213,25 +234,11 @@ internal fun SettingsContent(
 						{ activity.start<ComputerPadActivity>() }
 					} else null,
 					onTransferClick = { sourcePath ->
-						activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
-							putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "workspace")
-							putExtra(TransferActivity.EXTRA_SOURCE_PATH, sourcePath)
-						})
+						moveSource = sourcePath
+						subScreen = SettingsSubScreen.MOVE
 					},
-					onBackupClick = {
-						activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
-							putExtra(TransferActivity.EXTRA_TARGET_TYPE, "backup")
-							putExtra(TransferActivity.EXTRA_MODE, "copy")
-							putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.backup_title))
-						})
-					},
-					onRestoreClick = {
-						activity.startActivity(Intent(activity, TransferActivity::class.java).apply {
-							putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "backup")
-							putExtra(TransferActivity.EXTRA_MODE, "copy")
-							putExtra(TransferActivity.EXTRA_TITLE, activity.getString(R.string.restore_title))
-						})
-					},
+					onBackupClick = { subScreen = SettingsSubScreen.BACKUP },
+					onRestoreClick = { subScreen = SettingsSubScreen.RESTORE },
 				)
 			}
 		}
@@ -278,7 +285,7 @@ private fun ComponentActivity.copyFcmToken() {
 // -- Data --
 
 /** A screen that opens inside the settings, in place of the categories. */
-private enum class SettingsSubScreen { THEME, MIDI }
+private enum class SettingsSubScreen { THEME, MIDI, MOVE, BACKUP, RESTORE }
 
 private enum class SettingsCategory { DEVICE, PLAY, STORAGE, COMMUNITY, INFO }
 
