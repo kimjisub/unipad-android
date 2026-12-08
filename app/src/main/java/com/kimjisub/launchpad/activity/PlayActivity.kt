@@ -201,11 +201,12 @@ import com.kimjisub.launchpad.ui.theme.PlayPalette
 import com.kimjisub.launchpad.ui.theme.Red
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.AutoPlaySoundNotice
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.MenuPage
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
@@ -245,22 +246,24 @@ class PlayActivity : BaseActivity() {
 	private var indicatorAbove by mutableStateOf(false)
 	/**
 	 * The play indicator's box is drawn. Where it fits neither beside nor above the pads it is not, and
-	 * the menu tells a lost output instead. Written while the play screen is measured.
+	 * the menu button's "!" alone tells a failure or a lost output. Written while the play screen is measured.
 	 */
 	private var indicatorDrawn by mutableStateOf(true)
 	/**
 	 * The indicator's box is left out while the menu is open over it: above the pads it lies under the
-	 * menu's translucent panel, where its words would show beside the menu's title. The menu then tells
-	 * a lost output at its top, as where the box has no room. [indicatorDrawn] itself is kept.
+	 * menu's translucent panel, beside the menu's title. [indicatorDrawn] itself is kept.
 	 */
 	private val indicatorUnderMenu: Boolean
 		get() = vm.isOptionWindowVisible && indicatorAbove && indicatorDrawn
-	/** The menu tells a lost output: the indicator's box has no room or is under the open menu. */
-	private val outputLostInMenu: Boolean
+	/** The menu button marks a lost output: the indicator's box has no room or is under the open menu. */
+	private val outputLostOnMenuButton: Boolean
 		get() = vm.audioOutputLost && (!indicatorDrawn || indicatorUnderMenu)
 	/** What the play screen's announcer tells screen readers; null for nothing. */
 	private var announcerText by mutableStateOf<String?>(null)
-	/** The drawn guidance line the announcer lies over, in [screenCoordinates]; null while none is drawn. */
+	/**
+	 * The drawn red mark the announcer lies over and acts for, in [screenCoordinates], while both say the
+	 * same: a lost output. Null while the mark is not drawn or says something else.
+	 */
 	private var announcerArea by mutableStateOf<IntRect?>(null)
 	private var screenCoordinates: LayoutCoordinates? = null
 
@@ -666,19 +669,20 @@ class PlayActivity : BaseActivity() {
 	}
 
 	/**
-	 * The play indicator: one box in the top-left corner, clear of the pads and chains, that only grows
-	 * downwards. From the top: sound preparation and its bar, failed sounds, then guidance about a press
-	 * or auto play. Each line leaves at its own time; the box fades once none is left.
+	 * The play indicator: one small box in the top-left corner, clear of the pads and chains. It holds no
+	 * sentence: the percentage and bar while sounds are prepared, and a red mark while some failed or the
+	 * output is lost, which opens the menu where they are listed. The box leaves once neither is left.
 	 *
-	 * Where the space left of the pads is too narrow it sits above them in its short form ([indicatorAbove]);
-	 * where it fits nowhere, or while the section challenge is open, the box is not drawn. Its announcer
-	 * stays on screen in every case, so screen readers are told each change.
+	 * Where the space left of the pads is too narrow it sits above them ([indicatorAbove]); where it fits
+	 * nowhere, or while the section challenge is open, the box is not drawn. Its announcer stays on screen
+	 * in every case, so screen readers are told each change, the press and auto play guidance included.
 	 */
 	@Composable
 	private fun PlayIndicator() {
 		val report = vm.soundLoadReport
 		val failed = report?.failures?.size ?: 0
 		val loading = vm.soundLoadingActive
+		val outputLost = vm.audioOutputLost
 		val autoPlayNotice = vm.autoPlaySoundNotice?.let {
 			stringResource(
 				when (it) {
@@ -692,20 +696,22 @@ class PlayActivity : BaseActivity() {
 				}
 			)
 		}
-		// A lost output outranks everything. A held press outranks a recent one, and both stand in for
-		// the auto play line until they end.
+		val outputLostState = stringResource(string.sound_output_unavailable_state)
+		// Told to screen readers only: on screen the dimmed ▶, the bar leaving and auto play starting say
+		// the same. A lost output outranks everything. A held press outranks a recent one, and both stand
+		// in for the auto play line until they end.
 		val guidance = when {
-			vm.audioOutputLost -> stringResource(string.sound_output_lost)
+			outputLost -> outputLostState
 			vm.soundReleaseNoticeVisible -> stringResource(string.sound_prep_release)
 			vm.soundPendingPressNoticeVisible -> stringResource(string.sound_prep_pressed)
 			else -> autoPlayNotice
 		}
 		// Every sound prepared is told to screen readers only, for a few seconds. A press or release notice
-		// shown then is waited for; auto play's line or a lost output, which stay until the person acts,
+		// told then is waited for; auto play's line or a lost output, which stay until the person acts,
 		// take its turn instead. Guidance that appears while it is told ends it for good.
 		val allReady = vm.soundResultsSettled && vm.soundLoadingMax > 0 && failed == 0
 		val readyNotice = vm.soundReadyNotice
-		val lastingGuidance = vm.audioOutputLost || autoPlayNotice != null
+		val lastingGuidance = outputLost || autoPlayNotice != null
 		val passingGuidance = vm.soundReleaseNoticeVisible || vm.soundPendingPressNoticeVisible
 		LaunchedEffect(allReady, lastingGuidance, passingGuidance) {
 			if (readyNotice.begin(allReady, lastingGuidance = lastingGuidance, passingGuidance = passingGuidance)) {
@@ -718,20 +724,19 @@ class PlayActivity : BaseActivity() {
 		}
 		val readyText = stringResource(string.sound_prep_all_ready)
 		// Screen readers hear a line when the kind of state changes, never each new percent or count:
-		// only this node is a live region, and neither the progress nor the failure line is inside it.
+		// only the announcer is a live region, and neither the progress nor the mark is inside it.
 		val announcement = guidance ?: readyText.takeIf { readyNotice.speaking }
-		// The guidance line is one screen reader stop: the announcer (PlayAnnouncer) lies over the drawn
-		// line, which is not read itself, so touching the words or moving through the screen reads it once.
-		// The line's box belongs to its sentence, so a new sentence never borrows the place of the one before.
-		var guidanceArea by remember { mutableStateOf<Pair<String, IntRect>?>(null) }
-		// The open menu and the section challenge cover the line, so the announcer then waits in its corner
-		// instead of lying over them, where touching the menu's title would read the guidance.
-		val lineArea = guidanceArea?.takeIf { (sentence, _) ->
-			sentence == guidance && indicatorDrawn && !vm.challenge.active && !vm.isOptionWindowVisible
-		}?.second
+		val problem = outputLost || (report != null && failed > 0)
+		// A lost output is both told and marked. So that a screen reader meets it at one stop, the mark is
+		// not read itself: the announcer lies over it and opens the menu as the mark does. The open menu and
+		// the section challenge cover the mark, so the announcer then waits in its corner instead.
+		var markArea by remember { mutableStateOf<IntRect?>(null) }
+		val announcerOverMark = markArea?.takeIf {
+			outputLost && indicatorDrawn && !vm.challenge.active && !vm.isOptionWindowVisible
+		}
 		SideEffect {
 			announcerText = announcement
-			announcerArea = lineArea
+			announcerArea = announcerOverMark
 		}
 		DisposableEffect(Unit) {
 			onDispose {
@@ -739,89 +744,86 @@ class PlayActivity : BaseActivity() {
 				announcerArea = null
 			}
 		}
-		BoxWithConstraints {
-			val short = indicatorAbove || maxWidth < PLAY_INDICATOR_FULL_WIDTH
-			// Measured even where it is not drawn, so the play screen knows whether it fits above the pads.
-			Box(
-				Modifier.layout { measurable, constraints ->
-					val placeable = measurable.measure(constraints)
-					layout(placeable.width, placeable.height) { if (indicatorDrawn && !indicatorUnderMenu) placeable.place(0, 0) }
-				}
+		// Measured even where it is not drawn, so the play screen knows whether it fits above the pads.
+		Box(
+			Modifier.layout { measurable, constraints ->
+				val placeable = measurable.measure(constraints)
+				layout(placeable.width, placeable.height) { if (indicatorDrawn && !indicatorUnderMenu) placeable.place(0, 0) }
+			}
+		) {
+			AnimatedVisibility(
+				visible = (loading || problem) && !vm.challenge.active,
+				enter = fadeIn(tween(200)),
+				exit = fadeOut(tween(200)),
 			) {
-				AnimatedVisibility(
-					visible = (loading || failed > 0 || guidance != null) && !vm.challenge.active,
-					enter = fadeIn(tween(200)),
-					exit = fadeOut(tween(200)),
+				Column(
+					modifier = Modifier
+						// On the drawn box only: a box measured but not drawn leaves nothing in the tree.
+						.testTag("play_indicator")
+						.semantics { testTagsAsResourceId = true }
+						.width(IntrinsicSize.Max)
+						.background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
+					horizontalAlignment = Alignment.CenterHorizontally,
 				) {
-					Column(
-						modifier = Modifier
-							// On the drawn box only: a box measured but not drawn leaves nothing in the tree.
-							.testTag("play_indicator")
-							.semantics { testTagsAsResourceId = true }
-							.width(IntrinsicSize.Max)
-							.background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
-							.padding(horizontal = 10.dp, vertical = 8.dp),
-						verticalArrangement = Arrangement.spacedBy(6.dp),
-					) {
-						if (loading) {
-							val percent = vm.soundLoadingPercent
-							val spoken = stringResource(string.sound_prep_progress_spoken, percent)
-							Column(
-								Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
-								verticalArrangement = Arrangement.spacedBy(4.dp),
-							) {
-								Text(
-									text = stringResource(if (short) string.sound_prep_progress_short else string.sound_prep_progress, percent),
-									color = Color.White,
-									fontSize = 12.sp,
-								)
-								Box(
-									Modifier
-										.fillMaxWidth()
-										.height(3.dp)
-										.background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(2.dp)),
-								) {
-									Box(
-										Modifier
-											.fillMaxWidth(percent / 100f)
-											.fillMaxHeight()
-											.background(PlayPalette.accent, RoundedCornerShape(2.dp)),
-									)
-								}
-							}
-						}
-						if (report != null && failed > 0) {
-							Row(
-								Modifier
-									.focusRing(RoundedCornerShape(4.dp))
-									.clickable(role = Role.Button, onClick = vm::openSoundFailures),
-							) {
-								Text("!", color = Red, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-								Spacer(Modifier.width(4.dp))
-								Text(
-									text = if (report.allFailed) stringResource(string.audio_load_failed_title)
-									else pluralStringResource(R.plurals.sound_prep_failed, failed, failed),
-									color = Color.White,
-									fontSize = 12.sp,
-								)
-							}
-						}
-						if (guidance != null) {
-							if (loading || failed > 0) {
-								Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.25f)))
-							}
-							// Read through PlayAnnouncer, which lies over this line and holds the same sentence.
+					if (loading) {
+						val percent = vm.soundLoadingPercent
+						val spoken = stringResource(string.sound_prep_progress_spoken, percent)
+						Column(
+							Modifier
+								.padding(horizontal = 10.dp, vertical = 8.dp)
+								.semantics(mergeDescendants = true) { contentDescription = spoken },
+							verticalArrangement = Arrangement.spacedBy(4.dp),
+						) {
 							Text(
-								guidance,
+								text = stringResource(string.sound_prep_progress_short, percent),
 								color = Color.White,
 								fontSize = 12.sp,
-								modifier = Modifier
-									.clearAndSetSemantics {}
-									.onGloballyPositioned { line ->
-										guidanceArea = screenCoordinates?.takeIf { it.isAttached }
-											?.localBoundingBoxOf(line)?.roundToIntRect()?.let { guidance to it }
-									},
 							)
+							Box(
+								Modifier
+									.fillMaxWidth()
+									.height(3.dp)
+									.background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(2.dp)),
+							) {
+								Box(
+									Modifier
+										.fillMaxWidth(percent / 100f)
+										.fillMaxHeight()
+										.background(PlayPalette.accent, RoundedCornerShape(2.dp)),
+								)
+							}
+						}
+					}
+					if (problem) {
+						val description = if (outputLost) outputLostState
+						else pluralStringResource(R.plurals.sound_prep_failed, failed, failed)
+						// The lost output is told at the top of the menu, the failed sounds in their own list.
+						Box(
+							Modifier
+								.size(48.dp)
+								.focusRing(CircleShape)
+								.testTag("play_indicator_problem")
+								// Cleared from the outside, so the click below is not a stop of its own either.
+								.then(
+									if (outputLost) Modifier.clearAndSetSemantics { testTagsAsResourceId = true }
+									else Modifier.semantics { testTagsAsResourceId = true }
+								)
+								.clickable(role = Role.Button, onClick = ::openSoundProblem)
+								.onGloballyPositioned { mark ->
+									markArea = screenCoordinates?.takeIf { it.isAttached }?.localBoundingBoxOf(mark)?.roundToIntRect()
+								},
+							contentAlignment = Alignment.Center,
+						) {
+							// The count is said by the drawn circle, so the button reading it merges it, as an icon's name.
+							Box(
+								Modifier
+									.size(20.dp)
+									.background(Red, CircleShape)
+									.clearAndSetSemantics { contentDescription = description },
+								contentAlignment = Alignment.Center,
+							) {
+								Text("!", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+							}
 						}
 					}
 				}
@@ -834,8 +836,8 @@ class PlayActivity : BaseActivity() {
 	 * when the kind of state changes. It is drawn last, above the section challenge's card and the menu,
 	 * because a screen reader leaves out what lies fully under another element: it stays on screen while
 	 * the indicator is hidden or has no room, and a change is told the moment it happens. It lies over the
-	 * guidance line while that is drawn, and is a 1 dp corner otherwise. The line's box is measured from
-	 * the left edge, so it is placed from there in right-to-left layouts too.
+	 * red mark while that marks a lost output, and is a 1 dp corner otherwise. The mark's box is measured
+	 * from the left edge, so it is placed from there in right-to-left layouts too.
 	 */
 	@Composable
 	private fun BoxScope.PlayAnnouncer() {
@@ -854,8 +856,22 @@ class PlayActivity : BaseActivity() {
 					testTagsAsResourceId = true
 					liveRegion = LiveRegionMode.Polite
 					if (text != null) contentDescription = text
+					if (area != null) {
+						role = Role.Button
+						onClick { openSoundProblem(); true }
+					}
 				}
 		)
+	}
+
+	/** The indicator's red mark: a lost output opens the menu, which tells it at its top; failed sounds open their list. */
+	private fun openSoundProblem() {
+		if (vm.audioOutputLost) {
+			vm.menuPage = MenuPage.MAIN
+			vm.toggleOptionWindow(true)
+		} else {
+			vm.openSoundFailures()
+		}
 	}
 
 	@Composable
@@ -1257,7 +1273,7 @@ class PlayActivity : BaseActivity() {
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
 			// Sounds that failed keep a "!" on the menu, where their list and the retry are. So does a lost
-			// output while the indicator has no room to tell it: the menu then tells it at its top.
+			// output while the indicator has no room to mark it; the menu tells it at its top in any case.
 			val failed = vm.soundLoadReport?.failures?.size ?: 0
 			val outputLostState = stringResource(string.sound_output_unavailable_state)
 			PressOverlayIconButton(onClick = { vm.toggleOptionWindow(true) }, modifier = Modifier.focusRing(CircleShape).size(36.dp)) {
@@ -1269,9 +1285,9 @@ class PlayActivity : BaseActivity() {
 						tint = Color.White.copy(alpha = 0.85f),
 						modifier = Modifier
 							.size(22.dp)
-							.semantics { if (outputLostInMenu) stateDescription = outputLostState },
+							.semantics { if (outputLostOnMenuButton) stateDescription = outputLostState },
 					)
-					if (failed > 0 || outputLostInMenu) {
+					if (failed > 0 || outputLostOnMenuButton) {
 						Text(
 							"!",
 							color = Red,
@@ -1302,7 +1318,7 @@ class PlayActivity : BaseActivity() {
 					modifier = Modifier.focusRing(CircleShape).size(40.dp),
 				) {
 					// Dimmed in auto play while the sounds it uses are still being prepared; pressing it then
-					// only explains why. The practice modes never wait for sounds.
+					// only tells screen readers why. The practice modes never wait for sounds.
 					val waiting = vm.autoPlayWaitingForSounds
 					val outputLost = vm.audioOutputLost
 					val sounds = vm.autoPlaySounds?.takeIf { vm.playMode == PlayMode.AutoPlay }
@@ -1411,7 +1427,7 @@ class PlayActivity : BaseActivity() {
 				}
 
 				Spacer(modifier = Modifier.height(8.dp))
-				OutputLostRow(textColor)
+				OutputLostRow(textColor, accentColor)
 				SoundFailuresRow(textColor, sectionColor)
 
 				// Collapsible Unipack info (reduces viewport usage so primary controls stay near top)
@@ -1503,25 +1519,42 @@ class PlayActivity : BaseActivity() {
 	}
 
 	/**
-	 * A lost output, at the top of the menu while the play indicator has no room to show it. Drawn like the
-	 * failure row, but nothing opens from it.
+	 * A lost output, at the top of the menu: its state and the one thing that brings the sounds back,
+	 * opening the pack again. Drawn like the failure row.
 	 */
 	@Composable
-	private fun OutputLostRow(textColor: Color) {
-		if (!outputLostInMenu) return
+	private fun OutputLostRow(textColor: Color, accentColor: Color) {
+		if (!vm.audioOutputLost) return
 		Row(
 			modifier = Modifier
 				.fillMaxWidth()
 				.heightIn(min = 48.dp)
 				.testTag("menu_output_lost")
-				.semantics(mergeDescendants = true) { testTagsAsResourceId = true }
-				.padding(horizontal = 24.dp, vertical = 8.dp),
+				.semantics { testTagsAsResourceId = true }
+				.padding(start = 24.dp, end = 12.dp),
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 		) {
 			Text("!", color = Red, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
-			Text(stringResource(string.sound_output_lost), color = textColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+			Text(stringResource(string.sound_output_unavailable_state), color = textColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+			PressOverlayTextButton(
+				onClick = ::reloadSounds,
+				modifier = Modifier.focusRing().testTag("menu_output_reload"),
+			) {
+				Text(stringResource(string.sound_retry_load_again), color = accentColor)
+			}
 		}
+	}
+
+	/** Stops playback and opens the pack again, so its sounds are prepared anew. */
+	private fun reloadSounds() {
+		// A second tap before this screen closes would open the pack twice.
+		if (isFinishing) return
+		// Release synchronously before a fresh activity starts its engine. Re-read the original pack so
+		// the retry repeats selection rather than recycling reservations.
+		vm.prepareSoundRetry()
+		startActivity(intent)
+		finish()
 	}
 
 	/** The menu's first row while some sounds failed: it opens their list in the panel. */
@@ -1600,7 +1633,6 @@ class PlayActivity : BaseActivity() {
 		MenuSubPageHeader(pluralStringResource(R.plurals.sound_prep_failed, failed, failed), textColor, tint) {
 			vm.menuPage = MenuPage.MAIN
 		}
-		val memory = remember(report) { report.failures.count { it.reason == SoundRunner.FailureReason.MEMORY } }
 		LazyColumn(
 			modifier = Modifier
 				.weight(1f)
@@ -1610,9 +1642,6 @@ class PlayActivity : BaseActivity() {
 			contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
-			if (memory > 0) item {
-				Text(pluralStringResource(R.plurals.audio_load_memory, memory, memory), color = textColor, fontSize = 13.sp)
-			}
 			items(report.failures) { failure ->
 				val reason = when (failure.reason) {
 					SoundRunner.FailureReason.LIMIT -> string.audio_load_reason_limit
@@ -1640,15 +1669,6 @@ class PlayActivity : BaseActivity() {
 		MenuSubPageHeader(stringResource(string.audio_load_retry), textColor, tint) {
 			vm.menuPage = MenuPage.SOUND_FAILURES
 		}
-		Text(
-			stringResource(string.sound_retry_confirm),
-			color = textColor,
-			fontSize = 14.sp,
-			modifier = Modifier
-				.weight(1f, fill = false)
-				.verticalScroll(rememberScrollState())
-				.padding(horizontal = 24.dp, vertical = 8.dp),
-		)
 		Row(
 			modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
 			horizontalArrangement = Arrangement.End,
@@ -1660,13 +1680,7 @@ class PlayActivity : BaseActivity() {
 				Text(stringResource(string.cancel), color = textColor)
 			}
 			PressOverlayTextButton(
-				onClick = {
-					// Release synchronously before a fresh activity starts its engine. Re-read the original
-					// pack so the retry repeats selection rather than recycling reservations.
-					vm.prepareSoundRetry()
-					startActivity(intent)
-					finish()
-				},
+				onClick = ::reloadSounds,
 				modifier = Modifier.focusRing().testTag("menu_retry_confirm"),
 			) {
 				Text(stringResource(string.sound_retry_load_again), color = accentColor)
@@ -2279,10 +2293,8 @@ private data class ChallengeSpace(val pads: IntRect, val free: IntRect, val form
 
 /** Between the first-pad tip and the screen edge, and between it and the pads. */
 private val FIRST_PLAY_TIP_GAP = 16.dp
-// Narrower than this, the indicator's preparation line keeps only the percentage.
-private val PLAY_INDICATOR_FULL_WIDTH = 110.dp
-// Narrower than this, there is no room for the indicator beside the pads and it is not drawn.
-private val PLAY_INDICATOR_MIN_WIDTH = 40.dp
+// Narrower than this, there is no room for the indicator beside the pads: its red mark is a 48 dp target.
+private val PLAY_INDICATOR_MIN_WIDTH = 48.dp
 // How long the screen reader's "all sounds are ready" stays reachable after it was announced.
 private const val PLAY_INDICATOR_READY_SPOKEN_MS = 5_000L
 // Right-hand column for Menu, the AutoPlay transport and its vertical progress.
