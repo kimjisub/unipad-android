@@ -84,6 +84,7 @@ import com.google.firebase.database.ValueEventListener
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.kimjisub.launchpad.ui.compose.MainBrowseLayout
 import com.kimjisub.launchpad.ui.compose.MainLibraryPanel
+import com.kimjisub.launchpad.ui.compose.MainLoading
 import com.kimjisub.launchpad.ui.compose.MainPackInfoPanel
 import com.kimjisub.launchpad.ui.compose.MainPackRow
 import com.kimjisub.launchpad.ui.compose.tabToPlay
@@ -153,6 +154,10 @@ class MainActivity : BaseActivity() {
 		/** Device tests put Play's fake update manager here before the list opens. */
 		@VisibleForTesting
 		var appUpdateSourceForTest: ((ActivityResultLauncher<IntentSenderRequest>) -> AppUpdateSource)? = null
+
+		/** Device tests hold the first read of the library here to see the screen before it ends. */
+		@VisibleForTesting
+		var firstReadHoldForTest: java.util.concurrent.CountDownLatch? = null
 	}
 
 	// Compose state
@@ -179,6 +184,10 @@ class MainActivity : BaseActivity() {
 	private var resumed by mutableStateOf(false)
 	// Until the first read the list is empty without meaning there are no packs.
 	private var listLoaded by mutableStateOf(false)
+
+	/** Whether the library has been read once, so the screen shows the packs or the guide. */
+	@get:VisibleForTesting
+	val libraryRead: Boolean get() = listLoaded
 	private var otherScreens: OtherScreens? = null
 	private var appUpdate: AppUpdatePrompter? = null
 
@@ -381,8 +390,10 @@ class MainActivity : BaseActivity() {
 		}
 		refreshAgain = false
 		listRefreshing = true
+		val firstRead = !listLoaded
 
 		lifecycleScope.launch(Dispatchers.IO) {
+			if (firstRead) firstReadHoldForTest?.await(30, java.util.concurrent.TimeUnit.SECONDS)
 			// Before the scan, so packs moved out of the old "Unipad" folder appear in this refresh.
 			ws.migrateOldAppStorageFolder()
 			withContext(Dispatchers.Main) { totalPanelVM.update() }
@@ -696,8 +707,10 @@ class MainActivity : BaseActivity() {
 				.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))
 				.semantics { testTagsAsResourceId = true },
 		) {
+			// Until the library is first read it is not known which of the two screens it needs.
+			if (!listLoaded) MainLoading()
 			// No packs: the screen stays as it was, the library panel beside the getting-started guide.
-			if (unipackList.isEmpty() && listLoaded) Row(Modifier.fillMaxSize()) {
+			else if (unipackList.isEmpty()) Row(Modifier.fillMaxSize()) {
 				Box(
 					modifier = Modifier
 						.weight(2f)
@@ -773,7 +786,8 @@ class MainActivity : BaseActivity() {
 							MainPackInfoPanel(
 								vm = packVM,
 								onPlayClick = { onPlayClick(item) },
-								playFocus = playFocus,
+								// Only the chosen pack's panel takes the focus, not the one fading out.
+								playFocus = playFocus.takeIf { item == selectedItem },
 								modifier = Modifier.testTag("main_detail_${item.unipack.id}"),
 							)
 						}

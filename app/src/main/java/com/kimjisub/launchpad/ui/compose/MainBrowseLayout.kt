@@ -10,10 +10,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 /**
  * Below this width the information panel goes under the list instead of beside it. The width is
@@ -50,6 +61,10 @@ private const val MainStackedPanelMax = 0.55f
  * [bottomInsets] keep the rail and the panel above the navigation bar. The list is told whether it
  * reaches the bottom of the window, where it takes the bottom inset in its own padding so its last
  * rows can scroll above it.
+ *
+ * The list and the panel move between the two arrangements rather than being made again, so a
+ * window crossing [MainStackedBelow] keeps the list's scroll position, the search field and the
+ * panel's own state.
  */
 @Composable
 fun MainBrowseLayout(
@@ -60,14 +75,21 @@ fun MainBrowseLayout(
 	list: @Composable (modifier: Modifier, reachesBottom: Boolean) -> Unit,
 	modifier: Modifier = Modifier,
 ) {
+	val currentList by rememberUpdatedState(list)
+	val currentPanel by rememberUpdatedState(panel)
 	BoxWithConstraints(modifier.fillMaxSize()) {
+		// Made in the composition that places them: the measured width decides where they go.
+		val movableList = remember {
+			movableContentOf { listModifier: Modifier, reachesBottom: Boolean -> currentList(listModifier, reachesBottom) }
+		}
+		val movablePanel = remember { movableContentOf { panelModifier: Modifier -> currentPanel(panelModifier) } }
 		val panelUnder = mainPanelUnderList(maxWidth)
 		val stackedPanelHeight = mainStackedPanelHeight(maxHeight)
 		Row(Modifier.fillMaxSize()) {
 			rail(Modifier.windowInsetsPadding(bottomInsets))
 			if (!panelUnder) {
-				list(Modifier.weight(1f).fillMaxHeight(), true)
-				panel(
+				movableList(Modifier.weight(1f).fillMaxHeight(), true)
+				movablePanel(
 					Modifier
 						.weight(MainPanelWeight)
 						.fillMaxHeight()
@@ -76,8 +98,8 @@ fun MainBrowseLayout(
 				)
 			} else Column(Modifier.weight(1f).fillMaxHeight()) {
 				val showPanel = !searchKeyboardOpen
-				list(Modifier.weight(1f).fillMaxWidth(), !showPanel)
-				if (showPanel) panel(
+				movableList(Modifier.weight(1f).fillMaxWidth(), !showPanel)
+				if (showPanel) movablePanel(
 					Modifier
 						.fillMaxWidth()
 						.height(stackedPanelHeight)
@@ -88,3 +110,22 @@ fun MainBrowseLayout(
 		}
 	}
 }
+
+/**
+ * The main screen while the library is first read: the background alone, so neither the pack screen
+ * nor the getting-started screen shows before it is known which one the library needs. A read that
+ * takes longer than a moment shows progress.
+ */
+@Composable
+fun MainLoading(modifier: Modifier = Modifier) {
+	var slow by remember { mutableStateOf(false) }
+	LaunchedEffect(Unit) {
+		delay(MainLoadingQuietMillis)
+		slow = true
+	}
+	Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+		if (slow) CircularProgressIndicator()
+	}
+}
+
+private const val MainLoadingQuietMillis = 500L

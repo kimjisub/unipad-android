@@ -288,8 +288,9 @@ abstract class BaseUITest {
         assertTrue("Main screen did not appear", waitForMainScreen())
     }
 
-    protected fun waitForMainScreen(timeoutMs: Long = MAIN_TIMEOUT): Boolean =
-        waitForAnyElementWithPolling(
+    protected fun waitForMainScreen(timeoutMs: Long = MAIN_TIMEOUT): Boolean {
+        ActivityReadiness.awaitMainLibraryRead(timeoutMs)
+        return waitForAnyElementWithPolling(
             listOf(
                 By.pkg(PACKAGE_NAME).desc(str(R.string.store)),
                 By.pkg(PACKAGE_NAME).desc(str(R.string.setting)),
@@ -297,6 +298,7 @@ abstract class BaseUITest {
             ),
             timeoutMs
         )
+    }
 
     /** FBStoreActivity is shown when its total panel's pack count label appears. */
     protected fun waitForStoreScreen(timeoutMs: Long = 10000L): Boolean =
@@ -356,7 +358,7 @@ abstract class BaseUITest {
         selectTestPack()
         val play = device.wait(Until.findObject(By.res("main_play")), 5000L)
         assertNotNull("The chosen row has no Play button", play)
-        Thread.sleep(400) // Play slides in at the row's end (180 ms); tap where it settles
+        Thread.sleep(400) // Play fades in with the chosen pack's panel; tap once it settles
         device.findObject(By.res("main_play"))!!.click()
     }
 

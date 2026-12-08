@@ -431,7 +431,7 @@ private fun PanelSurface(modifier: Modifier, content: @Composable ColumnScope.()
 		modifier = modifier
 			.fillMaxSize()
 			.background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
-			// Read as one group, after the rail and before the list.
+			// Read as one group, after the rail and the list.
 			.semantics { isTraversalGroup = true }
 			.padding(16.dp),
 		content = content,

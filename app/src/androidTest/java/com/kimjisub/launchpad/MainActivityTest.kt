@@ -460,10 +460,6 @@ class MainActivityTest : BaseUITest() {
     private fun delegate(main: MainActivity, property: String): Any =
         MainActivity::class.java.getDeclaredField("$property\$delegate").apply { isAccessible = true }.get(main)!!
 
-    /**
-     * Tapping the order arrow currently also expands the sort dropdown (reported separately as an
-     * app issue). Close it so the next lookup finds the anchor, not a dropdown item.
-     */
     /** Open the rail's sort menu; it lists every sort choice. */
     private fun openSortMenu(titles: List<String>) {
         assertTrue("Sort button not found", clickFresh { device.findObject(By.desc(str(R.string.sort_order))) })

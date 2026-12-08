@@ -37,6 +37,7 @@ import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.TestUniPack
+import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.manager.WorkspaceManager
@@ -368,6 +369,7 @@ class FeatureScreen {
         val scenario = ActivityScenario.launch<T>(Intent(context, type).apply(configure))
         scenarios += scenario
         awaitActivity(type)
+        if (type == MainActivity::class.java) ActivityReadiness.awaitMainLibraryRead(10000)
         return scenario
     }
     fun openPlay(folder: File = pack()): ActivityScenario<PlayActivity> {
@@ -537,7 +539,7 @@ class FeatureScreen {
         } ?: throw AssertionError("No clickable pack row")
         row().click()
         node(By.desc(text(R.string.cd_more)))
-        SystemClock.sleep(400) // Play slides in at the chosen row's end
+        SystemClock.sleep(400) // Play fades in with the chosen pack's panel
         click(By.res("main_play"))
         await("Library pack did not open", ::ready)
     }

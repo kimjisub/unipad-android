@@ -20,15 +20,15 @@ import java.util.regex.Pattern
 @RunWith(AndroidJUnit4::class)
 class LaunchpadMainScreenTest : PlaybackScreenTest() {
     @Test fun launchpadTopKeysChooseAPackAndOpenIt() {
-        repeat(3) { index ->
-            val target = File(screen.workspace, "launchpad-pack-$index")
-            screen.pack().copyRecursively(target, overwrite = true)
-            File(target, "info").appendText("\ntitle=Launchpad Pack $index\n")
-        }
-        screen.launch(MainActivity::class.java)
-        screen.node(By.textStartsWith("Launchpad Pack"))
-        launchpad = VirtualLaunchpad(screen)
         try {
+            repeat(3) { index ->
+                val target = File(screen.workspace, "launchpad-pack-$index")
+                screen.pack().copyRecursively(target, overwrite = true)
+                File(target, "info").appendText("\ntitle=Launchpad Pack $index\n")
+            }
+            screen.launch(MainActivity::class.java)
+            screen.node(By.textStartsWith("Launchpad Pack"))
+            launchpad = VirtualLaunchpad(screen)
             // The banner every screen shows when a controller connects.
             screen.node(By.text("Virtual Launchpad"))
             screen.capture("launchpad-main-connected")
@@ -46,7 +46,7 @@ class LaunchpadMainScreenTest : PlaybackScreenTest() {
             topKey(2)
             screen.awaitActivity(PlayActivity::class.java)
         } finally {
-            launchpad.close()
+            if (::launchpad.isInitialized) launchpad.close()
             screen.close()
             // Later tests refuse a workspace with packs they do not know.
             screen.workspace.listFiles().orEmpty().filter { it.name.startsWith("launchpad-pack-") }
