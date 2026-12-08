@@ -4,6 +4,8 @@ import android.app.LocaleManager
 import android.os.LocaleList
 import android.view.accessibility.AccessibilityEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.audio.OboeAudioEngine
@@ -79,25 +81,51 @@ class AudioOutputFailureTest {
 
     @Test fun decodingFailureShowsKoreanReasonsAndKeepsRetry() = assertDecodeNotice(Locale.KOREAN)
 
+    /**
+     * Both sounds of the pack fail to decode. Nothing opens over the pads: the indicator's red mark and
+     * the menu button say how many failed, the mark opens their list in the menu with each file's name
+     * and reason, "Try again" there asks to load them again, and the menu's quit leads back to the pack
+     * list. Every word is read from the app's own strings in the language the play screen uses.
+     */
     private fun assertDecodeNotice(locale: Locale) {
         failDuringDecode = true
         localeManager.applicationLocales = LocaleList(locale)
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         val activity = screen.resumed()
+        val resources = screen.onMain { activity.resources }
+        assertEquals(locale.language, resources.configuration.locales[0].language)
+        fun text(id: Int) = resources.getString(id)
+        fun plural(id: Int, count: Int) = resources.getQuantityString(id, count, count)
         startGate.countDown()
-        val korean = locale.language == "ko"
-        val title = if (korean) "이 팩의 소리를 열 수 없습니다" else "Cannot open this pack’s sounds"
-        screen.node(androidx.test.uiautomator.By.text(title))
-        screen.node(androidx.test.uiautomator.By.text(if (korean) "소리 2개를 재생할 수 없습니다" else "2 sounds cannot be played"))
+        val files = listOf("silence.wav", "silence2.wav")
+        val count = plural(R.plurals.sound_prep_failed, files.size)
+        screen.node(By.res("play_indicator_problem").hasDescendant(By.desc(count)))
+        screen.node(By.desc(plural(R.plurals.cd_menu_sounds_failed, files.size)))
         assertTrue("The failure must stay open for retry", !activity.isFinishing && !activity.isDestroyed)
+        screen.capture("audio-decoding-mark-${locale.language}")
+
+        screen.click(By.res("play_indicator_problem"))
+        screen.node(By.res("menu_page_title").text(count))
+        files.forEach { name -> screen.node(By.res("menu_sound_failure_list").hasDescendant(By.textContains(name))) }
+        val reasons = screen.node(By.res("menu_sound_failure_list"))
+            .findObjects(By.textContains(text(R.string.audio_load_reason_decode)))
+        assertEquals("Each failed file must give its reason", files.size, reasons.size)
         screen.capture("audio-decoding-reasons-${locale.language}")
-        screen.click(androidx.test.uiautomator.By.text(if (korean) "자세히 보기" else "Details"))
-        screen.node(androidx.test.uiautomator.By.textContains("silence.wav"))
-        screen.node(androidx.test.uiautomator.By.textContains("silence2.wav"))
-        screen.click(androidx.test.uiautomator.By.text(if (korean) "닫기" else "Close"))
-        screen.node(androidx.test.uiautomator.By.text(title))
-        screen.click(androidx.test.uiautomator.By.text(if (korean) "팩 목록" else "Pack list"))
-        screen.await("Pack list action did not close the failed pack") { activity.isFinishing || activity.isDestroyed }
+
+        // "Try again" asks once more before playback stops; cancelling keeps the pack open.
+        screen.node(By.text(text(R.string.audio_load_retry)))
+        screen.click(By.res("menu_sound_retry"))
+        screen.node(By.res("menu_retry_confirm"))
+        screen.node(By.text(text(R.string.sound_retry_load_again)))
+        screen.click(By.res("menu_retry_cancel"))
+        screen.node(By.res("menu_sound_failure_list"))
+        assertTrue("Cancelling the retry must keep the pack open", !activity.isFinishing && !activity.isDestroyed)
+
+        // Back on the menu's main page, its first row still leads to the list, and quit returns to the pack list.
+        screen.click(By.desc(text(R.string.menu_back)))
+        screen.node(By.res("menu_sound_failures"))
+        screen.click(By.desc(text(R.string.quit)))
+        screen.await("Quit did not close the failed pack") { activity.isFinishing || activity.isDestroyed }
     }
 
     private fun assertVisibleNotice(locale: Locale, expected: String) {

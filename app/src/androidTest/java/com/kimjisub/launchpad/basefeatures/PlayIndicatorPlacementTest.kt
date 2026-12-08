@@ -58,15 +58,18 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
     }
 
     /**
-     * Runs [block] with the display at [size], landscape, and restores both after. From Android 13 the
-     * suite's display settings lock the rotation and put the lock back. Before, a size change can re-lock
+     * Runs [block] with the display at [size], landscape, and restores both after. From Android 15 the
+     * suite's display settings lock the rotation and put the lock back. On Android 13 and 14 no lock
+     * survives the size change ([DisplaySettings.keepsRotationLock]), so the rotation is left free and
+     * the play screen's own landscape request turns the display. Before, a size change can re-lock
      * the rotation to the portrait one (see [DisplaySettings.withPhoneDisplay]), so the rotation
      * preference read first is written again after each size change and read back.
      */
     private fun withDisplaySize(size: Pair<Int, Int>, block: () -> Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val landscape = if (size.first > size.second) Surface.ROTATION_0 else Surface.ROTATION_90
-            DisplaySettings.with(screen.device, size = size, rotation = landscape, block = block)
+            val lock = if (DisplaySettings.keepsRotationLock) landscape else null
+            DisplaySettings.with(screen.device, size = size, rotation = lock, block = block)
             return
         }
         val rotation = shell("settings get system user_rotation").trim()
