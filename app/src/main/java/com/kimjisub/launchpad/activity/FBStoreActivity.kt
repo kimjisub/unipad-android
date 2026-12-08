@@ -1,25 +1,17 @@
 package com.kimjisub.launchpad.activity
 
 import android.Manifest.permission
-import androidx.activity.ComponentActivity
-import androidx.lifecycle.ViewModelProvider
-import androidx.compose.ui.platform.LocalContext
-import com.kimjisub.launchpad.viewmodel.StoreViewModel
-import com.kimjisub.launchpad.tool.splitties.browse
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,46 +30,45 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
-import com.kimjisub.launchpad.BuildConfig
-import com.kimjisub.launchpad.R
-import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
-import com.kimjisub.launchpad.network.StoreCatalog
-import com.kimjisub.launchpad.network.fb.StoreVO
-import com.kimjisub.launchpad.ui.compose.StorePackPanelContent
-import com.kimjisub.launchpad.ui.compose.StoreTotalPanelContent
-import com.kimjisub.launchpad.ui.compose.UnipackListItem
-import com.kimjisub.launchpad.ui.compose.barsAndCutout
-import com.kimjisub.launchpad.ui.theme.Gray1
-import com.kimjisub.launchpad.ui.theme.Green
-import com.kimjisub.launchpad.ui.theme.Red
-import com.kimjisub.launchpad.ui.theme.SkyBlue
-import com.kimjisub.launchpad.ui.theme.UniPadTheme
+import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.snackbar.Snackbar
+import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.network.StoreCatalog
+import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
+import com.kimjisub.launchpad.network.fb.StoreVO
+import com.kimjisub.launchpad.tool.splitties.browse
+import com.kimjisub.launchpad.ui.compose.MainBrowseLayout
+import com.kimjisub.launchpad.ui.compose.MainPackRow
+import com.kimjisub.launchpad.ui.compose.MainRowShape
+import com.kimjisub.launchpad.ui.compose.RowStatus
+import com.kimjisub.launchpad.ui.compose.StorePackAction
+import com.kimjisub.launchpad.ui.compose.StorePackInfoPanel
+import com.kimjisub.launchpad.ui.compose.StoreSummaryPanel
+import com.kimjisub.launchpad.ui.compose.barsAndCutout
+import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
+import com.kimjisub.launchpad.ui.theme.UniPadTheme
+import com.kimjisub.launchpad.viewmodel.StoreViewModel
+import com.kimjisub.launchpad.viewmodel.StoreViewModel.CatalogState
 import org.koin.android.ext.android.inject
 import java.text.NumberFormat
 
@@ -95,7 +85,8 @@ class StoreItemState(
 	var playText by mutableStateOf("")
 	/** Share of the pack received; null while its size is unknown or it is being unpacked. */
 	var downloadFraction by mutableStateOf<Float?>(0f)
-	var flagColorOverride by mutableStateOf<Color?>(null)
+	/** The last download of this pack failed; cleared when it is tried again. */
+	var failed by mutableStateOf(false)
 }
 
 /** The store on its own screen. The main screen shows the same store as one of its tabs. */
@@ -156,9 +147,12 @@ class NotificationPermissionAsker(private val activity: ComponentActivity) {
 	}
 }
 
+
 /**
- * The store: its packs, the chosen pack's details and its download. [onBackClick] puts a back arrow in
- * the header; the main screen's store tab has none, since the tab bar beside it leads away.
+ * The store: its packs in a list and, beside it, the panel for the chosen pack with its one main
+ * button. [onBackClick] puts a back arrow above it on the store's own screen; the main screen's store
+ * tab has none, since the tab bar beside it leads away. [onPlayPack] and [onShowInLibrary] receive a
+ * received pack's code; without them (the store's own screen) the pack is only received.
  */
 @Composable
 internal fun StoreContent(
@@ -168,228 +162,153 @@ internal fun StoreContent(
 	modifier: Modifier = Modifier,
 	/** A new value scrolls the list back to its top. */
 	scrollTopKey: Any? = null,
+	onPlayPack: (String) -> Unit = {},
+	onShowInLibrary: (String) -> Unit = {},
+	onImportClick: () -> Unit = {},
 ) {
 	val context = LocalContext.current
-	val selectedItem = store.selectedItem
-	val download = { item: StoreItemState -> if (store.download(item)) onDownloadStarted() }
-	StoreScreen(
-		storeItems = store.storeItems,
-		selectedItem = selectedItem,
-		onBackClick = onBackClick,
-		storeCount = store.storeItems.size,
-		downloadedCount = store.storeItems.count { it.downloaded },
-		onItemClick = { item -> store.toggle(item) },
-		onPlayClick = download,
-		onDownloadClick = download,
-		onYoutubeClick = {
-			val item = store.selectedItem
-			if (item != null) {
-				context.browse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("UniPad ${item.storeVO.title} ${item.storeVO.producerName}"))
-			}
-		},
-		scrollTopKey = scrollTopKey,
-		modifier = modifier,
-	)
-}
-
-private const val FLAG_ANIMATION_MS = 500
-
-@Composable
-private fun StoreScreen(
-	storeItems: List<StoreItemState>,
-	selectedItem: StoreItemState?,
-	onBackClick: (() -> Unit)?,
-	storeCount: Int,
-	downloadedCount: Int,
-	onItemClick: (StoreItemState) -> Unit,
-	onPlayClick: (StoreItemState) -> Unit,
-	onDownloadClick: (StoreItemState) -> Unit,
-	onYoutubeClick: () -> Unit,
-	scrollTopKey: Any?,
-	modifier: Modifier = Modifier,
-) {
-	// The window is edge-to-edge (see onCreate) on every API level.
+	val selected = store.selectedItem
 	val barsAndCutout = WindowInsets.barsAndCutout
 	val safeBottom = barsAndCutout.only(WindowInsetsSides.Bottom)
-	Row(
-		modifier = modifier
-			.fillMaxSize()
-			.background(MaterialTheme.colorScheme.background)
-			.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)),
-	) {
-		// Left panel (weight 2)
-		Box(
-			modifier = Modifier
-				.weight(2f)
-				.fillMaxHeight()
-				.windowInsetsPadding(safeBottom)
-				.padding(start = 16.dp, top = 16.dp, bottom = 16.dp),
+	val loaded = store.catalogState == CatalogState.LOADED || store.storeItems.isNotEmpty()
+	Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+		if (onBackClick != null) Row(
+			Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)).padding(start = 4.dp, top = 4.dp),
+			verticalAlignment = Alignment.CenterVertically,
 		) {
-			Crossfade(
-				targetState = selectedItem != null,
-				label = "panel",
-			) { showPack ->
-				if (showPack) {
-					val item = storeItems.firstOrNull { it.isToggle }
-					if (item != null) {
-						StorePackPanelContent(
-							title = item.storeVO.title ?: "",
-							subtitle = item.storeVO.producerName ?: "",
-							downloadCount = NumberFormat.getInstance()
-								.format(item.storeVO.downloadCount.toLong()),
-							isLED = item.storeVO.isLED,
-							isAutoPlay = item.storeVO.isAutoPlay,
-							isDownloaded = item.downloaded,
-							isDownloading = item.downloading,
-							downloadProgress = item.downloadFraction,
-							downloadStatusText = item.playText,
-							onDownloadClick = { onDownloadClick(item) },
-							onYoutubeClick = onYoutubeClick,
-							modifier = Modifier.testTag("store_detail"),
-						)
-					}
-				} else {
-					StoreTotalPanelContent(
-						version = BuildConfig.VERSION_NAME,
-						storeCount = storeCount,
-						downloadedCount = downloadedCount,
-					)
-				}
+			IconButton(onClick = onBackClick, modifier = Modifier.testTag("store_back")) {
+				Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
 			}
+			Text(stringResource(R.string.store), style = MaterialTheme.typography.titleMedium)
 		}
+		MainBrowseLayout(
+			bottomInsets = safeBottom,
+			searchKeyboardOpen = false,
+			modifier = Modifier.weight(1f).then(
+				if (onBackClick != null) Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)) else Modifier,
+			),
+			panel = { panelModifier ->
+				Crossfade(targetState = selected, label = "panel", modifier = panelModifier) { item ->
+					if (item == null) StoreSummaryPanel(
+						packCount = if (loaded) store.storeItems.size else null,
+						downloadedCount = if (loaded) store.storeItems.count { it.downloaded } else null,
+						modifier = Modifier.testTag("store_summary"),
+					) else StorePackInfoPanel(
+						title = item.storeVO.title ?: "",
+						producer = item.storeVO.producerName ?: "",
+						hasLed = item.storeVO.isLED,
+						hasAutoPlay = item.storeVO.isAutoPlay,
+						downloadCount = NumberFormat.getInstance().format(item.storeVO.downloadCount.toLong()),
+						action = item.action(),
+						progress = item.downloadFraction,
+						status = item.playText,
+						onAction = {
+							val code = item.storeVO.code
+							if (item.downloaded && code != null) onPlayPack(code)
+							else if (store.download(item)) onDownloadStarted()
+						},
+						onYoutubeClick = {
+							context.browse(
+								"https://www.youtube.com/results?search_query=" +
+									android.net.Uri.encode("UniPad ${item.storeVO.title} ${item.storeVO.producerName}"),
+							)
+						},
+						onLibraryClick = { item.storeVO.code?.let(onShowInLibrary) },
+						onImportClick = onImportClick,
+						modifier = Modifier.testTag("store_detail"),
+					)
+				}
+			},
+			list = { listModifier, reachesBottom ->
+				val bottom = if (reachesBottom) safeBottom.asPaddingValues().calculateBottomPadding() else 0.dp
+				when {
+					loaded -> StoreList(store, scrollTopKey, bottom, listModifier)
+					store.catalogState == CatalogState.FAILED -> StoreUnreachable(store::retry, listModifier)
+					else -> StoreListLoading(listModifier)
+				}
+			},
+		)
+	}
+}
 
-		// Right panel (weight 3)
-		Column(
-			modifier = Modifier
-				.weight(3f)
-				.fillMaxHeight(),
-		) {
-			// Store header
-			Row(
-				modifier = Modifier
+private fun StoreItemState.action(): StorePackAction = when {
+	downloading -> StorePackAction.DOWNLOADING
+	downloaded -> StorePackAction.PLAY
+	failed -> StorePackAction.RETRY
+	else -> StorePackAction.DOWNLOAD
+}
+
+@Composable
+private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+	val downloadedText = stringResource(R.string.downloaded)
+	val failedText = stringResource(R.string.failed)
+	val error = MaterialTheme.colorScheme.error
+	LazyColumn(
+		state = rememberResizeLazyListState(scrollTopKey),
+		modifier = modifier.padding(start = 4.dp, end = 8.dp).testTag("store_list"),
+		contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp + bottom),
+		verticalArrangement = Arrangement.spacedBy(2.dp),
+	) {
+		// Two entries sharing a code (or two null codes) crashed the list with duplicate keys.
+		items(store.storeItems, key = { it.key }) { item ->
+			MainPackRow(
+				title = item.storeVO.title ?: "",
+				producer = item.storeVO.producerName ?: "",
+				hasLed = item.storeVO.isLED,
+				hasAutoPlay = item.storeVO.isAutoPlay,
+				isBookmarked = false,
+				isError = false,
+				selected = item.isToggle,
+				onClick = { store.toggle(item) },
+				status = when {
+					item.downloading -> RowStatus(
+						text = item.downloadFraction?.let { "${(it * 100).toInt()}%" } ?: item.playText,
+						progress = RowStatus.Progress(item.downloadFraction),
+					)
+					item.downloaded -> RowStatus(downloadedText, icon = R.drawable.sym_check)
+					item.failed -> RowStatus(failedText, color = error)
+					else -> null
+				},
+				modifier = Modifier.testTag("store_pack_${item.key}"),
+			)
+		}
+	}
+}
+
+/** Grey rows where the packs will be, while the catalogue is read. */
+@Composable
+private fun StoreListLoading(modifier: Modifier) {
+	Column(
+		modifier.padding(start = 12.dp, end = 8.dp, top = 12.dp).testTag("store_loading"),
+		verticalArrangement = Arrangement.spacedBy(10.dp),
+	) {
+		repeat(6) {
+			Box(
+				Modifier
 					.fillMaxWidth()
-					.padding(start = 4.dp, top = 8.dp, end = 16.dp, bottom = 4.dp),
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				if (onBackClick != null) IconButton(onClick = onBackClick, modifier = Modifier.testTag("store_back")) {
-					Icon(
-						imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-						contentDescription = null,
-						tint = Color.White,
-					)
-				} else Spacer(Modifier.width(12.dp))
-				Icon(
-					painter = painterResource(R.drawable.baseline_shopping_basket_white_24),
-					contentDescription = null,
-					modifier = Modifier.size(20.dp),
-					tint = SkyBlue,
-				)
-				Spacer(Modifier.width(8.dp))
-				Text(
-					text = stringResource(R.string.store),
-					fontSize = 16.sp,
-					fontWeight = FontWeight.Bold,
-					color = Color.White,
-				)
-				Spacer(Modifier.width(8.dp))
-				Text(
-					text = storeItems.size.toString(),
-					fontSize = 12.sp,
-					color = Gray1,
-				)
-			}
-
-			if (storeItems.isEmpty()) {
-				Column(
-					modifier = Modifier
-						.weight(1f)
-						.fillMaxWidth(),
-					horizontalAlignment = Alignment.CenterHorizontally,
-					verticalArrangement = Arrangement.Center,
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_error),
-						contentDescription = null,
-						modifier = Modifier.size(80.dp),
-						tint = Gray1,
-					)
-					Spacer(Modifier.height(8.dp))
-					Text(
-						text = stringResource(R.string.UnableToAccessServer),
-						color = Gray1,
-						fontSize = 13.sp,
-					)
-				}
-			} else {
-				LazyColumn(
-					state = rememberResizeLazyListState(scrollTopKey),
-					modifier = Modifier.weight(1f).testTag("store_list"),
-					// The list scrolls behind the bottom bar but its last row stops above it.
-					contentPadding = PaddingValues(
-						top = 8.dp,
-						bottom = 6.dp + safeBottom.asPaddingValues().calculateBottomPadding(),
-					),
-					verticalArrangement = Arrangement.spacedBy(8.dp),
-				) {
-					itemsIndexed(
-						storeItems,
-						// Two entries sharing a code (or two null codes) crashed the list with duplicate keys.
-						key = { _, item -> item.key },
-					) { _, item ->
-						StorePackListItem(
-							item = item,
-							onItemClick = { onItemClick(item) },
-							onPlayClick = { onPlayClick(item) },
-						)
-					}
-				}
-			}
+					.height(46.dp)
+					.background(MaterialTheme.colorScheme.surface, MainRowShape),
+			)
 		}
 	}
 }
 
 @Composable
-private fun StorePackListItem(
-	item: StoreItemState,
-	onItemClick: () -> Unit,
-	onPlayClick: () -> Unit,
-) {
-	val defaultColor = if (item.downloaded) Green else Red
-	val flagWidth by animateDpAsState(
-		targetValue = if (item.isToggle) 100.dp else 10.dp,
-		animationSpec = tween(FLAG_ANIMATION_MS),
-		label = "flagWidth",
-	)
-	val animatedFlagColor by animateColorAsState(
-		targetValue = item.flagColorOverride ?: defaultColor,
-		animationSpec = tween(FLAG_ANIMATION_MS),
-		label = "flagColor",
-	)
-
-	UnipackListItem(
-		title = item.storeVO.title ?: "",
-		subtitle = item.storeVO.producerName ?: "",
-		hasLed = item.storeVO.isLED,
-		hasAutoPlay = item.storeVO.isAutoPlay,
-		indicatorFontSize = 12.sp,
-		flagColor = animatedFlagColor,
-		flagWidth = flagWidth,
-		contentStartPadding = flagWidth,
-		flagClickable = item.isToggle,
-		onFlagClick = onPlayClick,
-		flagContent = {
-			if (item.isToggle) {
-				Text(
-					text = item.playText.ifEmpty {
-						stringResource(if (item.downloaded) R.string.downloaded else R.string.download)
-					},
-					fontSize = 12.sp,
-					textAlign = TextAlign.Center,
-					maxLines = 1,
-				)
-			}
-		},
-		onClick = onItemClick,
-		modifier = Modifier.testTag("store_pack_${item.key}"),
-	)
+private fun StoreUnreachable(onRetry: () -> Unit, modifier: Modifier) {
+	Column(
+		modifier.fillMaxSize().padding(16.dp).testTag("store_unreachable"),
+		horizontalAlignment = Alignment.CenterHorizontally,
+		verticalArrangement = Arrangement.Center,
+	) {
+		Icon(
+			painterResource(R.drawable.ic_error),
+			contentDescription = null,
+			modifier = Modifier.size(56.dp),
+			tint = MaterialTheme.colorScheme.onSurfaceVariant,
+		)
+		Spacer(Modifier.height(8.dp))
+		Text(stringResource(R.string.UnableToAccessServer), color = MaterialTheme.colorScheme.onSurfaceVariant)
+		Spacer(Modifier.height(8.dp))
+		TextButton(onClick = onRetry) { Text(stringResource(R.string.update_retry)) }
+	}
 }

@@ -572,6 +572,22 @@ class MainActivity : BaseActivity() {
 		showSelectLPUI()
 	}
 
+	/**
+	 * A pack the store received: plays it from the store tab, which the play screen returns to, or
+	 * shows it chosen in the library. Until the library has read it, the library is shown as it is.
+	 */
+	private fun openStorePack(code: String, play: Boolean) {
+		val item = unipackList.firstOrNull { it.unipack.id == code }
+		if (play && item != null) {
+			pressPlay(item)
+			return
+		}
+		selectTab(MainTab.LIBRARY)
+		if (item == null) return
+		if (searchOpen) closeSearch()
+		if (selectedItem?.unipack?.getPathString() != item.unipack.getPathString()) togglePlay(item, scrollToCenter = true)
+	}
+
 	override fun onSaveInstanceState(outState: Bundle) {
 		super.onSaveInstanceState(outState)
 		outState.putString(STATE_TAB, mainTab.name)
@@ -843,6 +859,9 @@ class MainActivity : BaseActivity() {
 							onBackClick = null,
 							onDownloadStarted = notificationPermission::askIfUnanswered,
 							scrollTopKey = storeScrollTopTrigger,
+							onPlayPack = { code -> openStorePack(code, play = true) },
+							onShowInLibrary = { code -> openStorePack(code, play = false) },
+							onImportClick = onLoadUniPackClick,
 							modifier = Modifier.testTag("main_store"),
 						)
 						MainTab.SETTINGS -> SettingsContent(

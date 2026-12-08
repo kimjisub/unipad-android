@@ -193,10 +193,13 @@ class StoreTest : BaseUITest() {
 
     private fun assertDetailOf(index: Int) {
         assertDisplayed(composeTestRule, composeTestRule.onNodeWithTag("store_detail"), "store_detail")
-        for (text in listOf(requireNotNull(packs[index].title), requireNotNull(packs[index].producerName), str(R.string.download))) {
+        for (text in listOf(requireNotNull(packs[index].title), requireNotNull(packs[index].producerName))) {
             val node = composeTestRule.onNode(hasText(text) and hasAnyAncestor(hasTestTag("store_detail")), useUnmergedTree = true)
             assertDisplayed(composeTestRule, node, "store_detail")
         }
+        // The panel's one main button: an orange circle named Download.
+        val download = composeTestRule.onNode(hasContentDescription(str(R.string.download)) and hasAnyAncestor(hasTestTag("store_detail")))
+        assertDisplayed(composeTestRule, download, "store_detail")
     }
 
     private fun safeArea(): Rect {

@@ -24,12 +24,10 @@ import com.kimjisub.launchpad.network.accounting.StoreDownloadSource
 import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.UniPackDownloader
-import com.kimjisub.launchpad.ui.theme.Gray1
-import com.kimjisub.launchpad.ui.theme.Green
-import com.kimjisub.launchpad.ui.theme.Orange
-import com.kimjisub.launchpad.ui.theme.Red
 import com.kimjisub.launchpad.unipack.UniPack
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -49,12 +47,22 @@ class StoreViewModel(
 ) : AndroidViewModel(application) {
 	companion object {
 		private const val DOWNLOAD_BASE_URL = "https://us-central1-unipad-e41ab.cloudfunctions.net/downloadUniPackLegacy"
+
+		/** With no pack after this long, the catalogue is treated as unreachable and offered again. */
+		private const val CATALOG_TIMEOUT_MS = 15_000L
 	}
+
+	enum class CatalogState { LOADING, LOADED, FAILED }
 
 	private val downloadSource by lazy { StoreDownloadSource() }
 	val storeItems = mutableStateListOf<StoreItemState>()
 	private var downloadList: List<UniPackItem> = emptyList()
 	private var opened = false
+	private var timeout: Job? = null
+
+	/** Whether the catalogue is still being read, has arrived, or could not be read. */
+	var catalogState by mutableStateOf(CatalogState.LOADING)
+		private set
 
 	/** Counts packs this store finished installing, so the library can read its folders again. */
 	var installedCount by mutableIntStateOf(0)
@@ -77,6 +85,11 @@ class StoreViewModel(
 	fun open() {
 		if (opened) return
 		opened = true
+		catalogState = CatalogState.LOADING
+		timeout = viewModelScope.launch {
+			delay(CATALOG_TIMEOUT_MS)
+			if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
+		}
 		viewModelScope.launch(Dispatchers.IO) {
 			val list = ws.getUnipacks()
 			// Store entries that arrived before this finished were flagged "not downloaded" for good.
@@ -89,6 +102,7 @@ class StoreViewModel(
 		}
 		catalog.attach(object : StoreCatalog.Listener {
 			override fun onAdded(pack: StoreVO, key: String) {
+				catalogState = CatalogState.LOADED
 				val isDownloaded = downloadList.any { it.unipack.id == pack.code }
 				if (storeItems.any { it.key == key }) return
 				storeItems.add(0, StoreItemState(pack, isDownloaded, key))
@@ -103,7 +117,20 @@ class StoreViewModel(
 			override fun onCount(count: Long) {
 				p.prevStoreCount = count
 			}
+
+			override fun onFailed() {
+				if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
+			}
 		})
+	}
+
+	/** Reads the catalogue again after it could not be read. */
+	fun retry() {
+		if (!opened) return open()
+		timeout?.cancel()
+		catalog.detach()
+		opened = false
+		open()
 	}
 
 	/** Chooses [target], or clears the choice when it is already chosen or null. */
@@ -118,7 +145,7 @@ class StoreViewModel(
 		if (item.downloaded || item.downloading) return false
 		val itemCode = item.storeVO.code ?: return false
 		val context = getApplication<Application>()
-		item.flagColorOverride = Gray1
+		item.failed = false
 		item.playText = "0%"
 		item.downloadFraction = 0f
 		item.downloading = true
@@ -147,12 +174,10 @@ class StoreViewModel(
 				override fun onImportStart(zip: File) {
 					item.playText = context.getString(R.string.importing)
 					item.downloadFraction = null
-					item.flagColorOverride = Orange
 				}
 
 				override fun onInstallComplete(folder: File, unipack: UniPack) {
 					item.playText = context.getString(R.string.downloaded)
-					item.flagColorOverride = Green
 					item.downloading = false
 					item.downloaded = true
 					attempt.installed()
@@ -163,7 +188,7 @@ class StoreViewModel(
 					attempt.cancelled()
 					Log.err("Store download failed", throwable)
 					item.playText = context.getString(R.string.failed)
-					item.flagColorOverride = Red
+					item.failed = true
 					item.downloading = false
 					if (!visible) failedWhileAway = true
 				}

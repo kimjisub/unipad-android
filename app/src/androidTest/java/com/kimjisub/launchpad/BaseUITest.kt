@@ -320,9 +320,9 @@ abstract class BaseUITest {
     protected fun waitForTab(name: String, timeoutMs: Long = 5000L): Boolean =
         device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).res("main_tab_$name").selected(true)), timeoutMs)
 
-    /** The store is shown when its total panel's pack count label appears. */
+    /** The store is shown when its summary panel (store pack count, packs received) appears. */
     protected fun waitForStoreScreen(timeoutMs: Long = 10000L): Boolean =
-        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).text(str(R.string.STP_count))), timeoutMs)
+        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).res("store_summary")), timeoutMs)
 
     /**
      * The exact tagged list row of [TestUniPack], scrolled into view. A title also appears in the
