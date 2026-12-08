@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToIndex
@@ -21,6 +22,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.IntSize
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
@@ -118,6 +121,48 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
             screen.await("The search keyboard closed $where") { screen.keyboardTopOnScreen() < screen.device.displayHeight }
             compose.waitForIdle()
             screen.capture(if (narrow) "resize-search-panel-under" else "resize-search-panel-beside-again")
+            compose.onNode(hasSetTextAction() and isFocused()).assertExists("The search field lost focus $where")
+            compose.onNode(hasSetTextAction() and hasText("Resize")).assertExists("The search query was lost $where")
+        }
+    }
+
+    /**
+     * A search keyboard the user put away with Back stays away when the window crosses the width
+     * where the panel goes under the list, and the panel stays in view. The field keeps its focus
+     * and its query. The keyboard is watched through each move so even a brief return fails.
+     */
+    @Test fun searchLeavesAKeyboardPutAwayDownWhenThePanelMovesUnderIt() = withDisplay(PHONE_WIDE) {
+        addLibraryPacks()
+        screen.launch(MainActivity::class.java)
+        screen.node(By.textStartsWith("Resize Pack"))
+        compose.onNodeWithContentDescription(screen.text(R.string.transfer_search)).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Resize")
+        compose.waitForIdle()
+        screen.awaitKeyboardTopOnScreen()
+        screen.device.pressBack()
+        screen.await("Back did not put the search keyboard away") { !keyboardShown() }
+        settle()
+        compose.onNode(hasSetTextAction() and isFocused() and hasText("Resize")).assertExists("Back must leave the search open")
+        assertTrue("The window must start with the panel beside the list", windowWidthDp() >= 560)
+        screen.capture("resize-search-keyboard-away-panel-beside")
+        for ((size, narrow) in listOf(PHONE_NARROW to true, PHONE_WIDE to false)) {
+            val where = if (narrow) "when the panel moved under it" else "when the panel came back beside it"
+            screen.device.executeShellCommand("wm size $size")
+            // Watched from the command until a while after the window has the new width. The test's
+            // clock lets the app compose only while the test waits for it, so each look waits first.
+            val start = SystemClock.uptimeMillis()
+            var changedAt = 0L
+            while (changedAt == 0L || SystemClock.uptimeMillis() - changedAt < KEYBOARD_WATCH_MILLIS) {
+                compose.waitForIdle()
+                assertFalse("The keyboard the user put away came back $where", keyboardShown())
+                if (changedAt == 0L && (windowWidthDp() < 560) == narrow) changedAt = SystemClock.uptimeMillis()
+                assertTrue("The window did not become ${if (narrow) "narrow" else "wide"} again", changedAt > 0 || SystemClock.uptimeMillis() - start < 10_000)
+                SystemClock.sleep(50)
+            }
+            settle()
+            assertFalse("The keyboard the user put away came back $where", keyboardShown())
+            screen.capture(if (narrow) "resize-search-keyboard-away-panel-under" else "resize-search-keyboard-away-panel-beside-again")
+            compose.onNodeWithTag("main_info_panel", useUnmergedTree = true).assertExists("The panel is hidden $where")
             compose.onNode(hasSetTextAction() and isFocused()).assertExists("The search field lost focus $where")
             compose.onNode(hasSetTextAction() and hasText("Resize")).assertExists("The search query was lost $where")
         }
@@ -263,6 +308,15 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         settle()
     }
 
+    /**
+     * Whether the keyboard is up, as the window manager places it or as the app is told: under a
+     * `wm size` override some keyboards (Samsung's) sit outside the smaller display yet still
+     * report themselves open to the app, which then hides the panel for them.
+     */
+    private fun keyboardShown() = screen.keyboardTopOnScreen() < screen.device.displayHeight || screen.onMain {
+        ViewCompat.getRootWindowInsets(screen.resumed().window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+    }
+
     private fun settle() {
         SystemClock.sleep(600)
         screen.freshControls()
@@ -303,6 +357,8 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         const val PHONE_WIDE = "720x1600"
         /** The same phone narrowed to about 433dp, below the width where the panel goes under the list. */
         const val PHONE_NARROW = "720x1040"
+        /** How long a keyboard put away is watched after the window takes each new width; the app answers a move within a frame or two. */
+        const val KEYBOARD_WATCH_MILLIS = 3000L
 
         /**
          * Packs added to the library: the wide window must scroll and the tall one must show every row.

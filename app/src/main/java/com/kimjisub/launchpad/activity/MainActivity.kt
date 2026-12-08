@@ -882,7 +882,7 @@ class MainActivity : BaseActivity() {
 			}
 
 			Column {
-				if (searchOpen) MainSearchField(panelUnder)
+				if (searchOpen) MainSearchField(panelUnder, searchKeyboardOpen)
 				if (visibleList.isEmpty() && unipackList.isNotEmpty()) {
 					NoSearchResults(
 						query = searchQuery,
@@ -932,15 +932,18 @@ class MainActivity : BaseActivity() {
 
 	/**
 	 * The search field takes focus and the keyboard when it opens. Moving the list to the other
-	 * arrangement ([panelUnder] changes) clears its focus, so a field that had focus takes it back.
-	 * Whether it had focus is read while composing the move, before the move clears it.
+	 * arrangement ([panelUnder] changes) clears its focus, so a field that had focus takes it back,
+	 * with the keyboard only if the keyboard was open ([keyboardOpen]): one the user put away stays
+	 * away. What the move took is read while composing the move, before the move clears it, and is
+	 * kept until it is given back, so a second move before the first is answered does not lose it.
 	 */
 	@Composable
-	private fun MainSearchField(panelUnder: Boolean, modifier: Modifier = Modifier) {
+	private fun MainSearchField(panelUnder: Boolean, keyboardOpen: Boolean, modifier: Modifier = Modifier) {
 		val focusRequester = remember { FocusRequester() }
 		val keyboard = LocalSoftwareKeyboardController.current
 		var focused by remember { mutableStateOf(false) }
-		val refocusAfterMove = remember(panelUnder) { focused }
+		val held = remember { TakenByMove() }
+		val takenByMove = remember(panelUnder) { held.apply { if (focused) withKeyboard = keyboardOpen } }
 		SearchField(
 			query = searchQuery,
 			onQueryChange = { updateSearchQuery(it) },
@@ -955,11 +958,16 @@ class MainActivity : BaseActivity() {
 			keyboard?.show()
 		}
 		LaunchedEffect(panelUnder) {
-			if (!refocusAfterMove) return@LaunchedEffect
+			val keyboardWasOpen = takenByMove.withKeyboard ?: return@LaunchedEffect
+			takenByMove.withKeyboard = null
 			focusRequester.requestFocus()
-			keyboard?.show()
+			// Taking focus brings the keyboard up by itself; asking in the same frame keeps it down.
+			if (keyboardWasOpen) keyboard?.show() else keyboard?.hide()
 		}
 	}
+
+	/** Focus a move of the search field took away: null when none, otherwise whether the keyboard was open. */
+	private class TakenByMove(var withKeyboard: Boolean? = null)
 
 	@Composable
 	private fun NoSearchResults(
