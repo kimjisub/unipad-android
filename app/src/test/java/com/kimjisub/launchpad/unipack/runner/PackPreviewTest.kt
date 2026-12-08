@@ -37,6 +37,10 @@ class PackPreviewTest {
 		@Volatile var startThrows: Throwable? = null
 		@Volatile var startRefused = false
 		@Volatile var decodeGate: CountDownLatch? = null
+		/** Holds the decode of one file by name until counted down, the others going on as usual. */
+		val fileGates = java.util.concurrent.ConcurrentHashMap<String, CountDownLatch>()
+		/** What unloadSound throws, as a native release failing would. */
+		@Volatile var unloadThrows: Throwable? = null
 		val decodeEntered = CountDownLatch(1)
 
 		override fun inspect(file: File): AudioInspection = AudioInspection.Readable(AudioFileFacts(sampleRate, 2, frames.toLong()))
@@ -49,7 +53,7 @@ class PackPreviewTest {
 		override fun outputToken(): Int? = if (open) 1 else null
 		override fun decode(file: File, interrupted: () -> Boolean): OboeAudioEngine.DecodedAudio? {
 			decodeEntered.countDown()
-			decodeGate?.let { gate ->
+			(decodeGate ?: fileGates[file.name])?.let { gate ->
 				while (!gate.await(5, TimeUnit.MILLISECONDS)) if (interrupted()) throw OboeAudioEngine.DecodeInterruptedException()
 			}
 			if (file.name in unreadable) return null
@@ -61,7 +65,10 @@ class PackPreviewTest {
 			events += "load ${names[id]}"
 			return id
 		}
-		override fun unloadSound(soundId: Int) { unloaded += soundId; events += "unload ${names[soundId]}" }
+		override fun unloadSound(soundId: Int) {
+			unloadThrows?.let { throw it }
+			unloaded += soundId; events += "unload ${names[soundId]}"
+		}
 		override fun unloadAll() { events += "unloadAll" }
 		@Synchronized override fun play(soundId: Int, volumeL: Float, volumeR: Float, loop: Int): Int {
 			plays += names.getValue(soundId)
@@ -129,8 +136,8 @@ class PackPreviewTest {
 		override fun onFinished() = done.countDown()
 	}
 
-	private fun preview(timeline: PreviewTimeline, engine: PreviewEngine, listener: PackPreview.Listener, ownership: AudioEngineOwnership = AudioEngineOwnership(), lengthMs: Long = 400, budget: Long = PackPreview.BUDGET_BYTES) =
-		PackPreview(timeline, engine, listener, ownership, stream, lengthMs = lengthMs, aheadMs = 200, prebufferMs = 50, budgetBytes = budget)
+	private fun preview(timeline: PreviewTimeline, engine: PreviewEngine, listener: PackPreview.Listener, ownership: AudioEngineOwnership = AudioEngineOwnership(), lengthMs: Long = 400, budget: Long = PackPreview.BUDGET_BYTES, lateLimitMs: Long = 5_000) =
+		PackPreview(timeline, engine, listener, ownership, stream, lengthMs = lengthMs, aheadMs = 200, prebufferMs = 50, budgetBytes = budget, lateLimitMs = lateLimitMs)
 
 	@Test
 	fun timelineStartsAtTheFirstSoundAndFollowsSongTime() {
@@ -342,5 +349,77 @@ class PackPreviewTest {
 		gate.countDown()
 		awaitStream()
 		assertFalse("the output stayed open with no preview", engine.open)
+	}
+
+	@Test
+	fun aShortAutoPlayEndsWithItsLastSoundInsteadOfAtThePreviewsLength() {
+		// Two presses of 0.1 s sounds: auto play is over after about 0.2 s, the preview's length is 10 s.
+		val engine = PreviewEngine()
+		val listener = Finished()
+		val t = PreviewTimeline.of(pack(listOf(on(0), delay(60), on(1))), 20_000)
+		val started = System.nanoTime()
+		preview(t, engine, listener, lengthMs = 10_000).start()
+		assertTrue("the preview waited out its length", listener.done.await(3, TimeUnit.SECONDS))
+		// Not before the last sound ended.
+		assertTrue((System.nanoTime() - started) / 1_000_000 >= 160)
+		assertEquals(listOf("0.wav", "1.wav"), engine.plays)
+		awaitStream()
+		assertFalse("the output stayed open", engine.open)
+	}
+
+	@Test
+	fun aSoundThatLoopsUntilReleasedKeepsThePreviewToItsLength() {
+		val engine = PreviewEngine()
+		val listener = Finished()
+		val t = PreviewTimeline.of(pack(listOf(on(0)), loops = mapOf(0 to -1L)), 20_000)
+		val started = System.nanoTime()
+		preview(t, engine, listener, lengthMs = 800).start()
+		assertTrue(listener.done.await(5, TimeUnit.SECONDS))
+		assertTrue((System.nanoTime() - started) / 1_000_000 >= 800)
+	}
+
+	@Test
+	fun aHandoverThatCannotBeReleasedDoesNotKeepThePreviewFromPlaying() {
+		val engine = PreviewEngine()
+		val ownership = AudioEngineOwnership()
+		ownership.handOver("/another", mapOf("/another/sounds/x.wav" to 41))
+		engine.unloadThrows = IllegalStateException("native release failed")
+		val heard = CountDownLatch(1)
+		val t = PreviewTimeline.of(pack(listOf(on(0), delay(5_000), on(1))), 10_000)
+		val p = preview(t, engine, object : PackPreview.Listener {
+			override fun onFirstSound() = heard.countDown()
+			override fun onFinished() {}
+		}, ownership, lengthMs = 10_000)
+		p.start()
+		assertTrue("the preview never played", heard.await(5, TimeUnit.SECONDS))
+		engine.unloadThrows = null
+		p.stop(null)
+		awaitStream()
+	}
+
+	@Test
+	fun aSoundGivenUpOnIsNotKeptWhenItIsReadyLater() {
+		// 1.wav is pressed once, at 0.1 s, and is still decoding when the preview gives up on it. It is ready
+		// only after that press's release time has passed; the preview goes on with 0.wav after it.
+		val engine = PreviewEngine()
+		val gate = CountDownLatch(1)
+		engine.fileGates["1.wav"] = gate
+		val listener = Finished()
+		val t = PreviewTimeline.of(pack(listOf(on(0), delay(100), on(1), delay(1_000), on(0), delay(2_000), on(0))), 10_000)
+		val p = preview(t, engine, listener, lengthMs = 5_000, lateLimitMs = 100)
+		p.start()
+		val deadline = System.nanoTime() + 5_000_000_000L
+		while (engine.plays.count { it == "0.wav" } < 2 && System.nanoTime() < deadline) Thread.sleep(5)
+		assertEquals(2, engine.plays.count { it == "0.wav" })
+		// The second press of 0.wav came after 1.wav's release time, which was handled just before it.
+		gate.countDown()
+		Thread.sleep(300)
+		val loads = engine.events.count { it == "load 1.wav" }
+		val unloads = engine.events.count { it == "unload 1.wav" }
+		assertEquals("1.wav still holds room: ${engine.events}", loads, unloads)
+		assertEquals(1, listener.done.count)
+		assertFalse(engine.plays.contains("1.wav"))
+		p.stop(null)
+		awaitStream()
 	}
 }

@@ -69,6 +69,8 @@ class PlayActivityViewModel(
 	private val crashKeys: PlayCrashKeys = PlayCrashKeys(FirebaseCrashContext),
 	private val appVisible: StateFlow<Boolean> = AppVisibility.process.visible,
 	firstPlayGuide: FirstPlayGuide? = null,
+	// Decides between this screen and the main screen's pack preview; see AudioEngineOwnership.
+	private val audioOwnership: AudioEngineOwnership = AudioEngineOwnership.shared,
 ) : ViewModel() {
 
 	/** What screen readers are told about auto play and its sounds; nothing of it is drawn. */
@@ -503,10 +505,13 @@ class PlayActivityViewModel(
 	// This ViewModel outlives a recreated PlayActivity (e.g. a display size change). The pack, its
 	// runners and the open count belong to it and are set up once; the new activity only rebuilds views.
 	private var unipackLoad: Deferred<UniPack>? = null
+	// The pack this screen was opened for, known before it is read.
+	private var packPath: String? = null
 	private var stateInitialized = false
 	private var playbackInitialized = false
 
 	fun loadUnipackOnce(path: String): Deferred<UniPack> = unipackLoad ?: run {
+		packPath = path
 		playSession.loadStarted()
 		viewModelScope.async(Dispatchers.IO) { loadUnipackReportingFailure(path) }.also { unipackLoad = it }
 	}
@@ -663,6 +668,7 @@ class PlayActivityViewModel(
 			chain = chain,
 			scope = viewModelScope,
 			engine = soundEngine,
+			ownership = audioOwnership,
 			loadingListener = object : SoundRunner.LoadingListener {
 				override fun onStart(soundCount: Int) {
 					viewModelScope.launch {
@@ -1559,8 +1565,10 @@ class PlayActivityViewModel(
 		autoPlayRunner?.stop()
 		ledRunner?.stop()
 		soundRunner?.destroy()
-		// Left before its sounds began to load: what the main screen's preview kept for it is let go.
-		if (soundRunner == null) AudioEngineOwnership.shared.releaseUnclaimed(SoundRunner.OboeEngine)
+		// Left before its sounds began to load: what the main screen's preview kept for it is let go, but not
+		// what it kept for another pack chosen and played since. The main screen lets go of the rest on return.
+		val pack = packPath
+		if (soundRunner == null && pack != null) audioOwnership.releaseUnclaimed(soundEngine, forPack = pack)
 		chain.clearObserver()
 		// Last, so a crash in the teardown above still reports the play window.
 		crashKeys.screenClosed(this)
