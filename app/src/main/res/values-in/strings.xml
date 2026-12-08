@@ -477,4 +477,7 @@
 	<string name="challenge_gone_text">Pilih pack lain dari daftar pack.</string>
 	<string name="challenge_go_to_list">Ke daftar pack</string>
 	<string name="challenge_target_description">Target saat ini, baris %1$d, kolom %2$d, %3$d dari %4$d selesai</string>
+	<string name="preview_name">Pratinjau</string>
+	<string name="preview_playing">Sedang diputar</string>
+	<string name="preview_stopped">Berhenti</string>
 </resources>

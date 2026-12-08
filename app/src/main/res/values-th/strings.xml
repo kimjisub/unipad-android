@@ -477,4 +477,7 @@
 	<string name="challenge_gone_text">โปรดเลือกแพ็คอื่นจากรายการแพ็ค</string>
 	<string name="challenge_go_to_list">ไปที่รายการแพ็ค</string>
 	<string name="challenge_target_description">เป้าหมายปัจจุบัน แถว %1$d คอลัมน์ %2$d เสร็จแล้ว %3$d จาก %4$d</string>
+	<string name="preview_name">ฟังตัวอย่าง</string>
+	<string name="preview_playing">กำลังเล่น</string>
+	<string name="preview_stopped">หยุดแล้ว</string>
 </resources>

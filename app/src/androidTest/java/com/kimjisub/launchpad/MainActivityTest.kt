@@ -323,6 +323,21 @@ class MainActivityTest : BaseUITest() {
         takeScreenshot("back_from_store")
     }
 
+    /** A long press on the chosen row's preview control shows its name, as the rail buttons do. */
+    @Test
+    fun testPreviewControlShowsItsNameOnLongPress() {
+        launchToMainScreen()
+        selectTestPack()
+        val control = device.wait(Until.findObject(By.res("main_preview_button")), 5000L)
+        assertNotNull("The chosen row has no preview control", control)
+        val name = By.text(str(R.string.preview_name))
+        assertFalse("The name shows before the long press", device.hasObject(name))
+        control!!.longClick()
+        // The name stays up for a moment only, so it is captured as soon as it appears.
+        assertTrue("A long press did not show the control's name", device.wait(Until.hasObject(name), 3000L))
+        takeScreenshot("preview_name_on_long_press")
+    }
+
     /** Coming back from Store or Settings reads the pack list once. */
     @Test
     fun testReturningToMainReadsThePackListOnce() {

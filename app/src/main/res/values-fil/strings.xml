@@ -468,4 +468,7 @@
 	<string name="challenge_gone_text">Pumili ng ibang pack sa listahan.</string>
 	<string name="challenge_go_to_list">Pumunta sa listahan ng pack</string>
 	<string name="challenge_target_description">Kasalukuyang target, hilera %1$d, kolum %2$d, %3$d sa %4$d ang tapos</string>
+	<string name="preview_name">Silipin</string>
+	<string name="preview_playing">Tumutugtog</string>
+	<string name="preview_stopped">Nakahinto</string>
 </resources>

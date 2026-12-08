@@ -479,4 +479,7 @@
 	<string name="challenge_gone_text">पैक सूची से कोई दूसरा पैक चुनें।</string>
 	<string name="challenge_go_to_list">पैक सूची पर जाएँ</string>
 	<string name="challenge_target_description">मौजूदा लक्ष्य, पंक्ति %1$d, स्तंभ %2$d, %4$d में से %3$d पूरे</string>
+	<string name="preview_name">प्रीव्यू</string>
+	<string name="preview_playing">चल रहा है</string>
+	<string name="preview_stopped">रुका हुआ</string>
 </resources>

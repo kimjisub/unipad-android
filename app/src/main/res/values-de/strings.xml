@@ -479,4 +479,7 @@
 	<string name="challenge_gone_text">Wählen Sie ein anderes Pack aus der Pack-Liste.</string>
 	<string name="challenge_go_to_list">Zur Pack-Liste</string>
 	<string name="challenge_target_description">Aktuelles Ziel, Zeile %1$d, Spalte %2$d, %3$d von %4$d geschafft</string>
+	<string name="preview_name">Vorhören</string>
+	<string name="preview_playing">Wird abgespielt</string>
+	<string name="preview_stopped">Angehalten</string>
 </resources>

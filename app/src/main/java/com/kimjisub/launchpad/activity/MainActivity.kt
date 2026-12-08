@@ -79,6 +79,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.snapshotFlow
+import com.kimjisub.launchpad.audio.PreviewPlatform
+import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.runner.AudioEngineOwnership
+import com.kimjisub.launchpad.unipack.runner.PackPreview
+import com.kimjisub.launchpad.unipack.runner.PackPreviewController
+import com.kimjisub.launchpad.unipack.runner.PreviewTimeline
+import com.kimjisub.launchpad.unipack.runner.SoundRunner
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.ValueEventListener
@@ -139,6 +149,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.activities.start
 import java.io.File
+import java.util.concurrent.Executors
 
 
 class MainActivity : BaseActivity() {
@@ -148,6 +159,9 @@ class MainActivity : BaseActivity() {
 
 		/** The released app. The test build has its own id, no store page and no in-app update. */
 		private const val STORE_APP_ID = "com.kimjisub.launchpad"
+
+		/** How much of auto play a preview reads: its length, and as much again for sounds that cannot be read. */
+		private const val PREVIEW_READ_MS = PackPreview.LENGTH_MS * 2
 
 		/** Same filter as iOS (.zip); picking an MP3 used to fail deep inside zip4j. */
 		private val PACK_ZIP_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")
@@ -193,6 +207,13 @@ class MainActivity : BaseActivity() {
 	@get:VisibleForTesting
 	val libraryRead: Boolean get() = listLoaded && !listRefreshing
 	private var otherScreens: OtherScreens? = null
+
+	// Pack preview: the chosen row plays the opening of its pack's auto play.
+	private var previewDisplay by mutableStateOf(PackPreviewController.Display(null, PackPreviewController.State.HIDDEN))
+	private val previewReader = Executors.newSingleThreadExecutor { Thread(it, "UniPadPreviewRead").apply { isDaemon = true } }
+	private var preview: PackPreviewController? = null
+	// Set while a Launchpad key moves the choice, so the preview waits for the choice to rest.
+	private var choosingByLaunchpad = false
 	private var appUpdate: AppUpdatePrompter? = null
 
 	// Filters the already-loaded list; typing never re-reads the pack folders.
@@ -277,6 +298,23 @@ class MainActivity : BaseActivity() {
 		}
 
 		otherScreens = OtherScreens.install(application, MainActivity::class.java)
+		preview = PackPreviewController(
+			platform = PreviewPlatform(applicationContext),
+			read = { path -> PreviewTimeline.of(UniPackFolder(File(path)).loadForPreview(), PREVIEW_READ_MS) },
+			background = previewReader,
+			main = PreviewPlatform.MainThread(),
+			newPlayer = { timeline, listener -> PackPreview(timeline, SoundRunner.OboeEngine, listener) },
+			onChange = { previewDisplay = it },
+		)
+		// Every change of the chosen pack, however it came, reaches the preview the same way.
+		lifecycleScope.launch {
+			snapshotFlow { selectedItem?.unipack }
+				.distinctUntilChangedBy { it?.getPathString() }
+				.collect { pack ->
+					preview?.select(pack?.getPathString(), pack?.autoPlayExist == true, byTouch = !choosingByLaunchpad)
+					choosingByLaunchpad = false
+				}
+		}
 		val updateConsent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
 			appUpdate?.onConsentResult(it.resultCode)
 		}
@@ -466,6 +504,7 @@ class MainActivity : BaseActivity() {
 	private fun playUniPack(path: String) {
 		if (playOpening) return
 		playOpening = true
+		preview?.handOver(path)
 		start<PlayActivity> {
 			putExtra("path", path)
 		}
@@ -488,11 +527,19 @@ class MainActivity : BaseActivity() {
 		path?.let { visibleList.firstOrNull { item -> item.unipack.getPathString() == it } }
 
 	private fun next() {
-		visibleItem(cursor().next())?.let { togglePlay(it, scrollToCenter = true) }
+		visibleItem(cursor().next())?.let { chooseByLaunchpad(it) }
 	}
 
 	private fun prev() {
-		visibleItem(cursor().prev())?.let { togglePlay(it, scrollToCenter = true) }
+		visibleItem(cursor().prev())?.let { chooseByLaunchpad(it) }
+	}
+
+	private fun chooseByLaunchpad(item: UniPackItem) {
+		val before = selectedItem?.unipack?.getPathString()
+		choosingByLaunchpad = true
+		togglePlay(item, scrollToCenter = true)
+		// No change of choice reaches the preview, so the next one, perhaps by touch, must not count as this.
+		if (selectedItem?.unipack?.getPathString() == before) choosingByLaunchpad = false
 	}
 
 	private fun currentClick() {
@@ -631,6 +678,8 @@ class MainActivity : BaseActivity() {
 		super.onResume()
 		resumed = true
 		playOpening = false
+		// A play screen left before it took what the preview handed it (back while loading, a failed load).
+		AudioEngineOwnership.shared.releaseUnclaimed(SoundRunner.OboeEngine)
 		controller = midiController
 		fbStoreCount.attachEventListener(true)
 		update()
@@ -639,12 +688,15 @@ class MainActivity : BaseActivity() {
 	override fun onPause() {
 		super.onPause()
 		resumed = false
+		preview?.stop()
 		removeController(midiController)
 		fbStoreCount.attachEventListener(false)
 	}
 
 	override fun onDestroy() {
 		super.onDestroy()
+		preview?.stop()
+		previewReader.shutdown()
 		appUpdate?.close()
 		removeController(midiController)
 	}
@@ -817,6 +869,10 @@ class MainActivity : BaseActivity() {
 	) {
 		PullToRefreshBox(isRefreshing = listBusy, onRefresh = { update() }, modifier = modifier) {
 			val listState = rememberResizeLazyListState(scrollToTopTrigger)
+			// A finger dragging the list ends the preview; the Launchpad's own scrolling does not.
+			LaunchedEffect(listState) {
+				listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) preview?.stop() }
+			}
 
 			LaunchedEffect(scrollToCenterTrigger) {
 				if (scrollToCenterIndex < 0) return@LaunchedEffect
@@ -859,6 +915,8 @@ class MainActivity : BaseActivity() {
 							isError = isError,
 							selected = selected,
 							onClick = { onItemClick(item) },
+							preview = previewDisplay.state.takeIf { selected && previewDisplay.path == item.unipack.getPathString() },
+							onPreviewClick = { preview?.toggle() },
 							modifier = Modifier
 								.testTag("main_pack_${item.unipack.id}")
 								.then(if (selected) Modifier.onPreviewKeyEvent { tabToPlay(it, playFocus) } else Modifier),

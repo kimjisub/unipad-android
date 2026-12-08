@@ -469,4 +469,7 @@
 	<string name="challenge_gone_text">pack စာရင်းမှ အခြား pack တစ်ခုကို ရွေးပါ။</string>
 	<string name="challenge_go_to_list">pack စာရင်းသို့</string>
 	<string name="challenge_target_description">လက်ရှိပစ်မှတ်၊ အတန်း %1$d၊ ကော်လံ %2$d၊ %4$d ခုအနက် %3$d ခု ပြီး</string>
+	<string name="preview_name">အစမ်းနားထောင်ရန်</string>
+	<string name="preview_playing">ဖွင့်နေသည်</string>
+	<string name="preview_stopped">ရပ်ထားသည်</string>
 </resources>

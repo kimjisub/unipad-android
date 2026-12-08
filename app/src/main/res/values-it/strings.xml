@@ -481,4 +481,7 @@
 	<string name="challenge_gone_text">Scegli un altro pack dall\'elenco.</string>
 	<string name="challenge_go_to_list">Vai all\'elenco dei pack</string>
 	<string name="challenge_target_description">Bersaglio attuale, riga %1$d, colonna %2$d, %3$d di %4$d completati</string>
+	<string name="preview_name">Anteprima</string>
+	<string name="preview_playing">In riproduzione</string>
+	<string name="preview_stopped">Fermo</string>
 </resources>

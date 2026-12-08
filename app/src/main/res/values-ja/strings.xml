@@ -477,4 +477,7 @@
 	<string name="challenge_gone_text">パック一覧から別のパックを選んでください。</string>
 	<string name="challenge_go_to_list">パック一覧へ</string>
 	<string name="challenge_target_description">今の目標、%1$d行 %2$d列、%4$d個中%3$d個完了</string>
+	<string name="preview_name">試聴</string>
+	<string name="preview_playing">再生中</string>
+	<string name="preview_stopped">停止</string>
 </resources>

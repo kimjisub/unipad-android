@@ -483,4 +483,7 @@
 	<string name="challenge_gone_text">Выберите другой пак в списке.</string>
 	<string name="challenge_go_to_list">К списку паков</string>
 	<string name="challenge_target_description">Текущая цель, ряд %1$d, столбец %2$d, пройдено %3$d из %4$d</string>
+	<string name="preview_name">Прослушать</string>
+	<string name="preview_playing">Воспроизводится</string>
+	<string name="preview_stopped">Остановлено</string>
 </resources>

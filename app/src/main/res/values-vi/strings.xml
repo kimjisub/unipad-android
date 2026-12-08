@@ -477,4 +477,7 @@
 	<string name="challenge_gone_text">Hãy chọn một pack khác trong danh sách.</string>
 	<string name="challenge_go_to_list">Đến danh sách pack</string>
 	<string name="challenge_target_description">Mục tiêu hiện tại, hàng %1$d, cột %2$d, xong %3$d trên %4$d</string>
+	<string name="preview_name">Nghe thử</string>
+	<string name="preview_playing">Đang phát</string>
+	<string name="preview_stopped">Đã dừng</string>
 </resources>

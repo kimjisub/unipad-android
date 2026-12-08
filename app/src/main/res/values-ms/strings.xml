@@ -477,4 +477,7 @@
 	<string name="challenge_gone_text">Pilih pack lain daripada senarai pack.</string>
 	<string name="challenge_go_to_list">Pergi ke senarai pack</string>
 	<string name="challenge_target_description">Sasaran semasa, baris %1$d, lajur %2$d, %3$d daripada %4$d selesai</string>
+	<string name="preview_name">Pratonton</string>
+	<string name="preview_playing">Sedang dimainkan</string>
+	<string name="preview_stopped">Berhenti</string>
 </resources>

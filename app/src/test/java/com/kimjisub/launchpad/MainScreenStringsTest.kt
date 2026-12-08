@@ -53,7 +53,7 @@ class MainScreenStringsTest {
 		val STRINGS = listOf(
 			"cd_more", "cd_delete", "cd_bookmark", "cd_youtube", "cd_website", "cd_logo",
 			"transfer_search", "sort_order", "sort_ascending", "sort_descending", "store", "import_unipack", "setting",
-			"led", "autoPlay", "unipack_play",
+			"led", "autoPlay", "unipack_play", "preview_name", "preview_playing", "preview_stopped",
 			"MTP_count", "MTP_size", "MPT_playCount",
 			"MPP_padSize", "MPP_chain", "MPP_soundFiles", "MPP_ledEvents", "MPP_playCount", "MPP_lastPlayed",
 			"MPP_fileSize", "MPP_downloadedDate",
