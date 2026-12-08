@@ -556,7 +556,7 @@ abstract class BaseUITest {
         return Rect(pads.first()).apply { pads.drop(1).forEach { union(it) } }
     }
 
-    private fun nativePadBounds(): List<Rect> {
+    protected fun nativePadBounds(): List<Rect> {
         var pads = emptyList<Rect>()
         assertTrue("The 8x8 test pad grid did not lay out", waitUntil(5000L) {
             pads = nativeViewBounds(PadView::class.java).sortedWith(compareBy<Rect> { it.top }.thenBy { it.left })

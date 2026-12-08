@@ -145,7 +145,7 @@ class PlayActivityViewModelAutoMappingTest {
 
 		assertEquals("d 1000\nt 1 1\nd 400\nt 1 1\n", File(root, "autoPlay").readText())
 		assertEquals(2, vm.unipack.autoPlayTable!!.elements.count { it is AutoPlay.Element.Delay })
-		verify(exactly = 1) { ui.showToast(R.string.autoMappingSaved) }
+		verify(exactly = 1) { ui.showAutoPlayNotice(R.string.autoMappingSaved, true) }
 	}
 
 	@Test
@@ -173,7 +173,7 @@ class PlayActivityViewModelAutoMappingTest {
 
 		assertNotNull(reloadThread)
 		assertFalse(vm.autoMappingActive)
-		verify { ui.showToast(R.string.autoMappingFailed) }
+		verify { ui.showAutoPlayNotice(R.string.autoMappingFailed, false) }
 		verifyOrder {
 			crashContext.setKey(PlayCrashKeys.AUTO_MAPPING_ACTIVE, "true")
 			crashContext.setKey(PlayCrashKeys.AUTO_MAPPING_ACTIVE, "false")
@@ -189,7 +189,7 @@ class PlayActivityViewModelAutoMappingTest {
 		vm.autoMapping()
 		runUntil { !vm.autoMappingActive }
 
-		verify { ui.showToast(R.string.autoMappingFailed) }
+		verify { ui.showAutoPlayNotice(R.string.autoMappingFailed, false) }
 		assertEquals(original, File(root, "autoPlay").readText())
 		assertEquals(listOf("autoPlay", "info", "keySound", "sounds"), files())
 	}
@@ -276,7 +276,7 @@ class PlayActivityViewModelAutoMappingTest {
 			assertEquals("Only the current sound may finish while hidden", 1, lengths.reads.get())
 			assertTrue(vm.autoMappingActive)
 			assertEquals(original, File(root, "autoPlay").readText())
-			verify(exactly = 0) { ui.showToast(any()) }
+			verify(exactly = 0) { ui.showAutoPlayNotice(any(), any()) }
 
 			vm.screenVisible = true
 			appVisible.value = true
@@ -285,7 +285,7 @@ class PlayActivityViewModelAutoMappingTest {
 			assertEquals(2, lengths.reads.get())
 			assertEquals("d 1000\nt 1 1\nd 400\nt 1 1\n", File(root, "autoPlay").readText())
 			assertEquals(0L, lengths.closed.count)
-			verify(exactly = 1) { ui.showToast(R.string.autoMappingSaved) }
+			verify(exactly = 1) { ui.showAutoPlayNotice(R.string.autoMappingSaved, true) }
 		} finally {
 			lengths.release.countDown()
 		}
@@ -312,7 +312,7 @@ class PlayActivityViewModelAutoMappingTest {
 			assertEquals(0L, lengths.closed.count)
 			assertEquals(original, File(root, "autoPlay").readText())
 			assertEquals(listOf("autoPlay", "info", "keySound", "sounds"), files())
-			verify(exactly = 0) { ui.showToast(any()) }
+			verify(exactly = 0) { ui.showAutoPlayNotice(any(), any()) }
 		} finally {
 			lengths.release.countDown()
 		}
@@ -323,7 +323,7 @@ class PlayActivityViewModelAutoMappingTest {
 		val vm = openPack()
 		vm.autoMapping()
 		runUntil { !vm.autoMappingActive }
-		verify(exactly = 1) { ui.showToast(any()) }
+		verify(exactly = 1) { ui.showAutoPlayNotice(any(), any()) }
 		verifyOrder {
 			crashContext.setKey(PlayCrashKeys.AUTO_MAPPING_ACTIVE, "true")
 			crashContext.setKey(PlayCrashKeys.AUTO_MAPPING_ACTIVE, "false")
@@ -342,12 +342,48 @@ class PlayActivityViewModelAutoMappingTest {
 		runUntil { !vm.autoMappingActive }
 		assertTrue(vm.autoPlayBackupAvailable)
 		assertEquals(original, File(root, "autoPlay_previous").readText())
-		verify(exactly = 1) { ui.showToast(R.string.autoMappingSaved) }
+		verify(exactly = 1) { ui.showAutoPlayNotice(R.string.autoMappingSaved, true) }
 		vm.restoreAutoPlay()
 		runUntil { !vm.autoMappingActive }
 		assertEquals(original, File(root, "autoPlay").readText())
 		assertTrue(vm.autoPlayBackupAvailable)
-		verify(exactly = 1) { ui.showToast(R.string.autoPlayRestored) }
+		verify(exactly = 1) { ui.showAutoPlayNotice(R.string.autoPlayRestored, true) }
+	}
+
+	@Test
+	fun eachFinishedChangeOffersUndoAndAFailureOffersNothing() {
+		val vm = openPack()
+		vm.autoMapping()
+		runUntil { !vm.autoMappingActive }
+		val fitted = File(root, "autoPlay").readText()
+		every { anyConstructed<UniPackFolder>().reloadAutoPlay() } throws IllegalStateException("read back failed")
+
+		vm.restoreAutoPlay()
+		runUntil { !vm.autoMappingActive }
+
+		verifyOrder {
+			ui.showAutoPlayNotice(R.string.autoMappingSaved, true)
+			ui.showAutoPlayNotice(R.string.autoPlayRestoreFailed, false)
+		}
+		verify(exactly = 2) { ui.showAutoPlayNotice(any(), any()) }
+		assertEquals(fitted, File(root, "autoPlay").readText())
+		assertTrue(vm.autoPlayBackupAvailable)
+	}
+
+	@Test
+	fun clearingTheTracesShowsNoNotice() {
+		val vm = openPack()
+		vm.initState()
+		vm.setupCheckBoxListeners()
+		vm.traceLogInit()
+		vm.traceLogSequence[0].add(0 to 0)
+
+		vm.scbTraceLog.onLongClick!!.invoke()
+		main.runAll()
+
+		assertTrue(vm.traceLogSequence.all { it.isEmpty() })
+		verify(exactly = 0) { ui.showToast(any()) }
+		verify(exactly = 0) { ui.showAutoPlayNotice(any(), any()) }
 	}
 
 	private class RecordingEngine : SoundRunner.Engine {

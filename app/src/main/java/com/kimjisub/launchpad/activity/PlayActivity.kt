@@ -87,6 +87,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -235,6 +240,10 @@ class PlayActivity : BaseActivity() {
 	private var unipackErrorIsCritical by mutableStateOf(false)
 	private var showRestartDialog by mutableStateOf(false)
 	private var autoPlayChangeDialog by mutableStateOf<Boolean?>(null)
+	// One line after an autoplay change, with Undo while it can be swapped back.
+	private val autoPlayNotices = SnackbarHostState()
+	// The free space for that line beside or below the pads, in the screen's coordinates.
+	private var autoPlayNoticeArea by mutableStateOf<IntRect?>(null)
 
 	// UI - Theme
 	private var theme by mutableStateOf<IThemeResources?>(null)
@@ -389,6 +398,20 @@ class PlayActivity : BaseActivity() {
 			Snackbar.make(findViewById(android.R.id.content), resId, Snackbar.LENGTH_SHORT).show()
 		}
 
+		override fun showAutoPlayNotice(resId: Int, undo: Boolean) {
+			val message = getString(resId)
+			val action = if (undo) getString(string.undo) else null
+			lifecycleScope.launch {
+				// The line about the newest change replaces the one before it.
+				autoPlayNotices.currentSnackbarData?.dismiss()
+				val result = autoPlayNotices.showSnackbar(
+					message, action, duration = if (undo) SnackbarDuration.Long else SnackbarDuration.Short,
+				)
+				// Undoing what was just done asks nothing more: it is the same swap as restoring.
+				if (result == SnackbarResult.ActionPerformed) vm.restoreAutoPlay()
+			}
+		}
+
 		override fun finishWithNotice(resId: Int) {
 			closeWithNotice(getString(resId))
 		}
@@ -485,7 +508,7 @@ class PlayActivity : BaseActivity() {
 				autoPlayChangeDialog?.let { restore ->
 					AppAlertDialog(
 						onDismissRequest = { autoPlayChangeDialog = null },
-						text = { Text(stringResource(if (restore) string.autoPlayRestoreConfirm else string.autoMappingConfirm)) },
+						title = { Text(stringResource(if (restore) string.autoPlayRestoreConfirm else string.autoMappingConfirm)) },
 						confirmButton = {
 							PressOverlayTextButton(enabled = !vm.autoMappingActive, onClick = {
 								autoPlayChangeDialog = null
@@ -1119,6 +1142,19 @@ class PlayActivity : BaseActivity() {
 							if (indicatorDrawn != fits) indicatorDrawn = fits
 							placeable
 						}
+						// The autoplay notice takes the free space left of the pads; where that is too narrow, the
+						// space below them, and only where neither fits the bottom of the play area.
+						val rightEdge = constraints.maxWidth - (rightInsetPx - paddingPx).coerceAtLeast(0) - tipGap
+						val belowPads = listOfNotNull(
+							padBounds,
+							IntRect(bottomPos, IntSize(bottomPlaceable.width, bottomPlaceable.height)).takeIf { chainSides.bottom },
+						).filter { it.width > 0 && it.height > 0 }.maxOfOrNull { it.bottom }?.plus(tipGap) ?: 0
+						val noticeArea = when {
+							tipRight - tipLeft >= AUTO_PLAY_NOTICE_MIN_WIDTH.roundToPx() -> IntRect(tipLeft, 0, tipRight, constraints.maxHeight)
+							constraints.maxHeight - belowPads >= AUTO_PLAY_NOTICE_MIN_HEIGHT.roundToPx() -> IntRect(tipLeft, belowPads, rightEdge, constraints.maxHeight)
+							else -> IntRect(tipLeft, 0, rightEdge, constraints.maxHeight)
+						}.translate(IntOffset(paddingPx, topInsetPx + paddingPx))
+						if (noticeArea != autoPlayNoticeArea) autoPlayNoticeArea = noticeArea
 						if (vm.challenge.active) {
 							val gap = CHALLENGE_GAP.roundToPx()
 							val left = IntRect((leftInsetPx - paddingPx).coerceAtLeast(0), 0, (tipRight + tipGap - gap).coerceAtLeast(0), constraints.maxHeight)
@@ -1175,6 +1211,8 @@ class PlayActivity : BaseActivity() {
 					OptionPanel()
 				}
 			}
+
+			AutoPlayNoticeHost()
 
 			// Loading overlay while the pack itself is read. Once its pads and sounds are mapped the pads are
 			// usable, and sound preparation shows in the play indicator instead.
@@ -1768,6 +1806,31 @@ class PlayActivity : BaseActivity() {
 		)
 	}
 
+	/** The line after an autoplay change, at the bottom of the space [PlayScreen] left free for it. */
+	@Composable
+	private fun AutoPlayNoticeHost() {
+		// The section challenge takes the space beside the pads.
+		LaunchedEffect(vm.challenge.active) { if (vm.challenge.active) autoPlayNotices.currentSnackbarData?.dismiss() }
+		val area = autoPlayNoticeArea
+		Layout(
+			content = {
+				SnackbarHost(autoPlayNotices) { data ->
+					Snackbar(data, modifier = Modifier.testTag("play_autoplay_notice").semantics { testTagsAsResourceId = true })
+				}
+			},
+			modifier = Modifier.fillMaxSize(),
+		) { measurables, constraints ->
+			val bounds = area ?: IntRect(0, 0, constraints.maxWidth, constraints.maxHeight)
+			val placeable = measurables[0].measure(Constraints(
+				maxWidth = bounds.width.coerceIn(0, AUTO_PLAY_NOTICE_MAX_WIDTH.roundToPx()),
+				maxHeight = bounds.height.coerceAtLeast(0),
+			))
+			layout(constraints.maxWidth, constraints.maxHeight) {
+				placeable.place(bounds.left + (bounds.width - placeable.width) / 2, bounds.bottom - placeable.height)
+			}
+		}
+	}
+
 	@Composable
 	private fun AutoMappingRow(colors: AutoMappingColors, textColor: Color, tint: Color) {
 		Spacer(modifier = Modifier.height(6.dp))
@@ -1795,20 +1858,14 @@ class PlayActivity : BaseActivity() {
 				Text("→", color = colors.arrow, fontSize = 13.sp)
 			}
 		}
-		Column(
-			modifier = Modifier.fillMaxWidth()
-				.clickable(enabled = !vm.autoMappingActive && vm.autoPlayBackupAvailable) { autoPlayChangeDialog = true }
-				.padding(horizontal = 24.dp, vertical = 10.dp),
-		) {
+		// Without a backup there is nothing to restore; the row appears once fitting has made one.
+		if (vm.autoPlayBackupAvailable) {
 			Text(
 				stringResource(string.autoPlayRestore), color = textColor, fontSize = 13.sp,
-				modifier = Modifier.semantics {
-					if (vm.autoMappingActive || !vm.autoPlayBackupAvailable) disabled()
-				},
+				modifier = Modifier.fillMaxWidth()
+					.clickable(enabled = !vm.autoMappingActive) { autoPlayChangeDialog = true }
+					.padding(horizontal = 24.dp, vertical = 10.dp),
 			)
-			if (!vm.autoPlayBackupAvailable) {
-				Text(stringResource(string.autoPlayNoBackup), color = textColor, fontSize = 11.sp)
-			}
 		}
 
 	}
@@ -2265,6 +2322,10 @@ class PlayActivity : BaseActivity() {
 }
 
 private val PLAY_AREA_PADDING = 8.dp
+// The autoplay notice beside the pads needs this much width, below them this much height.
+private val AUTO_PLAY_NOTICE_MIN_WIDTH = 200.dp
+private val AUTO_PLAY_NOTICE_MIN_HEIGHT = 56.dp
+private val AUTO_PLAY_NOTICE_MAX_WIDTH = 480.dp
 /** Between the section challenge's panel and the pads, and the widest the panel gets beside them. */
 private val CHALLENGE_GAP = 12.dp
 private val CHALLENGE_MAX_WIDTH = 280.dp

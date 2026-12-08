@@ -93,7 +93,6 @@
 	<string name="autoPlay">Autoplay</string>
 	<string name="feedbackLight">Montrer la touche active</string>
 	<string name="traceLog">Log touches</string>
-	<string name="traceLogClear">Le Log des touches à été réinitialisé.</string>
 	<string name="record">Enregistrer</string>
 	<string name="hideUI">Hide UI</string>
 	<string name="watermark">Watermark</string>

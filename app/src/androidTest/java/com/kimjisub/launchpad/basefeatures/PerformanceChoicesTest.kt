@@ -11,7 +11,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.viewmodel.PlayMode
-import java.util.regex.Pattern
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.restore
 import org.junit.Assert.*
@@ -168,7 +167,6 @@ class PerformanceChoicesTest : PlaybackScreenTest() {
             assertTrue(screen.onMain { vm.traceLogSequence[1].isNotEmpty() })
             screen.clickDescription(R.string.menu)
             screen.scrollTo(By.text(screen.text(R.string.trace_clear_all)), Direction.DOWN)
-            screen.await("Clear notice remained over the menu") { !screen.has(By.res(Pattern.compile(".*:id/snackbar_text"))) }
             screen.click(By.text(screen.text(R.string.trace_clear_all)))
             screen.await("Clear did not remove traces while recording was off") { screen.onMain { vm.traceLogSequence.all { it.isEmpty() } } }
             assertFalse("Clear must preserve recording off", screen.onMain { vm.scbTraceLog.checked })

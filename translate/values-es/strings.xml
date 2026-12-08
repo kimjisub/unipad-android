@@ -93,7 +93,6 @@
 	<string name="autoPlay">Autoplay</string>
 	<string name="feedbackLight">Botón Presionado</string>
 	<string name="traceLog">Registrar Botón</string>
-	<string name="traceLogClear">El registro ha sido reseteado.</string>
 	<string name="record">Grabar</string>
 	<string name="hideUI">Hide UI</string>
 	<string name="watermark">Marca de agua</string>
