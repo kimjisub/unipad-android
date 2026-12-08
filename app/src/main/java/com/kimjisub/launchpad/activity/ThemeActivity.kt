@@ -95,6 +95,7 @@ import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.compose.ZipFolderDialog
 import com.kimjisub.launchpad.ui.compose.rememberZipPicker
 import com.kimjisub.launchpad.ui.theme.Orange
+import com.kimjisub.launchpad.ui.theme.PadCyan
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.kimjisub.launchpad.tool.Log
@@ -425,7 +426,8 @@ private fun ThemeListItem(
 	val bitmap = remember(theme.id) {
 		theme.icon.toBitmap().asImageBitmap()
 	}
-	val borderColor = if (isSelected) Orange else Color.Transparent
+	// The chosen theme is marked cyan, as selection is on the rail; orange stays for Apply.
+	val borderColor = if (isSelected) PadCyan else Color.Transparent
 	val bgColor = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent
 
 	Row(
@@ -522,7 +524,8 @@ private fun AddThemeGuideItem(
 	isSelected: Boolean,
 	onClick: () -> Unit,
 ) {
-	val borderColor = if (isSelected) Orange else Color.Transparent
+	// Marked like a chosen theme when it is the one chosen.
+	val borderColor = if (isSelected) PadCyan else Color.Transparent
 	val bgColor = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent
 
 	Row(

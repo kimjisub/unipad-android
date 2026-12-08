@@ -36,6 +36,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -89,6 +91,9 @@ import com.kimjisub.launchpad.midi.driver.Matrix
 import com.kimjisub.launchpad.midi.driver.MidiFighter
 import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
+import com.kimjisub.launchpad.ui.theme.BrandOrange
+import com.kimjisub.launchpad.ui.theme.OnBrandOrange
+import com.kimjisub.launchpad.ui.theme.PadCyan
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import kotlin.reflect.KClass
 import kotlinx.coroutines.delay
@@ -217,50 +222,54 @@ internal fun MidiConnectContent(onClose: () -> Unit, modifier: Modifier = Modifi
 
 	var tab by rememberSaveable { mutableIntStateOf(TAB_USB) }
 	val barsAndCutout = WindowInsets.barsAndCutout
-	Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-		PrimaryTabRow(
-			selectedTabIndex = tab,
-			containerColor = MaterialTheme.colorScheme.background,
-			modifier = Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-		) {
-			Tab(selected = tab == TAB_USB, onClick = { tab = TAB_USB }, modifier = Modifier.testTag("midiTabUsb"),
-				text = { Text(stringResource(R.string.midi_tab_usb)) })
-			Tab(selected = tab == TAB_APPS, onClick = { tab = TAB_APPS }, modifier = Modifier.testTag("midiTabApps"),
-				text = { Text(stringResource(R.string.midi_tab_apps)) })
-		}
-		Box(Modifier.weight(1f).fillMaxWidth()) {
-			if (tab == TAB_APPS) {
-				// Opening the tab reads the list once; it never connects or changes a connection.
-				LaunchedEffect(Unit) { picker.open() }
-				val appUi by picker.ui.collectAsState()
-				Box(Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))) {
-					MidiAppTab(
-						ui = appUi,
-						modelNames = midiDevices.map { stringResource(it.nameResId) },
-						providerName = ::providerName,
-						actions = picker,
-						onBrowse = { context.browse(it) },
-						bottomPadding = barsAndCutout.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding(),
-					)
-				}
-			} else MidiSelectScreen(
-				status = state.status.value,
-				virtualDeviceName = state.virtualDeviceName.value,
-				onAllow = state::requestPermission,
-				onBrowse = { context.browse(it) },
-				selectedIndex = state.selectedIndex.intValue,
-				dualPadModeEnabled = state.dualPadModeEnabled.value,
-				reflectedModeEnabled = state.reflectedModeEnabled.value,
-				reflectedSwapSides = state.reflectedSwapSides.value,
-				connectedSessions = state.connectedSessions.value,
-				selectedSessionId = state.selectedSessionId.value,
-				onSessionTargetSelect = state::selectTarget,
-				onDeviceSelect = state::selectModel,
-				onDualPadModeChange = state::setDualPadMode,
-				onReflectedModeChange = state::setReflectedMode,
-				onReflectedSwapSidesChange = state::setReflectedSwapSides,
-				onClose = onClose,
-			)
+	// Selection (the tab underline, the chosen model, switches) is cyan as on the rail; the main
+	// action is the orange button.
+	MaterialTheme(colorScheme = MaterialTheme.colorScheme.copy(primary = PadCyan)) {
+		Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+			PrimaryTabRow(
+				selectedTabIndex = tab,
+				containerColor = MaterialTheme.colorScheme.background,
+				modifier = Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+			) {
+				Tab(selected = tab == TAB_USB, onClick = { tab = TAB_USB }, modifier = Modifier.testTag("midiTabUsb"),
+					text = { Text(stringResource(R.string.midi_tab_usb)) })
+				Tab(selected = tab == TAB_APPS, onClick = { tab = TAB_APPS }, modifier = Modifier.testTag("midiTabApps"),
+					text = { Text(stringResource(R.string.midi_tab_apps)) })
+			}
+			Box(Modifier.weight(1f).fillMaxWidth()) {
+				if (tab == TAB_APPS) {
+					// Opening the tab reads the list once; it never connects or changes a connection.
+					LaunchedEffect(Unit) { picker.open() }
+					val appUi by picker.ui.collectAsState()
+					Box(Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))) {
+						MidiAppTab(
+							ui = appUi,
+							modelNames = midiDevices.map { stringResource(it.nameResId) },
+							providerName = ::providerName,
+							actions = picker,
+							onBrowse = { context.browse(it) },
+							bottomPadding = barsAndCutout.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding(),
+						)
+					}
+				} else MidiSelectScreen(
+					status = state.status.value,
+					virtualDeviceName = state.virtualDeviceName.value,
+					onAllow = state::requestPermission,
+					onBrowse = { context.browse(it) },
+					selectedIndex = state.selectedIndex.intValue,
+					dualPadModeEnabled = state.dualPadModeEnabled.value,
+					reflectedModeEnabled = state.reflectedModeEnabled.value,
+					reflectedSwapSides = state.reflectedSwapSides.value,
+					connectedSessions = state.connectedSessions.value,
+					selectedSessionId = state.selectedSessionId.value,
+					onSessionTargetSelect = state::selectTarget,
+					onDeviceSelect = state::selectModel,
+					onDualPadModeChange = state::setDualPadMode,
+					onReflectedModeChange = state::setReflectedMode,
+					onReflectedSwapSidesChange = state::setReflectedSwapSides,
+					onClose = onClose,
+				)
+			}
 		}
 	}
 }
@@ -297,6 +306,11 @@ internal fun midiModelIndexForTarget(
 // survives a tap on its highlighted model.
 internal fun midiDriverForPick(index: Int, current: DriverRef?): DriverRef =
 	current?.takeIf { it::class == midiDevices[index].driverClass } ?: midiDevices[index].createDriver()
+
+/** The connection screen's main action: the orange button, as the main screen's. */
+@Composable
+internal fun mainActionColors(): ButtonColors =
+	ButtonDefaults.buttonColors(containerColor = BrandOrange, contentColor = OnBrandOrange)
 
 private const val TAB_USB = 0
 private const val TAB_APPS = 1
@@ -552,6 +566,7 @@ internal fun MidiSelectScreen(
 
 			Button(
 				onClick = { onClose() },
+				colors = mainActionColors(),
 				modifier = Modifier.fillMaxWidth().semantics { traversalIndex = 5f },
 			) {
 				Text(text = stringResource(android.R.string.ok))
