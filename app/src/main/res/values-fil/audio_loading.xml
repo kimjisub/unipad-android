@@ -23,6 +23,7 @@
     <string name="cd_autoplay_play_waiting">I-play, naglo-load ng kailangang tunog</string>
     <string name="cd_autoplay_play_without_some">I-play, walang ilang tunog</string>
     <string name="cd_autoplay_play_output_lost">I-play, hindi available ang audio output</string>
+    <string name="sound_output_unavailable_state">Hindi available ang audio output</string>
     <string name="cd_autoplay_play_without_sound">I-play, walang tunog</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="one">Menu, hindi na-load ang %1$d tunog</item>

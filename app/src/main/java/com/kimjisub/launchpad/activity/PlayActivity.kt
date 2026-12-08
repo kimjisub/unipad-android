@@ -1543,6 +1543,8 @@ class PlayActivity : BaseActivity() {
 
 	/** Stops playback and opens the pack again, so its sounds are prepared anew. */
 	private fun reloadSounds() {
+		// A second tap before this screen closes would open the pack twice.
+		if (isFinishing) return
 		// Release synchronously before a fresh activity starts its engine. Re-read the original pack so
 		// the retry repeats selection rather than recycling reservations.
 		vm.prepareSoundRetry()

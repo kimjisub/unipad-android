@@ -23,6 +23,7 @@
     <string name="cd_autoplay_play_waiting">चलाएं, ज़रूरी आवाज़ें लोड हो रही हैं</string>
     <string name="cd_autoplay_play_without_some">चलाएं, कुछ आवाज़ों के बिना</string>
     <string name="cd_autoplay_play_output_lost">चलाएं, ऑडियो आउटपुट उपलब्ध नहीं</string>
+    <string name="sound_output_unavailable_state">ऑडियो आउटपुट उपलब्ध नहीं</string>
     <string name="cd_autoplay_play_without_sound">चलाएं, बिना आवाज़ के</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="one">मेनू, %1$d आवाज़ लोड नहीं हुई</item>

@@ -23,6 +23,7 @@
     <string name="cd_autoplay_play_waiting">Abspielen, benötigte Sounds werden geladen</string>
     <string name="cd_autoplay_play_without_some">Abspielen, ohne einige Sounds</string>
     <string name="cd_autoplay_play_output_lost">Abspielen, Audioausgabe nicht verfügbar</string>
+    <string name="sound_output_unavailable_state">Audioausgabe nicht verfügbar</string>
     <string name="cd_autoplay_play_without_sound">Abspielen, ohne Ton</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="one">Menü, %1$d Sound nicht geladen</item>

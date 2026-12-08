@@ -23,6 +23,7 @@
     <string name="cd_autoplay_play_waiting">Oynat, gereken sesler yükleniyor</string>
     <string name="cd_autoplay_play_without_some">Oynat, bazı sesler olmadan</string>
     <string name="cd_autoplay_play_output_lost">Oynat, ses çıkışı kullanılamıyor</string>
+    <string name="sound_output_unavailable_state">Ses çıkışı kullanılamıyor</string>
     <string name="cd_autoplay_play_without_sound">Oynat, ses olmadan</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">Menü, %1$d ses yüklenemedi</item>

@@ -22,6 +22,7 @@
     <string name="cd_autoplay_play_waiting">เล่น กำลังโหลดเสียงที่ต้องใช้</string>
     <string name="cd_autoplay_play_without_some">เล่น โดยไม่มีบางเสียง</string>
     <string name="cd_autoplay_play_output_lost">เล่น ใช้เอาต์พุตเสียงไม่ได้</string>
+    <string name="sound_output_unavailable_state">ใช้เอาต์พุตเสียงไม่ได้</string>
     <string name="cd_autoplay_play_without_sound">เล่น โดยไม่มีเสียง</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">เมนู โหลดเสียงไม่ได้ %1$d เสียง</item>

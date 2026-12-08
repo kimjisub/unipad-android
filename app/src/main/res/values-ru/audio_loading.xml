@@ -25,6 +25,7 @@
     <string name="cd_autoplay_play_waiting">Воспроизвести, загружаются нужные звуки</string>
     <string name="cd_autoplay_play_without_some">Воспроизвести, без некоторых звуков</string>
     <string name="cd_autoplay_play_output_lost">Воспроизвести, аудиовыход недоступен</string>
+    <string name="sound_output_unavailable_state">Аудиовыход недоступен</string>
     <string name="cd_autoplay_play_without_sound">Воспроизвести, без звука</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="one">Меню, не загружено звуков: %1$d</item>

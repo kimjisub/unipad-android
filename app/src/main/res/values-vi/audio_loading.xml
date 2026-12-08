@@ -22,6 +22,7 @@
     <string name="cd_autoplay_play_waiting">Phát, đang tải âm thanh cần thiết</string>
     <string name="cd_autoplay_play_without_some">Phát, thiếu một số âm thanh</string>
     <string name="cd_autoplay_play_output_lost">Phát, không có đầu ra âm thanh</string>
+    <string name="sound_output_unavailable_state">Không có đầu ra âm thanh</string>
     <string name="cd_autoplay_play_without_sound">Phát, không có âm thanh</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">Menu, %1$d âm thanh không tải được</item>

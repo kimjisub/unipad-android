@@ -24,6 +24,7 @@
     <string name="cd_autoplay_play_waiting">Reproduzir, carregando os sons necessários</string>
     <string name="cd_autoplay_play_without_some">Reproduzir, sem alguns sons</string>
     <string name="cd_autoplay_play_output_lost">Reproduzir, saída de áudio indisponível</string>
+    <string name="sound_output_unavailable_state">Saída de áudio indisponível</string>
     <string name="cd_autoplay_play_without_sound">Reproduzir, sem som</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="one">Menu, %1$d som não carregou</item>

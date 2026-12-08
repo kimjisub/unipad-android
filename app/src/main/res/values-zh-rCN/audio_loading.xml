@@ -22,6 +22,7 @@
     <string name="cd_autoplay_play_waiting">播放，正在加载所需声音</string>
     <string name="cd_autoplay_play_without_some">播放，缺少部分声音</string>
     <string name="cd_autoplay_play_output_lost">播放，音频输出不可用</string>
+    <string name="sound_output_unavailable_state">音频输出不可用</string>
     <string name="cd_autoplay_play_without_sound">播放，无声音</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">菜单，%1$d个声音未能加载</item>

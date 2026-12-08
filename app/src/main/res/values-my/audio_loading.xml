@@ -22,6 +22,7 @@
     <string name="cd_autoplay_play_waiting">ဖွင့်၊ လိုအပ်သော အသံများ တင်နေသည်</string>
     <string name="cd_autoplay_play_without_some">ဖွင့်၊ အသံအချို့မပါ</string>
     <string name="cd_autoplay_play_output_lost">ဖွင့်၊ အသံထွက်၍မရပါ</string>
+    <string name="sound_output_unavailable_state">အသံထွက်၍မရပါ</string>
     <string name="cd_autoplay_play_without_sound">ဖွင့်၊ အသံမပါ</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">မီနူး၊ အသံ %1$d ခုကို တင်၍မရပါ</item>

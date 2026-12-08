@@ -22,6 +22,7 @@
     <string name="cd_autoplay_play_waiting">Main, memuatkan bunyi yang diperlukan</string>
     <string name="cd_autoplay_play_without_some">Main, tanpa beberapa bunyi</string>
     <string name="cd_autoplay_play_output_lost">Main, output audio tidak tersedia</string>
+    <string name="sound_output_unavailable_state">Output audio tidak tersedia</string>
     <string name="cd_autoplay_play_without_sound">Main, tanpa bunyi</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">Menu, %1$d bunyi gagal dimuatkan</item>

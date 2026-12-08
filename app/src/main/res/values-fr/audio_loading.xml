@@ -24,6 +24,7 @@
     <string name="cd_autoplay_play_waiting">Lire, chargement des sons nécessaires</string>
     <string name="cd_autoplay_play_without_some">Lire, sans certains sons</string>
     <string name="cd_autoplay_play_output_lost">Lire, sortie audio indisponible</string>
+    <string name="sound_output_unavailable_state">Sortie audio indisponible</string>
     <string name="cd_autoplay_play_without_sound">Lire, sans son</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="one">Menu, %1$d son non chargé</item>
