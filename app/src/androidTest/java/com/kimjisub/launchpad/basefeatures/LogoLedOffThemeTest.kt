@@ -70,19 +70,31 @@ class LogoLedOffThemeTest : PlaybackScreenTest() {
         }
     }
 
+    /**
+     * Records a mismatch unless the rendered logo shows [expected] within 10 s. A state change reaches
+     * the screen only with a later frame, and idle waits do not wait for that frame: on Android 13 the
+     * screenshot after turning the LED option off was taken 2 to 4 ms after the reset, before any
+     * frame. So the pixels are read until they match, and a logo that never matches still fails.
+     */
     private fun captureAndCheck(name: String, expected: Int, mismatches: MutableList<String>) {
-        screen.instrumentation.waitForIdleSync()
-        // Wait for a rendered frame after the channel/control update.
-        screen.device.waitForIdle(500)
-        val bounds = screen.node(By.res("play_logo_led")).visibleBounds
-        val bitmap = screen.instrumentation.uiAutomation.takeScreenshot()!!
-        try {
-            var matches = 0
-            for (x in bounds.left until bounds.right) for (y in bounds.top until bounds.bottom) {
-                if (bitmap.getPixel(x, y) == expected) matches++
-            }
-            if (matches < 4) mismatches += "$name expected=${expected.toUInt().toString(16)}"
-        } finally { bitmap.recycle() }
+        val logo = By.res("play_logo_led")
+        var seen = emptyMap<Int, Int>()
+        val shown = screen.within(10000) {
+            val bounds = screen.node(logo).visibleBounds
+            val bitmap = screen.instrumentation.uiAutomation.takeScreenshot() ?: return@within false
+            try {
+                val colors = mutableMapOf<Int, Int>()
+                for (x in bounds.left until bounds.right) for (y in bounds.top until bounds.bottom) {
+                    colors.merge(bitmap.getPixel(x, y), 1, Int::plus)
+                }
+                seen = colors
+                (colors[expected] ?: 0) >= 4
+            } finally { bitmap.recycle() }
+        }
+        if (!shown) {
+            val common = seen.entries.sortedByDescending { it.value }.take(3).joinToString { "${it.key.toUInt().toString(16)}x${it.value}" }
+            mismatches += "$name expected=${expected.toUInt().toString(16)} seen=[$common]"
+        }
         screen.capture("logo-off-theme-$name")
     }
     private fun overrideValue(output: String) = Regex("Override (?:size|density): (.+)").find(output)?.groupValues?.get(1)?.trim()

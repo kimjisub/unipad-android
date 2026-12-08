@@ -10,6 +10,7 @@ import com.kimjisub.launchpad.di.appModule
 import com.kimjisub.launchpad.diagnostics.BackgroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.ForegroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.InstallSource
+import com.kimjisub.launchpad.diagnostics.ProcessStartRecorder
 import com.kimjisub.launchpad.diagnostics.SystemExitReporter
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.PreferenceFirstPlayGuideStore
@@ -58,6 +59,9 @@ class BaseApplication : Application() {
 		recordInstallSplits()
 		recordInstallSource()
 		registerActivityLifecycleCallbacks(ScreenCrashTrail(FirebaseCrashContext))
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+			ioScope.launch { ProcessStartRecorder.save(this@BaseApplication) }
+		}
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			registerActivityLifecycleCallbacks(BackgroundScreenRecorder(this, PlayActivity::class.java))
 			val foreground = ForegroundScreenRecorder(this, PlayActivity::class.java)

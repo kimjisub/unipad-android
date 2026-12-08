@@ -87,7 +87,7 @@ class AutoPlayRunnerPracticeProgressTest {
             override fun onRemoveGuide() { hints.clear() }
             override fun chainButsRefresh() {}
             override fun onProgressUpdate(progress: Int) {}
-            override fun onEnd() { ended = true }
+            override fun onEnd(runGeneration: Long) { ended = true }
         }
         runner = AutoPlayRunner(pack, listener, chain, eventDispatcher = delivery)
         // Only execution scheduling is replaced; the parser input, loop and all callbacks stay real.

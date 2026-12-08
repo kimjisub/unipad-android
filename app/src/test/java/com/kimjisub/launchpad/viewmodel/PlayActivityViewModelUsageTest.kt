@@ -676,6 +676,83 @@ class PlayActivityViewModelUsageTest {
     }
 
     @Test
+    fun theModeKeyLightsRedForAMomentWhenNoModeCanStart() {
+        val reopenFails = java.util.concurrent.atomic.AtomicBoolean(false)
+        val engine = object : SoundRunner.Engine by FakeEngine() {
+            override fun start() = !reopenFails.get()
+        }
+        val vm = newVm(engine)
+        load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
+        startPlayback(vm)
+        vm.screenVisible = true
+        runUntil { vm.soundResultsSettled }
+        fun modeKey() = vm.channelManager.get(-1, PlayActivityViewModel.MODE_KEY)
+        vm.toggleOptionWindow(true)
+        main.runAll()
+        assertEquals("The open menu lights the mode key", PlayActivityViewModel.LED_YELLOW, modeKey()?.code)
+        vm.toggleOptionWindow(false)
+        reopenFails.set(true)
+        hideAndShow(vm)
+        runUntil { vm.audioOutputLost }
+        assertEquals(PlayMode.None, vm.playMode)
+        assertEquals(null, modeKey())
+        vm.cyclePlayMode()
+        main.runAll()
+        assertEquals(PlayMode.None, vm.playMode)
+        assertEquals("A press that starts nothing lights the key red", PlayActivityViewModel.LED_RED, modeKey()?.code)
+        runUntil { modeKey() == null }
+        assertEquals("…for a moment only", null, modeKey())
+        vm.toggleOptionWindow(true)
+        main.runAll()
+        assertEquals("No mode can start, so the open menu leaves the key dark", null, modeKey())
+        vm.cyclePlayMode()
+        main.runAll()
+        assertEquals("The red light shows over the open menu too", PlayActivityViewModel.LED_RED, modeKey()?.code)
+        runUntil { modeKey() == null }
+        reopenFails.set(false)
+        hideAndShow(vm)
+        runUntil { !vm.audioOutputLost }
+        assertEquals("The key lights again once a mode can start", PlayActivityViewModel.LED_YELLOW, modeKey()?.code)
+    }
+
+    @Test
+    fun aSecondRefusedPressKeepsItsOwnRedLight() {
+        val reopenFails = java.util.concurrent.atomic.AtomicBoolean(false)
+        val engine = object : SoundRunner.Engine by FakeEngine() {
+            override fun start() = !reopenFails.get()
+        }
+        val vm = newVm(engine)
+        load(vm, createPack(autoPlay = LONG_AUTO_PLAY))
+        startPlayback(vm)
+        vm.screenVisible = true
+        runUntil { vm.soundResultsSettled }
+        fun modeKey() = vm.channelManager.get(-1, PlayActivityViewModel.MODE_KEY)
+        reopenFails.set(true)
+        hideAndShow(vm)
+        runUntil { vm.audioOutputLost }
+        vm.cyclePlayMode()
+        main.runAll()
+        runFor(300)
+        // The second press cancels the first one's timer, whose ending must not put out the new light.
+        vm.cyclePlayMode()
+        main.runAll()
+        runFor(300)
+        assertEquals("The second press's light went out with the first one's", PlayActivityViewModel.LED_RED, modeKey()?.code)
+        runUntil { modeKey() == null }
+        assertEquals(null, modeKey())
+    }
+
+    @Test
+    fun aNewViewModelTellsThatEverySoundIsReady() {
+        val first = newVm()
+        assertEquals(true, first.soundReadyNotice.begin(allReady = true))
+        first.soundReadyNotice.end()
+        assertEquals("Told once for the sounds this view model prepared", false, first.soundReadyNotice.begin(allReady = true))
+        // A pack opened again after the process ended prepares its sounds in a new view model.
+        assertEquals(true, newVm().soundReadyNotice.begin(allReady = true))
+    }
+
+    @Test
     fun aPressBeforeItsSoundIsReadyIsToldAndAHeldOneIsAskedToPressAgain() {
         val engine = SlowEngine()
         val vm = newVm(engine)

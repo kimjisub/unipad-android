@@ -81,7 +81,7 @@
 	<string name="fileSize">Saiz Fail</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Main Auto</string>
 	<string name="guidePlay">Panduan</string>
 	<string name="stepPractice">Langkah</string>
@@ -208,7 +208,7 @@
 	<string name="MPP_padSize">Saiz Pad</string>
 	<string name="MPP_chain">Rantai</string>
 	<string name="MPP_soundFiles">Fail Bunyi</string>
-	<string name="MPP_ledEvents">Acara Led</string>
+	<string name="MPP_ledEvents">Acara LED</string>
 	<string name="MPP_fileSize">Saiz Fail</string>
 	<string name="MPP_playCount">Bilangan Main</string>
 	<string name="MPP_downloadedDate">Tarikh Muat Turun</string>
@@ -228,6 +228,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Laman Web</string>
 	<string name="cd_bookmark">Penanda Buku</string>
+	<string name="cd_more">Lagi pilihan</string>
 	<string name="cd_delete">Padam</string>
 	<string name="cd_logo">Logo UniPad</string>
 	<string name="cd_autoplay_prev">Sebelumnya</string>
@@ -476,4 +477,7 @@
 	<string name="challenge_gone_text">Pilih pack lain daripada senarai pack.</string>
 	<string name="challenge_go_to_list">Pergi ke senarai pack</string>
 	<string name="challenge_target_description">Sasaran semasa, baris %1$d, lajur %2$d, %3$d daripada %4$d selesai</string>
+	<string name="preview_name">Pratonton</string>
+	<string name="preview_playing">Sedang dimainkan</string>
+	<string name="preview_stopped">Berhenti</string>
 </resources>

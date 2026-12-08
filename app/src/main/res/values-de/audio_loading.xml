@@ -1,13 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">Die Sounds dieses Packs können nicht geöffnet werden</string>
     <string name="audio_load_retry">Erneut versuchen</string>
     <string name="audio_load_reason_limit">Zu lang oder zu groß</string>
     <string name="audio_load_reason_unreadable">Datei kann nicht gelesen werden</string>
     <string name="audio_load_reason_decode">Sound kann nicht abgespielt werden</string>
     <string name="audio_load_reason_memory">Nicht genügend Gerätespeicher</string>
-    <plurals name="audio_load_memory">
-        <item quantity="one">Nicht genügend Gerätespeicher: %1$d Sound konnte nicht geladen werden. Schließe andere Apps und öffne das Pack erneut.</item>
-        <item quantity="other">Nicht genügend Gerätespeicher: %1$d Sounds konnten nicht geladen werden. Schließe andere Apps und öffne das Pack erneut.</item>
+    <string name="sound_prep_progress_spoken">Sounds werden geladen, %1$d %%</string>
+    <string name="sound_prep_pressed">Sound wird noch geladen\nVersuche es gleich noch einmal</string>
+    <string name="sound_prep_release">Sound bereit\nLoslassen und erneut drücken</string>
+    <string name="sound_prep_all_ready">Alle Sounds sind bereit</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="one">%1$d Sound nicht geladen</item>
+        <item quantity="other">%1$d Sounds nicht geladen</item>
     </plurals>
+    <string name="autoplay_sounds_loading">Sounds für die\nautomatische Wiedergabe\nwerden geladen</string>
+    <string name="autoplay_sounds_ready">Automatische Wiedergabe\nist bereit\nDrücke ▶</string>
+    <string name="autoplay_sounds_needed_ready">Die Sounds für die\nautomatische Wiedergabe\nsind bereit\nDrücke ▶</string>
+    <string name="autoplay_sounds_ready_without_some">Automatische Wiedergabe\nkann ohne einige Sounds\nstarten\nDrücke ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">Automatische Wiedergabe\nkann ohne Ton starten\nDrücke ▶</string>
+    <string name="autoplay_sounds_playing_without_some">Automatische Wiedergabe\nläuft ohne einige Sounds</string>
+    <string name="autoplay_sounds_playing_without_sound">Automatische Wiedergabe\nläuft ohne Ton</string>
+    <string name="cd_autoplay_play_waiting">Abspielen, benötigte Sounds werden geladen</string>
+    <string name="cd_autoplay_play_without_some">Abspielen, ohne einige Sounds</string>
+    <string name="cd_autoplay_play_output_lost">Abspielen, Audioausgabe nicht verfügbar</string>
+    <string name="sound_output_unavailable_state">Audioausgabe nicht verfügbar</string>
+    <string name="cd_autoplay_play_without_sound">Abspielen, ohne Ton</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="one">Menü, %1$d Sound nicht geladen</item>
+        <item quantity="other">Menü, %1$d Sounds nicht geladen</item>
+    </plurals>
+    <string name="menu_back">Zurück</string>
+    <string name="sound_retry_load_again">Neu laden</string>
+    <string name="cd_chain">Kette %1$d</string>
+    <string name="cd_chain_sounds">Kette %1$d, %2$d %% der Sounds bereit</string>
 </resources>

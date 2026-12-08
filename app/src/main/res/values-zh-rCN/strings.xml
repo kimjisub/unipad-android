@@ -228,6 +228,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">网站</string>
 	<string name="cd_bookmark">书签</string>
+	<string name="cd_more">更多选项</string>
 	<string name="cd_delete">删除</string>
 	<string name="cd_logo">UniPad 标志</string>
 	<string name="cd_autoplay_prev">上一个</string>
@@ -478,4 +479,7 @@
 	<string name="challenge_gone_text">请从包列表中选择其他包。</string>
 	<string name="challenge_go_to_list">前往包列表</string>
 	<string name="challenge_target_description">当前目标，第 %1$d 行第 %2$d 列，已完成 %3$d / %4$d</string>
+	<string name="preview_name">试听</string>
+	<string name="preview_playing">正在播放</string>
+	<string name="preview_stopped">已停止</string>
 </resources>

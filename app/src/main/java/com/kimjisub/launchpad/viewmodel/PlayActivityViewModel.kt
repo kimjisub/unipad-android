@@ -36,6 +36,7 @@ import com.kimjisub.launchpad.unipack.challenge.ListedSections
 import com.kimjisub.launchpad.unipack.challenge.SectionCatalog
 import com.kimjisub.launchpad.unipack.challenge.SectionFingerprint
 import com.kimjisub.launchpad.unipack.challenge.SectionTarget
+import com.kimjisub.launchpad.unipack.runner.AudioEngineOwnership
 import com.kimjisub.launchpad.unipack.runner.AutoPlayRunner
 import com.kimjisub.launchpad.unipack.runner.ChainObserver
 import com.kimjisub.launchpad.unipack.runner.LedChangeQueue
@@ -47,7 +48,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 enum class PlayMode {
 	None,
@@ -77,7 +78,7 @@ class PlayActivityViewModel(
 	private val sections: SectionCatalog = SectionCatalog(ListedSections.all),
 ) : ViewModel() {
 
-	/** The play indicator's auto play line: the rows of the sound preparation guidance. */
+	/** What screen readers are told about auto play and its sounds; nothing of it is drawn. */
 	enum class AutoPlaySoundNotice {
 		LOADING,
 		READY,
@@ -91,6 +92,9 @@ class PlayActivityViewModel(
 
 	companion object {
 		const val SOUND_PENDING_PRESS_NOTICE_MS = 3_000L
+
+		/** The sound progress on screen changes at most this often while the pack's files are prepared. */
+		const val SOUND_PROGRESS_INTERVAL_MS = 100L
 
 		// Launchpad LED velocity color codes
 		const val LED_RED_DIM = 1
@@ -111,6 +115,9 @@ class PlayActivityViewModel(
 		const val TOP_BAR_COUNT = 8
 		const val MAX_CHAIN_BUTTONS = 24
 		const val FUNCTION_KEY_COUNT = 36
+		/** The top-row key that changes the play mode. */
+		const val MODE_KEY = 2
+		const val MODE_KEY_REFUSAL_MS = 500L
 		const val VOLUME_LEVELS = 7
 
 		const val LOCKED_ALPHA = 0.3f
@@ -294,7 +301,7 @@ class PlayActivityViewModel(
 	enum class MenuPage { MAIN, SOUND_FAILURES, RETRY_CONFIRM }
 	var menuPage by mutableStateOf(MenuPage.MAIN)
 
-	/** Opens the menu at the list of sounds that failed, as the indicator's failure line does. */
+	/** Opens the menu at the list of sounds that failed, as the indicator's red mark does. */
 	fun openSoundFailures() {
 		menuPage = MenuPage.SOUND_FAILURES
 		toggleOptionWindow(true)
@@ -306,6 +313,12 @@ class PlayActivityViewModel(
 	 */
 	var audioOutputLost by mutableStateOf(false)
 		private set
+
+	/** "All sounds are ready" for screen readers: once for the sounds this view model prepares. */
+	val soundReadyNotice = SoundReadyNotice()
+
+	/** The mode key's short red light after a press that could not start a mode; null when none is lit. */
+	private var modeKeyRefusalJob: Job? = null
 
 	/** Prepared sounds of chain [c] in percent, or null when the chain has none or nothing is loading them. */
 	fun chainSoundPercent(c: Int): Int? = soundRunner?.chainLoadedPercent(c)
@@ -609,6 +622,17 @@ class PlayActivityViewModel(
 		soundResultsSettled = false
 		soundLoadingActive = true
 		autoPlaySounds = null
+		// The loader settles files on its own thread, thousands of them in a large pack. Counting there
+		// and showing the counts at most every SOUND_PROGRESS_INTERVAL_MS keeps the main thread's work the
+		// same however many files the pack has.
+		val settledFiles = AtomicInteger(0)
+		val loadedFiles = AtomicInteger(0)
+		val progress = ThrottledUpdate(viewModelScope, SOUND_PROGRESS_INTERVAL_MS) {
+			// Prepared first: a file is counted as prepared just before it is counted as settled.
+			soundLoadedFiles = loadedFiles.get()
+			soundLoadingProgress = settledFiles.get()
+			refreshReleaseNotice()
+		}
 		soundRunner = SoundRunner(
 			unipack = unipack,
 			chain = chain,
@@ -627,16 +651,12 @@ class PlayActivityViewModel(
 				}
 
 				override fun onFileLoaded() {
-					viewModelScope.launch {
-						soundLoadedFiles++
-					}
+					loadedFiles.incrementAndGet()
 				}
 
 				override fun onProgressTick() {
-					viewModelScope.launch {
-						soundLoadingProgress++
-						refreshReleaseNotice()
-					}
+					settledFiles.incrementAndGet()
+					progress.request()
 				}
 
 				override fun onReport(report: SoundRunner.LoadReport) {
@@ -644,6 +664,7 @@ class PlayActivityViewModel(
 						playSession.loadFailed(UsageErrorType.SOUND_ENGINE, canPlay = !report.allFailed)
 					}
 					viewModelScope.launch {
+						progress.applyNow()
 						// Failures are told by the indicator and the menu; nothing opens over the pads, and
 						// even with no sound at all the pads, chains, lights and auto play stay usable.
 						soundLoadReport = report
@@ -655,11 +676,16 @@ class PlayActivityViewModel(
 						audioOutputLost = !available
 						// Auto play does not start again by itself when the output returns.
 						if (!available) suspendForLostOutput()
+						// The menu's mode key goes dark while no mode can start, and lights again after.
+						refreshWatermark()
 					}
 				}
 
 				override fun onAutoPlaySoundsSettled(sounds: SoundRunner.AutoPlaySounds) {
-					viewModelScope.launch { autoPlaySounds = sounds }
+					viewModelScope.launch {
+						progress.applyNow()
+						autoPlaySounds = sounds
+					}
 				}
 
 				override fun onEnd() {
@@ -668,6 +694,7 @@ class PlayActivityViewModel(
 					playSession.loadSucceeded()
 					soundsSettled.value = true
 					viewModelScope.launch {
+						progress.applyNow()
 						soundLoadingActive = false
 						soundResultsSettled = true
 						if (enable && soundLoadReport?.allFailed != true) firstPlayTip.start(::readySoundPad)
@@ -678,6 +705,7 @@ class PlayActivityViewModel(
 					playSession.loadFailed(UsageErrorType.SOUND_ENGINE)
 					soundsSettled.value = true
 					viewModelScope.launch {
+						progress.applyNow()
 						soundLoadingActive = false
 						soundResultsSettled = true
 						uiCallback?.finishWithNotice(
@@ -1013,7 +1041,13 @@ class PlayActivityViewModel(
 			topBar[0] =
 				if (scbFeedbackLight.locked) 0 else if (scbFeedbackLight.isChecked()) LED_RED else LED_RED_DIM
 			topBar[1] = if (scbLed.locked) 0 else if (scbLed.isChecked()) LED_CYAN else LED_LIGHT_BLUE
-			topBar[2] = if (scbAutoPlay.locked) 0 else if (playMode != PlayMode.None) LED_ORANGE else LED_YELLOW
+			topBar[2] = when {
+				scbAutoPlay.locked -> 0
+				playMode != PlayMode.None -> LED_ORANGE
+				// No mode can start while the output is lost.
+				audioOutputLost -> 0
+				else -> LED_YELLOW
+			}
 			topBar[3] = 0
 			topBar[4] = if (scbHideUI.locked) 0 else if (scbHideUI.isChecked()) LED_RED else LED_RED_DIM
 			topBar[5] = if (scbWatermark.locked) 0 else if (scbWatermark.isChecked()) LED_GREEN else LED_WARM
@@ -1047,7 +1081,7 @@ class PlayActivityViewModel(
 			return
 		}
 		val opening = bool && !isOptionWindowVisible
-		// A closed menu opens at its first page next time; the failure line opens it at the list itself.
+		// A closed menu opens at its first page next time; the indicator's red mark opens it at the list itself.
 		if (!bool) menuPage = MenuPage.MAIN
 		isOptionWindowVisible = bool
 		if (opening) {
@@ -1132,7 +1166,7 @@ class PlayActivityViewModel(
 
 	fun switchPlayMode(mode: PlayMode) {
 		if ((autoMappingActive || challenge.active) && mode != PlayMode.None) return
-		// With the output lost nothing can sound and the indicator asks to open the pack again: the chosen
+		// With the output lost nothing can sound and the menu offers to load the pack again: the chosen
 		// mode can still be turned off (choosing it again does), but no other mode can start.
 		if (audioOutputLost && mode != PlayMode.None && mode != playMode) return
 		log("switchPlayMode: $mode")
@@ -1218,9 +1252,10 @@ class PlayActivityViewModel(
 	}
 
 	fun cyclePlayMode() {
-		// With the output lost the key only turns the chosen mode off.
+		// With the output lost the key only turns the chosen mode off. With none chosen it lights red
+		// for a moment, so a press on the controller is not met by nothing; the screen says why.
 		if (audioOutputLost) {
-			if (playMode != PlayMode.None) switchPlayMode(PlayMode.None)
+			if (playMode != PlayMode.None) switchPlayMode(PlayMode.None) else refuseModeKey()
 			return
 		}
 		val next = when (playMode) {
@@ -1232,11 +1267,36 @@ class PlayActivityViewModel(
 		switchPlayMode(next)
 	}
 
+	private fun refuseModeKey() {
+		if (!isChannelManagerInitialized) return
+		// The previous press's timer is let go before it is cancelled, so its ending leaves the light on.
+		val previous = modeKeyRefusalJob
+		modeKeyRefusalJob = null
+		previous?.cancel()
+		// The guide channel, as nothing else lights this key then and it is shown whether or not the menu
+		// or the watermark is: the chain channel, which shares the press channel's slot, is hidden with them.
+		channelManager.add(-1, MODE_KEY, Channel.GUIDE, ChannelManager.NO_COLOR, LED_RED)
+		uiCallback?.setLedChain(MODE_KEY)
+		modeKeyRefusalJob = viewModelScope.launch {
+			val self = coroutineContext[Job]
+			try {
+				delay(MODE_KEY_REFUSAL_MS)
+			} finally {
+				// A second press cancels this one after lighting the key again; its light stays.
+				if (modeKeyRefusalJob === self) {
+					modeKeyRefusalJob = null
+					channelManager.remove(-1, MODE_KEY, Channel.GUIDE)
+					uiCallback?.setLedChain(MODE_KEY)
+				}
+			}
+		}
+	}
+
 	fun autoPlayResume() {
 		if (autoMappingActive || challenge.active) return
 		log("autoPlayResume")
 		val runner = autoPlayRunner ?: return
-		// Nothing can sound until the output opens again; the indicator says to open the pack again.
+		// Nothing can sound until the output opens again; the menu offers to load the pack again.
 		if (audioOutputLost) return
 		if (autoPlaySounds == null && playMode == PlayMode.AutoPlay) {
 			// The dimmed ▶: say what it waits for, and do not queue a start.
@@ -1417,9 +1477,11 @@ class PlayActivityViewModel(
 					viewModelScope.launch { autoPlayProgress = progress }
 				}
 
-				override fun onEnd() {
+				override fun onEnd(runGeneration: Long) {
+					val runner = created ?: return
 					viewModelScope.launch {
-						if (created != null && created !== autoPlayRunner) return@launch
+						// Completion may have been queued before the same runner was restarted.
+						if (runner !== autoPlayRunner || runGeneration != runner.runGeneration) return@launch
 						releaseAutoPlayPads()
 						interruptedMode = null
 						isAutoPlayPlaying = false
@@ -1628,6 +1690,8 @@ class PlayActivityViewModel(
 		autoPlayRunner?.stop()
 		ledRunner?.stop()
 		soundRunner?.destroy()
+		// Left before its sounds began to load: what the main screen's preview kept for it is let go.
+		if (soundRunner == null) AudioEngineOwnership.shared.releaseUnclaimed(SoundRunner.OboeEngine)
 		chain.clearObserver()
 		// Last, so a crash in the teardown above still reports the play window.
 		crashKeys.screenClosed(this)

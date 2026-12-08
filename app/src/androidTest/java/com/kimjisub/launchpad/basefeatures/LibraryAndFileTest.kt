@@ -1,6 +1,8 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.os.StrictMode
+import android.os.SystemClock
+import java.util.concurrent.CountDownLatch
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
@@ -51,6 +53,31 @@ class LibraryAndFileTest {
         screen.launch(MainActivity::class.java)
         screen.node(By.text(FeatureScreen.TITLE))
         screen.capture("populated-library")
+    }
+
+    /** Until the library is read, neither the pack screen nor the getting-started screen shows. */
+    @Test fun emptyLibraryShowsNoScreenBeforeItsFirstRead() {
+        LegacyStorage.grant(screen.context)
+        screen.assertEmptyLibrary()
+        val hold = CountDownLatch(1)
+        MainActivity.firstReadHoldForTest = hold
+        try {
+            screen.launch(MainActivity::class.java)
+            // Long enough for the screen to be drawn while the read waits.
+            SystemClock.sleep(1500)
+            screen.capture("empty-library-first-read")
+            assertFalse("The pack screen's rail showed before the library was read",
+                screen.device.hasObject(By.desc(screen.text(R.string.transfer_search))))
+            assertFalse("The getting-started screen showed before the library was read",
+                screen.device.hasObject(By.text(screen.text(R.string.guide_import_external))))
+            hold.countDown()
+            screen.node(By.text(screen.text(R.string.guide_import_external)))
+            assertFalse("An empty library showed the pack screen's rail",
+                screen.device.hasObject(By.desc(screen.text(R.string.transfer_search))))
+        } finally {
+            hold.countDown()
+            MainActivity.firstReadHoldForTest = null
+        }
     }
 
     @Test fun emptyLibraryPreconditionRejectsPacksInEveryWorkspace() {
@@ -165,7 +192,8 @@ class LibraryAndFileTest {
         repo.toggleBookmark(other)
         screen.launch(MainActivity::class.java)
         screen.node(By.text(FeatureScreen.TITLE)).click()
-        screen.clickDescription(R.string.cd_delete)
+        screen.clickDescription(R.string.cd_more)
+        screen.clickText(R.string.cd_delete)
         screen.node(By.text(screen.text(R.string.doYouWantToDeleteUniPack)))
         screen.clickText(R.string.accept)
         val dao = AppDatabase.getInstance(screen.context).unipackDAO()
@@ -182,7 +210,8 @@ class LibraryAndFileTest {
         screen.install()
         screen.launch(MainActivity::class.java)
         screen.node(By.text(FeatureScreen.TITLE)).click()
-        screen.clickDescription(R.string.cd_delete)
+        screen.clickDescription(R.string.cd_more)
+        screen.clickText(R.string.cd_delete)
         val question = By.text(screen.text(R.string.doYouWantToDeleteUniPack))
         screen.node(question)
         val mouse = Mouse(screen)

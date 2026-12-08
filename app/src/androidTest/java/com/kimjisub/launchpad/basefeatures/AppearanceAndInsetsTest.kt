@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiObject2
 import com.kimjisub.design.view.ChainView
 import com.kimjisub.design.view.PadView
@@ -369,14 +370,14 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         }
     }
 
-    @Test fun mainScreenSearchKeyboardCoversLeftPanelWithoutSqueezingIt() {
+    @Test fun mainScreenSearchKeyboardCoversInfoPanelWithoutSqueezingIt() {
         screen.launch(MainActivity::class.java)
         screen.node(By.text(FeatureScreen.TITLE))
-        val panel = By.res("main_left_panel")
+        val panel = By.res("main_info_panel")
         val before = screen.node(panel).visibleBounds
         openSearchKeyboard()
         screen.capture("main-search-keyboard")
-        assertEquals("Left panel changed size under the search keyboard", before, screen.node(panel).visibleBounds)
+        assertEquals("Information panel changed size under the search keyboard", before, screen.node(panel).visibleBounds)
     }
 
     @Test fun mainScreenSearchResultsScrollAboveKeyboard() {
@@ -458,14 +459,37 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         // consume a drag near the bottom edge. Start in the middle and scroll to the same list end.
         list.setGestureMarginsPercentage(0.1f, 0.1f, 0.1f, 0.5f)
         // Compose may report no scroll event before reaching the end. Check the rendered rows instead.
-        var rows = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+        var rows = rowBounds(list)
         for (drag in 1..MAX_DRAGS) {
             list.scroll(Direction.DOWN, 1f)
             screen.instrumentation.waitForIdleSync()
-            val moved = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+            val moved = rowBounds(list)
             if (moved == rows) break
             rows = moved
         }
+    }
+
+    /**
+     * A drag can keep recycling rows after the main looper first becomes idle. Accept the bounds
+     * only once two reads agree; a stale row invalidates the whole snapshot. This uses the same
+     * readiness deadline as the other screen checks and still fails if the rows never settle.
+     */
+    private fun rowBounds(list: UiObject2): List<android.graphics.Rect> {
+        var previous: List<android.graphics.Rect>? = null
+        var settled: List<android.graphics.Rect>? = null
+        screen.await("Scrollable list rows did not settle after a drag") {
+            try {
+                val bounds = list.findObjects(By.clickable(true)).map { it.visibleBounds }
+                val unchanged = bounds == previous
+                previous = bounds
+                if (unchanged) settled = bounds
+                unchanged
+            } catch (_: StaleObjectException) {
+                previous = null
+                false
+            }
+        }
+        return checkNotNull(settled)
     }
 
     /**
@@ -518,13 +542,17 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         val shortest = minOf(width, height)
         if (width < height && shortest * 160 / settings.density <= PHONE_SMALLEST_WIDTH_DP) return block(false)
         // A naturally landscape tablet needs portrait natural dimensions as well as phone density.
-        // It can still ignore activity requests, so its display is rotated in each assertion too.
+        // It can still ignore activity requests, so its display is rotated in each assertion too,
+        // where a rotation lock survives the density change. Before Android 15 the rebuilt
+        // navigation bar overwrites any lock (DisplaySettings.keepsRotationLock), so there the
+        // rotation is left free and the activity's own landscape requests turn the display.
+        val lock = DisplaySettings.landscapeLock
         return DisplaySettings.with(
             screen.device,
             size = shortest to maxOf(width, height),
             density = shortest * 160 / PHONE_SMALLEST_WIDTH_DP,
-            rotation = android.view.Surface.ROTATION_90,
-        ) { block(true) }
+            rotation = lock,
+        ) { block(lock != null) }
     }
 
     /** Tablet metrics settle before switching navigation mode, and restore after its teardown. */
@@ -533,7 +561,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         return DisplaySettings.with(
             screen.device,
             density = minOf(width, height) * 160 / TABLET_SMALLEST_WIDTH_DP,
-            rotation = android.view.Surface.ROTATION_90,
+            rotation = DisplaySettings.landscapeLock,
         ) {
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, block = block)
         }

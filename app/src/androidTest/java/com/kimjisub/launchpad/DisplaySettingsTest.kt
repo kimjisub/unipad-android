@@ -1,7 +1,6 @@
 package com.kimjisub.launchpad
 
 import android.content.pm.ActivityInfo
-import android.os.Build
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import com.kimjisub.launchpad.activity.MidiSelectActivity
@@ -166,9 +165,10 @@ class DisplaySettingsTest {
 
     @Test fun thisDevicesDisplayRestoresExistingOverridesEvenWhenTheBlockFails() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            phoneDisplayRestoresOverridesEvenWhenTheBlockFails(device)
-            return phoneDisplayKeepsALockedRotationOrRefuses(device)
+        if (!DisplaySettings.keepsRotationLock) {
+            // The navigation bar rebuilt by the restore would re-lock a rotation locked after it.
+            phoneDisplayKeepsALockedRotationOrRefuses(device)
+            return phoneDisplayRestoresOverridesEvenWhenTheBlockFails(device)
         }
         // A phone's home activity may be portrait-only and ignore the user's rotation lock.
         // Use an unrestricted app window to exercise display rotation in both directions.
@@ -200,24 +200,57 @@ class DisplaySettingsTest {
 
     @Test fun restoresPortraitUserLockWhileTheActivityStillRequiresLandscape() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return rotationLockIsRefusedBeforeAndroid13(device)
+        if (!DisplaySettings.keepsRotationLock) return rotationLockIsRefusedBeforeAndroid15(device)
         val original = DisplaySettings.read(device)
+        val ignoresRequests = ignoresOrientationRequests(device)
         val (width, height) = original.size
         val shortest = minOf(width, height)
-        // Phone dimensions make activity orientation requests effective on large-screen devices too.
-        DisplaySettings.with(device, shortest to maxOf(width, height), shortest * 160 / 480, 0) {
-            ActivityScenario.launch(MidiSelectActivity::class.java).use { scenario ->
-                val locked = DisplaySettings.read(device)
-                assertEquals("lock 0", locked.rotation)
-                DisplaySettings.with(device, density = locked.density + 1, rotation = 1) {
-                    scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
-                    awaitRotation(scenario, 1)
+        var failure: Throwable? = null
+        try {
+            // A large-screen display may be set to ignore every activity's orientation request and
+            // letterbox the activity instead, even at phone dimensions: the display then follows the
+            // restored portrait lock. Honour requests here, so the landscape activity keeps rotation 1.
+            setIgnoresOrientationRequests(device, false)
+            // Phone dimensions keep Android 16 from ignoring the request of an app targeting API 36
+            // on a display at least 600dp wide.
+            DisplaySettings.with(device, shortest to maxOf(width, height), shortest * 160 / 480, 0) {
+                ActivityScenario.launch(MidiSelectActivity::class.java).use { scenario ->
+                    val locked = DisplaySettings.read(device)
+                    assertEquals("lock 0", locked.rotation)
+                    DisplaySettings.with(device, density = locked.density + 1, rotation = 1) {
+                        scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+                        awaitRotation(scenario, 1)
+                    }
+                    assertEquals(locked, DisplaySettings.read(device))
+                    scenario.onActivity { assertEquals(1, it.display!!.rotation) }
                 }
-                assertEquals(locked, DisplaySettings.read(device))
-                scenario.onActivity { assertEquals(1, it.display!!.rotation) }
+            }
+        } catch (t: Throwable) {
+            failure = t
+            throw t
+        } finally {
+            try {
+                setIgnoresOrientationRequests(device, ignoresRequests)
+            } catch (t: Throwable) {
+                failure?.addSuppressed(t) ?: throw t
             }
         }
         assertEquals(original, DisplaySettings.read(device))
+    }
+
+    /** Whether the default display ignores activity orientation requests (`wm`, Android 12L and later). */
+    private fun ignoresOrientationRequests(device: UiDevice): Boolean {
+        val reply = device.executeShellCommand("wm get-ignore-orientation-request").trim()
+        return when {
+            reply.endsWith("true for displayId=0") -> true
+            reply.endsWith("false for displayId=0") -> false
+            else -> throw AssertionError("Cannot read whether the display ignores orientation requests: $reply")
+        }
+    }
+
+    private fun setIgnoresOrientationRequests(device: UiDevice, ignores: Boolean) {
+        device.executeShellCommand("wm set-ignore-orientation-request $ignores")
+        assertEquals("display ignores orientation requests", ignores, ignoresOrientationRequests(device))
     }
 
     /**
@@ -228,7 +261,7 @@ class DisplaySettingsTest {
      */
     @Test fun rotationLockWrittenOnTheHomeScreenSurvivesOpeningAnApp() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return rotationLockIsRefusedBeforeAndroid13(device)
+        if (!DisplaySettings.keepsRotationLock) return rotationLockIsRefusedBeforeAndroid15(device)
         val original = DisplaySettings.read(device)
         try {
             ActivityScenario.launch(MidiSelectActivity::class.java).use {
@@ -264,8 +297,9 @@ class DisplaySettingsTest {
     }
 
     /**
-     * Below Android 13 the phone display changes only size and density, and restores both. The
-     * rotation setting found (free or locked to the natural rotation) must survive both exits.
+     * Below Android 15 the phone display changes only size and density, and restores both. The
+     * rotation setting found (free, or below Android 13 also locked to the natural rotation) must
+     * survive both exits.
      */
     private fun phoneDisplayRestoresOverridesEvenWhenTheBlockFails(device: UiDevice) {
         val rotation = rotationSetting(device)
@@ -293,8 +327,8 @@ class DisplaySettingsTest {
     }
 
     /**
-     * Below Android 13, a size or density change makes the navigation bar re-lock a locked rotation
-     * to the natural one, so a lock to another rotation cannot be kept and is refused untouched.
+     * Below Android 15, a size or density change makes the navigation bar re-lock a locked rotation
+     * to another one, so a lock to rotation 1 cannot be kept and is refused untouched.
      */
     private fun phoneDisplayKeepsALockedRotationOrRefuses(device: UiDevice) {
         val saved = rotationSetting(device)
@@ -328,8 +362,8 @@ class DisplaySettingsTest {
         }
     }
 
-    /** Android 12's navigation bar would overwrite the lock, so the helper refuses before changing anything. */
-    private fun rotationLockIsRefusedBeforeAndroid13(device: UiDevice) {
+    /** The navigation bar would overwrite the lock, so the helper refuses before changing anything. */
+    private fun rotationLockIsRefusedBeforeAndroid15(device: UiDevice) {
         val original = DisplaySettings.readMetrics(device)
         val rotation = device.executeShellCommand("wm user-rotation").trim()
         var ran = false

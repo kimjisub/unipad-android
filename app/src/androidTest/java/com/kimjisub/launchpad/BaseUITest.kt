@@ -54,9 +54,10 @@ abstract class BaseUITest {
         const val PLAY_TIMEOUT = 20000L
         const val ACTIVITY_START_TIMEOUT = 45000L
         const val FILE_PICKER_TIMEOUT = 15000L
-        private const val PLAY_FLAG_TAP_DP = 50
         private const val SNACKBAR_TIMEOUT = 5000L
         private const val STALE_LIST_RETRIES = 5
+        // Share of a list's height kept clear above an upward scroll's drag (see scrollUntilFound).
+        private const val UP_SCROLL_TOP_MARGIN = 0.3f
         // The resource package differs between build types, so match the id alone.
         private val SNACKBAR_TEXT = Pattern.compile(".*:id/snackbar_text")
         private const val SCREENSHOT_DIR = TestCaptures.DIRECTORY
@@ -287,8 +288,9 @@ abstract class BaseUITest {
         assertTrue("Main screen did not appear", waitForMainScreen())
     }
 
-    protected fun waitForMainScreen(timeoutMs: Long = MAIN_TIMEOUT): Boolean =
-        waitForAnyElementWithPolling(
+    protected fun waitForMainScreen(timeoutMs: Long = MAIN_TIMEOUT): Boolean {
+        ActivityReadiness.awaitMainLibraryRead(timeoutMs)
+        return waitForAnyElementWithPolling(
             listOf(
                 By.pkg(PACKAGE_NAME).desc(str(R.string.store)),
                 By.pkg(PACKAGE_NAME).desc(str(R.string.setting)),
@@ -296,6 +298,7 @@ abstract class BaseUITest {
             ),
             timeoutMs
         )
+    }
 
     /** FBStoreActivity is shown when its total panel's pack count label appears. */
     protected fun waitForStoreScreen(timeoutMs: Long = 10000L): Boolean =
@@ -340,7 +343,7 @@ abstract class BaseUITest {
             })
         }
         assertTrue("Pack panel did not open for the test pack", device.wait(Until.hasObject(detail), MAIN_TIMEOUT))
-        assertTrue("Selected pack has no delete control", device.wait(Until.hasObject(By.desc(str(R.string.cd_delete))), 5000L))
+        assertTrue("Selected pack has no more-options control", device.wait(Until.hasObject(By.desc(str(R.string.cd_more))), 5000L))
         return findTestPackRow()
     }
 
@@ -350,13 +353,19 @@ abstract class BaseUITest {
         assertTrue("Play screen did not open", waitForPlayScreen())
     }
 
-    /** Select the test pack (unless already selected) and press its Play flag without waiting for the play screen. */
+    /** Select the test pack (unless already selected) and press its Play button without waiting for the play screen. */
     protected fun pressTestPackPlayFlag() {
-        val row = selectTestPack()
-        Thread.sleep(700) // Play flag slide-in animation (FLAG_ANIMATION_MS = 500)
-        val bounds = row.visibleBounds
-        val flagCenterX = bounds.left + (PLAY_FLAG_TAP_DP * context.resources.displayMetrics.density).toInt()
-        device.click(flagCenterX, bounds.centerY())
+        selectTestPack()
+        val play = device.wait(Until.findObject(By.res("main_play")), 5000L)
+        assertNotNull("The chosen row has no Play button", play)
+        Thread.sleep(400) // Play fades in with the chosen pack's panel; tap once it settles
+        device.findObject(By.res("main_play"))!!.click()
+    }
+
+    /** Open the chosen pack's more-options menu and choose Delete, which asks before deleting. */
+    protected fun deleteSelectedPack() {
+        assertTrue("No more-options button", clickFresh { device.findObject(By.desc(str(R.string.cd_more))) })
+        assertTrue("No Delete in the more-options menu", clickFresh { device.findObject(By.text(str(R.string.cd_delete))) })
     }
 
     /** The play screen's menu button; with sounds that failed its description also gives their count. */
@@ -409,6 +418,10 @@ abstract class BaseUITest {
      * Scroll the list [container] finds towards [direction] until [selector] appears, or null at its
      * end. A redraw can replace the list part-way, leaving the node held for the scroll stale; the
      * list is then found again and the scroll goes on from where it stopped.
+     *
+     * Scrolling up drags downwards from the list's top. A list that reaches the top of the screen,
+     * as the play option panel does, would start that drag at the screen edge, where the system
+     * pulls down its notification shade instead and hides the list. Start it lower.
      */
     protected fun scrollUntilFound(
         container: androidx.test.uiautomator.BySelector,
@@ -417,7 +430,9 @@ abstract class BaseUITest {
     ): UiObject2? {
         repeat(STALE_LIST_RETRIES) {
             try {
-                return device.findObject(container)?.scrollUntil(direction, Until.findObject(selector))
+                val list = device.findObject(container) ?: return null
+                if (direction == Direction.UP) list.setGestureMarginsPercentage(0.1f, UP_SCROLL_TOP_MARGIN, 0.1f, 0.1f)
+                return list.scrollUntil(direction, Until.findObject(selector))
             } catch (_: StaleObjectException) {
                 device.findObject(selector)?.let { return it }
             }
@@ -479,13 +494,17 @@ abstract class BaseUITest {
     protected fun isOnPlayScreen(): Boolean =
         device.hasObject(By.pkg(PACKAGE_NAME).desc(menuDescription())) || isPlayOptionsOpen()
 
-    /** Leave the play screen with the option panel's Quit (Back only toggles the panel). */
+    /**
+     * Leave the play screen with the option panel's Quit (Back only toggles the panel). Quit sits in
+     * the panel's header, so a panel left scrolled down to a lower row must be scrolled back up.
+     * Scroll the tagged panel itself, as the option lookups do: the panel's node is not always
+     * reported as scrollable, and a search for any scrollable node then finds nothing.
+     */
     protected fun quitPlayToMain() {
         if (!isPlayOptionsOpen()) openPlayOptions()
+        val quit = By.desc(str(R.string.quit))
         val clicked = clickFresh {
-            device.findObject(By.desc(str(R.string.quit)))
-                ?: device.findObject(By.pkg(PACKAGE_NAME).scrollable(true))
-                    ?.scrollUntil(Direction.UP, Until.findObject(By.desc(str(R.string.quit))))
+            device.findObject(quit) ?: scrollUntilFound(By.res("play_options"), Direction.UP, quit)
         }
         assertTrue("Quit not found in the play option panel", clicked)
         assertTrue("Did not return to the main screen after quitting play", waitForMainScreen())
@@ -614,8 +633,11 @@ abstract class BaseUITest {
         try {
             node.assertIsDisplayed()
         } catch (e: AssertionError) {
+            // Read the state before the screenshot: the shell capture takes about a second, long
+            // enough for a passing change of layout to be over by the time it is read.
+            val state = displayState(compose, node, panelTag)
             takeScreenshot("not_displayed_${System.currentTimeMillis()}")
-            throw AssertionError("${e.message}\n${displayState(compose, node, panelTag)}", e)
+            throw AssertionError("${e.message}\n$state", e)
         }
     }
 
