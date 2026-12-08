@@ -167,8 +167,11 @@ class FeatureScreen {
     private fun clickableSemantics(node: SemanticsNode): List<SemanticsNode> =
         (if (node.config.contains(SemanticsActions.OnClick)) listOf(node) else emptyList()) +
             node.children.flatMap(::clickableSemantics)
+    // A main screen made again (font size, language) shows its library only once Compose applies the read.
     fun node(selector: BySelector): UiObject2 = device.wait(
-        Condition<UiDevice, UiObject2?> { freshNode(selector) }, 10000
+        Condition<UiDevice, UiObject2?> {
+            freshNode(selector) ?: run { ActivityReadiness.awaitMainLibraryRead(250, onlyIfResumed = true); null }
+        }, 10000
     )
         ?: run { capture("missing-node-${SystemClock.uptimeMillis()}"); throw AssertionError("Missing $selector") }
     /** Locale changes recreate Settings; reacquire its scroll container for every gesture. */

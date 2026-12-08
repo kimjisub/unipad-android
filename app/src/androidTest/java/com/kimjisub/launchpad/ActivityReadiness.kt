@@ -65,21 +65,22 @@ internal object ActivityReadiness {
      * screen or the getting-started guide is a recomposition, and under a Compose test rule that runs
      * only when the test synchronizes with Compose, which UiAutomator lookups do not. Espresso's idle
      * wait does while a rule is active and returns at once without one. A test holding the first read
-     * waits for it itself.
+     * waits for it itself. With [onlyIfResumed] it returns at once when no main screen is resumed.
      */
-    fun awaitMainLibraryRead(timeoutMillis: Long) {
+    fun awaitMainLibraryRead(timeoutMillis: Long, onlyIfResumed: Boolean = false) {
         if (MainActivity.firstReadHoldForTest != null) return
         val deadline = SystemClock.elapsedRealtime() + timeoutMillis
         while (SystemClock.elapsedRealtime() < deadline) {
             val read = try {
                 onMain(deadline - SystemClock.elapsedRealtime()) {
                     ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                        .filterIsInstance<MainActivity>().singleOrNull()?.libraryRead == true
+                        .filterIsInstance<MainActivity>().singleOrNull()?.libraryRead
                 }
             } catch (_: TimeoutException) {
                 return
             }
-            if (read) {
+            if (read == null && onlyIfResumed) return
+            if (read == true) {
                 Espresso.onIdle()
                 return
             }
