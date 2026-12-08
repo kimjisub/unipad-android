@@ -7,8 +7,11 @@ import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -147,11 +150,44 @@ class AutoPlayRunner(
 	var runGeneration = 0L
 		private set
 
+	// Whether the listener heard onStart without the onEnd that answers it. Read and written under runLock.
+	private var startUnanswered = false
+
+	private fun startRun() {
+		startUnanswered = true
+		listener.onStart()
+	}
+
+	// Only the newest run reports its end: an older one may finish after a replacement has started.
+	private fun endRun(generation: Long) {
+		if (generation != runGeneration) return
+		startUnanswered = false
+		listener.onEnd(generation)
+	}
+
 	// A cancelled run can still be cleaning up. Keep its shared guide state and chain observer
 	// separate from the next run, including when several restarts are queued before cleanup.
-	private fun launchRun(block: suspend CoroutineScope.() -> Unit): Job = scope.launch {
-		runLock.withLock { block() }
-	}
+	// ATOMIC: a run stopped before it was ever scheduled still reaches the finally below.
+	@OptIn(DelicateCoroutinesApi::class)
+	private fun launchRun(generation: Long, block: suspend CoroutineScope.() -> Unit): Job =
+		scope.launch(start = CoroutineStart.ATOMIC) {
+			var started = false
+			try {
+				runLock.withLock {
+					if (!isActive) return@withLock
+					started = true
+					block()
+				}
+			} finally {
+				// Stopped before it started, possibly while an older run was cleaning up. That older run
+				// stayed silent because this one was newer, so this one owes the end of its onStart.
+				// It waits its turn behind that cleanup, so the end is the last thing the listener hears.
+				if (!started) withContext(NonCancellable) {
+					runLock.withLock { if (startUnanswered) endRun(generation) }
+				}
+			}
+		}
+
 	val active: Boolean
 		get() = job?.isActive == true
 
@@ -172,7 +208,11 @@ class AutoPlayRunner(
 		fun onRemoveGuide()
 		fun chainButsRefresh()
 		fun onProgressUpdate(progress: Int)
-		/** Identifies the run that ended, even if delivery waits until another run has started. */
+		/**
+		 * Identifies the run that ended, even if delivery waits until another run has started. Sent once
+		 * for the newest run after an [onStart]; a run stopped before it started sends it when it is the
+		 * newest and the run it replaced, which no longer reports, had started.
+		 */
 		fun onEnd(runGeneration: Long)
 	}
 
@@ -285,7 +325,7 @@ class AutoPlayRunner(
 		Log.thread("[AutoPlay] 1. Request Coroutine")
 		if (job?.isActive != true) {
 			val generation = ++runGeneration
-			job = launchRun {
+			job = launchRun(generation) {
 				Log.thread("[AutoPlay] 2. Start Coroutine")
 				synchronized(progressValue) {
 					pendingSeek.set(null)
@@ -295,12 +335,12 @@ class AutoPlayRunner(
 					setProgress(0)
 				}
 				clearStepProgress()
-				listener.onStart()
+				startRun()
 
 				val autoPlay = unipack.autoPlayTable
 				if (autoPlay == null) {
 					// onStart already put the UI into "playing"; without onEnd it stays there.
-					if (generation == runGeneration) listener.onEnd(generation)
+					endRun(generation)
 					return@launchRun
 				}
 
@@ -658,7 +698,7 @@ class AutoPlayRunner(
 					clearGuides()
 				}
 				Log.thread("[AutoPlay] 4. End Coroutine")
-				if (generation == runGeneration) listener.onEnd(generation)
+				endRun(generation)
 			}
 		}
 	}
