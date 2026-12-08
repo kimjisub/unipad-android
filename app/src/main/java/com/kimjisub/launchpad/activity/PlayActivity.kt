@@ -118,6 +118,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -136,6 +137,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.DpSize
@@ -244,6 +247,8 @@ class PlayActivity : BaseActivity() {
 	private val autoPlayNotices = SnackbarHostState()
 	// The free space for that line beside or below the pads, in the screen's coordinates.
 	private var autoPlayNoticeArea by mutableStateOf<IntRect?>(null)
+	// The open menu's content area in the root's coordinates; the line goes there while the menu is open.
+	private var optionPanelBounds by mutableStateOf<Rect?>(null)
 
 	// UI - Theme
 	private var theme by mutableStateOf<IThemeResources?>(null)
@@ -1142,8 +1147,9 @@ class PlayActivity : BaseActivity() {
 							if (indicatorDrawn != fits) indicatorDrawn = fits
 							placeable
 						}
-						// The autoplay notice takes the free space left of the pads; where that is too narrow, the
-						// space below them, and only where neither fits the bottom of the play area.
+						// With the menu closed, the autoplay notice takes the free space left of the pads; where that
+						// is narrow, the space below them; then the narrow space itself; and only where none of these
+						// fits, the bottom of the play area.
 						val rightEdge = constraints.maxWidth - (rightInsetPx - paddingPx).coerceAtLeast(0) - tipGap
 						val belowPads = listOfNotNull(
 							padBounds,
@@ -1152,6 +1158,7 @@ class PlayActivity : BaseActivity() {
 						val noticeArea = when {
 							tipRight - tipLeft >= AUTO_PLAY_NOTICE_MIN_WIDTH.roundToPx() -> IntRect(tipLeft, 0, tipRight, constraints.maxHeight)
 							constraints.maxHeight - belowPads >= AUTO_PLAY_NOTICE_MIN_HEIGHT.roundToPx() -> IntRect(tipLeft, belowPads, rightEdge, constraints.maxHeight)
+							tipRight - tipLeft >= AUTO_PLAY_NOTICE_NARROW_WIDTH.roundToPx() -> IntRect(tipLeft, 0, tipRight, constraints.maxHeight)
 							else -> IntRect(tipLeft, 0, rightEdge, constraints.maxHeight)
 						}.translate(IntOffset(paddingPx, topInsetPx + paddingPx))
 						if (noticeArea != autoPlayNoticeArea) autoPlayNoticeArea = noticeArea
@@ -1418,6 +1425,7 @@ class PlayActivity : BaseActivity() {
 				.fillMaxHeight()
 				.background(panelBg)
 				.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
+				.onGloballyPositioned { optionPanelBounds = it.boundsInRoot() }
 				.width(280.dp)
 				.then(if (subPage) Modifier else Modifier.resizeVerticalScroll(mainScroll))
 				.testTag("play_options")
@@ -1806,19 +1814,34 @@ class PlayActivity : BaseActivity() {
 		)
 	}
 
-	/** The line after an autoplay change, at the bottom of the space [PlayScreen] left free for it. */
+	/**
+	 * The line after an autoplay change. While the menu is open it sits at the bottom of the menu, over pads the
+	 * menu already covers; otherwise at the bottom of the space [PlayScreen] left free for it.
+	 */
 	@Composable
 	private fun AutoPlayNoticeHost() {
 		// The section challenge takes the space beside the pads.
 		LaunchedEffect(vm.challenge.active) { if (vm.challenge.active) autoPlayNotices.currentSnackbarData?.dismiss() }
-		val area = autoPlayNoticeArea
+		var origin by remember { mutableStateOf(Offset.Zero) }
+		val density = LocalDensity.current
+		val margin = with(density) { AUTO_PLAY_NOTICE_PANEL_MARGIN.roundToPx() }
+		val panel = optionPanelBounds?.takeIf { vm.isOptionWindowVisible }
+		val area = panel?.translate(-origin)?.roundToIntRect()?.let {
+			IntRect(it.left + margin, it.top, it.right - margin, it.bottom - margin)
+		} ?: autoPlayNoticeArea
+		// In the menu or beside the pads the action goes under the line rather than breaking it in two.
+		val stacked = area != null && area.width < with(density) { AUTO_PLAY_NOTICE_INLINE_WIDTH.roundToPx() }
 		Layout(
 			content = {
 				SnackbarHost(autoPlayNotices) { data ->
-					Snackbar(data, modifier = Modifier.testTag("play_autoplay_notice").semantics { testTagsAsResourceId = true })
+					Snackbar(
+						data,
+						actionOnNewLine = stacked,
+						modifier = Modifier.testTag("play_autoplay_notice").semantics { testTagsAsResourceId = true },
+					)
 				}
 			},
-			modifier = Modifier.fillMaxSize(),
+			modifier = Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() },
 		) { measurables, constraints ->
 			val bounds = area ?: IntRect(0, 0, constraints.maxWidth, constraints.maxHeight)
 			val placeable = measurables[0].measure(Constraints(
@@ -2326,6 +2349,11 @@ private val PLAY_AREA_PADDING = 8.dp
 private val AUTO_PLAY_NOTICE_MIN_WIDTH = 200.dp
 private val AUTO_PLAY_NOTICE_MIN_HEIGHT = 56.dp
 private val AUTO_PLAY_NOTICE_MAX_WIDTH = 480.dp
+// Narrower than this, the notice puts its action under its line.
+private val AUTO_PLAY_NOTICE_INLINE_WIDTH = 320.dp
+// The narrowest free space beside the pads that still takes the notice, its line wrapping if it must.
+private val AUTO_PLAY_NOTICE_NARROW_WIDTH = 120.dp
+private val AUTO_PLAY_NOTICE_PANEL_MARGIN = 12.dp
 /** Between the section challenge's panel and the pads, and the widest the panel gets beside them. */
 private val CHALLENGE_GAP = 12.dp
 private val CHALLENGE_MAX_WIDTH = 280.dp

@@ -44,7 +44,28 @@ class AutoMappingDeviceTest : BaseUITest() {
         return row!!
     }
 
-    private fun clickRow(label: String) = menuRow(label).click()
+    private fun clickRow(label: String) {
+        val row = menuRow(label)
+        // While the menu is open the autoplay notice sits at its bottom and can cover a row scrolled there.
+        val notice = device.findObject(By.res("play_autoplay_notice"))?.visibleBounds
+        if (notice != null && android.graphics.Rect.intersects(notice, row.visibleBounds)) {
+            assertTrue("Notice still covers control: $label", device.wait(Until.gone(By.res("play_autoplay_notice")), 15_000L))
+        }
+        menuRow(label).click()
+    }
+
+    /** The notice covers no pad left visible: it stays inside the open menu, or clear of every pad with it closed. */
+    private fun assertNoticeClearOfPads(menuOpen: Boolean) {
+        val notice = device.wait(Until.findObject(By.res("play_autoplay_notice")), 5000L)
+        assertNotNull("Notice missing", notice)
+        val bounds = notice!!.visibleBounds
+        if (menuOpen) {
+            val menu = device.findObject(By.res("play_options")).visibleBounds
+            assertTrue("Notice $bounds leaves the menu $menu", menu.contains(bounds))
+        } else {
+            assertTrue("Notice $bounds covers a pad", nativePadBounds().none { android.graphics.Rect.intersects(it, bounds) })
+        }
+    }
 
     @Test
     fun confirmingAndRestoringKeepsBothVersionsAcrossReopening() {
@@ -368,11 +389,13 @@ class AutoMappingDeviceTest : BaseUITest() {
         assertTrue("Fitted notice must be its one line", device.hasObject(By.text(str(R.string.autoMappingSaved))))
         val fitted = file.readText()
         assertTrue(fitted, fitted != original)
-        val noticeBounds = notice!!.visibleBounds
-        val pads = nativePadBounds()
-        assertTrue("Notice $noticeBounds covers a pad", pads.none { android.graphics.Rect.intersects(it, noticeBounds) })
+        assertNoticeClearOfPads(menuOpen = true)
         menuRow(restoreLabel)
         takeScreenshot("undo_fitted_notice")
+        // Closed, the menu frees the pads; the notice moves beside them instead of over them.
+        closePlayOptions()
+        assertNoticeClearOfPads(menuOpen = false)
+        takeScreenshot("undo_fitted_notice_menu_closed")
 
         device.findObject(By.text(str(R.string.undo))).click()
         assertTrue("Undo did not swap back", waitUntil(30_000L) { file.readText() == original })
@@ -380,6 +403,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         assertTrue("Restored notice missing", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
         takeScreenshot("undo_restored_notice")
 
+        openPlayOptions()
         clickRow(restoreLabel)
         assertTrue("Restore row must ask first", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L))
         takeScreenshot("undo_restore_confirmation")
