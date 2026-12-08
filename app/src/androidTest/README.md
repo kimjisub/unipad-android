@@ -378,6 +378,7 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `MainActivityTest.testLaunchAndRecreateReadThePackListOnce` | Opening Main and recreating it read the pack list exactly once each. |
 | `MainActivityTest.testReturningToMainReadsThePackListOnce` | Each return from Store and Settings reads the pack list exactly once. |
 | `MainActivityTest.testStoreActivityNavigation` | Store opens from Main and Back returns. |
+| `MainActivityTest.testPreviewControlShowsItsNameOnLongPress` | A long press on the chosen row's preview control shows its name. |
 | `MainActivityTest.testUnipackDeletion` | Confirmed delete removes files/history, preserves another history, and reinstall resets history. |
 | `MainActivityTest.testUnipackDeletionCancel` | Cancel preserves files and history. |
 | `MainActivityTest.testUnipackDeletionFailureKeepsHistory` | Deleting a pack the app cannot empty reports an error and keeps history; fixture failure is an assertion, not a skip. |
@@ -472,6 +473,7 @@ claimed here as audio or hardware proof.
 | Class | Tests / purpose |
 |---|---|
 | `basefeatures.AccessibilityClickTest` | Eleven checks cover stale lookups, rejected actions on replaced versus live nodes, one accepted click, the shared 10-second budget, retained exceptions/captures, rotated picker replacement and keyboard timeout diagnostics. |
+| `basefeatures.LaunchpadMainScreenTest.launchpadTopKeysChooseAPackAndOpenIt` | On the main screen with four packs, connects the virtual Launchpad S and checks the connection banner, then presses its top keys: next chooses a pack (exactly one row reads as chosen, and Play appears), next again chooses another, previous returns to the first, and the third key opens the play screen. Saves screenshots after connecting and after choosing. |
 | `basefeatures.KeyboardNoticeTest` | Six device-free checks of which keyboard notice the keyboard tests close before measuring the keyboard: Gboard's "Keyboard font size updated" notice, which appears once after the font size changes, is closed with its own OK button, also when another notice sits above it; another notice with the same OK button is left open, so the layout is judged with it showing; a font size notice without its own close button fails instead of closing another; a keyboard without a notice or without Gboard's suggestion row is left alone. |
 | `basefeatures.PlaybackInterruptionTest` | Home and lock for 1/10 seconds preserve guide/step mode and wait for manual Play; the in-screen menu keeps playing while device selection and the notification shade interrupt; repeated focus gains do not resume; disabling lights preserves sound and song time and discards finite animations. Free-play screen/controller pad input requests audio after permanent focus loss. Audio-focus changes and controller input are simulated; these checks record audio-engine requests and screen/lifecycle state, not real calls, audible speaker output or physical Launchpad delivery. |
 | `PlayOptionPanelContrastTest` | `defaultSkinPanelUsesDarkReadableText`, `fallbackDarkPanelKeepsWhiteText`, `skinPanelColoursStayReadable`: panel text contrast. `defaultSkinKeepsItsAccentAndDarkensOnlyQuit`, `darkSkinLiftsDefaultAccentAndKeepsQuit`, `midGreySkinMarksStayReadable`: accent/arrow/Quit contrast. `readableSkinsKeepTheirTextColours`, `midGreyCardFillsThinJustEnoughForBodyContrast`, `midGreySkinTextReachesBodyContrast`, `knownLimitsGetTheMostReadableColour`, `readableSkinAccentIsPreserved`: text/fill contrast limits and preserved readable colours. |
@@ -692,6 +694,9 @@ each screen, records the first visible text and scroll position, rotates to a ta
 and back, then changes the landscape window width and height and restores them. Both comparisons
 must preserve the original position. Pack lists compare their stable row identities, including a
 partially visible first row. The library also checks that sorting clears the saved position.
+On a phone-sized landscape display the library window narrows past 560 dp, where the
+information panel goes under the list, and widens back: the list keeps its scroll position and
+first row, and an open search keeps its query, its focus and the keyboard.
 The taller-window position and scroll range are printed
 so a run shows when the entire content fits. Captures are named
 `basefeatures-captures/resize-{library,settings,options,store}-*.png`.

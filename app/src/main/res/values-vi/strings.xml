@@ -81,7 +81,7 @@
 	<string name="fileSize">Kích thước File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Tự động phát</string>
 	<string name="guidePlay">Hướng dẫn</string>
 	<string name="stepPractice">Từng bước</string>
@@ -208,7 +208,7 @@
 	<string name="MPP_padSize">Kích thước Pad</string>
 	<string name="MPP_chain">Chuỗi</string>
 	<string name="MPP_soundFiles">File Âm thanh</string>
-	<string name="MPP_ledEvents">Sự kiện Led</string>
+	<string name="MPP_ledEvents">Sự kiện LED</string>
 	<string name="MPP_fileSize">Kích thước File</string>
 	<string name="MPP_playCount">Số lần Chơi</string>
 	<string name="MPP_downloadedDate">Ngày Tải xuống</string>
@@ -228,6 +228,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Trang web</string>
 	<string name="cd_bookmark">Đánh dấu</string>
+	<string name="cd_more">Tùy chọn khác</string>
 	<string name="cd_delete">Xóa</string>
 	<string name="cd_logo">Logo UniPad</string>
 	<string name="cd_autoplay_prev">Trước</string>
@@ -476,4 +477,7 @@
 	<string name="challenge_gone_text">Hãy chọn một pack khác trong danh sách.</string>
 	<string name="challenge_go_to_list">Đến danh sách pack</string>
 	<string name="challenge_target_description">Mục tiêu hiện tại, hàng %1$d, cột %2$d, xong %3$d trên %4$d</string>
+	<string name="preview_name">Nghe thử</string>
+	<string name="preview_playing">Đang phát</string>
+	<string name="preview_stopped">Đã dừng</string>
 </resources>

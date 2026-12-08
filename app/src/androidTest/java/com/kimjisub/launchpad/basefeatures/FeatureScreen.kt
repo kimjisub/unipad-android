@@ -37,6 +37,7 @@ import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.TestUniPack
+import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.manager.WorkspaceManager
@@ -166,8 +167,11 @@ class FeatureScreen {
     private fun clickableSemantics(node: SemanticsNode): List<SemanticsNode> =
         (if (node.config.contains(SemanticsActions.OnClick)) listOf(node) else emptyList()) +
             node.children.flatMap(::clickableSemantics)
+    // A main screen made again (font size, language) shows its library only once Compose applies the read.
     fun node(selector: BySelector): UiObject2 = device.wait(
-        Condition<UiDevice, UiObject2?> { freshNode(selector) }, 10000
+        Condition<UiDevice, UiObject2?> {
+            freshNode(selector) ?: run { ActivityReadiness.awaitMainLibraryRead(250, onlyIfResumed = true); null }
+        }, 10000
     )
         ?: run { capture("missing-node-${SystemClock.uptimeMillis()}"); throw AssertionError("Missing $selector") }
     /** Locale changes recreate Settings; reacquire its scroll container for every gesture. */
@@ -390,6 +394,7 @@ class FeatureScreen {
         val scenario = ActivityScenario.launch<T>(Intent(context, type).apply(configure))
         scenarios += scenario
         awaitActivity(type)
+        if (type == MainActivity::class.java) ActivityReadiness.awaitMainLibraryRead(10000)
         return scenario
     }
     fun openPlay(folder: File = pack()): ActivityScenario<PlayActivity> {
@@ -558,10 +563,9 @@ class FeatureScreen {
             current
         } ?: throw AssertionError("No clickable pack row")
         row().click()
-        node(By.desc(text(R.string.cd_delete)))
-        SystemClock.sleep(600)
-        val bounds = row().visibleBounds
-        device.click(bounds.left + (50 * context.resources.displayMetrics.density).toInt(), bounds.centerY())
+        node(By.desc(text(R.string.cd_more)))
+        SystemClock.sleep(400) // Play fades in with the chosen pack's panel
+        click(By.res("main_play"))
         await("Library pack did not open", ::ready)
     }
     fun tapPad(index: Int) {

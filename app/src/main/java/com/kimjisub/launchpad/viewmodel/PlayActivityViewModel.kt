@@ -36,6 +36,7 @@ import com.kimjisub.launchpad.unipack.challenge.ListedSections
 import com.kimjisub.launchpad.unipack.challenge.SectionCatalog
 import com.kimjisub.launchpad.unipack.challenge.SectionFingerprint
 import com.kimjisub.launchpad.unipack.challenge.SectionTarget
+import com.kimjisub.launchpad.unipack.runner.AudioEngineOwnership
 import com.kimjisub.launchpad.unipack.runner.AutoPlayRunner
 import com.kimjisub.launchpad.unipack.runner.ChainObserver
 import com.kimjisub.launchpad.unipack.runner.LedChangeQueue
@@ -1689,6 +1690,8 @@ class PlayActivityViewModel(
 		autoPlayRunner?.stop()
 		ledRunner?.stop()
 		soundRunner?.destroy()
+		// Left before its sounds began to load: what the main screen's preview kept for it is let go.
+		if (soundRunner == null) AudioEngineOwnership.shared.releaseUnclaimed(SoundRunner.OboeEngine)
 		chain.clearObserver()
 		// Last, so a crash in the teardown above still reports the play window.
 		crashKeys.screenClosed(this)

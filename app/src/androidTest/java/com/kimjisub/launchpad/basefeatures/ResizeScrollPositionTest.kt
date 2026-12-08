@@ -9,10 +9,15 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.IntSize
@@ -42,24 +47,79 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
     @get:Rule val compose = createEmptyComposeRule()
 
     @Test fun libraryKeepsItsFirstVisibleRow() = withTablet {
-        repeat(LIBRARY_PACKS) { index ->
-            val target = File(screen.workspace, "resize-pack-$index")
-            screen.pack().copyRecursively(target, overwrite = true)
-            File(target, "info").appendText("\ntitle=Resize Pack ${index.toString().padStart(2, '0')}\n")
-        }
+        addLibraryPacks()
         screen.launch(MainActivity::class.java)
         screen.node(By.textStartsWith("Resize Pack"))
         verifyRoundTrips("library", lazy = true)
         val prefs = PreferenceManager(screen.context)
         val originalOrder = prefs.sortOrder
         try {
+            // Choosing the sort in use again turns its direction around.
+            val sortNames = listOf(R.string.sort_title, R.string.sort_producer, R.string.sort_download_date)
             compose.onNodeWithContentDescription(screen.text(R.string.sort_order)).performClick()
-            compose.waitUntil(timeoutMillis = 10000) { offset() == 0f }
+            compose.onNode(hasText(screen.text(sortNames[prefs.sortMethod.coerceIn(sortNames.indices)]))).performClick()
+            compose.waitUntil(timeoutMillis = 10000) { prefs.sortOrder != originalOrder && offset() == 0f }
             rotate(portrait = true)
             rotate(portrait = false)
             assertEquals("Sorting must clear the old resize position", 0f, offset(), 0.02f)
         } finally {
             prefs.restore(PreferenceManager::sortOrder, originalOrder)
+        }
+    }
+
+    /**
+     * A window narrowing past the width where the information panel goes under the list, and widening
+     * back, keeps the list where it was: the list moves between the two arrangements, it is not made
+     * again. The display is a phone's, about 713dp wide, then 433dp, in landscape.
+     */
+    @Test fun libraryKeepsItsRowWhenThePanelMovesUnderIt() = withDisplay(PHONE_WIDE) {
+        addLibraryPacks()
+        screen.launch(MainActivity::class.java)
+        screen.node(By.textStartsWith("Resize Pack"))
+        lazyList = true
+        compose.waitForIdle()
+        scroll().performScrollToIndex(12)
+        settle()
+        val before = offset()
+        assertTrue("Fixture must be scrolled: $before", before > 0)
+        val firstRow = firstVisibleRow("library", lazy = true)
+        assertTrue("The window must start with the panel beside the list", windowWidthDp() >= 560)
+        screen.capture("resize-library-panel-beside")
+        for ((size, narrow) in listOf(PHONE_NARROW to true, PHONE_WIDE to false)) {
+            screen.device.executeShellCommand("wm size $size")
+            screen.await("The window did not become ${if (narrow) "narrow" else "wide"} again") { (windowWidthDp() < 560) == narrow }
+            settle()
+            screen.capture(if (narrow) "resize-library-panel-under" else "resize-library-panel-beside-again")
+            val where = if (narrow) "when the panel moved under it" else "when the panel came back beside it"
+            assertEquals("The library lost its scroll position $where", before, offset(), 0.02f)
+            assertEquals("The library changed its first visible row $where", firstRow, firstVisibleRow("library", lazy = true))
+        }
+    }
+
+    /**
+     * Searching while the window crosses the width where the panel goes under the list keeps the
+     * search field focused and the keyboard open, so typing goes on. Moving the list clears focus.
+     */
+    @Test fun searchKeepsItsFocusAndKeyboardWhenThePanelMovesUnderIt() = withDisplay(PHONE_WIDE) {
+        addLibraryPacks()
+        screen.launch(MainActivity::class.java)
+        screen.node(By.textStartsWith("Resize Pack"))
+        compose.onNodeWithContentDescription(screen.text(R.string.transfer_search)).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Resize")
+        compose.waitForIdle()
+        screen.awaitKeyboardTopOnScreen()
+        compose.onNode(hasSetTextAction() and isFocused()).assertExists()
+        assertTrue("The window must start with the panel beside the list", windowWidthDp() >= 560)
+        for ((size, narrow) in listOf(PHONE_NARROW to true, PHONE_WIDE to false)) {
+            screen.device.executeShellCommand("wm size $size")
+            screen.await("The window did not become ${if (narrow) "narrow" else "wide"} again") { (windowWidthDp() < 560) == narrow }
+            settle()
+            val where = if (narrow) "when the panel moved under it" else "when the panel came back beside it"
+            screen.await("The search keyboard closed $where") { screen.keyboardTopOnScreen() < screen.device.displayHeight }
+            compose.waitForIdle()
+            screen.capture(if (narrow) "resize-search-panel-under" else "resize-search-panel-beside-again")
+            compose.onNode(hasSetTextAction() and isFocused()).assertExists("The search field lost focus $where")
+            compose.onNode(hasSetTextAction() and hasText("Resize")).assertExists("The search query was lost $where")
         }
     }
 
@@ -104,10 +164,17 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         }
     }
 
-    private fun scroll() = compose.onAllNodes(hasScrollAction()).let { it[it.fetchSemanticsNodes().lastIndex] }
+    /** Whether the screen under check scrolls a lazy list, which is then the only list it scrolls. */
+    private var lazyList = false
+
+    // The main screen also scrolls its tool rail and its information panel; only the pack list
+    // scrolls to an index.
+    private fun scroll() = compose.onAllNodes(if (lazyList) hasScrollToIndexAction() else hasScrollAction())
+        .let { it[it.fetchSemanticsNodes().lastIndex] }
     private fun offset(): Float = scroll().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
     private fun verifyRoundTrips(name: String, lazy: Boolean) {
+        lazyList = lazy
         compose.waitForIdle()
         if (lazy) scroll().performScrollToIndex(if (name == "store") 22 else 12)
         else repeat(4) { scroll().performTouchInput { swipeUp() } }
@@ -202,25 +269,41 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         compose.waitForIdle()
     }
 
-    private fun withTablet(action: () -> Unit) {
+    private fun addLibraryPacks() = repeat(LIBRARY_PACKS) { index ->
+        val target = File(screen.workspace, "resize-pack-$index")
+        screen.pack().copyRecursively(target, overwrite = true)
+        File(target, "info").appendText("\ntitle=Resize Pack ${index.toString().padStart(2, '0')}\n")
+    }
+
+    private fun windowWidthDp(): Int = screen.onMain { screen.resumed().resources.configuration.screenWidthDp }
+
+    private fun withTablet(action: () -> Unit) = withDisplay("1600x2560", action)
+
+    /** Runs [action] on a display of [size] pixels at density 320 in landscape, then restores it. */
+    private fun withDisplay(size: String, action: () -> Unit) {
         fun original(command: String) = Regex("Override (?:size|density): (.+)").find(screen.device.executeShellCommand(command))?.groupValues?.get(1)?.trim() ?: "reset"
-        val size = original("wm size")
+        val originalSize = original("wm size")
         val density = original("wm density")
         try {
             screen.device.executeShellCommand("wm density 320")
-            screen.device.executeShellCommand("wm size 1600x2560")
+            screen.device.executeShellCommand("wm size $size")
             screen.device.setOrientationLeft()
             action()
         } finally {
             screen.close()
             screen.workspace.listFiles().orEmpty().filter { it.name.startsWith("resize-pack-") }.forEach { it.deleteRecursively(); screen.repo.delete(it.name) }
-            screen.device.executeShellCommand("wm size $size")
+            screen.device.executeShellCommand("wm size $originalSize")
             screen.device.executeShellCommand("wm density $density")
             screen.device.unfreezeRotation()
         }
     }
 
     private companion object {
+        /** A phone display at density 320: about 713dp beside the navigation bar in landscape. */
+        const val PHONE_WIDE = "720x1600"
+        /** The same phone narrowed to about 433dp, below the width where the panel goes under the list. */
+        const val PHONE_NARROW = "720x1040"
+
         /**
          * Packs added to the library: the wide window must scroll and the tall one must show every row.
          * Android 13 keeps the taskbar in gesture navigation and keeps the window out of the camera

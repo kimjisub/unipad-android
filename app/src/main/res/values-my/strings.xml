@@ -81,7 +81,7 @@
 	<string name="fileSize">ဖိုင်အရွယ်အစား</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">အလိုအလျောက်ဖွင့်</string>
 	<string name="guidePlay">လမ်းညွှန်</string>
 	<string name="stepPractice">အဆင့်</string>
@@ -200,7 +200,7 @@
 	<string name="MPP_padSize">Pad အရွယ်အစား</string>
 	<string name="MPP_chain">ချိန်း</string>
 	<string name="MPP_soundFiles">အသံဖိုင်များ</string>
-	<string name="MPP_ledEvents">Led ဖြစ်ရပ်များ</string>
+	<string name="MPP_ledEvents">LED ဖြစ်ရပ်များ</string>
 	<string name="MPP_fileSize">ဖိုင်အရွယ်အစား</string>
 	<string name="MPP_playCount">ဖွင့်သည့်အကြိမ်</string>
 	<string name="MPP_downloadedDate">ဒေါင်းလုဒ်ရက်စွဲ</string>
@@ -220,6 +220,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">ဝက်ဘ်ဆိုက်</string>
 	<string name="cd_bookmark">စာညှပ်</string>
+	<string name="cd_more">နောက်ထပ် ရွေးချယ်စရာများ</string>
 	<string name="cd_delete">ဖျက်မည်</string>
 	<string name="cd_logo">UniPad လိုဂို</string>
 	<string name="cd_autoplay_prev">ရှေ့တစ်ခု</string>
@@ -468,4 +469,7 @@
 	<string name="challenge_gone_text">pack စာရင်းမှ အခြား pack တစ်ခုကို ရွေးပါ။</string>
 	<string name="challenge_go_to_list">pack စာရင်းသို့</string>
 	<string name="challenge_target_description">လက်ရှိပစ်မှတ်၊ အတန်း %1$d၊ ကော်လံ %2$d၊ %4$d ခုအနက် %3$d ခု ပြီး</string>
+	<string name="preview_name">အစမ်းနားထောင်ရန်</string>
+	<string name="preview_playing">ဖွင့်နေသည်</string>
+	<string name="preview_stopped">ရပ်ထားသည်</string>
 </resources>

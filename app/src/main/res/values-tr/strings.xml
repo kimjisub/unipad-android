@@ -81,7 +81,7 @@
 	<string name="fileSize">Dosya Boyutu</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Otomatik Oynatma</string>
 	<string name="guidePlay">Rehber</string>
 	<string name="stepPractice">Adım</string>
@@ -209,7 +209,7 @@
 	<string name="MPP_padSize">Pad Boyutu</string>
 	<string name="MPP_chain">Zincir</string>
 	<string name="MPP_soundFiles">Ses Dosyaları</string>
-	<string name="MPP_ledEvents">Led Olayları</string>
+	<string name="MPP_ledEvents">LED Olayları</string>
 	<string name="MPP_fileSize">Dosya Boyutu</string>
 	<string name="MPP_playCount">Oynatma Sayısı</string>
 	<string name="MPP_downloadedDate">İndirme Tarihi</string>
@@ -229,6 +229,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Web Sitesi</string>
 	<string name="cd_bookmark">Yer İmi</string>
+	<string name="cd_more">Diğer seçenekler</string>
 	<string name="cd_delete">Sil</string>
 	<string name="cd_logo">UniPad Logosu</string>
 	<string name="cd_autoplay_prev">Önceki</string>
@@ -478,4 +479,7 @@
 	<string name="challenge_gone_text">Paket listesinden başka bir paket seçin.</string>
 	<string name="challenge_go_to_list">Paket listesine git</string>
 	<string name="challenge_target_description">Şimdiki hedef, satır %1$d, sütun %2$d, %4$d hedeften %3$d tamamlandı</string>
+	<string name="preview_name">Ön dinleme</string>
+	<string name="preview_playing">Çalıyor</string>
+	<string name="preview_stopped">Durduruldu</string>
 </resources>

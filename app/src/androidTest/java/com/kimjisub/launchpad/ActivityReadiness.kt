@@ -5,10 +5,12 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.test.espresso.Espresso
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.UiDevice
+import com.kimjisub.launchpad.activity.MainActivity
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -55,6 +57,35 @@ internal object ActivityReadiness {
             "${type?.simpleName ?: context.packageName} window did not become ready (language=$language)" +
                 SystemWindowState.describeNotResponding(device),
         )
+    }
+
+    /**
+     * Waits until the resumed main screen has read its library, then lets Compose show what the read
+     * decided. Until that read the main screen shows only its background; turning it into the pack
+     * screen or the getting-started guide is a recomposition, and under a Compose test rule that runs
+     * only when the test synchronizes with Compose, which UiAutomator lookups do not. Espresso's idle
+     * wait does while a rule is active and returns at once without one. A test holding the first read
+     * waits for it itself. With [onlyIfResumed] it returns at once when no main screen is resumed.
+     */
+    fun awaitMainLibraryRead(timeoutMillis: Long, onlyIfResumed: Boolean = false) {
+        if (MainActivity.firstReadHoldForTest != null) return
+        val deadline = SystemClock.elapsedRealtime() + timeoutMillis
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val read = try {
+                onMain(deadline - SystemClock.elapsedRealtime()) {
+                    ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                        .filterIsInstance<MainActivity>().singleOrNull()?.libraryRead
+                }
+            } catch (_: TimeoutException) {
+                return
+            }
+            if (read == null && onlyIfResumed) return
+            if (read == true) {
+                Espresso.onIdle()
+                return
+            }
+            SystemClock.sleep(25)
+        }
     }
 
     /** A blocked main thread must not extend the launch or screen-readiness deadline. */

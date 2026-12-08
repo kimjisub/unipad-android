@@ -167,6 +167,17 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		return this
 	}
 
+	/**
+	 * Reads what a preview needs, the sound table and auto play, without the lights. A pack read this
+	 * way is the preview's own copy; the play screen reads its pack again in full.
+	 */
+	fun loadForPreview(): UniPackFolder {
+		load()
+		if (!criticalError) keySound()
+		if (!criticalError) autoPlay()
+		return this
+	}
+
 	override fun toString(): String {
 		return "UniPackFolder(folderName=${rootFolder.name})"
 	}
