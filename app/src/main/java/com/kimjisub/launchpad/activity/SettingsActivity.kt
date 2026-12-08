@@ -99,6 +99,7 @@ import com.kimjisub.launchpad.tool.SafMigrationHelper
 import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.tool.splitties.openAppLanguageSettings
 import com.kimjisub.launchpad.tool.tryLaunch
+import com.kimjisub.launchpad.ui.theme.PadCyan
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import org.koin.android.ext.android.inject
 import splitties.activities.start
@@ -266,7 +267,8 @@ private val ContentBg = Color(0xFF161E2B)
 private val CardBg = Color(0xFF1E2736)
 private val TextPrimary = Color(0xFFE8ECF2)
 private val TextSecondary = Color(0xFF8A96A8)
-private val Accent = Color(0xFF4283E6)
+// Selected and switched-on marks use the main screen's cyan, as on the rail.
+private val Accent = PadCyan
 private val Danger = Color(0xFFFF6B4E)
 private val DividerColor = Color(0xFF2A3648)
 
@@ -531,7 +533,7 @@ private fun SectionLabel(text: String) {
 		text = text,
 		fontSize = 12.sp,
 		fontWeight = FontWeight.SemiBold,
-		color = Accent,
+		color = TextSecondary,
 		letterSpacing = 0.5.sp,
 		modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
 	)
