@@ -3,6 +3,8 @@ package com.kimjisub.launchpad.ui.compose
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,10 +17,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,14 +36,14 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -79,6 +85,8 @@ fun MainPackRow(
 			.background(if (selected) colors.surfaceContainerHighest else Color.Transparent)
 			.focusRing(MainRowShape)
 			.clickable(onClick = onClick)
+			// Keeps the preview circle as far from the row's right edge as from its top and bottom.
+			.padding(end = 4.dp)
 			// Only the chosen row says so; the others do not each say "not selected".
 			.semantics(mergeDescendants = true) { if (selected) this.selected = true },
 		verticalAlignment = Alignment.CenterVertically,
@@ -152,33 +160,53 @@ fun MainPackRow(
 
 /**
  * Listening shows a waveform, stopped shows the auto play sign: the shape tells the state, not only
- * the colour. Screen readers hear the name with its state.
+ * the colour. Screen readers hear the name with its state; a long press shows the name, as the rail
+ * and panel buttons do. The touch area stays 48dp while the visible circle is 40dp, so the circle
+ * keeps clear of the chosen row's edges.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PreviewButton(playing: Boolean, onClick: () -> Unit) {
 	val name = stringResource(R.string.preview_name)
 	val state = stringResource(if (playing) R.string.preview_playing else R.string.preview_stopped)
-	Box(
-		Modifier
-			.size(MainTouchSize)
-			.clip(CircleShape)
-			.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-			.clickable(role = Role.Button, onClick = onClick)
-			.semantics {
-				contentDescription = name
-				stateDescription = state
+	val colors = MaterialTheme.colorScheme
+	NamedOnLongPress(name, TooltipAnchorPosition.Above) { showName ->
+		Box(
+			Modifier
+				.size(MainTouchSize)
+				.focusRing(CircleShape)
+				.combinedClickable(
+					interactionSource = remember { MutableInteractionSource() },
+					indication = ripple(bounded = false, radius = PreviewCircleSize / 2, color = colors.onSurface),
+					role = Role.Button,
+					onLongClick = showName,
+					onClick = onClick,
+				)
+				.semantics {
+					contentDescription = name
+					stateDescription = state
+				}
+				.testTag("main_preview_button"),
+			contentAlignment = Alignment.Center,
+		) {
+			Box(
+				Modifier
+					.size(PreviewCircleSize)
+					.background(colors.onSurface.copy(alpha = 0.12f), CircleShape),
+				contentAlignment = Alignment.Center,
+			) {
+				Icon(
+					painterResource(if (playing) R.drawable.sym_graphic_eq else R.drawable.sym_autoplay),
+					contentDescription = null,
+					modifier = Modifier.size(24.dp),
+					tint = colors.onSurface,
+				)
 			}
-			.testTag("main_preview_button"),
-		contentAlignment = Alignment.Center,
-	) {
-		Icon(
-			painterResource(if (playing) R.drawable.sym_graphic_eq else R.drawable.sym_autoplay),
-			contentDescription = null,
-			modifier = Modifier.size(24.dp),
-			tint = MaterialTheme.colorScheme.onSurface,
-		)
+		}
 	}
 }
+
+private val PreviewCircleSize = 40.dp
 
 /**
  * Tab on the chosen row moves to Play, so a keyboard reaches it in one step however long the list
