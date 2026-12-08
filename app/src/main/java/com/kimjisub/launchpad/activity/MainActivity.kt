@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
@@ -796,8 +797,8 @@ class MainActivity : BaseActivity() {
 						}
 					}
 				},
-				list = { modifier, reachesBottom ->
-					PackList(listBottom.takeIf { reachesBottom }, searchKeyboardOpen, guidingActions, onItemClick, playFocus, modifier)
+				list = { modifier, reachesBottom, panelUnder ->
+					PackList(listBottom.takeIf { reachesBottom }, panelUnder, searchKeyboardOpen, guidingActions, onItemClick, playFocus, modifier)
 				},
 			)
 		}
@@ -807,6 +808,7 @@ class MainActivity : BaseActivity() {
 	@Composable
 	private fun PackList(
 		listBottom: WindowInsets?,
+		panelUnder: Boolean,
 		searchKeyboardOpen: Boolean,
 		guidingActions: @Composable (Modifier) -> Unit,
 		onItemClick: (UniPackItem) -> Unit,
@@ -824,7 +826,7 @@ class MainActivity : BaseActivity() {
 			}
 
 			Column {
-				if (searchOpen) MainSearchField()
+				if (searchOpen) MainSearchField(panelUnder)
 				if (visibleList.isEmpty() && unipackList.isNotEmpty()) {
 					NoSearchResults(
 						query = searchQuery,
@@ -870,19 +872,32 @@ class MainActivity : BaseActivity() {
 		}
 	}
 
+	/**
+	 * The search field takes focus and the keyboard when it opens. Moving the list to the other
+	 * arrangement ([panelUnder] changes) clears its focus, so a field that had focus takes it back.
+	 * Whether it had focus is read while composing the move, before the move clears it.
+	 */
 	@Composable
-	private fun MainSearchField(modifier: Modifier = Modifier) {
+	private fun MainSearchField(panelUnder: Boolean, modifier: Modifier = Modifier) {
 		val focusRequester = remember { FocusRequester() }
 		val keyboard = LocalSoftwareKeyboardController.current
+		var focused by remember { mutableStateOf(false) }
+		val refocusAfterMove = remember(panelUnder) { focused }
 		SearchField(
 			query = searchQuery,
 			onQueryChange = { updateSearchQuery(it) },
 			modifier = modifier
 				.fillMaxWidth()
 				.padding(start = 4.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)
+				.onFocusChanged { focused = it.hasFocus }
 				.focusRequester(focusRequester),
 		)
 		LaunchedEffect(Unit) {
+			focusRequester.requestFocus()
+			keyboard?.show()
+		}
+		LaunchedEffect(panelUnder) {
+			if (!refocusAfterMove) return@LaunchedEffect
 			focusRequester.requestFocus()
 			keyboard?.show()
 		}

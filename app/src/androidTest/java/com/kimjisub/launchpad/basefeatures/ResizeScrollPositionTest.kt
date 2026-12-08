@@ -10,11 +10,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.IntSize
@@ -90,6 +93,33 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
             val where = if (narrow) "when the panel moved under it" else "when the panel came back beside it"
             assertEquals("The library lost its scroll position $where", before, offset(), 0.02f)
             assertEquals("The library changed its first visible row $where", firstRow, firstVisibleRow("library", lazy = true))
+        }
+    }
+
+    /**
+     * Searching while the window crosses the width where the panel goes under the list keeps the
+     * search field focused and the keyboard open, so typing goes on. Moving the list clears focus.
+     */
+    @Test fun searchKeepsItsFocusAndKeyboardWhenThePanelMovesUnderIt() = withDisplay(PHONE_WIDE) {
+        addLibraryPacks()
+        screen.launch(MainActivity::class.java)
+        screen.node(By.textStartsWith("Resize Pack"))
+        compose.onNodeWithContentDescription(screen.text(R.string.transfer_search)).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Resize")
+        compose.waitForIdle()
+        screen.awaitKeyboardTopOnScreen()
+        compose.onNode(hasSetTextAction() and isFocused()).assertExists()
+        assertTrue("The window must start with the panel beside the list", windowWidthDp() >= 560)
+        for ((size, narrow) in listOf(PHONE_NARROW to true, PHONE_WIDE to false)) {
+            screen.device.executeShellCommand("wm size $size")
+            screen.await("The window did not become ${if (narrow) "narrow" else "wide"} again") { (windowWidthDp() < 560) == narrow }
+            settle()
+            val where = if (narrow) "when the panel moved under it" else "when the panel came back beside it"
+            screen.await("The search keyboard closed $where") { screen.keyboardTopOnScreen() < screen.device.displayHeight }
+            compose.waitForIdle()
+            screen.capture(if (narrow) "resize-search-panel-under" else "resize-search-panel-beside-again")
+            compose.onNode(hasSetTextAction() and isFocused()).assertExists("The search field lost focus $where")
+            compose.onNode(hasSetTextAction() and hasText("Resize")).assertExists("The search query was lost $where")
         }
     }
 
