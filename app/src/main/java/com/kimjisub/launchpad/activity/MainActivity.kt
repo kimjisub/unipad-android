@@ -185,9 +185,12 @@ class MainActivity : BaseActivity() {
 	// Until the first read the list is empty without meaning there are no packs.
 	private var listLoaded by mutableStateOf(false)
 
-	/** Whether the library has been read once, so the screen shows the packs or the guide. */
+	/**
+	 * Whether the library has been read, so the screen shows the packs or the guide, and no read is
+	 * running that would bring the list back to its top when it ends.
+	 */
 	@get:VisibleForTesting
-	val libraryRead: Boolean get() = listLoaded
+	val libraryRead: Boolean get() = listLoaded && !listRefreshing
 	private var otherScreens: OtherScreens? = null
 	private var appUpdate: AppUpdatePrompter? = null
 
