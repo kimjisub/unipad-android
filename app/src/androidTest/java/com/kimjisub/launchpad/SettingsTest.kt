@@ -86,12 +86,16 @@ class SettingsTest : BaseUITest() {
     fun settingsOffersNoRowForFirstPlayTips() {
         launchToMainScreen()
         openSettings()
-        settingRow(R.string.trace_log_classic)
-        takeScreenshot("settings_without_first_play_tips_row")
-        assertNull(
-            "Settings offers a row for first-play tips this build does not show",
+        // Looked for both before and after scrolling to the Play section, so a row the scroll
+        // moved off the screen is not missed.
+        fun assertNoTipsRow(where: String) = assertNull(
+            "Settings offers a row for first-play tips this build does not show ($where)",
             device.findObject(By.textStartsWith(str(R.string.first_play_set_title)))
         )
+        assertNoTipsRow("as opened")
+        settingRow(R.string.trace_log_classic)
+        takeScreenshot("settings_without_first_play_tips_row")
+        assertNoTipsRow("at the Play section")
     }
 
     private fun withTapOrderChoice(value: Boolean?, action: () -> Unit) {
