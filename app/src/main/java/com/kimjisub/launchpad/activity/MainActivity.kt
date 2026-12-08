@@ -940,7 +940,6 @@ class MainActivity : BaseActivity() {
 				) {
 					MainTotalPanelScreen(
 						vm = totalPanelVM,
-						onSettingsClick = { selectTab(MainTab.SETTINGS) },
 						updateNotice = updateNotice,
 						onCheckUpdateClick = onCheckUpdateClick,
 						checkingUpdate = checkingUpdate,
