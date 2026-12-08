@@ -58,6 +58,13 @@ class ThemeTest : BaseUITest() {
             }
             takeScreenshot("theme_item_selected")
             if (candidate != null) {
+                // Apply is the one main action under the list, not a button inside the chosen row.
+                val applyBounds = device.findObject(By.text(str(R.string.apply))).visibleBounds
+                val rowBottom = themeRows().maxOf { it.visibleBounds.bottom }
+                assertTrue(
+                    "Apply is not under the theme list (Apply top ${applyBounds.top}, last row bottom $rowBottom)",
+                    applyBounds.top >= rowBottom,
+                )
                 // Theme previews recompose while Apply is visible. Refetch a replaced node,
                 // and keep the original stored-theme assertion and its existing deadline.
                 assertTrue("Applying a theme did not store it", waitUntil {

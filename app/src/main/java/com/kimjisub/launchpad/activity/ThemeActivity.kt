@@ -13,7 +13,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -64,6 +63,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
@@ -350,13 +352,17 @@ private fun ThemeScreen(
 					}
 				}
 
+				// The one main action, Apply, sits under the list and only while the chosen theme is not
+				// the applied one; the applied theme carries the check instead.
+				val canApply = selectedIndex < themes.size && selectedIndex != appliedIndex
+				val bottomInset = safeBottom.asPaddingValues().calculateBottomPadding()
 				LazyColumn(
 					modifier = Modifier.weight(1f),
 					contentPadding = PaddingValues(
 						start = 12.dp,
 						top = 4.dp,
 						end = 12.dp,
-						bottom = 4.dp + safeBottom.asPaddingValues().calculateBottomPadding(),
+						bottom = 4.dp + if (canApply) 0.dp else bottomInset,
 					),
 				) {
 					itemsIndexed(themes) { index, theme ->
@@ -365,7 +371,6 @@ private fun ThemeScreen(
 							isSelected = index == selectedIndex,
 							isApplied = index == appliedIndex,
 							onClick = { selectedIndex = index },
-							onApply = { onApply(index) },
 							onLongClick = if (theme.isDeletable) {
 								{ deleteTarget = theme }
 							} else null,
@@ -376,6 +381,31 @@ private fun ThemeScreen(
 						AddThemeGuideItem(
 							isSelected = selectedIndex == themes.size,
 							onClick = { selectedIndex = themes.size },
+						)
+					}
+				}
+				if (canApply) {
+					Button(
+						onClick = { onApply(selectedIndex) },
+						colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = Color.White),
+						shape = RoundedCornerShape(24.dp),
+						contentPadding = PaddingValues(horizontal = 16.dp),
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 12.dp + bottomInset)
+							.height(48.dp),
+					) {
+						Icon(
+							imageVector = Icons.Default.Check,
+							contentDescription = null,
+							modifier = Modifier.size(20.dp),
+						)
+						Spacer(modifier = Modifier.width(8.dp))
+						Text(
+							text = stringResource(R.string.apply),
+							fontSize = 15.sp,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis,
 						)
 					}
 				}
@@ -420,24 +450,17 @@ private fun ThemeListItem(
 	isSelected: Boolean,
 	isApplied: Boolean,
 	onClick: () -> Unit,
-	onApply: () -> Unit,
 	onLongClick: (() -> Unit)? = null,
 ) {
 	val bitmap = remember(theme.id) {
 		theme.icon.toBitmap().asImageBitmap()
 	}
-	// The chosen theme is marked cyan, as selection is on the rail; orange stays for Apply.
-	val borderColor = if (isSelected) PadCyan else Color.Transparent
-	val bgColor = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent
-
 	Row(
 		verticalAlignment = Alignment.CenterVertically,
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(vertical = 3.dp)
-			.clip(RoundedCornerShape(10.dp))
-			.border(1.5.dp, borderColor, RoundedCornerShape(10.dp))
-			.background(bgColor)
+			.selectedRowMark(isSelected)
 			.then(
 				if (onLongClick != null) {
 					Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -463,61 +486,59 @@ private fun ThemeListItem(
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)
+			// The kind (built-in or ZIP) leads the secondary line in the same quiet colour as the author.
+			val secondary = Color.White.copy(alpha = 0.6f)
 			Row(
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				ThemeTypeBadge(theme.type)
-				Spacer(modifier = Modifier.width(6.dp))
 				Text(
-					text = "${theme.author}  ${theme.version ?: ""}".trim(),
-					color = Color.White.copy(alpha = 0.6f),
+					text = stringResource(
+						when (theme.type) {
+							ThemeType.BUILTIN -> R.string.theme_type_builtin
+							ThemeType.ZIP -> R.string.theme_type_zip
+						}
+					),
+					color = secondary,
 					fontSize = 11.sp,
 					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
 				)
+				val byline = listOfNotNull(theme.author.takeIf { it.isNotBlank() }, theme.version?.takeIf { it.isNotBlank() })
+				if (byline.isNotEmpty()) {
+					Text(
+						text = byline.joinToString(" ", prefix = " · "),
+						color = secondary,
+						fontSize = 11.sp,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis,
+					)
+				}
 			}
 		}
 		if (isApplied) {
 			Icon(
 				imageVector = Icons.Default.Check,
 				contentDescription = null,
-				tint = Orange,
+				tint = Color.White.copy(alpha = 0.8f),
 				modifier = Modifier.size(22.dp),
 			)
-		} else if (isSelected) {
-			Button(
-				onClick = onApply,
-				colors = ButtonDefaults.buttonColors(containerColor = Orange),
-				shape = RoundedCornerShape(6.dp),
-				modifier = Modifier.height(30.dp),
-				contentPadding = PaddingValues(horizontal = 12.dp),
-			) {
-				Text(
-					text = stringResource(R.string.apply),
-					color = Color.White,
-					fontSize = 12.sp,
-				)
-			}
 		}
 	}
 }
 
-@Composable
-private fun ThemeTypeBadge(type: ThemeType) {
-	val (label, color) = when (type) {
-		ThemeType.BUILTIN -> stringResource(R.string.theme_type_builtin) to Color(0xFF4CAF50)
-		ThemeType.ZIP -> stringResource(R.string.theme_type_zip) to Color(0xFF42A5F5)
+/** The chosen row, marked as the chosen tab is on the rail: a lighter plate and a cyan bar at its left edge. */
+private fun Modifier.selectedRowMark(isSelected: Boolean): Modifier = this
+	.clip(RoundedCornerShape(10.dp))
+	.background(if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+	.drawBehind {
+		if (isSelected) {
+			val barHeight = 20.dp.toPx()
+			drawRect(
+				color = PadCyan,
+				topLeft = Offset(0f, (size.height - barHeight) / 2),
+				size = Size(3.dp.toPx(), barHeight),
+			)
+		}
 	}
-	Text(
-		text = label,
-		color = color,
-		fontSize = 9.sp,
-		maxLines = 1,
-		modifier = Modifier
-			.border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-			.padding(horizontal = 4.dp, vertical = 1.dp),
-	)
-}
 
 @Composable
 private fun AddThemeGuideItem(
@@ -525,24 +546,19 @@ private fun AddThemeGuideItem(
 	onClick: () -> Unit,
 ) {
 	// Marked like a chosen theme when it is the one chosen.
-	val borderColor = if (isSelected) PadCyan else Color.Transparent
-	val bgColor = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent
-
 	Row(
 		verticalAlignment = Alignment.CenterVertically,
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(vertical = 3.dp)
-			.clip(RoundedCornerShape(10.dp))
-			.border(1.5.dp, borderColor, RoundedCornerShape(10.dp))
-			.background(bgColor)
+			.selectedRowMark(isSelected)
 			.clickable(onClick = onClick)
 			.padding(horizontal = 12.dp, vertical = 10.dp),
 	) {
 		Icon(
 			imageVector = Icons.Default.Add,
 			contentDescription = null,
-			tint = Orange,
+			tint = Color.White,
 			modifier = Modifier.size(24.dp),
 		)
 		Spacer(modifier = Modifier.width(10.dp))
@@ -590,7 +606,7 @@ private fun AddThemePanel(
 				Icon(
 					imageVector = Icons.Outlined.FolderOpen,
 					contentDescription = null,
-					tint = Orange,
+					tint = Color.White.copy(alpha = 0.8f),
 					modifier = Modifier.size(28.dp),
 				)
 				Spacer(modifier = Modifier.width(14.dp))
@@ -624,7 +640,7 @@ private fun AddThemePanel(
 				Icon(
 					imageVector = Icons.Outlined.Edit,
 					contentDescription = null,
-					tint = Orange,
+					tint = Color.White.copy(alpha = 0.8f),
 					modifier = Modifier.size(28.dp),
 				)
 				Spacer(modifier = Modifier.width(14.dp))
