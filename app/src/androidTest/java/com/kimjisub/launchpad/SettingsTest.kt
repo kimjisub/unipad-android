@@ -3,6 +3,8 @@ package com.kimjisub.launchpad
 import android.app.Activity
 import android.os.Build
 import android.provider.Settings
+import android.view.View
+import android.view.WindowManager
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -397,11 +399,23 @@ class SettingsTest : BaseUITest() {
         return activity
     }
 
+    /**
+     * Whether the resumed screen shows the status bar. Before Android 11 the inset is no measure of it:
+     * the main screen hides the bar through system UI visibility with a stable layout, which keeps
+     * reporting the bar's height while it is hidden, so read the fullscreen flags there instead.
+     */
     private fun resumedActivityStatusBarVisible(): Boolean? {
-        val decorView = resumedActivity()?.window?.decorView ?: return null
+        val window = resumedActivity()?.window ?: return null
         var visible: Boolean? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            visible = ViewCompat.getRootWindowInsets(decorView)?.isVisible(WindowInsetsCompat.Type.statusBars())
+            visible = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                @Suppress("DEPRECATION") // The only record of a hidden status bar before Android 11.
+                val hidden = window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN != 0 ||
+                    window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_FULLSCREEN != 0
+                !hidden
+            } else {
+                ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.statusBars())
+            }
         }
         return visible
     }
