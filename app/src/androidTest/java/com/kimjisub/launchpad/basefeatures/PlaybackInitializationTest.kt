@@ -81,7 +81,7 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         // The indicator marks the failure with a red "!" alone, and draws no sentence about it.
         screen.node(By.pkg(screen.context.packageName).res("play_indicator_problem"))
         val report = requireNotNull(screen.onMain { screen.vm().soundLoadReport })
-        screen.node(By.res("play_indicator_problem").desc(screen.plural(R.plurals.sound_prep_failed, report.failures.size)))
+        screen.node(By.res("play_indicator_problem").hasDescendant(By.desc(screen.plural(R.plurals.sound_prep_failed, report.failures.size))))
         screen.assertIndicatorDrawsNoSentence()
         assertTrue("Every used sound file must have failed", report.allFailed)
         assertEquals(report.usedFiles, report.failures.size)

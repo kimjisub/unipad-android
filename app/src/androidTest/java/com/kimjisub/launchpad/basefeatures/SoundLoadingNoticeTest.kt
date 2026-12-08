@@ -20,7 +20,10 @@ class SoundLoadingNoticeTest {
     @After fun tearDown() { if (::screen.isInitialized) screen.close() }
 
     /** The indicator's red mark, which says how many sounds failed to screen readers and draws no words. */
-    private fun failedCount(failed: Int) = By.res("play_indicator_problem").desc(screen.plural(R.plurals.sound_prep_failed, failed))
+    private fun failedCount(failed: Int) = failedMark(screen.plural(R.plurals.sound_prep_failed, failed))
+
+    /** The red mark saying [count]: the drawn circle inside it carries the words its button reads. */
+    private fun failedMark(count: String) = By.res("play_indicator_problem").hasDescendant(By.desc(count))
 
     /**
      * Nothing opens over the pads by itself: the menu button carries the "!", and the menu's first row
@@ -173,14 +176,14 @@ class SoundLoadingNoticeTest {
             val failedLine = if (language == "ko") "소리 4개 준비 실패" else "4 sounds didn't load"
             val details = if (language == "ko") listOf("너무 길거나 큰 소리", "파일을 읽을 수 없습니다", "재생할 수 없습니다", "기기 메모리 부족")
                 else listOf("Too long or too large", "File cannot be read", "Sound cannot be played", "Insufficient device memory")
-            screen.node(By.res("play_indicator_problem").desc(failedLine))
+            screen.node(failedMark(failedLine))
             screen.assertIndicatorDrawsNoSentence()
             org.junit.Assert.assertEquals(listOf("silence.wav", "decode.wav", "memory.wav"), decoded.toList())
             org.junit.Assert.assertEquals(5, screen.onMain { screen.vm().soundLoadReport!!.usedFiles })
             org.junit.Assert.assertEquals(4, screen.onMain { screen.vm().soundLoadReport!!.failures.size })
             screen.capture("audio-multiple-$language")
             scenario.recreate()
-            screen.node(By.res("play_indicator_problem").desc(failedLine))
+            screen.node(failedMark(failedLine))
             screen.click(By.desc(if (language == "ko") "메뉴, 소리 4개 준비 실패" else "Menu, 4 sounds didn't load"))
             screen.click(By.res("menu_sound_failures"))
             // Each file is listed with its reason under it, and nothing above them explains. A phone shows

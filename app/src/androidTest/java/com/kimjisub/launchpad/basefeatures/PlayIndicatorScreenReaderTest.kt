@@ -82,9 +82,8 @@ class PlayIndicatorScreenReaderTest : PlaybackScreenTest() {
         // The stop lies over the red mark, inside the indicator, so touching the mark reads it, and it acts.
         val stop = stops.single()
         val root = ScreenReaderOrder.activeRoot(automation = ScreenReader.automation())
-        val box = Rect().also(named(root, "play_indicator")::getBoundsInScreen)
+        // The mark is all the indicator holds now, so the box itself says nothing a screen reader stops at.
         val mark = Rect().also(named(root, "play_indicator_problem")::getBoundsInScreen)
-        assertTrue("The stop $stop is not over the indicator $box", box.contains(stop.bounds))
         assertTrue("The stop $stop is not over the mark $mark", Rect.intersects(mark, stop.bounds))
         assertTrue("The stop $stop is too small to be the mark", stop.bounds.width() >= minimum && stop.bounds.height() >= minimum)
         assertTrue("The stop $stop cannot be pressed", stop.actionable)

@@ -805,7 +805,7 @@ class PlayActivity : BaseActivity() {
 								// Cleared from the outside, so the click below is not a stop of its own either.
 								.then(
 									if (outputLost) Modifier.clearAndSetSemantics { testTagsAsResourceId = true }
-									else Modifier.semantics { testTagsAsResourceId = true; contentDescription = description }
+									else Modifier.semantics { testTagsAsResourceId = true }
 								)
 								.clickable(role = Role.Button, onClick = ::openSoundProblem)
 								.onGloballyPositioned { mark ->
@@ -813,8 +813,15 @@ class PlayActivity : BaseActivity() {
 								},
 							contentAlignment = Alignment.Center,
 						) {
-							Box(Modifier.size(20.dp).background(Red, CircleShape), contentAlignment = Alignment.Center) {
-								Text("!", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
+							// The count is said by the drawn circle, so the button reading it merges it, as an icon's name.
+							Box(
+								Modifier
+									.size(20.dp)
+									.background(Red, CircleShape)
+									.clearAndSetSemantics { contentDescription = description },
+								contentAlignment = Alignment.Center,
+							) {
+								Text("!", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
 							}
 						}
 					}
