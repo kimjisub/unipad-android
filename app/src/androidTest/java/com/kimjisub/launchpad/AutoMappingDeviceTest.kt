@@ -22,7 +22,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.TimeUnit
-import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class AutoMappingDeviceTest : BaseUITest() {
@@ -46,11 +45,26 @@ class AutoMappingDeviceTest : BaseUITest() {
     }
 
     private fun clickRow(label: String) {
-        // Save/restore notices cover the bottom menu rows and can take the next tap.
-        assertTrue("Notice still covers control: $label", device.wait(
-            Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 5000L,
-        ))
+        val row = menuRow(label)
+        // While the menu is open the autoplay notice sits at its bottom and can cover a row scrolled there.
+        val notice = device.findObject(By.res("play_autoplay_notice"))?.visibleBounds
+        if (notice != null && android.graphics.Rect.intersects(notice, row.visibleBounds)) {
+            assertTrue("Notice still covers control: $label", device.wait(Until.gone(By.res("play_autoplay_notice")), 15_000L))
+        }
         menuRow(label).click()
+    }
+
+    /** The notice covers no pad left visible: it stays inside the open menu, or clear of every pad with it closed. */
+    private fun assertNoticeClearOfPads(menuOpen: Boolean) {
+        val notice = device.wait(Until.findObject(By.res("play_autoplay_notice")), 5000L)
+        assertNotNull("Notice missing", notice)
+        val bounds = notice!!.visibleBounds
+        if (menuOpen) {
+            val menu = device.findObject(By.res("play_options")).visibleBounds
+            assertTrue("Notice $bounds leaves the menu $menu", menu.contains(bounds))
+        } else {
+            assertTrue("Notice $bounds covers a pad", nativePadBounds().none { android.graphics.Rect.intersects(it, bounds) })
+        }
     }
 
     @Test
@@ -75,7 +89,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         takeScreenshot("automapping_restore_confirmation")
         clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
-        // Shown last, over the bottom rows: waiting for it to appear lets the next tap wait for it to leave.
+        // Shown last: waiting for it lets the next tap start from a finished restore.
         assertTrue("Restore did not finish", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
         clickRow(restoreLabel)
         clickRow(str(R.string.autoPlayRestoreApply))
@@ -342,7 +356,7 @@ class AutoMappingDeviceTest : BaseUITest() {
     }
 
     @Test
-    fun cancellingKeepsTheOriginalAndExplainsMissingBackup() {
+    fun cancellingKeepsTheOriginalAndShowsNoRestoreWithoutBackup() {
         enterPack()
         clickRow(str(R.string.autoMapping))
         assertTrue("Mapping confirmation missing", device.wait(Until.hasObject(By.text(confirmation)), 5000L))
@@ -356,15 +370,45 @@ class AutoMappingDeviceTest : BaseUITest() {
             assertFalse("Cancel started mapping", vm.autoMappingActive || vm.autoPlayBackupAvailable)
         }
         assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
-        // On a short screen (Galaxy S10e) the restore row ends the visible menu and its explanation is below it.
-        val noBackup = By.text(str(R.string.autoPlayNoBackup))
         takeScreenshot("automapping_cancelled_menu")
-        assertNotNull(
-            "No-backup explanation missing",
-            device.wait(Until.findObject(noBackup), 5000L) ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, noBackup),
-        )
-        assertTrue("Restore must be disabled", !menuRow(restoreLabel).isEnabled)
-        takeScreenshot("automapping_cancelled_no_backup")
+        // The row after Auto Mapping is the next section, with no restore row between them.
+        menuRow(str(R.string.autoMapping))
+        assertFalse("Restore must not show without a backup", device.hasObject(By.text(restoreLabel)))
+    }
+
+    @Test
+    fun undoAfterFittingSwapsBackWithoutAskingAndLeavesThePadsClear() {
+        enterPack()
+        assertFalse("Restore must not show without a backup", device.hasObject(By.text(restoreLabel)))
+        takeScreenshot("undo_menu_without_backup")
+        clickRow(str(R.string.autoMapping))
+        clickRow(str(R.string.autoMappingApply))
+        val file = File(TestUniPack.folder(context), "autoPlay")
+        val notice = device.wait(Until.findObject(By.res("play_autoplay_notice")), 30_000L)
+        assertNotNull("Fitted notice missing", notice)
+        assertTrue("Fitted notice must be its one line", device.hasObject(By.text(str(R.string.autoMappingSaved))))
+        val fitted = file.readText()
+        assertTrue(fitted, fitted != original)
+        assertNoticeClearOfPads(menuOpen = true)
+        menuRow(restoreLabel)
+        takeScreenshot("undo_fitted_notice")
+        // Closed, the menu frees the pads; the notice moves beside them instead of over them.
+        closePlayOptions()
+        assertNoticeClearOfPads(menuOpen = false)
+        takeScreenshot("undo_fitted_notice_menu_closed")
+
+        device.findObject(By.text(str(R.string.undo))).click()
+        assertTrue("Undo did not swap back", waitUntil(30_000L) { file.readText() == original })
+        assertFalse("Undo must not ask first", device.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))))
+        assertTrue("Restored notice missing", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
+        takeScreenshot("undo_restored_notice")
+
+        openPlayOptions()
+        clickRow(restoreLabel)
+        assertTrue("Restore row must ask first", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L))
+        takeScreenshot("undo_restore_confirmation")
+        clickRow(str(R.string.autoPlayRestoreApply))
+        assertTrue("Restore row did not swap again", waitUntil(30_000L) { file.readText() == fitted })
     }
 
     private companion object {

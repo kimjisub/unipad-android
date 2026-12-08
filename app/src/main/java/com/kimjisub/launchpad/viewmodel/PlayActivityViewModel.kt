@@ -165,6 +165,8 @@ class PlayActivityViewModel(
 		fun setLedChain(c: Int)
 		fun updateTraceLogOverlay()
 		fun showToast(resId: Int)
+		/** One line about a finished autoplay change; [undo] offers to swap straight back. */
+		fun showAutoPlayNotice(resId: Int, undo: Boolean) {}
 		fun finishWithNotice(resId: Int)
 		fun copyToClipboard(text: String)
 		fun setChainViewVisibility(index: Int, visibility: Int)
@@ -573,7 +575,6 @@ class PlayActivityViewModel(
 		}
 		scbTraceLog.onLongClick = {
 			traceLogInit()
-			uiCallback?.showToast(string.traceLogClear)
 			refreshWatermark()
 		}
 		scbRecord.onCheckedChange = {
@@ -1672,7 +1673,7 @@ class PlayActivityViewModel(
 			} catch (e: Exception) {
 				folder.autoPlayTable = previousTable
 				Log.err("Autoplay save failed", e)
-				uiCallback?.showToast(if (restore) string.autoPlayRestoreFailed else string.autoMappingFailed)
+				uiCallback?.showAutoPlayNotice(if (restore) string.autoPlayRestoreFailed else string.autoMappingFailed, undo = false)
 				return@launch
 			} finally {
 				if (!restore) crashKeys.autoMappingFinished(operation)
@@ -1681,7 +1682,8 @@ class PlayActivityViewModel(
 			autoPlayBackupAvailable = true
 			initAutoPlayRunner()
 			challenge.packOpened()
-			uiCallback?.showToast(if (restore) string.autoPlayRestored else string.autoMappingSaved)
+			// Undo swaps the current autoplay and its backup again, the same as restoring.
+			uiCallback?.showAutoPlayNotice(if (restore) string.autoPlayRestored else string.autoMappingSaved, undo = true)
 		}
 	}
 

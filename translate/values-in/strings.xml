@@ -93,7 +93,6 @@
 	<string name="autoPlay">Putar Otomatis</string>
 	<string name="feedbackLight">Tampilkan Sentuhan</string>
 	<string name="traceLog">Jejak Sentuhan</string>
-	<string name="traceLogClear">Jejak sentuhan di ulangi.</string>
 	<string name="record">Merekam</string>
 	<string name="hideUI">Sembunyikan antarmuka pengguna</string>
 	<string name="watermark">Watermark</string>

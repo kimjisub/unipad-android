@@ -87,6 +87,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -113,6 +118,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -131,6 +137,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.DpSize
@@ -236,6 +244,12 @@ class PlayActivity : BaseActivity() {
 	private var unipackErrorIsCritical by mutableStateOf(false)
 	private var showRestartDialog by mutableStateOf(false)
 	private var autoPlayChangeDialog by mutableStateOf<Boolean?>(null)
+	// One line after an autoplay change, with Undo while it can be swapped back.
+	private val autoPlayNotices = SnackbarHostState()
+	// The free space for that line beside or below the pads, in the screen's coordinates.
+	private var autoPlayNoticeArea by mutableStateOf<IntRect?>(null)
+	// The open menu's content area in the root's coordinates; the line goes there while the menu is open.
+	private var optionPanelBounds by mutableStateOf<Rect?>(null)
 
 	// UI - Theme
 	private var theme by mutableStateOf<IThemeResources?>(null)
@@ -392,6 +406,20 @@ class PlayActivity : BaseActivity() {
 			Snackbar.make(findViewById(android.R.id.content), resId, Snackbar.LENGTH_SHORT).show()
 		}
 
+		override fun showAutoPlayNotice(resId: Int, undo: Boolean) {
+			val message = getString(resId)
+			val action = if (undo) getString(string.undo) else null
+			lifecycleScope.launch {
+				// The line about the newest change replaces the one before it.
+				autoPlayNotices.currentSnackbarData?.dismiss()
+				val result = autoPlayNotices.showSnackbar(
+					message, action, duration = if (undo) SnackbarDuration.Long else SnackbarDuration.Short,
+				)
+				// Undoing what was just done asks nothing more: it is the same swap as restoring.
+				if (result == SnackbarResult.ActionPerformed) vm.restoreAutoPlay()
+			}
+		}
+
 		override fun finishWithNotice(resId: Int) {
 			closeWithNotice(getString(resId))
 		}
@@ -488,7 +516,7 @@ class PlayActivity : BaseActivity() {
 				autoPlayChangeDialog?.let { restore ->
 					AppAlertDialog(
 						onDismissRequest = { autoPlayChangeDialog = null },
-						text = { Text(stringResource(if (restore) string.autoPlayRestoreConfirm else string.autoMappingConfirm)) },
+						title = { Text(stringResource(if (restore) string.autoPlayRestoreConfirm else string.autoMappingConfirm)) },
 						confirmButton = {
 							PressOverlayTextButton(enabled = !vm.autoMappingActive, onClick = {
 								autoPlayChangeDialog = null
@@ -1135,6 +1163,21 @@ class PlayActivity : BaseActivity() {
 							if (indicatorDrawn != fits) indicatorDrawn = fits
 							placeable
 						}
+						// With the menu closed, the autoplay notice takes the free space left of the pads; where that
+						// is narrow, the space below them; then the narrow space itself; and only where none of these
+						// fits, the bottom of the play area.
+						val rightEdge = constraints.maxWidth - (rightInsetPx - paddingPx).coerceAtLeast(0) - tipGap
+						val belowPads = listOfNotNull(
+							padBounds,
+							IntRect(bottomPos, IntSize(bottomPlaceable.width, bottomPlaceable.height)).takeIf { chainSides.bottom },
+						).filter { it.width > 0 && it.height > 0 }.maxOfOrNull { it.bottom }?.plus(tipGap) ?: 0
+						val noticeArea = when {
+							tipRight - tipLeft >= AUTO_PLAY_NOTICE_MIN_WIDTH.roundToPx() -> IntRect(tipLeft, 0, tipRight, constraints.maxHeight)
+							constraints.maxHeight - belowPads >= AUTO_PLAY_NOTICE_MIN_HEIGHT.roundToPx() -> IntRect(tipLeft, belowPads, rightEdge, constraints.maxHeight)
+							tipRight - tipLeft >= AUTO_PLAY_NOTICE_NARROW_WIDTH.roundToPx() -> IntRect(tipLeft, 0, tipRight, constraints.maxHeight)
+							else -> IntRect(tipLeft, 0, rightEdge, constraints.maxHeight)
+						}.translate(IntOffset(paddingPx, topInsetPx + paddingPx))
+						if (noticeArea != autoPlayNoticeArea) autoPlayNoticeArea = noticeArea
 						if (vm.challenge.active) {
 							val gap = CHALLENGE_GAP.roundToPx()
 							val left = IntRect((leftInsetPx - paddingPx).coerceAtLeast(0), 0, (tipRight + tipGap - gap).coerceAtLeast(0), constraints.maxHeight)
@@ -1191,6 +1234,8 @@ class PlayActivity : BaseActivity() {
 					OptionPanel()
 				}
 			}
+
+			AutoPlayNoticeHost()
 
 			// Loading overlay while the pack itself is read. Once its pads and sounds are mapped the pads are
 			// usable, and sound preparation shows in the play indicator instead.
@@ -1396,6 +1441,7 @@ class PlayActivity : BaseActivity() {
 				.fillMaxHeight()
 				.background(panelBg)
 				.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
+				.onGloballyPositioned { optionPanelBounds = it.boundsInRoot() }
 				.width(280.dp)
 				.then(if (subPage) Modifier else Modifier.resizeVerticalScroll(mainScroll))
 				.testTag("play_options")
@@ -1782,6 +1828,46 @@ class PlayActivity : BaseActivity() {
 		)
 	}
 
+	/**
+	 * The line after an autoplay change. While the menu is open it sits at the bottom of the menu, over pads the
+	 * menu already covers; otherwise at the bottom of the space [PlayScreen] left free for it.
+	 */
+	@Composable
+	private fun AutoPlayNoticeHost() {
+		// The section challenge takes the space beside the pads.
+		LaunchedEffect(vm.challenge.active) { if (vm.challenge.active) autoPlayNotices.currentSnackbarData?.dismiss() }
+		var origin by remember { mutableStateOf(Offset.Zero) }
+		val density = LocalDensity.current
+		val margin = with(density) { AUTO_PLAY_NOTICE_PANEL_MARGIN.roundToPx() }
+		val panel = optionPanelBounds?.takeIf { vm.isOptionWindowVisible }
+		val area = panel?.translate(-origin)?.roundToIntRect()?.let {
+			IntRect(it.left + margin, it.top, it.right - margin, it.bottom - margin)
+		} ?: autoPlayNoticeArea
+		// In the menu or beside the pads the action goes under the line rather than breaking it in two.
+		val stacked = area != null && area.width < with(density) { AUTO_PLAY_NOTICE_INLINE_WIDTH.roundToPx() }
+		Layout(
+			content = {
+				SnackbarHost(autoPlayNotices) { data ->
+					Snackbar(
+						data,
+						actionOnNewLine = stacked,
+						modifier = Modifier.testTag("play_autoplay_notice").semantics { testTagsAsResourceId = true },
+					)
+				}
+			},
+			modifier = Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() },
+		) { measurables, constraints ->
+			val bounds = area ?: IntRect(0, 0, constraints.maxWidth, constraints.maxHeight)
+			val placeable = measurables[0].measure(Constraints(
+				maxWidth = bounds.width.coerceIn(0, AUTO_PLAY_NOTICE_MAX_WIDTH.roundToPx()),
+				maxHeight = bounds.height.coerceAtLeast(0),
+			))
+			layout(constraints.maxWidth, constraints.maxHeight) {
+				placeable.place(bounds.left + (bounds.width - placeable.width) / 2, bounds.bottom - placeable.height)
+			}
+		}
+	}
+
 	@Composable
 	private fun AutoMappingRow(colors: AutoMappingColors, textColor: Color, tint: Color) {
 		Spacer(modifier = Modifier.height(6.dp))
@@ -1809,20 +1895,14 @@ class PlayActivity : BaseActivity() {
 				Text("→", color = colors.arrow, fontSize = 13.sp)
 			}
 		}
-		Column(
-			modifier = Modifier.fillMaxWidth()
-				.clickable(enabled = !vm.autoMappingActive && vm.autoPlayBackupAvailable) { autoPlayChangeDialog = true }
-				.padding(horizontal = 24.dp, vertical = 10.dp),
-		) {
+		// Without a backup there is nothing to restore; the row appears once fitting has made one.
+		if (vm.autoPlayBackupAvailable) {
 			Text(
 				stringResource(string.autoPlayRestore), color = textColor, fontSize = 13.sp,
-				modifier = Modifier.semantics {
-					if (vm.autoMappingActive || !vm.autoPlayBackupAvailable) disabled()
-				},
+				modifier = Modifier.fillMaxWidth()
+					.clickable(enabled = !vm.autoMappingActive) { autoPlayChangeDialog = true }
+					.padding(horizontal = 24.dp, vertical = 10.dp),
 			)
-			if (!vm.autoPlayBackupAvailable) {
-				Text(stringResource(string.autoPlayNoBackup), color = textColor, fontSize = 11.sp)
-			}
 		}
 
 	}
@@ -2279,6 +2359,15 @@ class PlayActivity : BaseActivity() {
 }
 
 private val PLAY_AREA_PADDING = 8.dp
+// The autoplay notice beside the pads needs this much width, below them this much height.
+private val AUTO_PLAY_NOTICE_MIN_WIDTH = 200.dp
+private val AUTO_PLAY_NOTICE_MIN_HEIGHT = 56.dp
+private val AUTO_PLAY_NOTICE_MAX_WIDTH = 480.dp
+// Narrower than this, the notice puts its action under its line.
+private val AUTO_PLAY_NOTICE_INLINE_WIDTH = 320.dp
+// The narrowest free space beside the pads that still takes the notice, its line wrapping if it must.
+private val AUTO_PLAY_NOTICE_NARROW_WIDTH = 120.dp
+private val AUTO_PLAY_NOTICE_PANEL_MARGIN = 12.dp
 /** Between the section challenge's panel and the pads, and the widest the panel gets beside them. */
 private val CHALLENGE_GAP = 12.dp
 private val CHALLENGE_MAX_WIDTH = 280.dp

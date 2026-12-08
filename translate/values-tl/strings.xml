@@ -93,7 +93,6 @@
 	<string name="autoPlay">Awtoplay</string>
 	<string name="feedbackLight">Ipakita ang napindot</string>
 	<string name="traceLog">Bakas Talaan</string>
-	<string name="traceLogClear">Ang Bakas Talaan ay umulit.</string>
 	<string name="record">Rekord</string>
 	<string name="hideUI">Itago ang UI</string>
 	<string name="watermark">Watermark</string>
