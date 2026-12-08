@@ -1165,7 +1165,7 @@ class PlayActivityViewModel(
 
 	fun switchPlayMode(mode: PlayMode) {
 		if ((autoMappingActive || challenge.active) && mode != PlayMode.None) return
-		// With the output lost nothing can sound and the indicator asks to open the pack again: the chosen
+		// With the output lost nothing can sound and the menu offers to load the pack again: the chosen
 		// mode can still be turned off (choosing it again does), but no other mode can start.
 		if (audioOutputLost && mode != PlayMode.None && mode != playMode) return
 		log("switchPlayMode: $mode")
@@ -1295,7 +1295,7 @@ class PlayActivityViewModel(
 		if (autoMappingActive || challenge.active) return
 		log("autoPlayResume")
 		val runner = autoPlayRunner ?: return
-		// Nothing can sound until the output opens again; the indicator says to open the pack again.
+		// Nothing can sound until the output opens again; the menu offers to load the pack again.
 		if (audioOutputLost) return
 		if (autoPlaySounds == null && playMode == PlayMode.AutoPlay) {
 			// The dimmed ▶: say what it waits for, and do not queue a start.
