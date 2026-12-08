@@ -1,10 +1,8 @@
 package com.kimjisub.launchpad.basefeatures
 
-import android.graphics.Rect
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.ScreenReader
@@ -23,9 +21,10 @@ import java.util.concurrent.atomic.AtomicInteger
 /**
  * The play indicator's red mark for a lost output, as a screen reader meets it: told when it appears,
  * through the live region, and then one stop, over the mark itself, that opens the menu as the mark does,
- * when the person moves through the screen or touches the mark. The mark draws no words. Compose sends live region changes only while a screen reader runs, so the device's
- * TalkBack (Google's or Samsung's) is switched on for the test and restored after; its speech is not
- * heard. Runs on API 24 and later; it needs none of the suite's API 33 settings.
+ * when the person moves through the screen or touches the mark. The mark draws no words. Compose sends
+ * live region changes only while a screen reader runs, so the device's TalkBack (Google's or Samsung's)
+ * is switched on for the test and restored after; its speech is not heard. Runs on API 24 and later; it
+ * needs none of the suite's API 33 settings.
  */
 @RunWith(AndroidJUnit4::class)
 class PlayIndicatorScreenReaderTest : PlaybackScreenTest() {
@@ -76,16 +75,17 @@ class PlayIndicatorScreenReaderTest : PlaybackScreenTest() {
 
         val minimum = (24 * screen.context.resources.displayMetrics.density).toInt()
         val stops = awaitStops(sentence, minimum)
-        screen.capture("indicator-output-lost")
         assertEquals("Screen reader stops saying \"$sentence\": $stops", 1, stops.size)
+        // Waits a second, so the box has faded in by the capture.
         screen.assertIndicatorDrawsNoSentence()
-        // The stop lies over the red mark, inside the indicator, so touching the mark reads it, and it acts.
+        screen.capture("indicator-output-lost")
+        // The stop is the announcer lying over the red mark, so touching the mark reads it, and it acts.
+        // The mark is all the box holds now, so the announcer covers it fully and the box is left out of
+        // the tree under it: no other stop says anything there.
         val stop = stops.single()
-        val root = ScreenReaderOrder.activeRoot(automation = ScreenReader.automation())
-        // The mark is all the indicator holds now, so the box itself says nothing a screen reader stops at.
-        val mark = Rect().also(named(root, "play_indicator_problem")::getBoundsInScreen)
-        assertTrue("The stop $stop is not over the mark $mark", Rect.intersects(mark, stop.bounds))
-        assertTrue("The stop $stop is too small to be the mark", stop.bounds.width() >= minimum && stop.bounds.height() >= minimum)
+        val target = (48 * screen.context.resources.displayMetrics.density).toInt() - 1
+        assertEquals("The stop $stop is not the announcer", "play_indicator_announcer", stop.tag)
+        assertTrue("The stop $stop is too small to be the mark", stop.bounds.width() >= target && stop.bounds.height() >= target)
         assertTrue("The stop $stop cannot be pressed", stop.actionable)
     }
 
@@ -107,14 +107,5 @@ class PlayIndicatorScreenReaderTest : PlaybackScreenTest() {
             SystemClock.sleep(100)
         } while (SystemClock.uptimeMillis() < deadline)
         return stops
-    }
-
-    /** Compose gives a node its test tag as its view id, without the package. */
-    private fun named(root: AccessibilityNodeInfo, id: String): AccessibilityNodeInfo {
-        if (root.viewIdResourceName == id) return root
-        for (i in 0 until root.childCount) {
-            root.getChild(i)?.let { child -> runCatching { named(child, id) }.getOrNull()?.let { return it } }
-        }
-        error("No $id node on screen")
     }
 }

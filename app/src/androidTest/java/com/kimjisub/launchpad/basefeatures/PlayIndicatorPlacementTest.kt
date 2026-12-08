@@ -166,12 +166,15 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
         val topEdge = shown.minOf { it.top }
         // The announcer moves over the drawn mark a frame after the mark is laid out.
         Thread.sleep(500)
-        val indicator = if (screen.within(2000) { screen.has(By.res("play_indicator")) }) {
-            screen.node(By.res("play_indicator")).visibleBounds
-        } else {
-            null
-        }
         val announcer = screen.node(By.res("play_indicator_announcer")).visibleBounds
+        // A box holding only the mark is the mark's size, and the announcer lies over all of it, so the box
+        // is left out of the tree under it: Compose leaves out what an element drawn above covers fully.
+        // The announcer lies there only while the box is drawn, and is a one-dp corner otherwise.
+        val indicator = when {
+            screen.within(2000) { screen.has(By.res("play_indicator")) } -> screen.node(By.res("play_indicator")).visibleBounds
+            announcer.height() > density + 1 -> announcer
+            else -> null
+        }
         val case = when {
             indicator == null -> "not drawn"
             indicator.right <= leftEdge -> "beside the pads"
