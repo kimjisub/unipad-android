@@ -267,7 +267,6 @@
 	<string name="transfer_result_failed">Gagal</string>
 	<string name="transfer_done">Selesai</string>
 	<string name="transfer_no_items">Tiada UniPack dipilih</string>
-	<string name="transfer_select_source">Pilih sumber</string>
 	<string name="transfer_format_label">Format</string>
 	<string name="transfer_format_folder">Folder</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -291,14 +290,7 @@
 	<string name="picker_unavailable">Tiada apl pada peranti ini yang boleh memilih fail atau folder.</string>
 	<string name="backup_backup_button">Sandarkan</string>
 	<string name="backup_restore_button">Pulihkan</string>
-	<string name="backup_guide_title">Sambung Folder Sandaran</string>
-	<string name="backup_guide_description">Sambungkan folder Documents/Unipad untuk membuat sandaran atau memulihkan UniPacks anda.\nFolder ini kekal walaupun aplikasi dinyahpasang.</string>
-	<string name="backup_guide_step1">1. Pemilih folder akan dibuka</string>
-	<string name="backup_guide_step2">2. Jika Documents/Unipad wujud, pilih ia</string>
-	<string name="backup_guide_step3">3. Jika tiada, cipta folder "Unipad" dalam Documents dan pilih ia</string>
-	<string name="backup_guide_continue">Teruskan</string>
 	<string name="backup_recovery_title">UniPacks Ditemui</string>
-	<string name="backup_recovery_message">%d UniPacks ditemui dalam folder sandaran.\nAdakah anda ingin memulihkannya?</string>
 	<string name="backup_recovery_restore">Pulihkan</string>
 	<string name="backup_recovery_later">Kemudian</string>
 	<string name="settings_play">Permainan</string>

@@ -268,7 +268,6 @@
 	<string name="transfer_result_failed">विफल</string>
 	<string name="transfer_done">पूर्ण</string>
 	<string name="transfer_no_items">कोई UniPack चयनित नहीं</string>
-	<string name="transfer_select_source">स्रोत चुनें</string>
 	<string name="transfer_format_label">फ़ॉर्मेट</string>
 	<string name="transfer_format_folder">फ़ोल्डर</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -292,14 +291,7 @@
 	<string name="picker_unavailable">इस डिवाइस पर कोई भी ऐप फ़ाइलें या फ़ोल्डर नहीं चुन सकता।</string>
 	<string name="backup_backup_button">बैकअप</string>
 	<string name="backup_restore_button">पुनर्स्थापित</string>
-	<string name="backup_guide_title">बैकअप फ़ोल्डर कनेक्ट करें</string>
-	<string name="backup_guide_description">अपने UniPacks का बैकअप या पुनर्स्थापना करने के लिए Documents/Unipad फ़ोल्डर कनेक्ट करें।\nयह फ़ोल्डर ऐप अनइंस्टॉल करने पर भी बना रहता है।</string>
-	<string name="backup_guide_step1">1. फ़ोल्डर चयनकर्ता खुलेगा</string>
-	<string name="backup_guide_step2">2. यदि Documents/Unipad मौजूद है, तो उसे चुनें</string>
-	<string name="backup_guide_step3">3. यदि नहीं, तो Documents में "Unipad" फ़ोल्डर बनाएं और उसे चुनें</string>
-	<string name="backup_guide_continue">जारी रखें</string>
 	<string name="backup_recovery_title">UniPacks मिले</string>
-	<string name="backup_recovery_message">बैकअप फ़ोल्डर में %d UniPacks मिले।\nक्या आप उन्हें पुनर्स्थापित करना चाहते हैं?</string>
 	<string name="backup_recovery_restore">पुनर्स्थापित करें</string>
 	<string name="backup_recovery_later">बाद में</string>
 	<string name="settings_play">बजाना</string>

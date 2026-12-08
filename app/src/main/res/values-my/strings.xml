@@ -259,7 +259,6 @@
 	<string name="transfer_result_failed">မအောင်မြင်ပါ</string>
 	<string name="transfer_done">ပြီးဆုံး</string>
 	<string name="transfer_no_items">UniPack မရွေးရသေးပါ</string>
-	<string name="transfer_select_source">ရင်းမြစ် ရွေးပါ</string>
 	<string name="transfer_format_label">ဖော်မက်</string>
 	<string name="transfer_format_folder">ဖိုင်တွဲ</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -283,14 +282,7 @@
 	<string name="picker_unavailable">ဤစက်ပေါ်တွင် ဖိုင် သို့မဟုတ် ဖိုင်တွဲများကို ရွေးနိုင်သော အက်ပ် မရှိပါ။</string>
 	<string name="backup_backup_button">အရန်သိမ်း</string>
 	<string name="backup_restore_button">ပြန်လည်ရယူ</string>
-	<string name="backup_guide_title">အရန်ဖိုင်တွဲ ချိတ်ဆက်ရန်</string>
-	<string name="backup_guide_description">သင့် UniPacks များကို အရန်သိမ်းရန် သို့မဟုတ် ပြန်လည်ရယူရန် Documents/Unipad ဖိုင်တွဲကို ချိတ်ဆက်ပါ။\nဤဖိုင်တွဲသည် အက်ပ်ကို ဖယ်ရှားလျှင်ပင် ကျန်ရှိနေမည်ဖြစ်သည်။</string>
-	<string name="backup_guide_step1">1. ဖိုင်တွဲ ရွေးချယ်သူ ပွင့်လာမည်</string>
-	<string name="backup_guide_step2">2. Documents/Unipad ရှိပါက ၎င်းကို ရွေးပါ</string>
-	<string name="backup_guide_step3">3. မရှိပါက Documents တွင် "Unipad" ဖိုင်တွဲ ဖန်တီးပြီး ရွေးပါ</string>
-	<string name="backup_guide_continue">ဆက်လုပ်ရန်</string>
 	<string name="backup_recovery_title">UniPacks တွေ့ရှိပါသည်</string>
-	<string name="backup_recovery_message">အရန်ဖိုင်တွဲတွင် UniPacks %d ခု တွေ့ရှိပါသည်။\n၎င်းတို့ကို ပြန်လည်ရယူလိုပါသလား?</string>
 	<string name="backup_recovery_restore">ပြန်လည်ရယူရန်</string>
 	<string name="backup_recovery_later">နောက်မှ</string>
 	<string name="settings_play">တီးခတ်ခြင်း</string>

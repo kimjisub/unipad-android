@@ -269,7 +269,6 @@
 	<string name="transfer_result_failed">Échec</string>
 	<string name="transfer_done">Terminé</string>
 	<string name="transfer_no_items">Aucun UniPack sélectionné</string>
-	<string name="transfer_select_source">Sélectionnez une source</string>
 	<string name="transfer_format_label">Format</string>
 	<string name="transfer_format_folder">Dossier</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -293,14 +292,7 @@
 	<string name="picker_unavailable">Aucune application de cet appareil ne peut choisir des fichiers ou des dossiers.</string>
 	<string name="backup_backup_button">Sauvegarder</string>
 	<string name="backup_restore_button">Restaurer</string>
-	<string name="backup_guide_title">Connecter le dossier de sauvegarde</string>
-	<string name="backup_guide_description">Connectez le dossier Documents/Unipad pour sauvegarder ou restaurer vos UniPacks.\nCe dossier persiste même après la désinstallation.</string>
-	<string name="backup_guide_step1">1. Un sélecteur de dossier s\'ouvrira</string>
-	<string name="backup_guide_step2">2. Si Documents/Unipad existe, sélectionnez-le</string>
-	<string name="backup_guide_step3">3. Sinon, créez un dossier "Unipad" dans Documents et sélectionnez-le</string>
-	<string name="backup_guide_continue">Continuer</string>
 	<string name="backup_recovery_title">UniPacks trouvés</string>
-	<string name="backup_recovery_message">%d UniPacks trouvés dans le dossier de sauvegarde.\nVoulez-vous les restaurer ?</string>
 	<string name="backup_recovery_restore">Restaurer</string>
 	<string name="backup_recovery_later">Plus tard</string>
 	<string name="settings_play">Jeu</string>

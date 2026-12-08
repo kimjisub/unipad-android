@@ -267,7 +267,6 @@
 	<string name="transfer_result_failed">失敗</string>
 	<string name="transfer_done">完了</string>
 	<string name="transfer_no_items">UniPackが選択されていません</string>
-	<string name="transfer_select_source">転送元を選択してください</string>
 	<string name="transfer_format_label">フォーマット</string>
 	<string name="transfer_format_folder">フォルダ</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -291,14 +290,7 @@
 	<string name="picker_unavailable">この端末にはファイルやフォルダを選べるアプリがありません。</string>
 	<string name="backup_backup_button">バックアップ</string>
 	<string name="backup_restore_button">復元</string>
-	<string name="backup_guide_title">バックアップフォルダを接続</string>
-	<string name="backup_guide_description">UniPacksのバックアップまたは復元のためにDocuments/Unipadフォルダを接続してください。\nこのフォルダはアプリをアンインストールしても保持されます。</string>
-	<string name="backup_guide_step1">1. フォルダ選択画面が開きます</string>
-	<string name="backup_guide_step2">2. Documents/Unipadが存在する場合、それを選択してください</string>
-	<string name="backup_guide_step3">3. ない場合、Documentsに"Unipad"フォルダを作成して選択してください</string>
-	<string name="backup_guide_continue">続行</string>
 	<string name="backup_recovery_title">UniPacksが見つかりました</string>
-	<string name="backup_recovery_message">バックアップフォルダに%d個のUniPacksが見つかりました。\n復元しますか？</string>
 	<string name="backup_recovery_restore">復元</string>
 	<string name="backup_recovery_later">後で</string>
 	<string name="settings_play">演奏</string>

@@ -973,7 +973,6 @@ private fun BackupSection(
 	var backupUri by remember { mutableStateOf(backupFolder.usableUri) }
 	var unipackCount by remember { mutableIntStateOf(0) }
 	var isHighlighted by remember { mutableStateOf(highlightBackup) }
-	var showGuideDialog by remember { mutableStateOf(false) }
 	var showRecoveryDialog by remember { mutableStateOf(false) }
 	var refreshKey by remember { mutableIntStateOf(0) }
 
@@ -1020,8 +1019,11 @@ private fun BackupSection(
 	}
 
 	fun launchPicker() {
-		if (!launcher.tryLaunch(BackupFolderAccess.pickerStartUri())) {
-			scope.launch { snackbarHostState.showSnackbar(pickerUnavailableMessage) }
+		scope.launch {
+			withContext(Dispatchers.IO) { BackupFolderAccess.prepareFolder() }
+			if (!launcher.tryLaunch(BackupFolderAccess.pickerStartUri())) {
+				snackbarHostState.showSnackbar(pickerUnavailableMessage)
+			}
 		}
 	}
 
@@ -1091,25 +1093,10 @@ private fun BackupSection(
 				subtitle = BACKUP_FOLDER_LABEL,
 				onClick = {
 					isHighlighted = false
-					if (highlightBackup) {
-						showGuideDialog = true
-					} else {
-						launchPicker()
-					}
+					launchPicker()
 				},
 			)
 		}
-	}
-
-	// Guide dialog — shown before SAF picker when coming from restore flow
-	if (showGuideDialog) {
-		BackupGuideDialog(
-			onDismiss = { showGuideDialog = false },
-			onContinue = {
-				showGuideDialog = false
-				launchPicker()
-			},
-		)
 	}
 
 	// Recovery dialog — shown after successful SAF connection with packs found
@@ -1130,67 +1117,6 @@ private fun BackupSection(
 }
 
 @Composable
-private fun BackupGuideDialog(
-	onDismiss: () -> Unit,
-	onContinue: () -> Unit,
-) {
-	AppAlertDialog(
-		onDismissRequest = onDismiss,
-		containerColor = CardBg,
-		titleContentColor = TextPrimary,
-		title = {
-			Text(
-				text = stringResource(R.string.backup_guide_title),
-				fontWeight = FontWeight.Bold,
-			)
-		},
-		text = {
-			Column {
-				Text(
-					text = stringResource(R.string.backup_guide_description),
-					fontSize = 14.sp,
-					color = TextSecondary,
-				)
-				Spacer(Modifier.height(16.dp))
-				Text(
-					text = stringResource(R.string.backup_guide_step1),
-					fontSize = 13.sp,
-					color = TextPrimary,
-				)
-				Spacer(Modifier.height(6.dp))
-				Text(
-					text = stringResource(R.string.backup_guide_step2),
-					fontSize = 13.sp,
-					color = TextPrimary,
-				)
-				Spacer(Modifier.height(6.dp))
-				Text(
-					text = stringResource(R.string.backup_guide_step3),
-					fontSize = 13.sp,
-					color = TextPrimary,
-				)
-			}
-		},
-		confirmButton = {
-			TextButton(onClick = onContinue) {
-				Text(
-					text = stringResource(R.string.backup_guide_continue),
-					color = Accent,
-				)
-			}
-		},
-		dismissButton = {
-			TextButton(onClick = onDismiss) {
-				Text(
-					text = stringResource(R.string.cancel),
-					color = TextSecondary,
-				)
-			}
-		},
-	)
-}
-
-@Composable
 private fun RecoveryDialog(
 	unipackCount: Int,
 	onRestore: () -> Unit,
@@ -1208,7 +1134,7 @@ private fun RecoveryDialog(
 		},
 		text = {
 			Text(
-				text = stringResource(R.string.backup_recovery_message, unipackCount),
+				text = stringResource(R.string.workspace_unipack_count, unipackCount),
 				fontSize = 14.sp,
 				color = TextSecondary,
 			)

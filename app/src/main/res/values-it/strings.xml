@@ -269,7 +269,6 @@
 	<string name="transfer_result_failed">Fallito</string>
 	<string name="transfer_done">Completato</string>
 	<string name="transfer_no_items">Nessun UniPack selezionato</string>
-	<string name="transfer_select_source">Seleziona un\'origine</string>
 	<string name="transfer_format_label">Formato</string>
 	<string name="transfer_format_folder">Cartella</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -293,14 +292,7 @@
 	<string name="picker_unavailable">Nessuna app su questo dispositivo può scegliere file o cartelle.</string>
 	<string name="backup_backup_button">Backup</string>
 	<string name="backup_restore_button">Ripristina</string>
-	<string name="backup_guide_title">Collega cartella di backup</string>
-	<string name="backup_guide_description">Collega la cartella Documents/Unipad per eseguire il backup o il ripristino dei tuoi UniPacks.\nQuesta cartella persiste anche dopo la disinstallazione.</string>
-	<string name="backup_guide_step1">1. Si aprirà un selettore di cartelle</string>
-	<string name="backup_guide_step2">2. Se Documents/Unipad esiste, selezionala</string>
-	<string name="backup_guide_step3">3. In caso contrario, crea una cartella "Unipad" in Documents e selezionala</string>
-	<string name="backup_guide_continue">Continua</string>
 	<string name="backup_recovery_title">UniPacks trovati</string>
-	<string name="backup_recovery_message">%d UniPacks trovati nella cartella di backup.\nVuoi ripristinarli?</string>
 	<string name="backup_recovery_restore">Ripristina</string>
 	<string name="backup_recovery_later">Più tardi</string>
 	<string name="settings_play">Esecuzione</string>

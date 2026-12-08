@@ -268,7 +268,6 @@
 	<string name="transfer_result_failed">失败</string>
 	<string name="transfer_done">完成</string>
 	<string name="transfer_no_items">未选择 UniPacks</string>
-	<string name="transfer_select_source">请选择来源</string>
 	<string name="transfer_format_label">格式</string>
 	<string name="transfer_format_folder">文件夹</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -293,14 +292,7 @@
 	<string name="picker_unavailable">此设备上没有可以选择文件或文件夹的应用。</string>
 	<string name="backup_backup_button">备份</string>
 	<string name="backup_restore_button">恢复</string>
-	<string name="backup_guide_title">连接备份文件夹</string>
-	<string name="backup_guide_description">连接 Documents/Unipad 文件夹以备份或恢复您的 UniPacks。\n即使卸载应用，此文件夹仍会保留。</string>
-	<string name="backup_guide_step1">1. 将打开文件夹选择器</string>
-	<string name="backup_guide_step2">2. 如果 Documents/Unipad 存在，请选择它</string>
-	<string name="backup_guide_step3">3. 如果不存在，请在 Documents 中创建 "Unipad" 文件夹并选择</string>
-	<string name="backup_guide_continue">继续</string>
 	<string name="backup_recovery_title">发现 UniPacks</string>
-	<string name="backup_recovery_message">在备份文件夹中发现 %d 个 UniPacks。\n是否要恢复？</string>
 	<string name="backup_recovery_restore">恢复</string>
 	<string name="backup_recovery_later">稍后</string>
 	<string name="settings_play">演奏</string>

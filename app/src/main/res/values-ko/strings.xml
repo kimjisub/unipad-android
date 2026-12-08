@@ -266,7 +266,6 @@
 	<string name="transfer_result_failed">실패</string>
 	<string name="transfer_done">완료</string>
 	<string name="transfer_no_items">선택된 유니팩이 없습니다</string>
-	<string name="transfer_select_source">원본을 선택하세요</string>
 	<string name="transfer_format_label">포맷</string>
 	<string name="transfer_format_folder">폴더</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -298,14 +297,7 @@
 	<string name="backup_permission_refused">이 폴더의 접근 권한을 유지할 수 없습니다. Documents/Unipad 폴더를 다시 선택해주세요.</string>
 	<string name="backup_backup_button">백업</string>
 	<string name="backup_restore_button">복구</string>
-	<string name="backup_guide_title">백업 폴더 연결</string>
-	<string name="backup_guide_description">유니팩을 백업하거나 복구하려면 Documents/Unipad 폴더를 연결하세요.\n이 폴더는 앱을 삭제해도 유지됩니다.</string>
-	<string name="backup_guide_step1">1. 폴더 선택 화면이 열립니다</string>
-	<string name="backup_guide_step2">2. Documents/Unipad 폴더가 있으면 선택하세요</string>
-	<string name="backup_guide_step3">3. 없으면 Documents에 "Unipad" 폴더를 만든 후 선택하세요</string>
-	<string name="backup_guide_continue">계속</string>
 	<string name="backup_recovery_title">유니팩 발견</string>
-	<string name="backup_recovery_message">백업 폴더에서 %d개의 유니팩을 발견했습니다.\n복구하시겠습니까?</string>
 	<string name="backup_recovery_restore">복구</string>
 	<string name="backup_recovery_later">나중에</string>
 

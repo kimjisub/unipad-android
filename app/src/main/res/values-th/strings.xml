@@ -267,7 +267,6 @@
 	<string name="transfer_result_failed">ล้มเหลว</string>
 	<string name="transfer_done">เสร็จสิ้น</string>
 	<string name="transfer_no_items">ไม่ได้เลือก UniPack</string>
-	<string name="transfer_select_source">เลือกต้นทาง</string>
 	<string name="transfer_format_label">รูปแบบ</string>
 	<string name="transfer_format_folder">โฟลเดอร์</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -291,14 +290,7 @@
 	<string name="picker_unavailable">ไม่มีแอปในอุปกรณ์นี้ที่เลือกไฟล์หรือโฟลเดอร์ได้</string>
 	<string name="backup_backup_button">สำรองข้อมูล</string>
 	<string name="backup_restore_button">กู้คืน</string>
-	<string name="backup_guide_title">เชื่อมต่อโฟลเดอร์สำรองข้อมูล</string>
-	<string name="backup_guide_description">เชื่อมต่อโฟลเดอร์ Documents/Unipad เพื่อสำรองหรือกู้คืน UniPacks ของคุณ\nโฟลเดอร์นี้จะยังคงอยู่แม้ถอนการติดตั้งแอป</string>
-	<string name="backup_guide_step1">1. ตัวเลือกโฟลเดอร์จะเปิดขึ้น</string>
-	<string name="backup_guide_step2">2. หาก Documents/Unipad มีอยู่ ให้เลือก</string>
-	<string name="backup_guide_step3">3. หากไม่มี ให้สร้างโฟลเดอร์ "Unipad" ใน Documents แล้วเลือก</string>
-	<string name="backup_guide_continue">ดำเนินการต่อ</string>
 	<string name="backup_recovery_title">พบ UniPacks</string>
-	<string name="backup_recovery_message">พบ %d UniPacks ในโฟลเดอร์สำรองข้อมูล\nคุณต้องการกู้คืนหรือไม่?</string>
 	<string name="backup_recovery_restore">กู้คืน</string>
 	<string name="backup_recovery_later">ภายหลัง</string>
 	<string name="settings_play">การเล่น</string>

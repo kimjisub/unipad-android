@@ -267,7 +267,6 @@
 	<string name="transfer_result_failed">Thất bại</string>
 	<string name="transfer_done">Hoàn tất</string>
 	<string name="transfer_no_items">Chưa chọn UniPack nào</string>
-	<string name="transfer_select_source">Chọn nguồn</string>
 	<string name="transfer_format_label">Định dạng</string>
 	<string name="transfer_format_folder">Thư mục</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -291,14 +290,7 @@
 	<string name="picker_unavailable">Không có ứng dụng nào trên thiết bị này có thể chọn tệp hoặc thư mục.</string>
 	<string name="backup_backup_button">Sao lưu</string>
 	<string name="backup_restore_button">Khôi phục</string>
-	<string name="backup_guide_title">Kết nối thư mục sao lưu</string>
-	<string name="backup_guide_description">Kết nối thư mục Documents/Unipad để sao lưu hoặc khôi phục UniPacks của bạn.\nThư mục này vẫn tồn tại ngay cả khi gỡ ứng dụng.</string>
-	<string name="backup_guide_step1">1. Trình chọn thư mục sẽ mở</string>
-	<string name="backup_guide_step2">2. Nếu Documents/Unipad tồn tại, hãy chọn nó</string>
-	<string name="backup_guide_step3">3. Nếu không, tạo thư mục "Unipad" trong Documents và chọn nó</string>
-	<string name="backup_guide_continue">Tiếp tục</string>
 	<string name="backup_recovery_title">Tìm thấy UniPacks</string>
-	<string name="backup_recovery_message">Tìm thấy %d UniPacks trong thư mục sao lưu.\nBạn có muốn khôi phục không?</string>
 	<string name="backup_recovery_restore">Khôi phục</string>
 	<string name="backup_recovery_later">Để sau</string>
 	<string name="settings_play">Chơi nhạc</string>

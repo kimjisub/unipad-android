@@ -280,7 +280,6 @@
 	<string name="transfer_result_failed">Failed</string>
 	<string name="transfer_done">Done</string>
 	<string name="transfer_no_items">No UniPacks selected</string>
-	<string name="transfer_select_source">Select a source</string>
 	<string name="transfer_format_label">Format</string>
 	<string name="transfer_format_folder">Folder</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -312,14 +311,7 @@
 	<string name="backup_permission_refused">UniPad could not keep access to this folder. Choose Documents/Unipad again.</string>
 	<string name="backup_backup_button">Backup</string>
 	<string name="backup_restore_button">Restore</string>
-	<string name="backup_guide_title">Connect Backup Folder</string>
-	<string name="backup_guide_description">Connect the Documents/Unipad folder to back up or restore your UniPacks.\nThis folder persists even when the app is uninstalled.</string>
-	<string name="backup_guide_step1">1. A folder picker will open</string>
-	<string name="backup_guide_step2">2. If Documents/Unipad exists, select it</string>
-	<string name="backup_guide_step3">3. If not, create a "Unipad" folder in Documents and select it</string>
-	<string name="backup_guide_continue">Continue</string>
 	<string name="backup_recovery_title">UniPacks Found</string>
-	<string name="backup_recovery_message">%d UniPacks found in backup folder.\nWould you like to restore them?</string>
 	<string name="backup_recovery_restore">Restore</string>
 	<string name="backup_recovery_later">Later</string>
 

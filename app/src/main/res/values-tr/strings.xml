@@ -268,7 +268,6 @@
 	<string name="transfer_result_failed">Başarısız</string>
 	<string name="transfer_done">Tamamlandı</string>
 	<string name="transfer_no_items">UniPack seçilmedi</string>
-	<string name="transfer_select_source">Kaynak seçin</string>
 	<string name="transfer_format_label">Biçim</string>
 	<string name="transfer_format_folder">Klasör</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -292,14 +291,7 @@
 	<string name="picker_unavailable">Bu cihazda dosya veya klasör seçebilen bir uygulama yok.</string>
 	<string name="backup_backup_button">Yedekle</string>
 	<string name="backup_restore_button">Geri Yükle</string>
-	<string name="backup_guide_title">Yedek Klasörü Bağla</string>
-	<string name="backup_guide_description">UniPack\'larınızı yedeklemek veya geri yüklemek için Documents/Unipad klasörünü bağlayın.\nBu klasör uygulama kaldırılsa bile korunur.</string>
-	<string name="backup_guide_step1">1. Klasör seçici açılacak</string>
-	<string name="backup_guide_step2">2. Documents/Unipad varsa, onu seçin</string>
-	<string name="backup_guide_step3">3. Yoksa, Documents içinde "Unipad" klasörü oluşturun ve seçin</string>
-	<string name="backup_guide_continue">Devam</string>
 	<string name="backup_recovery_title">UniPack\'lar Bulundu</string>
-	<string name="backup_recovery_message">Yedek klasöründe %d UniPack bulundu.\nGeri yüklemek ister misiniz?</string>
 	<string name="backup_recovery_restore">Geri Yükle</string>
 	<string name="backup_recovery_later">Daha Sonra</string>
 	<string name="settings_play">Çalma</string>

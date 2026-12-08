@@ -270,7 +270,6 @@
 	<string name="transfer_result_failed">Ошибка</string>
 	<string name="transfer_done">Готово</string>
 	<string name="transfer_no_items">UniPacks не выбраны</string>
-	<string name="transfer_select_source">Выберите источник</string>
 	<string name="transfer_format_label">Формат</string>
 	<string name="transfer_format_folder">Папка</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -294,14 +293,7 @@
 	<string name="picker_unavailable">На этом устройстве нет приложения для выбора файлов или папок.</string>
 	<string name="backup_backup_button">Резервное копирование</string>
 	<string name="backup_restore_button">Восстановить</string>
-	<string name="backup_guide_title">Подключить папку резервного копирования</string>
-	<string name="backup_guide_description">Подключите папку Documents/Unipad для резервного копирования или восстановления ваших UniPacks.\nЭта папка сохраняется даже при удалении приложения.</string>
-	<string name="backup_guide_step1">1. Откроется выбор папки</string>
-	<string name="backup_guide_step2">2. Если Documents/Unipad существует, выберите её</string>
-	<string name="backup_guide_step3">3. Если нет, создайте папку "Unipad" в Documents и выберите её</string>
-	<string name="backup_guide_continue">Продолжить</string>
 	<string name="backup_recovery_title">UniPacks найдены</string>
-	<string name="backup_recovery_message">Найдено %d UniPacks в папке резервного копирования.\nХотите восстановить их?</string>
 	<string name="backup_recovery_restore">Восстановить</string>
 	<string name="backup_recovery_later">Позже</string>
 	<string name="settings_play">Игра</string>

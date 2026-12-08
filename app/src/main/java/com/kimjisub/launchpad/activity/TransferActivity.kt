@@ -792,7 +792,7 @@ private fun ConfigurationContent(
 		) {
 			if (state.sourceSelectable && state.sourceId == null) {
 				// Source selection mode
-				SectionLabel(stringResource(R.string.transfer_select_source))
+				SectionLabel(stringResource(R.string.transfer_source))
 				LazyColumn(modifier = Modifier.weight(1f), contentPadding = listBottom) {
 					itemsIndexed(state.sourceOptions ?: emptyList()) { _, source ->
 						TransferCard(
