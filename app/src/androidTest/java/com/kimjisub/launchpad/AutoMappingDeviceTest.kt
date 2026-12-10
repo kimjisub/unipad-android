@@ -9,6 +9,13 @@ import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.SplashActivity
 import com.kimjisub.launchpad.manager.AppVisibility
+import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.challenge.ListedSection
+import com.kimjisub.launchpad.unipack.challenge.ListedSections
+import com.kimjisub.launchpad.unipack.challenge.SectionCatalog
+import com.kimjisub.launchpad.unipack.challenge.SectionFingerprint
+import com.kimjisub.launchpad.unipack.challenge.SectionInspector
+import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -25,6 +32,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.module
 import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
@@ -35,9 +44,10 @@ class AutoMappingDeviceTest : BaseUITest() {
     private val restoreLabel get() = str(R.string.autoPlayRestore)
     private val original = "d 20\non 1 1\non 2 1\nd 50\non 3 1\nd 99\n"
 
-    private fun enterPack() {
+    private fun enterPack(beforeOpening: () -> Unit = {}) {
         launchToMainScreen()
         File(TestUniPack.folder(context), "autoPlay").writeText(original)
+        beforeOpening()
         openTestPackInPlay()
         openPlayOptions()
     }
@@ -109,29 +119,87 @@ class AutoMappingDeviceTest : BaseUITest() {
     fun restoreNoticeLeavesRestorePressableInANarrowWindow() {
         withWindow("1080x1140", 420) {
             val before = mapAndRestoreUntilNoticeShows()
-            val (notice, _) = noticeAndWindowOnScreen()
-            val menu = device.findObject(By.res("play_options")).visibleBounds
-            // The rows move up on the frame after the notice is laid out, while it is still sliding in.
-            val row = menuRow(restoreLabel)
-            val rowClear = device.wait(Condition<UiDevice, Boolean> { !Rect.intersects(row.visibleBounds, notice) }, 1000L)
-            val rowBounds = row.visibleBounds
-            val noticeStillUp = device.hasObject(By.text(str(R.string.autoPlayRestored)))
-            row.click()
-            val confirmationOpened = device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L)
-            takeScreenshot("restore_notice_narrow_window")
-            assertTrue("This window must leave no room beside the menu: notice $notice, menu $menu", Rect.intersects(notice, menu))
-            assertTrue("Restore row $rowBounds lies under the notice $notice", rowClear)
-            assertTrue("Notice left before the row could be pressed", noticeStillUp)
-            assertTrue("Restore row did not open its confirmation while the notice showed", confirmationOpened)
+            assertRestorePressableAboveNotice("restore_notice_narrow_window")
             // Once the notice goes, the rows return to where they were: one notice after another must not walk them up.
-            device.pressBack()
-            assertTrue("Confirmation did not close", device.wait(Until.gone(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L))
-            assertTrue("Notice did not leave", device.wait(Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 10_000L))
             val back = menuRow(restoreLabel)
-            assertTrue("Restore row ${back.visibleBounds} did not return to $before",
-                device.wait(Condition<UiDevice, Boolean> { back.visibleBounds == before }, 2000L))
+            assertTrue("Restore row ${back.visibleBounds} did not return to ${before.restore}",
+                device.wait(Condition<UiDevice, Boolean> { back.visibleBounds == before.restore }, 2000L))
         }
     }
+
+    /**
+     * In a pack with a listed section, mapping takes the "Section challenge" row away and restoring brings it back
+     * above the play controls, after the notice is up. The rows below it must still clear the notice.
+     */
+    @Test
+    fun restoreNoticeLeavesRestorePressableInANarrowWindowWhenTheChallengeRowReturns() {
+        val screen = FeatureScreen()
+        try {
+            withWindow("1080x1140", 420) {
+                val before = mapAndRestoreUntilNoticeShows(listSection = true)
+                assertTrue("Restoring did not bring the challenge row back while the notice showed", waitUntil(5000L) {
+                    screen.onMain { screen.vm().challenge.offered != null } && device.hasObject(By.text(str(R.string.autoPlayRestored)))
+                })
+                assertRestorePressableAboveNotice("restore_notice_narrow_window_challenge")
+                // The header sits above the challenge row, so it shows whether the menu went back to where it was.
+                val back = menuTitle()
+                assertTrue("Menu title ${back?.visibleBounds} did not return to ${before.title}",
+                    device.wait(Condition<UiDevice, Boolean> { menuTitle()?.visibleBounds == before.title }, 2000L))
+            }
+        } finally {
+            useSections(ListedSections.all)
+        }
+    }
+
+    /** Presses the Restore row while the restore notice shows over the menu's bottom, then lets the notice go. */
+    private fun assertRestorePressableAboveNotice(capture: String) {
+        val notice = settledNotice()
+        val menu = device.findObject(By.res("play_options")).visibleBounds
+        // The rows move up after the notice is laid out, while it is still sliding in.
+        val row = menuRow(restoreLabel)
+        val rowClear = device.wait(Condition<UiDevice, Boolean> { !Rect.intersects(row.visibleBounds, notice) }, 1000L)
+        val rowBounds = row.visibleBounds
+        val noticeStillUp = device.hasObject(By.text(str(R.string.autoPlayRestored)))
+        row.click()
+        val confirmationOpened = device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L)
+        takeScreenshot(capture)
+        assertTrue("This window must leave no room beside the menu: notice $notice, menu $menu", Rect.intersects(notice, menu))
+        assertTrue("Restore row $rowBounds lies under the notice $notice", rowClear)
+        assertTrue("Notice left before the row could be pressed", noticeStillUp)
+        assertTrue("Restore row did not open its confirmation while the notice showed", confirmationOpened)
+        device.pressBack()
+        assertTrue("Confirmation did not close", device.wait(Until.gone(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L))
+        assertTrue("Notice did not leave", device.wait(Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 10_000L))
+    }
+
+    /** Where the notice frame rests once it has slid in. */
+    private fun settledNotice(): Rect {
+        var last = noticeAndWindowOnScreen().first
+        repeat(20) {
+            SystemClock.sleep(50)
+            val now = noticeAndWindowOnScreen().first
+            if (now == last) return now
+            last = now
+        }
+        return last
+    }
+
+    private fun menuTitle(): UiObject2? =
+        device.findObject(By.res("play_options"))?.findObject(By.text(str(R.string.menu)))
+
+    /** Offers a section of [original]'s auto play: its second press to its last, which come apart in time. */
+    private fun listOriginalSection() {
+        val pack = UniPackFolder(TestUniPack.folder(context)).load().loadDetail()
+        val elements = pack.autoPlayTable!!.elements
+        val presses = elements.indices.filter { elements[it] is AutoPlay.Element.On }
+        val section = (SectionInspector.inspect(pack, presses[1], presses.last()) as SectionInspector.Result.Accepted).section
+        useSections(listOf(ListedSection(
+            1, section.chain, section.start, section.end, section.targets.size,
+            SectionFingerprint(SectionFingerprint.layout(pack, section), SectionFingerprint.sounds(pack, section)),
+        )))
+    }
+
+    private fun useSections(sections: List<ListedSection>) = loadKoinModules(module { single { SectionCatalog(sections) } })
 
     /** Runs [block] with the screen set to [size] pixels at [density], then puts the screen back. */
     private fun withWindow(size: String, density: Int, block: () -> Unit) {
@@ -149,20 +217,34 @@ class AutoMappingDeviceTest : BaseUITest() {
         }
     }
 
-    /** Returns where the Restore row was when pressed, before its notice showed. */
-    private fun mapAndRestoreUntilNoticeShows(): Rect {
+    /** Where the Restore row and the menu's title were when Restore was pressed, before its notice showed. */
+    private data class MenuBefore(val restore: Rect, val title: Rect?)
+
+    private fun mapAndRestoreUntilNoticeShows(listSection: Boolean = false): MenuBefore {
         var pressedAt = Rect()
-        enterPack()
+        var title: Rect? = null
+        enterPack(if (listSection) ::listOriginalSection else ({}))
+        if (listSection) {
+            val screen = FeatureScreen()
+            assertTrue("The listed section was not offered", waitUntil(10_000L) { screen.onMain { screen.vm().challenge.offered != null } })
+        }
         clickRow(str(R.string.autoMapping))
         clickRow(str(R.string.autoMappingApply))
         val file = File(TestUniPack.folder(context), "autoPlay")
         assertTrue("Mapping never saved", waitUntil(30_000L) { file.readText() != original })
         assertTrue("Mapping did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
-        clickRow(restoreLabel) { pressedAt = it.visibleBounds }
+        if (listSection) {
+            val screen = FeatureScreen()
+            assertTrue("Mapping must take the challenge row away", waitUntil(10_000L) { screen.onMain { screen.vm().challenge.offered == null } })
+        }
+        clickRow(restoreLabel) {
+            pressedAt = it.visibleBounds
+            title = menuTitle()?.visibleBounds
+        }
         clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
         assertNotNull("Restore notice missing", device.wait(Until.findObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
-        return pressedAt
+        return MenuBefore(pressedAt, title)
     }
 
     private fun assertRestoreNoticeBesideMenu(capture: String) {

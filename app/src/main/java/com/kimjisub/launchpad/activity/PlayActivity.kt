@@ -132,6 +132,13 @@ import com.kimjisub.launchpad.ui.compose.moveScreenReaderFocusToFocused
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.unit.offset
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1456,27 +1463,51 @@ class PlayActivity : BaseActivity() {
 		val mainScroll = rememberScrollState()
 		// A notice with no room beside the menu lies over its bottom. While it shows, the rows get that much more room
 		// below them and move up by it, so the row just pressed, and every row after scrolling, stays above the notice.
-		// They move back when it goes, so notice after notice leaves the menu where it was.
+		// They move back by as much as they moved when it goes, so notice after notice leaves the menu where it was.
 		var viewport by remember { mutableStateOf(IntRect.Zero) }
 		val notice = noticeInWindow
 		val underNotice = if (notice == null || notice.right <= viewport.left || notice.left >= viewport.right) 0
 		else (viewport.bottom - notice.top).coerceAtLeast(0)
+		val clearOfNotice by rememberUpdatedState(if (subPage) 0 else underNotice)
+		// Where the play controls start. Rows above them can come or go while the notice shows (the section
+		// challenge row comes back once a restore is read); the menu then moves by as much, so the controls stay put.
+		var controlsTop by remember { mutableIntStateOf(0) }
 		var roomUnderRows by remember { mutableIntStateOf(0) }
-		LaunchedEffect(underNotice) {
-			val change = underNotice - roomUnderRows
-			suspend fun moveRows() {
-				if (!subPage) mainScroll.scroll(MutatePriority.PreventUserInput) { scrollBy(change.toFloat()) }
+		var roomLaidOut by remember { mutableIntStateOf(0) }
+		LaunchedEffect(mainScroll) {
+			var lifted = 0f
+			var controlsTopAtLift: Int? = null
+			suspend fun liftTo(target: Int) {
+				val change = target - lifted
+				if (change == 0f) return
+				try {
+					// One step, at once: it holds off a drag only for that step.
+					mainScroll.scroll(MutatePriority.PreventUserInput) { lifted += scrollBy(change) }
+				} catch (cancelled: CancellationException) {
+					currentCoroutineContext().ensureActive()
+				}
 			}
-			// Moving back comes before the room goes, which would otherwise clamp the menu scrolled to its end.
-			if (change < 0) moveRows()
-			roomUnderRows = underNotice
-			if (change > 0) {
-				// The added room reaches the scroll range only once laid out.
-				withFrameNanos { }
-				moveRows()
+			snapshotFlow { clearOfNotice to controlsTop }.collect { (clear, top) ->
+				if (clear == 0) {
+					// Moving back comes before the room goes, which would otherwise clamp the menu scrolled to its end.
+					liftTo(0)
+					lifted = 0f
+					controlsTopAtLift = null
+					roomUnderRows = 0
+					return@collect
+				}
+				val target = (clear + top - (controlsTopAtLift ?: top.also { controlsTopAtLift = it })).coerceAtLeast(0)
+				if (clear > roomUnderRows) {
+					roomUnderRows = clear
+					// The added room reaches the scroll range only once laid out.
+					snapshotFlow { roomLaidOut }.first { it == clear }
+					liftTo(target)
+				} else {
+					liftTo(target)
+					roomUnderRows = clear
+				}
 			}
 		}
-
 		Column(
 			modifier = Modifier
 				.onSizeChanged { optionPanelWidthPx = it.width }
@@ -1488,7 +1519,13 @@ class PlayActivity : BaseActivity() {
 				.then(if (subPage) Modifier else Modifier.resizeVerticalScroll(mainScroll))
 				.testTag("play_options")
 				.semantics { testTagsAsResourceId = true }
-				.padding(top = 24.dp, bottom = 24.dp + with(LocalDensity.current) { roomUnderRows.toDp() }),
+				.padding(vertical = 24.dp)
+				.layout { measurable, constraints ->
+					val room = roomUnderRows
+					val rows = measurable.measure(constraints.offset(vertical = -room))
+					roomLaidOut = room
+					layout(rows.width, rows.height + room) { rows.place(0, 0) }
+				},
 		) {
 			when {
 				report != null && vm.menuPage == MenuPage.SOUND_FAILURES ->
@@ -1562,6 +1599,7 @@ class PlayActivity : BaseActivity() {
 				Spacer(modifier = Modifier.height(8.dp))
 
 				if (vm.challenge.offered != null) ChallengeRow(autoMappingColors, textColor)
+				Spacer(Modifier.onPlaced { controlsTop = it.positionInParent().y.roundToInt() })
 
 				// PLAY MODE — top of Performance (most frequently changed during a session)
 				if (vm.scbAutoPlay.visible && !vm.scbAutoPlay.locked) {
