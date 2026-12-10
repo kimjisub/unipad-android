@@ -217,7 +217,9 @@ class AppUpdateNoticeTest : BaseUITest() {
 
 	/**
 	 * [openTestPackInPlay] retaps the row until the pack panel shows; after the consent step the
-	 * list is slow to report idle and a retap deselects the pack again, so tap once and wait.
+	 * list is slow to report idle and a retap deselects the pack again, so tap the row once, wait
+	 * for the panel and press its Play button. Tapping the chosen row again deselects it; it does
+	 * not open the play screen.
 	 */
 	private fun playTestPackWithOneTap() {
 		val row = findTestPackRow()
@@ -226,9 +228,9 @@ class AppUpdateNoticeTest : BaseUITest() {
 			"pack panel did not open",
 			device.wait(Until.hasObject(By.res("main_detail_${TestUniPack.FOLDER_NAME}")), 10000L),
 		)
-		Thread.sleep(700)
-		val bounds = findTestPackRow().visibleBounds
-		device.click(bounds.left + (50 * context.resources.displayMetrics.density).toInt(), bounds.centerY())
+		assertTrue("the chosen pack has no Play button", device.wait(Until.hasObject(By.res("main_play")), 5000L))
+		Thread.sleep(400) // Play fades in with the chosen pack's panel; tap once it settles
+		assertTrue("Play button not pressed", clickFresh(5000L) { device.findObject(By.res("main_play")) })
 		assertTrue("Play screen did not open", waitForPlayScreen())
 		assertPadTapKeepsPlayScreen()
 		takeScreenshot("update_play_first_pad")
