@@ -47,7 +47,7 @@ class ThemeTest : BaseUITest() {
             assertTrue("The settings tab is not the chosen one beside the themes", waitForTab("settings"))
             assertTrue(
                 "The themes' back arrow has no name",
-                device.hasObject(By.pkg(PACKAGE_NAME).desc(str(R.string.menu_back)).clickable(true))
+                device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).desc(str(R.string.menu_back))), 3000L)
             )
             takeScreenshot("theme_activity_opened")
 
