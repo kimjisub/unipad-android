@@ -3,6 +3,7 @@ package com.kimjisub.launchpad
 import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -220,11 +221,13 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
 
     /** The value of the store tab's progress ring, null while there is none or its end is unknown. */
+    /** The store tab ring's share, or null without a ring or while it spins (the pack is being unpacked). */
     private fun storeTabProgress(): Float? =
         compose.onAllNodes(hasAnyAncestor(hasTestTag("main_tab_store")) and
             SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo), useUnmergedTree = true)
             .fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()
-            ?.config?.get(SemanticsProperties.ProgressBarRangeInfo)?.current
+            ?.config?.get(SemanticsProperties.ProgressBarRangeInfo)
+            ?.takeIf { it != ProgressBarRangeInfo.Indeterminate }?.current
 
     private fun packZip(): ByteArray = ByteArrayOutputStream().also { bytes ->
         val random = Random(1388)
