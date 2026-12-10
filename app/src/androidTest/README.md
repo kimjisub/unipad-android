@@ -327,6 +327,10 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
   device/app language unchanged, including on Korean phones; autoplay file and backup
   assertions are identical in every language. Mapping menu clicks wait for save/restore
   message bars to leave the bottom rows before tapping, including when restoring twice.
+  Two scenarios instead press Restore while its message bar is still up, and check that the
+  bar sits beside the open menu rather than over it and wholly inside the window: one on the
+  device's own screen, one with the screen set to a tablet size (`wm size 1000x1600`,
+  `wm density 266`, about 960 x 600 dp) and put back afterwards.
 - Settings, Theme and other Play controls use translated text/content descriptions. Old FAB and `fragment_panel` IDs are gone. Back in Play opens/closes the option
   panel; Quit returns to Main.
 - `StoreTest` uses `createEmptyComposeRule` with the activity's real semantics tree. Tags
