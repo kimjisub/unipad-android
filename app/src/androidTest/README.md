@@ -333,7 +333,10 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
   `wm density 266`, about 960 x 600 dp) and put back afterwards. A third sets a small split-screen
   size (`wm size 1080x1140`, `wm density 420`, about 434 x 411 dp in landscape) with no room beside
   the menu, so the bar lies over the menu's bottom: it checks that the Restore row has moved up
-  clear of the bar and that pressing it opens its confirmation while the bar is up.
+  clear of the bar and that pressing it opens its confirmation while the bar is up. A fourth does the
+  same with the test pack's auto play listed as a section (`SectionCatalog` replaced through Koin and
+  put back afterwards): mapping takes the "Section challenge" row away and restoring brings it back
+  above the controls, and the Restore row must still clear the bar.
 - Settings, Theme and other Play controls use translated text/content descriptions. Old FAB and `fragment_panel` IDs are gone. Back in Play opens/closes the option
   panel; Quit returns to Main.
 - `StoreTest` uses `createEmptyComposeRule` with the activity's real semantics tree. Tags
