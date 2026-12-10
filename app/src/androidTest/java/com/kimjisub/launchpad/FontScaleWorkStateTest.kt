@@ -169,16 +169,16 @@ class FontScaleWorkStateTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 val original = screen(scenario)
                 onMain { state<UniPackItem?>(original, "deleteTargetItem").value = UniPackItem(pack, MutableLiveData()) }
-                compose.onNodeWithText(context.getString(R.string.accept)).performClick()
+                compose.onNodeWithText(context.getString(R.string.delete)).performClick()
                 assertTrue("Deletion did not start", started.await(5, TimeUnit.SECONDS))
                 scale(2f)
                 assertSame("Running delete was recreated", original, screen(scenario))
                 release.countDown()
-                awaitText(context.getString(R.string.errOccur), "delete_failure")
+                awaitText(context.getString(R.string.deleteFailed), "delete_failure")
                 SystemClock.sleep(1000)
                 capture("delete_failure_result")
                 assertSame("Delete failure was replaced", original, screen(scenario))
-                compose.onNodeWithText(context.getString(android.R.string.ok)).performClick()
+                compose.onNodeWithText(context.getString(R.string.update_close)).performClick()
                 await("Cap did not apply after closing delete failure") { screen(scenario) !== original }
             }
         } finally { release.countDown() }

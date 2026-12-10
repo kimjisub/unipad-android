@@ -126,8 +126,8 @@
 	<string name="update_store_open">Buka kedai</string>
 	<string name="update_store_unavailable">Tidak dapat membuka kedai. Sila semak semula kemudian.</string>
 
-	<string name="permissionRequire">Akses storan luaran diperlukan untuk menyimpan fail projek.\nDapatkan kebenaran untuk keistimewaan ini.</string>
-	<string name="permissionDenied">Aplikasi memerlukan akses ke storan luaran.\nSila hidupkan kebenaran di [Tetapan] > [Kebenaran]</string>
+	<string name="storagePermissionTitle">Akses storan diperlukan untuk menyimpan pek</string>
+	<string name="openSettings">Buka tetapan</string>
 	<string name="guide_download_new">Muat turun pack baru</string>
 	<string name="guide_import_external">Import pack yang dimuat turun</string>
 	<string name="guide_restore_packs">Pulihkan pack yang hilang</string>
@@ -137,7 +137,8 @@
 	<string name="guide_empty_step_pads">Tiada Launchpad? Ketik sahaja pad pada skrin.</string>
 	<string name="guide_empty_link">Panduan bermula</string>
 	<string name="unipack_play">Main</string>
-	<string name="doYouWantToDeleteUniPack">Adakah anda mahu memadamkan projek ini?</string>
+	<string name="deletePackTitle">Padam \"%1$s\"</string>
+	<string name="deleteFailed">Tidak dapat memadam</string>
 	<string name="importComplete">Pack berjaya diimport!</string>
 	<string name="importPlayNow">Main sekarang</string>
 	<string name="importFailed">Gagal mengimport</string>
@@ -158,7 +159,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Memerlukan mulakan semula aplikasi.</string>
 	<string name="doYouWantToRestartApp">Adakah anda mahu mulakan semula aplikasi?</string>
 
 	<string name="theme_import_success">Tema berjaya diimport.</string>

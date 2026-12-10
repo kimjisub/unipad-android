@@ -128,8 +128,8 @@
 	<string name="update_store_open">Apri negozio</string>
 	<string name="update_store_unavailable">Impossibile aprire il negozio. Controlla di nuovo più tardi.</string>
 
-	<string name="permissionRequire">È necessario l\'accesso alla memoria esterna per salvare i file del progetto.\nConcedi l\'autorizzazione.</string>
-	<string name="permissionDenied">L\'app richiede l\'accesso alla memoria esterna.\nAttiva le autorizzazioni in [Impostazioni] > [Autorizzazioni]</string>
+	<string name="storagePermissionTitle">Serve l’accesso all’archiviazione per salvare i pack</string>
+	<string name="openSettings">Apri impostazioni</string>
 	<string name="guide_download_new">Scarica nuovi pack</string>
 	<string name="guide_import_external">Importa pack scaricati</string>
 	<string name="guide_restore_packs">Recupera pack mancanti</string>
@@ -139,7 +139,8 @@
 	<string name="guide_empty_step_pads">Niente Launchpad? Tocca semplicemente i pad sullo schermo.</string>
 	<string name="guide_empty_link">Guida introduttiva</string>
 	<string name="unipack_play">Suona</string>
-	<string name="doYouWantToDeleteUniPack">Vuoi eliminare questo progetto?</string>
+	<string name="deletePackTitle">Elimina \"%1$s\"</string>
+	<string name="deleteFailed">Impossibile eliminare</string>
 	<string name="importComplete">Pack importato!</string>
 	<string name="importPlayNow">Suona ora</string>
 	<string name="importFailed">Importazione non riuscita</string>
@@ -160,7 +161,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Riavvio dell\'app necessario.</string>
 	<string name="doYouWantToRestartApp">Vuoi riavviare l\'app?</string>
 
 	<string name="theme_import_success">Tema importato con successo.</string>

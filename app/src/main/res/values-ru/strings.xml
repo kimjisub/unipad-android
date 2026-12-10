@@ -129,8 +129,8 @@
 	<string name="update_store_open">Открыть магазин</string>
 	<string name="update_store_unavailable">Не удалось открыть магазин. Проверьте позже.</string>
 
-	<string name="permissionRequire">Для сохранения файлов проекта необходим доступ к внешнему хранилищу.\nПредоставьте разрешение.</string>
-	<string name="permissionDenied">Приложению необходим доступ к внешнему хранилищу.\nВключите разрешения в [Настройки] > [Разрешения]</string>
+	<string name="storagePermissionTitle">Чтобы сохранять паки, нужен доступ к хранилищу</string>
+	<string name="openSettings">Открыть настройки</string>
 	<string name="guide_download_new">Скачать новые паки</string>
 	<string name="guide_import_external">Импортировать скачанные паки</string>
 	<string name="guide_restore_packs">Восстановить потерянные паки</string>
@@ -140,7 +140,8 @@
 	<string name="guide_empty_step_pads">Нет Launchpad? Просто нажимайте пэды на экране.</string>
 	<string name="guide_empty_link">Руководство для начала</string>
 	<string name="unipack_play">Играть</string>
-	<string name="doYouWantToDeleteUniPack">Вы хотите удалить этот проект?</string>
+	<string name="deletePackTitle">Удалить «%1$s»</string>
+	<string name="deleteFailed">Не удалось удалить</string>
 	<string name="importComplete">Пак импортирован!</string>
 	<string name="importPlayNow">Играть</string>
 	<string name="importFailed">Ошибка импорта</string>
@@ -161,7 +162,6 @@
 
 	<!--Theme-->
 	<string name="theme">Тема</string>
-	<string name="requireRestart">Требуется перезапуск приложения.</string>
 	<string name="doYouWantToRestartApp">Хотите перезапустить приложение?</string>
 
 	<string name="theme_import_success">Тема успешно импортирована.</string>
