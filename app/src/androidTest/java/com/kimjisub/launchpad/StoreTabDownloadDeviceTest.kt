@@ -49,7 +49,7 @@ import java.util.zip.ZipOutputStream
 /**
  * The store tab of the real main screen downloading from a local server while the library tab is
  * open: the download goes on, the rail shows it, and a failure seen from another tab is marked on
- * the store tab until the store is opened again. Only the catalogue and the file server are local.
+ * the store tab until the store is opened again. Its ring follows the bytes as they arrive. Only the catalogue and the file server are local.
  */
 @RunWith(AndroidJUnit4::class)
 class StoreTabDownloadDeviceTest : BaseUITest() {
@@ -104,6 +104,27 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
         val downloaded = str(R.string.downloaded)
         compose.waitUntil(5000) { rowSays(downloaded) }
         capture("store-after-download")
+    }
+
+    /** The ring on the store tab follows the bytes as they arrive while the library tab is open. */
+    @Test fun storeTabRingRisesWhileTheLibraryTabIsOpen() {
+        openStoreWith(PackServer(packZip(), failAfterRelease = false, trickle = true))
+        startDownload()
+        assertTrue("download never reached the server", server!!.held.await(10, TimeUnit.SECONDS))
+        openTab("library")
+
+        val seen = mutableListOf<Float>()
+        server!!.release.countDown()
+        val until = SystemClock.elapsedRealtime() + 30000
+        while (!File(workspace, id).isDirectory && SystemClock.elapsedRealtime() < until) {
+            storeTabProgress()?.let { if (seen.lastOrNull() != it) seen += it }
+            if (seen.size == 3) capture("library-ring-rising")
+            SystemClock.sleep(50)
+        }
+        println("store tab ring values: $seen")
+        assertTrue("the download did not finish", File(workspace, id).isDirectory)
+        assertTrue("the ring never moved while bytes arrived: $seen", seen.count { it > 0f && it < 1f } >= 2)
+        assertEquals("the ring went backwards: $seen", seen, seen.sorted())
     }
 
     /** A download that fails while the library is shown marks the store tab, heard as "Failed", until the store opens. */
@@ -219,7 +240,11 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
      * Serves [body]: it sends a part, holds the rest until [release], then sends the rest, or with
      * [failAfterRelease] breaks the connection and refuses every later request, so the download fails.
      */
-    private class PackServer(private val body: ByteArray, private val failAfterRelease: Boolean) {
+    private class PackServer(
+        private val body: ByteArray,
+        private val failAfterRelease: Boolean,
+        private val trickle: Boolean = false,
+    ) {
         private val socket = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
         val url = "http://127.0.0.1:${socket.localPort}/"
         val held = CountDownLatch(1)
@@ -251,8 +276,20 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
                             held.countDown()
                             check(release.await(60, TimeUnit.SECONDS))
                             if (failAfterRelease) return@use
-                            output.write(body, part, body.size - part)
-                            output.flush()
+                            if (trickle) {
+                                // Eight pieces far enough apart for each to be reported on its own.
+                                val piece = (body.size - part + 7) / 8
+                                var at = part
+                                while (at < body.size) {
+                                    val length = minOf(piece, body.size - at)
+                                    output.write(body, at, length); output.flush()
+                                    at += length
+                                    Thread.sleep(TRICKLE_PAUSE_MS)
+                                }
+                            } else {
+                                output.write(body, part, body.size - part)
+                                output.flush()
+                            }
                         }
                     }
                 }
@@ -269,5 +306,6 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
     private companion object {
         const val TITLE = "Store tab fixture"
         const val MAIN_WAIT = 30_000L
+        const val TRICKLE_PAUSE_MS = 400L
     }
 }
