@@ -11,7 +11,6 @@
 	<string name="warning">Peringatan</string>
 	<string name="error">KESALAHAN</string>
 	<string name="errOccur">Terjadi kesalahan.</string>
-	<string name="wait_a_sec">Tunggu sebentar…</string>
 	<string name="importing">Mengimpor</string>
 	<string name="loading">Memuat</string>
 	<string name="loading_phase_info">Membaca info…</string>
@@ -142,6 +141,12 @@
 	<string name="importComplete">Pack berhasil diimpor!</string>
 	<string name="importPlayNow">Main sekarang</string>
 	<string name="importFailed">Gagal mengimpor</string>
+	<string name="import_not_zip">Bukan file zip</string>
+	<string name="import_not_unipack">Bukan UniPack</string>
+	<string name="import_cannot_open">File ini tidak dapat dibuka</string>
+	<string name="import_pick_another">Pilih file lain</string>
+	<string name="import_pack_structure">Struktur pack</string>
+	<string name="close">Tutup</string>
 	<string name="copied">Disalin ke clipboard.</string>
 	<string name="skinMemoryErr">Gagal menerapkan skin.\nMulai ulang aplikasi.</string>
 	<string name="skinErr">Gagal menerapkan skin.\nReset skin.</string>

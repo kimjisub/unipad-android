@@ -11,7 +11,6 @@
 	<string name="warning">Warning</string>
 	<string name="error">ERROR</string>
 	<string name="errOccur">An error has occurred.</string>
-	<string name="wait_a_sec">Just wait a moment…</string>
 	<string name="importing">Importing</string>
 	<string name="loading">Loading</string>
 	<string name="loading_phase_info">Reading info…</string>
@@ -143,6 +142,12 @@
 	<string name="importComplete">Pack imported!</string>
 	<string name="importPlayNow">Play now</string>
 	<string name="importFailed">Import failed</string>
+	<string name="import_not_zip">Not a zip file</string>
+	<string name="import_not_unipack">Not a UniPack</string>
+	<string name="import_cannot_open">Can\'t open this file</string>
+	<string name="import_pick_another">Choose another file</string>
+	<string name="import_pack_structure">Pack structure</string>
+	<string name="close">Close</string>
 	<string name="copied">Copied to clipboard.</string>
 	<string name="no_app_for_link">No app on this device can open this link.</string>
 	<string name="skinMemoryErr">Failed to apply skin.\nRestart app.</string>
@@ -307,7 +312,6 @@
 	<string name="migration_same_as_source">Same as source</string>
 	<string name="migration_result">Result</string>
 	<string name="picker_unavailable">No app on this device can pick files or folders.</string>
-	<string name="zip_folder_pick_hint">Choose the folder that holds your .zip files, such as Download, then tap Select.</string>
 	<string name="zip_folder_title">Choose a .zip file</string>
 	<string name="zip_folder_empty">There are no .zip files in this folder.</string>
 	<string name="zip_folder_failed">UniPad could not read this folder. Choose it again.</string>

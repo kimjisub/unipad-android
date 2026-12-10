@@ -11,7 +11,6 @@
 	<string name="warning">Amaran</string>
 	<string name="error">RALAT</string>
 	<string name="errOccur">Ralat telah berlaku.</string>
-	<string name="wait_a_sec">Tunggu sebentar…</string>
 	<string name="importing">Mengimport</string>
 	<string name="loading">Memuatkan</string>
 	<string name="loading_phase_info">Membaca maklumat…</string>
@@ -142,6 +141,12 @@
 	<string name="importComplete">Pack berjaya diimport!</string>
 	<string name="importPlayNow">Main sekarang</string>
 	<string name="importFailed">Gagal mengimport</string>
+	<string name="import_not_zip">Bukan fail zip</string>
+	<string name="import_not_unipack">Bukan UniPack</string>
+	<string name="import_cannot_open">Fail ini tidak dapat dibuka</string>
+	<string name="import_pick_another">Pilih fail lain</string>
+	<string name="import_pack_structure">Struktur pek</string>
+	<string name="close">Tutup</string>
 	<string name="copied">Disalin ke papan keratan.</string>
 	<string name="skinMemoryErr">Gagal menggunakan skin.\nMulakan semula aplikasi.</string>
 	<string name="skinErr">Gagal menggunakan skin.\nReset skin.</string>

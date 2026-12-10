@@ -12,7 +12,6 @@
 	<string name="warning">警告</string>
 	<string name="error">错误</string>
 	<string name="errOccur">发生错误。</string>
-	<string name="wait_a_sec">请稍等…</string>
 	<string name="importing">导入中</string>
 	<string name="loading">加载中</string>
 	<string name="loading_phase_info">读取信息中…</string>
@@ -142,6 +141,12 @@
 	<string name="importComplete">包已导入！</string>
 	<string name="importPlayNow">立即演奏</string>
 	<string name="importFailed">导入失败</string>
+	<string name="import_not_zip">不是 ZIP 文件</string>
+	<string name="import_not_unipack">不是 UniPack</string>
+	<string name="import_cannot_open">无法打开此文件</string>
+	<string name="import_pick_another">选择其他文件</string>
+	<string name="import_pack_structure">UniPack 结构</string>
+	<string name="close">关闭</string>
 	<string name="copied">已复制到剪贴板。</string>
 	<string name="skinMemoryErr">皮肤应用失败。\n重新启动应用程序。</string>
 	<string name="skinErr">皮肤应用失败。\n重置皮肤。</string>

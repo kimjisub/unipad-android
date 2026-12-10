@@ -11,7 +11,6 @@
 	<string name="warning">Avertissement</string>
 	<string name="error">ERREUR</string>
 	<string name="errOccur">Une erreur s\'est produite.</string>
-	<string name="wait_a_sec">Veuillez patienter…</string>
 	<string name="importing">Importation</string>
 	<string name="loading">Chargement</string>
 	<string name="loading_phase_info">Lecture des informations…</string>
@@ -144,6 +143,12 @@
 	<string name="importComplete">Pack importé !</string>
 	<string name="importPlayNow">Jouer maintenant</string>
 	<string name="importFailed">Échec de l\'importation</string>
+	<string name="import_not_zip">Pas un fichier ZIP</string>
+	<string name="import_not_unipack">Pas un UniPack</string>
+	<string name="import_cannot_open">Impossible d\'ouvrir ce fichier</string>
+	<string name="import_pick_another">Choisir un autre fichier</string>
+	<string name="import_pack_structure">Structure d\'un pack</string>
+	<string name="close">Fermer</string>
 	<string name="copied">Copié dans le presse-papiers.</string>
 	<string name="skinMemoryErr">Impossible d\'appliquer le skin.\nRedémarrer l\'application.</string>
 	<string name="skinErr">Impossible d\'appliquer le skin.\nRéinitialiser le skin.</string>
