@@ -854,7 +854,7 @@ private fun StorageContent(
 			SettingsCard {
 				workspaces.forEachIndexed { index, workspace ->
 					val isDownloadTarget = workspace.file.path == downloadPath
-					val isAppStorage = isAppStorage(workspace)
+					val isAppStorage = workspace.removedWithApp
 					val unipackCount = unipackCounts[workspace.file.path] ?: 0
 
 					if (index > 0) CardDivider()
@@ -1157,10 +1157,6 @@ private fun RecoveryDialog(
 		},
 	)
 }
-
-@Composable
-private fun isAppStorage(workspace: WorkspaceManager.Workspace): Boolean =
-	workspace.name == stringResource(R.string.workspace_app_storage)
 
 /** The backup folder as players find it in the system folder picker. */
 private const val BACKUP_FOLDER_LABEL = "Documents/${BackupFolderAccess.FOLDER_NAME}"
