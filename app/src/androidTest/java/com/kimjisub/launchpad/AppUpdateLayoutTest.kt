@@ -217,13 +217,20 @@ class AppUpdateLayoutTest : BaseUITest() {
     /** The small update notice itself, not the update choices' title that shares its text. */
     private fun noticeSaying(title: Int) = By.res("app_update_notice").hasDescendant(By.text(str(title)))
 
-    // The panel's first fact: at large text the later ones lie further down the panel's scrolling part.
+    /**
+     * The logo, Settings and the first pack keep their bounds. The panel's first fact stays in view in
+     * the same column: the facts fit their height and the space above them to the room the notice
+     * leaves, so a short panel ends on a fact rather than an empty band, and only its height may move.
+     * At large text the later facts lie further down the panel's scrolling part.
+     */
     private fun positions(): List<Rect> = listOf(
-        By.desc(str(R.string.cd_logo)), By.desc(str(R.string.setting)),
-        By.desc(str(R.string.MTP_count)), By.res("main_pack_${TestUniPack.FOLDER_NAME}"),
-    ).map { selector ->
+        By.desc(str(R.string.cd_logo)) to false, By.desc(str(R.string.setting)) to false,
+        By.desc(str(R.string.MTP_count)) to true, By.res("main_pack_${TestUniPack.FOLDER_NAME}") to false,
+    ).map { (selector, fitsTheRoom) ->
         val node = device.wait(Until.findObject(selector), 5000L)
         assertNotNull("main content missing: $selector", node)
-        Rect(node.visibleBounds)
+        val bounds = Rect(node.visibleBounds)
+        assertFalse("main content out of view: $selector", bounds.isEmpty)
+        if (fitsTheRoom) Rect(bounds.left, 0, bounds.right, 0) else bounds
     }
 }
