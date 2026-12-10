@@ -132,6 +132,10 @@ private const val THEME_GUIDE_URL = "https://unipad.io/docs/theme"
  * screen of its own and inside the settings tab. [onImportCount] gets +1 when an import starts and -1
  * when it ends, so the screen holding it can wait before it is recreated.
  */
+
+/** The narrowest the theme list gets while the window allows it. */
+private val THEME_LIST_MIN_WIDTH = 240.dp
+
 @Composable
 internal fun ThemeContent(
 	activity: ComponentActivity,
@@ -302,7 +306,9 @@ private fun ThemeScreen(
 			.fillMaxSize()
 			.background(Color(0xFF161E2B)),
 	) {
-		val leftPanelWidth = maxWidth * 0.35f
+		// A third of a narrow window (split screen) cut the theme names to a letter; there the list
+		// takes up to 240 dp, leaving the preview at least two fifths.
+		val leftPanelWidth = (maxWidth * 0.35f).coerceAtLeast(minOf(THEME_LIST_MIN_WIDTH, maxWidth * 0.6f))
 		val animatedLeftWidth by animateDpAsState(
 			targetValue = if (isFullscreen) 0.dp else leftPanelWidth,
 			animationSpec = tween(300),

@@ -46,7 +46,8 @@ class SettingsTest : BaseUITest() {
 
     /**
      * In a window about as wide as half a phone in split screen, the categories shrink to named
-     * icons, so the storage rows keep a readable width instead of one letter per line.
+     * icons, so the storage rows keep a readable width instead of one letter per line, and the
+     * theme list stays wide enough for the theme names.
      */
     @Test
     fun narrowWindowLeavesTheSettingsContentReadable() {
@@ -68,6 +69,14 @@ class SettingsTest : BaseUITest() {
             // Its name fits on one or two lines; squeezed, it ran down the screen a letter at a time.
             val twoLines = 60 * context.resources.displayMetrics.density
             assertTrue("The storage row's name is ${row!!.visibleBounds.height()} px tall", row.visibleBounds.height() <= twoLines)
+
+            // The themes beside the settings tab keep their names readable too.
+            device.findObject(By.pkg(PACKAGE_NAME).desc(str(R.string.settings_theme))).click()
+            val name = device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.theme_name))), 5000L)
+            assertNotNull("The default theme is not listed", name)
+            takeScreenshot("theme_narrow_window")
+            val readable = 60 * context.resources.displayMetrics.density
+            assertTrue("The theme name is squeezed to ${name!!.visibleBounds.width()} px", name.visibleBounds.width() >= readable)
         } finally {
             device.executeShellCommand("wm size ${override ?: "reset"}")
         }

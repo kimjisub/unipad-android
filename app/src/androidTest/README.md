@@ -384,7 +384,7 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `MainActivityTest.testUnipackDeletionFailureKeepsHistory` | Deleting a pack the app cannot empty reports an error and keeps history; fixture failure is an assertion, not a skip. |
 | `MainActivityTest.testTestPackInstallClearsLeftoverDeletionFixture` | Installing the test pack removes a deletion failure fixture left by a stopped run, including one stranded mid-step. |
 | `SettingsTest.testSettingsActivityNavigation` | Settings opens and returns to Main. |
-| `SettingsTest.narrowWindowLeavesTheSettingsContentReadable` | With the display set to about half a phone's width (as in split screen) and restored after, the settings categories become named icons and the storage rows keep their names on one or two lines. |
+| `SettingsTest.narrowWindowLeavesTheSettingsContentReadable` | With the display set to about half a phone's width (as in split screen) and restored after, the settings categories become named icons, the storage rows keep their names on one or two lines and the theme list keeps the default theme's name at least 60 dp wide. |
 | `SettingsTest.testSettingsModification` | Tap-order setting changes its switch and preference; category navigation works. |
 | `SettingsTest.testSettingsPersistence` | Changed slide setting survives cleared-task relaunch. |
 | `SettingsTest.showFirstPlayTipsAgainOpensNothingAndChangesNoOtherSetting` | Settings › Play's first row turns both first-play tips back on without opening anything or changing another setting. |
