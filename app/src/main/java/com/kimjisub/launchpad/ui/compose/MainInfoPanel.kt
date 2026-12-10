@@ -62,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -624,6 +625,18 @@ private fun FactRows(facts: List<Fact>, perRow: Int, height: Dp, stretchLast: Bo
 				if (row.size < perRow && !stretchLast) Spacer(Modifier.weight(1f))
 			}
 		}
+	}
+}
+
+/** [FactRows] for a panel whose facts need no placing around a header: the store's. */
+@Composable
+private fun FactGrid(facts: List<Fact>, height: Dp, stretchLast: Boolean = false) {
+	val measurer = rememberTextMeasurer()
+	val style = LocalTextStyle.current.copy(fontSize = FactValueSize)
+	BoxWithConstraints(Modifier.fillMaxWidth()) {
+		val room = with(LocalDensity.current) { ((maxWidth - FactGap) / 2 - FactChrome).toPx() }
+		val perRow = if (facts.all { measurer.measure(it.value, style, softWrap = false, maxLines = 1).size.width <= room }) 2 else 1
+		FactRows(facts, perRow, height, stretchLast)
 	}
 }
 
