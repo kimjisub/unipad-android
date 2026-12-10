@@ -107,6 +107,20 @@ class DisplaySettingsTest {
         assertEquals("writes", 2, display.writes.size)
     }
 
+    /**
+     * The home screen brought back after a write can take longer than the read lag; System UI then
+     * replaces the rotation 350 ms after the shell write, 100 ms after the write returned. That is
+     * not a late read and is written again at the first read that sees it (one 110 ms poll here), not
+     * after waiting out the lag counted from the return.
+     */
+    @Test fun aReplacementAfterTheHomeScreenReturnsIsWrittenAgainAtOnce() {
+        val display = FakeRotation(replacedAfter = 350, replacedWrites = 1, homeReturnMs = 250)
+        display.await()
+        assertEquals("writes", 2, display.writes.size)
+        val gap = display.writes[1] - display.writes[0]
+        assertTrue("written again $gap ms after the first write", gap <= 350 + 120)
+    }
+
     @Test fun runningOutOfTimeNamesTheLastReadAndTheWrites() {
         val display = FakeRotation(lateBy = 145, settles = false)
         val failure = assertThrows(AssertionError::class.java) { display.await() }
@@ -127,7 +141,8 @@ class DisplaySettingsTest {
     /**
      * A user rotation of `free` written to `lock 1` on a clock of its own: every shell call takes
      * [CALL_MS]. A read within [lateBy] of a write still returns `free`; from [replacedAfter] after
-     * each of the first [replacedWrites] writes Android puts `free` back.
+     * each of the first [replacedWrites] writes Android puts `free` back. A write returns
+     * [homeReturnMs] after the shell write, as when the home screen is brought back after it.
      */
     private class FakeRotation(
         val lateBy: Long = 0,
@@ -135,6 +150,7 @@ class DisplaySettingsTest {
         val replacedWrites: Int = Int.MAX_VALUE,
         val settles: Boolean = true,
         val checksLayout: Boolean = true,
+        val homeReturnMs: Long = 0,
     ) {
         var time = 0L
         val writes = mutableListOf<Long>()
@@ -143,7 +159,7 @@ class DisplaySettingsTest {
         fun await() = DisplaySettings.awaitUserRotation(
             rotation = WRITTEN,
             target = "fake display",
-            write = { time += CALL_MS; writes += time },
+            write = { time += CALL_MS; val at = time; writes += at; time += homeReturnMs; at },
             read = {
                 time += CALL_MS
                 val since = time - writes.last()
