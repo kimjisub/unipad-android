@@ -11,7 +11,6 @@
 	<string name="warning">경고</string>
 	<string name="error">에러</string>
 	<string name="errOccur">문제가 발생하였습니다.</string>
-	<string name="wait_a_sec">잠시만 기다려주세요…</string>
 	<string name="importing">불러오는 중</string>
 	<string name="loading">로딩중</string>
 	<string name="loading_phase_info">정보 읽는 중…</string>
@@ -81,7 +80,7 @@
 	<string name="fileSize">용량</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">자동재생</string>
 	<string name="guidePlay">가이드</string>
 	<string name="stepPractice">스텝</string>
@@ -125,8 +124,8 @@
 	<string name="update_store_open">스토어 열기</string>
 	<string name="update_store_unavailable">스토어를 열 수 없어요. 나중에 다시 확인해 주세요.</string>
 
-	<string name="permissionRequire">프로젝트 파일 저장을 위해서 저장소 접근 권한이 필요합니다.\n해당 권한에 대한 허가를 받습니다.</string>
-	<string name="permissionDenied">외부 저장소에 액세스해야합니다.\n[설정] > [권한]에서 권한을 켜십시오.</string>
+	<string name="storagePermissionTitle">팩을 저장하려면 저장소 권한이 필요해요</string>
+	<string name="openSettings">설정 열기</string>
 	<string name="guide_download_new">새로운 팩 다운로드</string>
 	<string name="guide_import_external">다운로드한 팩 불러오기</string>
 	<string name="guide_restore_packs">사라진 팩 복구하기</string>
@@ -136,10 +135,17 @@
 	<string name="guide_empty_step_pads">런치패드가 없어도 화면의 패드를 눌러 연주할 수 있어요.</string>
 	<string name="guide_empty_link">시작 안내 보기</string>
 	<string name="unipack_play">재생</string>
-	<string name="doYouWantToDeleteUniPack">유니팩을 삭제하시겠습니까?</string>
+	<string name="deletePackTitle">‘%1$s’ 삭제</string>
+	<string name="deleteFailed">삭제하지 못했어요</string>
 	<string name="importComplete">불러오기 성공!</string>
 	<string name="importPlayNow">지금 연주</string>
 	<string name="importFailed">불러오기 실패…</string>
+	<string name="import_not_zip">압축 파일이 아니에요</string>
+	<string name="import_not_unipack">유니팩이 아니에요</string>
+	<string name="import_cannot_open">이 파일을 열 수 없어요</string>
+	<string name="import_pick_another">다른 파일 고르기</string>
+	<string name="import_pack_structure">팩 구조 보기</string>
+	<string name="close">닫기</string>
 	<string name="copied">클립보드에 복사되었습니다.</string>
 	<string name="no_app_for_link">이 링크를 열 수 있는 앱이 없습니다.</string>
 	<string name="skinMemoryErr">스킨을 불러오는 도중 메모리 문제가 발생하였습니다.\n앱을 재시작합니다.</string>
@@ -160,7 +166,6 @@
 
 	<!--Theme-->
 	<string name="theme">테마</string>
-	<string name="requireRestart">앱 재시작이 필요합니다.</string>
 	<string name="doYouWantToRestartApp">앱을 재시작할까요?</string>
 
 	<string name="theme_import_success">테마를 불러왔습니다.</string>
@@ -215,7 +220,7 @@
 	<string name="MPP_padSize">패드 크기</string>
 	<string name="MPP_chain">체인</string>
 	<string name="MPP_soundFiles">사운드 파일</string>
-	<string name="MPP_ledEvents">Led 이벤트</string>
+	<string name="MPP_ledEvents">LED 이벤트</string>
 	<string name="MPP_fileSize">용량</string>
 	<string name="MPP_playCount">플레이 횟수</string>
 	<string name="MPP_downloadedDate">다운로드한 날짜</string>
@@ -235,6 +240,7 @@
 	<string name="cd_youtube">유튜브</string>
 	<string name="cd_website">웹사이트</string>
 	<string name="cd_bookmark">북마크</string>
+	<string name="cd_more">더보기</string>
 	<string name="cd_delete">삭제</string>
 	<string name="cd_logo">UniPad 로고</string>
 	<string name="cd_autoplay_prev">이전</string>
@@ -292,7 +298,6 @@
 	<string name="migration_same_as_source">원본과 동일</string>
 	<string name="migration_result">결과</string>
 	<string name="picker_unavailable">이 기기에는 파일이나 폴더를 고를 수 있는 앱이 없습니다.</string>
-	<string name="zip_folder_pick_hint">zip 파일이 있는 폴더(예: Download)를 연 다음 \'선택\'을 누르세요.</string>
 	<string name="zip_folder_title">불러올 zip 파일 고르기</string>
 	<string name="zip_folder_empty">이 폴더에는 zip 파일이 없습니다.</string>
 	<string name="zip_folder_failed">이 폴더를 읽지 못했습니다. 폴더를 다시 골라 주세요.</string>
@@ -575,4 +580,7 @@
 	<string name="challenge_gone_text">팩 목록에서 다른 팩을 골라 주세요.</string>
 	<string name="challenge_go_to_list">팩 목록으로</string>
 	<string name="challenge_target_description">현재 목표, %1$d행 %2$d열, %3$d/%4$d 완료</string>
+	<string name="preview_name">미리듣기</string>
+	<string name="preview_playing">듣는 중</string>
+	<string name="preview_stopped">멈춤</string>
 </resources>

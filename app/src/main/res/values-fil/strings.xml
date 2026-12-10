@@ -11,7 +11,6 @@
 	<string name="warning">Babala</string>
 	<string name="error">ERROR</string>
 	<string name="errOccur">May naganap na error.</string>
-	<string name="wait_a_sec">Sandali lang…</string>
 	<string name="importing">Ini-import</string>
 	<string name="loading">Naglo-load</string>
 	<string name="loading_phase_info">Binabasa ang info…</string>
@@ -81,7 +80,7 @@
 	<string name="fileSize">Laki ng File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Autoplay</string>
 	<string name="guidePlay">Gabay</string>
 	<string name="stepPractice">Hakbang</string>
@@ -116,8 +115,8 @@
 	<string name="update_store_open">Buksan ang tindahan</string>
 	<string name="update_store_unavailable">Hindi mabuksan ang tindahan. Pakitingnan ulit mamaya.</string>
 
-	<string name="permissionRequire">Kailangan ang access sa external storage para sa pag-save ng mga project file.\nKumuha ng pahintulot para dito.</string>
-	<string name="permissionDenied">Kailangan ng app ang access sa external storage.\nPakibukas ang mga pahintulot sa [Settings] > [Permissions]</string>
+	<string name="storagePermissionTitle">Kailangan ng access sa imbakan para mai-save ang mga pack</string>
+	<string name="openSettings">Buksan ang mga setting</string>
 	<string name="guide_download_new">Mag-download ng bagong packs</string>
 	<string name="guide_import_external">I-import ang na-download na packs</string>
 	<string name="guide_restore_packs">I-recover ang nawawalang packs</string>
@@ -127,10 +126,17 @@
 	<string name="guide_empty_step_pads">Walang Launchpad? I-tap lang ang mga pad sa screen.</string>
 	<string name="guide_empty_link">Gabay sa pagsisimula</string>
 	<string name="unipack_play">Laruin</string>
-	<string name="doYouWantToDeleteUniPack">Gusto mo bang tanggalin ang project na ito?</string>
+	<string name="deletePackTitle">Tanggalin ang \"%1$s\"</string>
+	<string name="deleteFailed">Hindi matanggal</string>
 	<string name="importComplete">Na-import ang pack!</string>
 	<string name="importPlayNow">Laruin ngayon</string>
 	<string name="importFailed">Nabigo ang pag-import</string>
+	<string name="import_not_zip">Hindi zip file</string>
+	<string name="import_not_unipack">Hindi UniPack</string>
+	<string name="import_cannot_open">Hindi mabuksan ang file na ito</string>
+	<string name="import_pick_another">Pumili ng ibang file</string>
+	<string name="import_pack_structure">Istruktura ng pack</string>
+	<string name="close">Isara</string>
 	<string name="copied">Kinopya sa clipboard.</string>
 	<string name="skinMemoryErr">Nabigong i-apply ang skin.\nI-restart ang app.</string>
 	<string name="skinErr">Nabigong i-apply ang skin.\nI-reset ang skin.</string>
@@ -148,7 +154,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Kailangan i-restart ang app.</string>
 	<string name="doYouWantToRestartApp">Gusto mo bang i-restart ang app?</string>
 
 	<string name="theme_import_success">Matagumpay na na-import ang tema.</string>
@@ -198,7 +203,7 @@
 	<string name="MPP_padSize">Laki ng Pad</string>
 	<string name="MPP_chain">Chain</string>
 	<string name="MPP_soundFiles">Mga Sound file</string>
-	<string name="MPP_ledEvents">Mga Led Event</string>
+	<string name="MPP_ledEvents">Mga LED Event</string>
 	<string name="MPP_fileSize">Laki ng File</string>
 	<string name="MPP_playCount">Bilang ng Paglalaro</string>
 	<string name="MPP_downloadedDate">Petsa ng Download</string>
@@ -218,6 +223,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Website</string>
 	<string name="cd_bookmark">Bookmark</string>
+	<string name="cd_more">Higit pang opsyon</string>
 	<string name="cd_delete">Tanggalin</string>
 	<string name="cd_logo">Logo ng UniPad</string>
 	<string name="cd_autoplay_prev">Nakaraan</string>
@@ -467,4 +473,7 @@
 	<string name="challenge_gone_text">Pumili ng ibang pack sa listahan.</string>
 	<string name="challenge_go_to_list">Pumunta sa listahan ng pack</string>
 	<string name="challenge_target_description">Kasalukuyang target, hilera %1$d, kolum %2$d, %3$d sa %4$d ang tapos</string>
+	<string name="preview_name">Silipin</string>
+	<string name="preview_playing">Tumutugtog</string>
+	<string name="preview_stopped">Nakahinto</string>
 </resources>

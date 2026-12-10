@@ -73,6 +73,11 @@ SECONDS=0
 finish() {
   result=$?
   trap - EXIT
+  # A run cut short ends on the computer, but the tests it started keep running on the device and
+  # could still write settings after they are restored: stop them before anything else is read.
+  if ! device_settings stop; then
+    if [[ "$result" -eq 0 ]]; then result=1; fi
+  fi
   copy_captures
   if ! device_settings finish; then
     if [[ "$result" -eq 0 ]]; then result=1; fi

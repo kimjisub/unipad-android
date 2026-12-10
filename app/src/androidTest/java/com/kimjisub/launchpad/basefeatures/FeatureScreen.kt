@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.app.Activity
+import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -36,6 +37,7 @@ import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.TestUniPack
+import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.manager.WorkspaceManager
@@ -67,9 +69,15 @@ class FeatureScreen {
         configurator.waitForIdleTimeout = minOf(previous, 500L)
         return try { block() } finally { configurator.waitForIdleTimeout = previous }
     }
+    /**
+     * The UiAutomation connection with the flags UiDevice uses. Asking for other flags reconnects it, and a
+     * connection without FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES switches TalkBack off while a screen reader
+     * test has it on (`ScreenReader.with` sets that flag in the Configurator).
+     */
+    fun automation(): UiAutomation = instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags)
     /** A window/locale transition can leave UiAutomation's previous tree cached; API 33 has no cache to clear. */
     private fun clearNodeCache() {
-        if (android.os.Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation().clearCache()
     }
     private fun freshNode(selector: BySelector): UiObject2? = withResponsiveInput {
         clearNodeCache()
@@ -89,7 +97,7 @@ class FeatureScreen {
             withResponsiveInput {
                 window = onMain { bounds(resumed().window.decorView) }
                 clearNodeCache()
-                val windows = instrumentation.uiAutomation.windows
+                val windows = automation().windows
                 val appWindows = windows.filter { it.root?.packageName == context.packageName }
                 frames = appWindows.map { Rect().also(it::getBoundsInScreen) }
                 seen = appWindows.mapNotNull { it.root }.filter { it.refresh() }.map { root ->
@@ -99,7 +107,11 @@ class FeatureScreen {
                 }
                 // AccessibilityWindowInfo reports the visible region, which a tablet taskbar may clip.
                 // The refreshed root still has to match the entire view, including its bar insets.
-                (frames.any { !it.isEmpty && window.contains(it) } && window in seen).also {
+                // Android 13 rounds that region outwards by a pixel when the display size is overridden
+                // to a scale that leaves fractions (window [181,0][3200,2560] gave [180,0][3200,2439]
+                // under a taskbar from 2440), so there it may pass the view by one pixel per side.
+                val region = Rect(window).apply { if (android.os.Build.VERSION.SDK_INT == 33) inset(-1, -1) }
+                (frames.any { !it.isEmpty && region.contains(it) } && window in seen).also {
                     if (it) controls = device.findObjects(By.pkg(context.packageName).clickable(true))
                 }
             }
@@ -155,8 +167,11 @@ class FeatureScreen {
     private fun clickableSemantics(node: SemanticsNode): List<SemanticsNode> =
         (if (node.config.contains(SemanticsActions.OnClick)) listOf(node) else emptyList()) +
             node.children.flatMap(::clickableSemantics)
+    // A main screen made again (font size, language) shows its library only once Compose applies the read.
     fun node(selector: BySelector): UiObject2 = device.wait(
-        Condition<UiDevice, UiObject2?> { freshNode(selector) }, 10000
+        Condition<UiDevice, UiObject2?> {
+            freshNode(selector) ?: run { ActivityReadiness.awaitMainLibraryRead(250, onlyIfResumed = true); null }
+        }, 10000
     )
         ?: run { capture("missing-node-${SystemClock.uptimeMillis()}"); throw AssertionError("Missing $selector") }
     /** Locale changes recreate Settings; reacquire its scroll container for every gesture. */
@@ -222,6 +237,28 @@ class FeatureScreen {
     /** Whether [selector] is on screen now; unlike [UiDevice.hasObject] it waits at most 0.5 s for idle and reads a fresh tree. */
     fun has(selector: BySelector): Boolean = freshNode(selector) != null
     /**
+     * The words the play indicator draws, read from a fresh tree; empty while it is not drawn. Its red
+     * mark is a drawn "!" that screen readers do not read, so it is not among them.
+     */
+    fun indicatorWords(): List<String> = runCatching {
+        freshNode(By.res("play_indicator"))?.findObjects(By.text(Pattern.compile("(?s).+")))?.mapNotNull { it.text }
+    }.getOrNull().orEmpty()
+    /**
+     * For [ms], the play indicator draws no sentence: a percentage at most, so a line drawn a moment
+     * after the state changed is still caught.
+     */
+    fun assertIndicatorDrawsNoSentence(ms: Long = 1000) {
+        val deadline = SystemClock.elapsedRealtime() + ms
+        do {
+            val words = indicatorWords()
+            if (!words.all { it.matches(Regex("\\d+%")) }) {
+                capture("indicator-sentence-${SystemClock.uptimeMillis()}")
+                fail("The play indicator draws more than a percentage: $words")
+            }
+            SystemClock.sleep(100)
+        } while (SystemClock.elapsedRealtime() < deadline)
+    }
+    /**
      * Opening an app from a tablet's launcher can show the launcher's first-use taskbar tip (Pixel
      * launcher: "Slow-swipe up to show the Taskbar") over it. The tip holds input focus until it is
      * dismissed, so the app's window cannot become ready behind it. Back goes to the focused tip and
@@ -279,7 +316,7 @@ class FeatureScreen {
         return check()
     }
     /** Actual IME window position, independent of whether the app received its keyboard insets. */
-    fun keyboardTopOnScreen(): Int = instrumentation.uiAutomation.windows
+    fun keyboardTopOnScreen(): Int = automation().windows
         .firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         ?.let { window -> Rect().also(window::getBoundsInScreen).top }
         ?: device.displayHeight
@@ -298,7 +335,7 @@ class FeatureScreen {
 
     /** Returns whether Gboard's font size notice was found and pressed closed. */
     private fun closeFontSizeNotice(): Boolean {
-        val keyboard = instrumentation.uiAutomation.windows
+        val keyboard = automation().windows
             .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.root ?: return false
         return when (val notice = KeyboardNotice.of(KeyboardElement.of(keyboard))) {
             KeyboardNotice.None -> false
@@ -324,7 +361,7 @@ class FeatureScreen {
                 Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
             }.getOrElse { "unavailable(${it.javaClass.simpleName})" }
             val windowDetails = runCatching {
-                val windows = instrumentation.uiAutomation.windows
+                val windows = automation().windows
                     .filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
                 "imeWindowPresent=${windows.isNotEmpty()} " +
                     "imeWindowVisible=${windows.any { it.root?.isVisibleToUser == true }}"
@@ -357,6 +394,7 @@ class FeatureScreen {
         val scenario = ActivityScenario.launch<T>(Intent(context, type).apply(configure))
         scenarios += scenario
         awaitActivity(type)
+        if (type == MainActivity::class.java) ActivityReadiness.awaitMainLibraryRead(10000)
         return scenario
     }
     fun openPlay(folder: File = pack()): ActivityScenario<PlayActivity> {
@@ -487,7 +525,7 @@ class FeatureScreen {
             await({ "Screen did not show exactly pads $lit lit for $name; differing: ${pads.filter { it.lit != (it.index in lit) || !it.onScreen }}" }) {
                 frame?.recycle()
                 frame = null
-                val read = padsOnScreen { instrumentation.uiAutomation.takeScreenshot() } ?: return@await false
+                val read = padsOnScreen { automation().takeScreenshot() } ?: return@await false
                 screenshots++
                 frame = read.first
                 pads = read.second
@@ -525,10 +563,9 @@ class FeatureScreen {
             current
         } ?: throw AssertionError("No clickable pack row")
         row().click()
-        node(By.desc(text(R.string.cd_delete)))
-        SystemClock.sleep(600)
-        val bounds = row().visibleBounds
-        device.click(bounds.left + (50 * context.resources.displayMetrics.density).toInt(), bounds.centerY())
+        node(By.desc(text(R.string.cd_more)))
+        SystemClock.sleep(400) // Play fades in with the chosen pack's panel
+        click(By.res("main_play"))
         await("Library pack did not open", ::ready)
     }
     fun tapPad(index: Int) {

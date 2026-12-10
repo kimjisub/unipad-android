@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">Không thể mở âm thanh của gói này</string>
     <string name="audio_load_retry">Thử lại</string>
     <string name="audio_load_reason_limit">Quá dài hoặc quá lớn</string>
     <string name="audio_load_reason_unreadable">Không thể đọc tệp</string>
     <string name="audio_load_reason_decode">Không thể phát âm thanh</string>
     <string name="audio_load_reason_memory">Thiếu bộ nhớ thiết bị</string>
-    <plurals name="audio_load_memory">
-        <item quantity="other">Thiếu bộ nhớ nên không thể tải %1$d âm thanh. Hãy đóng ứng dụng khác rồi mở lại gói.</item>
-    </plurals>
-    <string name="sound_prep_progress">Đang tải %1$d%%</string>
     <string name="sound_prep_progress_spoken">Đang tải âm thanh, %1$d%%</string>
     <string name="sound_prep_pressed">Âm thanh vẫn đang tải\nHãy thử lại sau giây lát</string>
     <string name="sound_prep_release">Âm thanh đã sẵn sàng\nHãy thả ra và nhấn lại</string>
@@ -27,13 +22,12 @@
     <string name="cd_autoplay_play_waiting">Phát, đang tải âm thanh cần thiết</string>
     <string name="cd_autoplay_play_without_some">Phát, thiếu một số âm thanh</string>
     <string name="cd_autoplay_play_output_lost">Phát, không có đầu ra âm thanh</string>
+    <string name="sound_output_unavailable_state">Không có đầu ra âm thanh</string>
     <string name="cd_autoplay_play_without_sound">Phát, không có âm thanh</string>
-    <string name="sound_output_lost">Đã dừng phát\nvì không có\nđầu ra âm thanh\nHãy mở lại gói</string>
     <plurals name="cd_menu_sounds_failed">
         <item quantity="other">Menu, %1$d âm thanh không tải được</item>
     </plurals>
     <string name="menu_back">Quay lại</string>
-    <string name="sound_retry_confirm">Thao tác này sẽ dừng phát và tải lại âm thanh của gói này</string>
     <string name="sound_retry_load_again">Tải lại</string>
     <string name="cd_chain">Chuỗi %1$d</string>
     <string name="cd_chain_sounds">Chuỗi %1$d, %2$d%% âm thanh đã sẵn sàng</string>

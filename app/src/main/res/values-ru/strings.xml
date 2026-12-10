@@ -11,7 +11,6 @@
 	<string name="warning">Предупреждение</string>
 	<string name="error">ОШИБКА</string>
 	<string name="errOccur">Произошла ошибка.</string>
-	<string name="wait_a_sec">Подождите немного…</string>
 	<string name="importing">Импорт</string>
 	<string name="loading">Загрузка</string>
 	<string name="loading_phase_info">Чтение информации…</string>
@@ -81,7 +80,7 @@
 	<string name="fileSize">Размер файла</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Автовоспроизведение</string>
 	<string name="guidePlay">Гид</string>
 	<string name="stepPractice">Шаг</string>
@@ -129,8 +128,8 @@
 	<string name="update_store_open">Открыть магазин</string>
 	<string name="update_store_unavailable">Не удалось открыть магазин. Проверьте позже.</string>
 
-	<string name="permissionRequire">Для сохранения файлов проекта необходим доступ к внешнему хранилищу.\nПредоставьте разрешение.</string>
-	<string name="permissionDenied">Приложению необходим доступ к внешнему хранилищу.\nВключите разрешения в [Настройки] > [Разрешения]</string>
+	<string name="storagePermissionTitle">Чтобы сохранять паки, нужен доступ к хранилищу</string>
+	<string name="openSettings">Открыть настройки</string>
 	<string name="guide_download_new">Скачать новые паки</string>
 	<string name="guide_import_external">Импортировать скачанные паки</string>
 	<string name="guide_restore_packs">Восстановить потерянные паки</string>
@@ -140,10 +139,17 @@
 	<string name="guide_empty_step_pads">Нет Launchpad? Просто нажимайте пэды на экране.</string>
 	<string name="guide_empty_link">Руководство для начала</string>
 	<string name="unipack_play">Играть</string>
-	<string name="doYouWantToDeleteUniPack">Вы хотите удалить этот проект?</string>
+	<string name="deletePackTitle">Удалить «%1$s»</string>
+	<string name="deleteFailed">Не удалось удалить</string>
 	<string name="importComplete">Пак импортирован!</string>
 	<string name="importPlayNow">Играть</string>
 	<string name="importFailed">Ошибка импорта</string>
+	<string name="import_not_zip">Это не ZIP-файл</string>
+	<string name="import_not_unipack">Это не UniPack</string>
+	<string name="import_cannot_open">Не удаётся открыть файл</string>
+	<string name="import_pick_another">Выбрать другой файл</string>
+	<string name="import_pack_structure">Структура пака</string>
+	<string name="close">Закрыть</string>
 	<string name="copied">Скопировано в буфер обмена.</string>
 	<string name="skinMemoryErr">Не удалось применить скин.\nПерезапустите приложение.</string>
 	<string name="skinErr">Не удалось применить скин.\nСбросить скин.</string>
@@ -161,7 +167,6 @@
 
 	<!--Theme-->
 	<string name="theme">Тема</string>
-	<string name="requireRestart">Требуется перезапуск приложения.</string>
 	<string name="doYouWantToRestartApp">Хотите перезапустить приложение?</string>
 
 	<string name="theme_import_success">Тема успешно импортирована.</string>
@@ -211,7 +216,7 @@
 	<string name="MPP_padSize">Размер пэда</string>
 	<string name="MPP_chain">Цепочка</string>
 	<string name="MPP_soundFiles">Звуковые файлы</string>
-	<string name="MPP_ledEvents">События Led</string>
+	<string name="MPP_ledEvents">События LED</string>
 	<string name="MPP_fileSize">Размер файла</string>
 	<string name="MPP_playCount">Количество игр</string>
 	<string name="MPP_downloadedDate">Дата загрузки</string>
@@ -231,6 +236,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Веб-сайт</string>
 	<string name="cd_bookmark">Закладка</string>
+	<string name="cd_more">Другие параметры</string>
 	<string name="cd_delete">Удалить</string>
 	<string name="cd_logo">Логотип UniPad</string>
 	<string name="cd_autoplay_prev">Предыдущий</string>
@@ -482,4 +488,7 @@
 	<string name="challenge_gone_text">Выберите другой пак в списке.</string>
 	<string name="challenge_go_to_list">К списку паков</string>
 	<string name="challenge_target_description">Текущая цель, ряд %1$d, столбец %2$d, пройдено %3$d из %4$d</string>
+	<string name="preview_name">Прослушать</string>
+	<string name="preview_playing">Воспроизводится</string>
+	<string name="preview_stopped">Остановлено</string>
 </resources>

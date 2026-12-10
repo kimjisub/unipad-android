@@ -11,7 +11,6 @@
 	<string name="warning">Cảnh báo</string>
 	<string name="error">LỖI</string>
 	<string name="errOccur">Đã xảy ra lỗi.</string>
-	<string name="wait_a_sec">Chờ một chút…</string>
 	<string name="importing">Đang nhập</string>
 	<string name="loading">Đang tải</string>
 	<string name="loading_phase_info">Đang đọc thông tin…</string>
@@ -81,7 +80,7 @@
 	<string name="fileSize">Kích thước File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Tự động phát</string>
 	<string name="guidePlay">Hướng dẫn</string>
 	<string name="stepPractice">Từng bước</string>
@@ -126,8 +125,8 @@
 	<string name="update_store_open">Mở cửa hàng</string>
 	<string name="update_store_unavailable">Không thể mở cửa hàng. Vui lòng kiểm tra lại sau.</string>
 
-	<string name="permissionRequire">Cần quyền truy cập bộ nhớ ngoài để lưu file dự án.\nXin cấp quyền cho đặc quyền này.</string>
-	<string name="permissionDenied">Ứng dụng cần quyền truy cập bộ nhớ ngoài.\nVui lòng bật quyền trong [Cài đặt] > [Quyền]</string>
+	<string name="storagePermissionTitle">Cần quyền truy cập bộ nhớ để lưu gói</string>
+	<string name="openSettings">Mở cài đặt</string>
 	<string name="guide_download_new">Tải pack mới</string>
 	<string name="guide_import_external">Nhập pack đã tải</string>
 	<string name="guide_restore_packs">Khôi phục pack bị mất</string>
@@ -137,10 +136,17 @@
 	<string name="guide_empty_step_pads">Không có Launchpad? Chỉ cần chạm vào các pad trên màn hình.</string>
 	<string name="guide_empty_link">Hướng dẫn bắt đầu</string>
 	<string name="unipack_play">Chơi</string>
-	<string name="doYouWantToDeleteUniPack">Bạn có muốn xóa dự án này không?</string>
+	<string name="deletePackTitle">Xóa \"%1$s\"</string>
+	<string name="deleteFailed">Không xóa được</string>
 	<string name="importComplete">Đã nhập pack!</string>
 	<string name="importPlayNow">Chơi ngay</string>
 	<string name="importFailed">Nhập thất bại</string>
+	<string name="import_not_zip">Không phải tệp zip</string>
+	<string name="import_not_unipack">Không phải UniPack</string>
+	<string name="import_cannot_open">Không mở được tệp này</string>
+	<string name="import_pick_another">Chọn tệp khác</string>
+	<string name="import_pack_structure">Cấu trúc pack</string>
+	<string name="close">Đóng</string>
 	<string name="copied">Đã sao chép vào clipboard.</string>
 	<string name="skinMemoryErr">Không thể áp dụng skin.\nKhởi động lại ứng dụng.</string>
 	<string name="skinErr">Không thể áp dụng skin.\nĐặt lại skin.</string>
@@ -158,7 +164,6 @@
 
 	<!--Theme-->
 	<string name="theme">Giao diện</string>
-	<string name="requireRestart">Cần khởi động lại ứng dụng.</string>
 	<string name="doYouWantToRestartApp">Bạn có muốn khởi động lại ứng dụng không?</string>
 
 	<string name="theme_import_success">Nhập giao diện thành công.</string>
@@ -208,7 +213,7 @@
 	<string name="MPP_padSize">Kích thước Pad</string>
 	<string name="MPP_chain">Chuỗi</string>
 	<string name="MPP_soundFiles">File Âm thanh</string>
-	<string name="MPP_ledEvents">Sự kiện Led</string>
+	<string name="MPP_ledEvents">Sự kiện LED</string>
 	<string name="MPP_fileSize">Kích thước File</string>
 	<string name="MPP_playCount">Số lần Chơi</string>
 	<string name="MPP_downloadedDate">Ngày Tải xuống</string>
@@ -228,6 +233,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Trang web</string>
 	<string name="cd_bookmark">Đánh dấu</string>
+	<string name="cd_more">Tùy chọn khác</string>
 	<string name="cd_delete">Xóa</string>
 	<string name="cd_logo">Logo UniPad</string>
 	<string name="cd_autoplay_prev">Trước</string>
@@ -476,4 +482,7 @@
 	<string name="challenge_gone_text">Hãy chọn một pack khác trong danh sách.</string>
 	<string name="challenge_go_to_list">Đến danh sách pack</string>
 	<string name="challenge_target_description">Mục tiêu hiện tại, hàng %1$d, cột %2$d, xong %3$d trên %4$d</string>
+	<string name="preview_name">Nghe thử</string>
+	<string name="preview_playing">Đang phát</string>
+	<string name="preview_stopped">Đã dừng</string>
 </resources>

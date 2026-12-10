@@ -178,7 +178,7 @@ class LedPathRun(private val pack: UniPack) {
 			vm.viewModelScope.launch { vm.chain.value = c }
 		}
 
-		override fun onEnd() = ended.countDown()
+		override fun onEnd(runGeneration: Long) = ended.countDown()
 		override fun onGuidePadOn(x: Int, y: Int, targetWallTimeMs: Long) {}
 		override fun onGuidePadOff(x: Int, y: Int) {}
 		override fun onGuideLedUpdate(x: Int, y: Int, velocity: Int) {}

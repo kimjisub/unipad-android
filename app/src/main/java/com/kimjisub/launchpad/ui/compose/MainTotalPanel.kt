@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimjisub.launchpad.R
@@ -93,22 +94,23 @@ fun MainTotalPanelScreen(
 	}
 }
 
+/** The update notice, or the button that checks by hand; [endSpace] keeps clear of a button beside it. */
 @Composable
-private fun UpdateControl(
+internal fun UpdateControl(
 	updateNotice: (@Composable () -> Unit)?,
 	onCheckUpdateClick: (() -> Unit)?,
 	checkingUpdate: Boolean,
 	modifier: Modifier = Modifier,
+	endSpace: Dp = if (LocalDensity.current.fontScale > 1f) 0.dp else 64.dp,
 ) {
-	val settingsSpace = if (LocalDensity.current.fontScale > 1f) 0.dp else 64.dp
 	if (updateNotice != null) {
-		Box(modifier.padding(start = 8.dp, end = settingsSpace, bottom = 8.dp)) {
+		Box(modifier.padding(start = 8.dp, end = endSpace, bottom = 8.dp)) {
 			updateNotice()
 		}
 	} else if (onCheckUpdateClick != null) {
 		Row(
 			modifier = modifier
-				.padding(end = settingsSpace)
+				.padding(end = endSpace)
 				.focusRing()
 				.clickable(enabled = !checkingUpdate) { onCheckUpdateClick() }
 				.padding(12.dp)

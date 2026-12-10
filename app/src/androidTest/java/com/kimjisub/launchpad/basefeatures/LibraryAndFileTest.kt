@@ -1,6 +1,8 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.os.StrictMode
+import android.os.SystemClock
+import java.util.concurrent.CountDownLatch
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
@@ -10,6 +12,7 @@ import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.ActivityReadiness
+import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.LegacyStorage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.manager.WorkspaceManager
@@ -51,6 +54,31 @@ class LibraryAndFileTest {
         screen.launch(MainActivity::class.java)
         screen.node(By.text(FeatureScreen.TITLE))
         screen.capture("populated-library")
+    }
+
+    /** Until the library is read, neither the pack screen nor the getting-started screen shows. */
+    @Test fun emptyLibraryShowsNoScreenBeforeItsFirstRead() {
+        LegacyStorage.grant(screen.context)
+        screen.assertEmptyLibrary()
+        val hold = CountDownLatch(1)
+        MainActivity.firstReadHoldForTest = hold
+        try {
+            screen.launch(MainActivity::class.java)
+            // Long enough for the screen to be drawn while the read waits.
+            SystemClock.sleep(1500)
+            screen.capture("empty-library-first-read")
+            assertFalse("The pack screen's rail showed before the library was read",
+                screen.device.hasObject(By.desc(screen.text(R.string.transfer_search))))
+            assertFalse("The getting-started screen showed before the library was read",
+                screen.device.hasObject(By.text(screen.text(R.string.guide_import_external))))
+            hold.countDown()
+            screen.node(By.text(screen.text(R.string.guide_import_external)))
+            assertFalse("An empty library showed the pack screen's rail",
+                screen.device.hasObject(By.desc(screen.text(R.string.transfer_search))))
+        } finally {
+            hold.countDown()
+            MainActivity.firstReadHoldForTest = null
+        }
     }
 
     @Test fun emptyLibraryPreconditionRejectsPacksInEveryWorkspace() {
@@ -165,9 +193,10 @@ class LibraryAndFileTest {
         repo.toggleBookmark(other)
         screen.launch(MainActivity::class.java)
         screen.node(By.text(FeatureScreen.TITLE)).click()
-        screen.clickDescription(R.string.cd_delete)
-        screen.node(By.text(screen.text(R.string.doYouWantToDeleteUniPack)))
-        screen.clickText(R.string.accept)
+        screen.clickDescription(R.string.cd_more)
+        screen.clickText(R.string.cd_delete)
+        screen.node(By.text(deleteTitle()))
+        screen.clickText(R.string.delete)
         val dao = AppDatabase.getInstance(screen.context).unipackDAO()
         screen.await("Deleted pack still exists") { !screen.pack().exists() && !dao.exists(FeatureScreen.PACK_ID) }
         assertFalse(screen.device.hasObject(By.text(FeatureScreen.TITLE)))
@@ -182,11 +211,12 @@ class LibraryAndFileTest {
         screen.install()
         screen.launch(MainActivity::class.java)
         screen.node(By.text(FeatureScreen.TITLE)).click()
-        screen.clickDescription(R.string.cd_delete)
-        val question = By.text(screen.text(R.string.doYouWantToDeleteUniPack))
+        screen.clickDescription(R.string.cd_more)
+        screen.clickText(R.string.cd_delete)
+        val question = By.text(deleteTitle())
         screen.node(question)
         val mouse = Mouse(screen)
-        val accept = screen.node(By.text(screen.text(R.string.accept))).visibleCenter
+        val accept = screen.node(By.text(screen.text(R.string.delete))).visibleCenter
         mouse.click(accept, MotionEvent.BUTTON_SECONDARY)
         mouse.click(accept, MotionEvent.BUTTON_TERTIARY)
         screen.device.waitForIdle()
@@ -197,6 +227,7 @@ class LibraryAndFileTest {
         screen.await("A left click did not close the dialog") { !screen.device.hasObject(question) }
         assertTrue("Right or middle click deleted the pack", screen.pack().exists())
     }
+    private fun deleteTitle() = AppLanguage.localized(screen.context).getString(R.string.deletePackTitle, FeatureScreen.TITLE)
     private fun history(id: String): Pair<Long, Boolean>? =
         AppDatabase.getInstance(screen.context).openHelper.readableDatabase
             .query("SELECT openCount, bookmark FROM Unipack WHERE id=?", arrayOf(id)).use {

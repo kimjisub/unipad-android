@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.platform.app.InstrumentationRegistry
@@ -52,11 +53,14 @@ class NarrowWindowTextTest : BaseUITest() {
         }
         compose.onNode(hasTestTag("main_pack_${TestUniPack.FOLDER_NAME}")).performClick()
         compose.onNode(hasTestTag("main_detail_${TestUniPack.FOLDER_NAME}")).assertIsDisplayed()
+        // Dates more than a week old show as the language's medium date, as the panel writes them.
+        val dates = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM, java.util.Locale.forLanguageTag(AppLanguage.get()))
+        val lastPlayed = dates.format(date(2026))
         compose.waitUntil(10000L) {
-            compose.onAllNodes(hasText("19/11/2026"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(hasText(lastPlayed), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         takeScreenshot("narrow_history_${widthDp ?: "full"}")
-        for (value in listOf("19/11/2026", "19/11/2025", "123456789")) {
+        for (value in listOf(lastPlayed, dates.format(date(2025)), "123456789")) {
             val layout = layout(compose.onNode(hasText(value), useUnmergedTree = true))
             assertEquals("Numeric value wraps: $value at ${widthDp}dp", 1, layout.lineCount)
             val node = compose.onNode(hasText(value), useUnmergedTree = true)
@@ -89,6 +93,10 @@ class NarrowWindowTextTest : BaseUITest() {
     }
 
     private fun layout(node: SemanticsNodeInteraction): TextLayoutResult {
+        // The information panel scrolls its facts under a short panel; the device names do not scroll.
+        if (generateSequence(node.fetchSemanticsNode().parent) { it.parent }.any { it.config.contains(SemanticsActions.ScrollBy) }) {
+            node.performScrollTo()
+        }
         node.assertIsDisplayed()
         val results = mutableListOf<TextLayoutResult>()
         node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }

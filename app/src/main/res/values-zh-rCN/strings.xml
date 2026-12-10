@@ -12,7 +12,6 @@
 	<string name="warning">警告</string>
 	<string name="error">错误</string>
 	<string name="errOccur">发生错误。</string>
-	<string name="wait_a_sec">请稍等…</string>
 	<string name="importing">导入中</string>
 	<string name="loading">加载中</string>
 	<string name="loading_phase_info">读取信息中…</string>
@@ -126,8 +125,8 @@
 	<string name="update_store_open">打开商店</string>
 	<string name="update_store_unavailable">无法打开商店。请稍后再检查。</string>
 
-	<string name="permissionRequire">保存项目文件需要访问外部存储的权限。\n请为此权限获取权限。</string>
-	<string name="permissionDenied">应用程序需要访问外部存储。\n请在 [设置] > [权限] 中打开权限</string>
+	<string name="storagePermissionTitle">需要存储权限才能保存包</string>
+	<string name="openSettings">打开设置</string>
 	<string name="guide_download_new">下载新包</string>
 	<string name="guide_import_external">导入已下载的包</string>
 	<string name="guide_restore_packs">恢复丢失的包</string>
@@ -137,10 +136,17 @@
 	<string name="guide_empty_step_pads">没有 Launchpad？直接点按屏幕上的打击垫即可。</string>
 	<string name="guide_empty_link">入门指南</string>
 	<string name="unipack_play">演奏</string>
-	<string name="doYouWantToDeleteUniPack">您想删除此项目吗？</string>
+	<string name="deletePackTitle">删除“%1$s”</string>
+	<string name="deleteFailed">无法删除</string>
 	<string name="importComplete">包已导入！</string>
 	<string name="importPlayNow">立即演奏</string>
 	<string name="importFailed">导入失败</string>
+	<string name="import_not_zip">不是 ZIP 文件</string>
+	<string name="import_not_unipack">不是 UniPack</string>
+	<string name="import_cannot_open">无法打开此文件</string>
+	<string name="import_pick_another">选择其他文件</string>
+	<string name="import_pack_structure">UniPack 结构</string>
+	<string name="close">关闭</string>
 	<string name="copied">已复制到剪贴板。</string>
 	<string name="skinMemoryErr">皮肤应用失败。\n重新启动应用程序。</string>
 	<string name="skinErr">皮肤应用失败。\n重置皮肤。</string>
@@ -158,7 +164,6 @@
 
 	<!--Theme-->
 	<string name="theme">主题</string>
-	<string name="requireRestart">需要重启应用。</string>
 	<string name="doYouWantToRestartApp">您想重新启动应用吗？</string>
 
 	<string name="theme_import_success">主题导入成功。</string>
@@ -228,6 +233,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">网站</string>
 	<string name="cd_bookmark">书签</string>
+	<string name="cd_more">更多选项</string>
 	<string name="cd_delete">删除</string>
 	<string name="cd_logo">UniPad 标志</string>
 	<string name="cd_autoplay_prev">上一个</string>
@@ -478,4 +484,7 @@
 	<string name="challenge_gone_text">请从包列表中选择其他包。</string>
 	<string name="challenge_go_to_list">前往包列表</string>
 	<string name="challenge_target_description">当前目标，第 %1$d 行第 %2$d 列，已完成 %3$d / %4$d</string>
+	<string name="preview_name">试听</string>
+	<string name="preview_playing">正在播放</string>
+	<string name="preview_stopped">已停止</string>
 </resources>

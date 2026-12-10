@@ -11,7 +11,6 @@
 	<string name="warning">警告</string>
 	<string name="error">エラー</string>
 	<string name="errOccur">エラーが発生しました。</string>
-	<string name="wait_a_sec">少々お待ちください…</string>
 	<string name="importing">インポート中</string>
 	<string name="loading">読み込み中</string>
 	<string name="loading_phase_info">情報を読み込み中…</string>
@@ -81,7 +80,7 @@
 	<string name="fileSize">ファイルサイズ</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">自動再生</string>
 	<string name="guidePlay">ガイド</string>
 	<string name="stepPractice">ステップ</string>
@@ -126,8 +125,8 @@
 	<string name="update_store_open">ストアを開く</string>
 	<string name="update_store_unavailable">ストアを開けませんでした。後でもう一度確認してください。</string>
 
-	<string name="permissionRequire">プロジェクトファイルの保存に外部ストレージへのアクセスが必要です。\nこの権限を許可してください。</string>
-	<string name="permissionDenied">アプリは外部ストレージへのアクセスが必要です。\n[設定] > [権限]で権限をオンにしてください</string>
+	<string name="storagePermissionTitle">パックを保存するにはストレージへのアクセスが必要です</string>
+	<string name="openSettings">設定を開く</string>
 	<string name="guide_download_new">新しいパックをダウンロード</string>
 	<string name="guide_import_external">ダウンロードしたパックをインポート</string>
 	<string name="guide_restore_packs">消えたパックを復元</string>
@@ -137,10 +136,17 @@
 	<string name="guide_empty_step_pads">Launchpad がなくても、画面のパッドをタップして演奏できます。</string>
 	<string name="guide_empty_link">はじめかたガイド</string>
 	<string name="unipack_play">演奏</string>
-	<string name="doYouWantToDeleteUniPack">このプロジェクトを削除しますか？</string>
+	<string name="deletePackTitle">「%1$s」を削除</string>
+	<string name="deleteFailed">削除できませんでした</string>
 	<string name="importComplete">パックをインポートしました！</string>
 	<string name="importPlayNow">今すぐ演奏</string>
 	<string name="importFailed">インポートに失敗しました</string>
+	<string name="import_not_zip">ZIPファイルではありません</string>
+	<string name="import_not_unipack">UniPackではありません</string>
+	<string name="import_cannot_open">このファイルを開けません</string>
+	<string name="import_pick_another">別のファイルを選ぶ</string>
+	<string name="import_pack_structure">パックの構成</string>
+	<string name="close">閉じる</string>
 	<string name="copied">クリップボードにコピーしました。</string>
 	<string name="skinMemoryErr">スキンの適用に失敗しました。\nアプリを再起動します。</string>
 	<string name="skinErr">スキンの適用に失敗しました。\nスキンをリセットします。</string>
@@ -158,7 +164,6 @@
 
 	<!--Theme-->
 	<string name="theme">テーマ</string>
-	<string name="requireRestart">アプリの再起動が必要です。</string>
 	<string name="doYouWantToRestartApp">アプリを再起動しますか？</string>
 
 	<string name="theme_import_success">テーマのインポートに成功しました。</string>
@@ -208,7 +213,7 @@
 	<string name="MPP_padSize">パッドサイズ</string>
 	<string name="MPP_chain">チェーン</string>
 	<string name="MPP_soundFiles">サウンドファイル</string>
-	<string name="MPP_ledEvents">Ledイベント</string>
+	<string name="MPP_ledEvents">LEDイベント</string>
 	<string name="MPP_fileSize">ファイルサイズ</string>
 	<string name="MPP_playCount">再生回数</string>
 	<string name="MPP_downloadedDate">ダウンロード日</string>
@@ -228,6 +233,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">ウェブサイト</string>
 	<string name="cd_bookmark">ブックマーク</string>
+	<string name="cd_more">その他のオプション</string>
 	<string name="cd_delete">削除</string>
 	<string name="cd_logo">UniPadロゴ</string>
 	<string name="cd_autoplay_prev">前へ</string>
@@ -476,4 +482,7 @@
 	<string name="challenge_gone_text">パック一覧から別のパックを選んでください。</string>
 	<string name="challenge_go_to_list">パック一覧へ</string>
 	<string name="challenge_target_description">今の目標、%1$d行 %2$d列、%4$d個中%3$d個完了</string>
+	<string name="preview_name">試聴</string>
+	<string name="preview_playing">再生中</string>
+	<string name="preview_stopped">停止</string>
 </resources>

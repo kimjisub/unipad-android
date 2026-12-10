@@ -11,7 +11,6 @@
 	<string name="warning">Aviso</string>
 	<string name="error">ERRO</string>
 	<string name="errOccur">Ocorreu um erro.</string>
-	<string name="wait_a_sec">Aguarde um momento…</string>
 	<string name="importing">Importando</string>
 	<string name="loading">Carregando</string>
 	<string name="loading_phase_info">Lendo informações…</string>
@@ -81,7 +80,7 @@
 	<string name="fileSize">Tamanho do Arquivo</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Reprodução Automática</string>
 	<string name="guidePlay">Guia</string>
 	<string name="stepPractice">Passo</string>
@@ -128,8 +127,8 @@
 	<string name="update_check_again">Verificar novamente</string>
 	<string name="update_check_in_store">Verificar na loja</string>
 
-	<string name="permissionRequire">É necessário acesso ao armazenamento externo para salvar arquivos do projeto.\nObtenha permissão para este privilégio.</string>
-	<string name="permissionDenied">O app requer acesso ao armazenamento externo.\nPor favor ative as permissões em [Configurações] > [Permissões]</string>
+	<string name="storagePermissionTitle">É preciso acesso ao armazenamento para salvar pacotes</string>
+	<string name="openSettings">Abrir configurações</string>
 	<string name="guide_download_new">Baixar novos packs</string>
 	<string name="guide_import_external">Importar packs baixados</string>
 	<string name="guide_restore_packs">Recuperar packs perdidos</string>
@@ -139,10 +138,17 @@
 	<string name="guide_empty_step_pads">Sem Launchpad? É só tocar nos pads da tela.</string>
 	<string name="guide_empty_link">Guia de primeiros passos</string>
 	<string name="unipack_play">Tocar</string>
-	<string name="doYouWantToDeleteUniPack">Deseja excluir este projeto?</string>
+	<string name="deletePackTitle">Excluir \"%1$s\"</string>
+	<string name="deleteFailed">Não foi possível excluir</string>
 	<string name="importComplete">Pack importado!</string>
 	<string name="importPlayNow">Tocar agora</string>
 	<string name="importFailed">Falha ao importar</string>
+	<string name="import_not_zip">Não é um arquivo ZIP</string>
+	<string name="import_not_unipack">Não é um UniPack</string>
+	<string name="import_cannot_open">Não foi possível abrir este arquivo</string>
+	<string name="import_pick_another">Escolher outro arquivo</string>
+	<string name="import_pack_structure">Estrutura do pack</string>
+	<string name="close">Fechar</string>
 	<string name="copied">Copiado para a área de transferência.</string>
 	<string name="skinMemoryErr">Falha ao aplicar o skin.\nReiniciar app.</string>
 	<string name="skinErr">Falha ao aplicar o skin.\nRedefinir skin.</string>
@@ -160,7 +166,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Requer reiniciar o app.</string>
 	<string name="doYouWantToRestartApp">Deseja reiniciar o app?</string>
 
 	<string name="theme_import_success">Tema importado com sucesso.</string>
@@ -210,7 +215,7 @@
 	<string name="MPP_padSize">Tamanho do Pad</string>
 	<string name="MPP_chain">Cadeia</string>
 	<string name="MPP_soundFiles">Arquivos de Som</string>
-	<string name="MPP_ledEvents">Eventos Led</string>
+	<string name="MPP_ledEvents">Eventos LED</string>
 	<string name="MPP_fileSize">Tamanho do Arquivo</string>
 	<string name="MPP_playCount">Vezes Tocado</string>
 	<string name="MPP_downloadedDate">Data do Download</string>
@@ -230,6 +235,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Site</string>
 	<string name="cd_bookmark">Favorito</string>
+	<string name="cd_more">Mais opções</string>
 	<string name="cd_delete">Excluir</string>
 	<string name="cd_logo">Logo do UniPad</string>
 	<string name="cd_autoplay_prev">Anterior</string>
@@ -480,4 +486,7 @@
 	<string name="challenge_gone_text">Escolha outro pack na lista.</string>
 	<string name="challenge_go_to_list">Ir para a lista de packs</string>
 	<string name="challenge_target_description">Alvo atual, linha %1$d, coluna %2$d, %3$d de %4$d concluídos</string>
+	<string name="preview_name">Prévia</string>
+	<string name="preview_playing">Tocando</string>
+	<string name="preview_stopped">Parado</string>
 </resources>

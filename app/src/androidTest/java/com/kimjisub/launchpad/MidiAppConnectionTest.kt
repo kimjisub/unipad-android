@@ -87,7 +87,7 @@ class MidiAppConnectionTest {
 		try { performScrollTo() } catch (_: AssertionError) { this }
 	private fun capture(name: String) {
 		compose.waitForIdle()
-		assertTrue(TestCaptures.screenshot(device, "midi/apps-$name.png"))
+		assertTrue(TestCaptures.screenshot(device, "basefeatures-captures/midi-apps-$name.png"))
 	}
 	private fun awaitUi(message: String, condition: (VirtualMidiPicker.Ui) -> Boolean) {
 		try { compose.waitUntil(15_000) { condition(ui()) } }

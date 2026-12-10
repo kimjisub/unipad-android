@@ -511,9 +511,9 @@ private class ScenarioRun(
 			override fun chainButsRefresh() {}
 			override fun onProgressUpdate(progress: Int) {}
 			// At its end auto play turns its option off, so leaving the screen afterwards finds it not playing.
-			override fun onEnd() {
+			override fun onEnd(runGeneration: Long) {
 				if (watchingAutoEnd) events.add(event("autoEnd"))
-				screen.onEnd()
+				screen.onEnd(runGeneration)
 			}
 		}
 	}

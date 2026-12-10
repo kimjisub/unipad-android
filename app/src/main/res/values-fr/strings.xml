@@ -11,7 +11,6 @@
 	<string name="warning">Avertissement</string>
 	<string name="error">ERREUR</string>
 	<string name="errOccur">Une erreur s\'est produite.</string>
-	<string name="wait_a_sec">Veuillez patienter…</string>
 	<string name="importing">Importation</string>
 	<string name="loading">Chargement</string>
 	<string name="loading_phase_info">Lecture des informations…</string>
@@ -81,7 +80,7 @@
 	<string name="fileSize">Taille du fichier</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Lecture automatique</string>
 	<string name="guidePlay">Guide</string>
 	<string name="stepPractice">Étape</string>
@@ -128,8 +127,8 @@
 	<string name="update_store_open">Ouvrir la boutique</string>
 	<string name="update_store_unavailable">Impossible d\'ouvrir la boutique. Veuillez vérifier plus tard.</string>
 
-	<string name="permissionRequire">L\'accès au stockage externe est nécessaire pour sauvegarder les fichiers du projet.\nAccordez cette autorisation.</string>
-	<string name="permissionDenied">L\'application nécessite l\'accès au stockage externe.\nVeuillez activer les autorisations dans [Paramètres] > [Autorisations]</string>
+	<string name="storagePermissionTitle">L’accès au stockage est nécessaire pour enregistrer les packs</string>
+	<string name="openSettings">Ouvrir les paramètres</string>
 	<string name="guide_download_new">Télécharger de nouveaux packs</string>
 	<string name="guide_import_external">Importer les packs téléchargés</string>
 	<string name="guide_restore_packs">Récupérer les packs manquants</string>
@@ -139,10 +138,17 @@
 	<string name="guide_empty_step_pads">Pas de Launchpad ? Touchez simplement les pads à l\'écran.</string>
 	<string name="guide_empty_link">Guide de démarrage</string>
 	<string name="unipack_play">Jouer</string>
-	<string name="doYouWantToDeleteUniPack">Voulez-vous supprimer ce projet ?</string>
+	<string name="deletePackTitle">Supprimer « %1$s »</string>
+	<string name="deleteFailed">Impossible de supprimer</string>
 	<string name="importComplete">Pack importé !</string>
 	<string name="importPlayNow">Jouer maintenant</string>
 	<string name="importFailed">Échec de l\'importation</string>
+	<string name="import_not_zip">Pas un fichier ZIP</string>
+	<string name="import_not_unipack">Pas un UniPack</string>
+	<string name="import_cannot_open">Impossible d\'ouvrir ce fichier</string>
+	<string name="import_pick_another">Choisir un autre fichier</string>
+	<string name="import_pack_structure">Structure d\'un pack</string>
+	<string name="close">Fermer</string>
 	<string name="copied">Copié dans le presse-papiers.</string>
 	<string name="skinMemoryErr">Impossible d\'appliquer le skin.\nRedémarrer l\'application.</string>
 	<string name="skinErr">Impossible d\'appliquer le skin.\nRéinitialiser le skin.</string>
@@ -160,7 +166,6 @@
 
 	<!--Theme-->
 	<string name="theme">Thème</string>
-	<string name="requireRestart">Redémarrage de l\'application nécessaire.</string>
 	<string name="doYouWantToRestartApp">Voulez-vous redémarrer l\'application ?</string>
 
 	<string name="theme_import_success">Thème importé avec succès.</string>
@@ -210,7 +215,7 @@
 	<string name="MPP_padSize">Taille du Pad</string>
 	<string name="MPP_chain">Chaîne</string>
 	<string name="MPP_soundFiles">Fichiers audio</string>
-	<string name="MPP_ledEvents">Événements Led</string>
+	<string name="MPP_ledEvents">Événements LED</string>
 	<string name="MPP_fileSize">Taille du fichier</string>
 	<string name="MPP_playCount">Nombre de lectures</string>
 	<string name="MPP_downloadedDate">Date de téléchargement</string>
@@ -230,6 +235,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Site Web</string>
 	<string name="cd_bookmark">Signet</string>
+	<string name="cd_more">Plus d\'options</string>
 	<string name="cd_delete">Supprimer</string>
 	<string name="cd_logo">Logo UniPad</string>
 	<string name="cd_autoplay_prev">Précédent</string>
@@ -480,4 +486,7 @@
 	<string name="challenge_gone_text">Choisissez un autre pack dans la liste.</string>
 	<string name="challenge_go_to_list">Aller à la liste des packs</string>
 	<string name="challenge_target_description">Cible actuelle, ligne %1$d, colonne %2$d, %3$d sur %4$d terminées</string>
+	<string name="preview_name">Aperçu</string>
+	<string name="preview_playing">Lecture en cours</string>
+	<string name="preview_stopped">Arrêté</string>
 </resources>

@@ -78,8 +78,11 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         // clears that task and sends the user to the launcher when the play screen closes.
         screen.onMain { mainActivity.startActivity(intent) }
         screen.awaitActivity(PlayActivity::class.java)
-        screen.node(By.pkg(screen.context.packageName).text(screen.text(R.string.audio_load_failed_title)))
+        // The indicator marks the failure with a red "!" alone, and draws no sentence about it.
+        screen.node(By.pkg(screen.context.packageName).res("play_indicator_problem"))
         val report = requireNotNull(screen.onMain { screen.vm().soundLoadReport })
+        screen.node(By.res("play_indicator_problem").hasDescendant(By.desc(screen.plural(R.plurals.sound_prep_failed, report.failures.size))))
+        screen.assertIndicatorDrawsNoSentence()
         assertTrue("Every used sound file must have failed", report.allFailed)
         assertEquals(report.usedFiles, report.failures.size)
         // Nothing opens over the pads: the menu carries the "!", and its first row lists every file.
@@ -96,7 +99,7 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
 
         screen.clickDescription(R.string.menu_back)
         screen.device.pressBack()
-        screen.node(By.text(screen.text(R.string.audio_load_failed_title)))
+        screen.node(By.res("play_indicator_problem"))
         assertTrue("Leaving the list must stay on the play screen", screen.resumed() is PlayActivity)
         assertTrue("No sound may be requested", audio.plays.isEmpty())
         SystemClock.sleep(300)

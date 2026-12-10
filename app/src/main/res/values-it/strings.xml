@@ -11,7 +11,6 @@
 	<string name="warning">Avviso</string>
 	<string name="error">ERRORE</string>
 	<string name="errOccur">Si è verificato un errore.</string>
-	<string name="wait_a_sec">Attendi un momento…</string>
 	<string name="importing">Importazione</string>
 	<string name="loading">Caricamento</string>
 	<string name="loading_phase_info">Lettura informazioni…</string>
@@ -81,7 +80,7 @@
 	<string name="fileSize">Dimensione File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Riproduzione Automatica</string>
 	<string name="guidePlay">Guida</string>
 	<string name="stepPractice">Passo</string>
@@ -128,8 +127,8 @@
 	<string name="update_store_open">Apri negozio</string>
 	<string name="update_store_unavailable">Impossibile aprire il negozio. Controlla di nuovo più tardi.</string>
 
-	<string name="permissionRequire">È necessario l\'accesso alla memoria esterna per salvare i file del progetto.\nConcedi l\'autorizzazione.</string>
-	<string name="permissionDenied">L\'app richiede l\'accesso alla memoria esterna.\nAttiva le autorizzazioni in [Impostazioni] > [Autorizzazioni]</string>
+	<string name="storagePermissionTitle">Serve l’accesso all’archiviazione per salvare i pack</string>
+	<string name="openSettings">Apri impostazioni</string>
 	<string name="guide_download_new">Scarica nuovi pack</string>
 	<string name="guide_import_external">Importa pack scaricati</string>
 	<string name="guide_restore_packs">Recupera pack mancanti</string>
@@ -139,10 +138,17 @@
 	<string name="guide_empty_step_pads">Niente Launchpad? Tocca semplicemente i pad sullo schermo.</string>
 	<string name="guide_empty_link">Guida introduttiva</string>
 	<string name="unipack_play">Suona</string>
-	<string name="doYouWantToDeleteUniPack">Vuoi eliminare questo progetto?</string>
+	<string name="deletePackTitle">Elimina \"%1$s\"</string>
+	<string name="deleteFailed">Impossibile eliminare</string>
 	<string name="importComplete">Pack importato!</string>
 	<string name="importPlayNow">Suona ora</string>
 	<string name="importFailed">Importazione non riuscita</string>
+	<string name="import_not_zip">Non è un file ZIP</string>
+	<string name="import_not_unipack">Non è un UniPack</string>
+	<string name="import_cannot_open">Impossibile aprire questo file</string>
+	<string name="import_pick_another">Scegli un altro file</string>
+	<string name="import_pack_structure">Struttura del pack</string>
+	<string name="close">Chiudi</string>
 	<string name="copied">Copiato negli appunti.</string>
 	<string name="skinMemoryErr">Impossibile applicare la skin.\nRiavvia l\'app.</string>
 	<string name="skinErr">Impossibile applicare la skin.\nReimposta la skin.</string>
@@ -160,7 +166,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Riavvio dell\'app necessario.</string>
 	<string name="doYouWantToRestartApp">Vuoi riavviare l\'app?</string>
 
 	<string name="theme_import_success">Tema importato con successo.</string>
@@ -210,7 +215,7 @@
 	<string name="MPP_padSize">Dimensione Pad</string>
 	<string name="MPP_chain">Catena</string>
 	<string name="MPP_soundFiles">File Audio</string>
-	<string name="MPP_ledEvents">Eventi Led</string>
+	<string name="MPP_ledEvents">Eventi LED</string>
 	<string name="MPP_fileSize">Dimensione File</string>
 	<string name="MPP_playCount">Volte Giocato</string>
 	<string name="MPP_downloadedDate">Data Download</string>
@@ -230,6 +235,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Sito Web</string>
 	<string name="cd_bookmark">Segnalibro</string>
+	<string name="cd_more">Altre opzioni</string>
 	<string name="cd_delete">Elimina</string>
 	<string name="cd_logo">Logo UniPad</string>
 	<string name="cd_autoplay_prev">Precedente</string>
@@ -480,4 +486,7 @@
 	<string name="challenge_gone_text">Scegli un altro pack dall\'elenco.</string>
 	<string name="challenge_go_to_list">Vai all\'elenco dei pack</string>
 	<string name="challenge_target_description">Bersaglio attuale, riga %1$d, colonna %2$d, %3$d di %4$d completati</string>
+	<string name="preview_name">Anteprima</string>
+	<string name="preview_playing">In riproduzione</string>
+	<string name="preview_stopped">Fermo</string>
 </resources>

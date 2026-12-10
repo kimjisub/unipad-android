@@ -197,7 +197,7 @@ class PackInstallTestEnv {
 		listener: UniPackImporter.OnEventListener,
 		fileName: String = "$PACK_NAME.zip",
 		usage: PackImportReport = unrecorded(),
-		openInput: () -> InputStream = { ByteArrayInputStream(zip) },
+		openInput: () -> InputStream? = { ByteArrayInputStream(zip) },
 	): CoroutineScope {
 		val uri = mockk<Uri>()
 		every { resolver.openInputStream(uri) } answers { openInput() }

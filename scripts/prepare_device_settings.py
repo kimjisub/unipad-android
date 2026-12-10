@@ -15,11 +15,24 @@ SETTINGS = (
     ("global", "transition_animation_scale"),
     ("global", "animator_duration_scale"),
 )
+# Keep these as found rather than normalizing them. Instrumentation's own disconnect can
+# overwrite the saved angle after a JUnit rule has already restored it.
+ROTATION_SETTINGS = ("accelerometer_rotation", "user_rotation")
 # Display size and density overrides set with `wm`. Tests that turn the display into a tablet or a
 # larger screen put them back when they end, but a run stopped inside one (a time limit, a killed
 # process) leaves them on the emulator, and every later run starts on that screen.
 DISPLAY_OVERRIDES = ("size", "density")
 PROBE = "com.kimjisub.launchpad.dev.test/com.kimjisub.launchpad.DeviceSettingsProbe"
+# Packages whose processes run the tests, Orchestrator first so it cannot start the next test. A run
+# stopped by a time limit or a signal ends Gradle on the computer, but the instrumentation it started
+# keeps running on the device and can write the rotation again after the exit handler restored it.
+TEST_PACKAGES = ("androidx.test.orchestrator", "com.kimjisub.launchpad.dev.test",
+                 "com.kimjisub.launchpad.dev", "com.kimjisub.design.test")
+# Process ids still running these packages, or an `am instrument` that started one of them: that
+# process holds the UiAutomation connection whose disconnect can freeze the rotation again. Every
+# dot is written as [.] so that the device shell running this command does not match itself.
+TEST_PROCESSES = ("^(com[.]kimjisub[.](launchpad[.]dev|design[.]test)|androidx[.]test[.]orchestrator)([.:].*)?$"
+                  "|commands[.]am[.]Am instrument.*(com[.]kimjisub[.]|androidx[.]test[.]orchestrator)")
 
 
 def now():
@@ -59,6 +72,9 @@ class DeviceSettings:
         values.update({f"display.{name}": self.display_override(name) for name in DISPLAY_OVERRIDES})
         return {"time": now(), "values": values}
 
+    def rotation_snapshot(self):
+        return {key: self.adb("shell", "settings", "get", "system", key) for key in ROTATION_SETTINGS}
+
     def reset(self, full_key):
         namespace, key = full_key.split(".")
         if namespace == "display":
@@ -73,7 +89,9 @@ class DeviceSettings:
         changes = "; ".join(f"{key}={before.get(key)!r}->{after.get(key)!r}"
                             for key in record.get("reset", [])) or "none"
         summary = (f"device_settings: status={record['status']} time={record['started_at']} "
-                   f"reset={changes} verified_at={record.get('verified_at', 'pending')}")
+                   f"reset={changes} verified_at={record.get('verified_at', 'pending')} "
+                   f"rotation_restore={record.get('rotation_restore_status', 'pending')} "
+                   f"test_apps={record.get('test_apps_stop', {}).get('status', 'pending')}")
         (self.directory / "device-settings-summary.txt").write_text(summary + "\n")
 
     def prepare(self):
@@ -81,6 +99,7 @@ class DeviceSettings:
         self.save(record)  # Replace any summary from a previous run even if the device is unreachable.
         try:
             record["before"] = self.snapshot()
+            record["rotation_before"] = self.rotation_snapshot()
             record["reset"] = [key for key, value in record["before"]["values"].items()
                                if not is_default(key, value)]
             self.save(record)
@@ -120,20 +139,89 @@ class DeviceSettings:
         finally:
             self.save(record)
 
+    def running_tests(self):
+        """Ids of the test processes still running on the device; empty once all have ended."""
+        return self.adb("shell", f"pgrep -f '{TEST_PROCESSES}'; true").split()
+
+    def stop(self):
+        """Force-stop the test packages and wait until no test process is left on the device."""
+        record = json.loads(self.path.read_text())
+        stop = record["test_apps_stop"] = {"started_at": now(), "status": "stopping", "errors": []}
+        try:
+            # Try every package even when one fails: any one left running can still write.
+            for package in TEST_PACKAGES:
+                try:
+                    self.adb("shell", "am", "force-stop", package)
+                except subprocess.SubprocessError as error:
+                    stop["errors"].append(str(error))
+            deadline = time.monotonic() + 10
+            while True:
+                stop["remaining"] = self.running_tests()
+                if not stop["remaining"]:
+                    break
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(f"Test processes still running after force-stop: {stop['remaining']}")
+                time.sleep(0.2)
+            if stop["errors"]:
+                raise RuntimeError(f"Could not force-stop every test package: {stop['errors']}")
+            stop["status"] = "stopped"
+        except (subprocess.SubprocessError, RuntimeError) as error:
+            stop["status"] = "failed"
+            stop["error"] = str(error)
+            raise
+        finally:
+            stop["finished_at"] = now()
+            self.save(record)
+
     def finish(self):
         record = json.loads(self.path.read_text())
+        errors = []
+        original = record.get("rotation_before")
+        if original is None:
+            # Preparation stopped before it read the rotation, so there is nothing to put back.
+            record["rotation_restore_status"] = "not_saved"
+        else:
+            observed = {}
+            try:
+                observed = self.rotation_snapshot()
+                record["rotation_before_restore"] = observed
+            except subprocess.SubprocessError as error:
+                errors.append(error)
+            # Attempt both restores even when one fails or the initial read was unavailable.
+            for key, value in original.items():
+                if observed.get(key) == value:
+                    continue
+                try:
+                    if value == "null":
+                        self.adb("shell", "settings", "delete", "system", key)
+                    else:
+                        self.adb("shell", "settings", "put", "system", key, value)
+                except subprocess.SubprocessError as error:
+                    errors.append(error)
+            try:
+                restored = self.rotation_snapshot()
+                record["rotation_after_restore"] = restored
+                if restored != original:
+                    raise RuntimeError(f"Rotation settings were not restored: {original} -> {restored}")
+            except (subprocess.SubprocessError, RuntimeError) as error:
+                errors.append(error)
+            record["rotation_restore_status"] = "failed" if errors else "restored"
+            if errors:
+                record["rotation_restore_errors"] = [str(error) for error in errors]
         try:
             record["final"] = self.snapshot()
         except subprocess.SubprocessError as error:
             record["final_error"] = str(error)
-            raise
+            errors.append(error)
         finally:
             self.save(record)
+        if errors:
+            raise errors[0]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("prepare", "verify", "finish"))
+    parser.add_argument("phase", choices=("prepare", "verify", "stop", "finish"))
     parser.add_argument("--adb", default="adb")
     parser.add_argument("--serial", required=True)
     parser.add_argument("--results", required=True)

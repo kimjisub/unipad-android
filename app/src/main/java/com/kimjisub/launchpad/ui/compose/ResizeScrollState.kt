@@ -2,6 +2,7 @@ package com.kimjisub.launchpad.ui.compose
 
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -20,10 +21,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Keep the requested position when a larger viewport temporarily clamps the actual scroll. */
+/**
+ * Keep the requested position when a larger viewport temporarily clamps the actual scroll. A [state]
+ * held above the scrolled content keeps its position while the content is away (another page in its place).
+ */
 @Composable
-fun Modifier.resizeVerticalScroll(): Modifier {
-	val state = rememberScrollState()
+fun Modifier.resizeVerticalScroll(state: ScrollState = rememberScrollState()): Modifier {
 	var viewport by remember { mutableStateOf(IntSize.Zero) }
 	var requested by rememberSaveable { mutableIntStateOf(state.value) }
 	LaunchedEffect(state) {

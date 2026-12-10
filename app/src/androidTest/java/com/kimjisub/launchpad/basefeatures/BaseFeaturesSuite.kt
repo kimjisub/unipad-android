@@ -20,6 +20,7 @@ import org.junit.runners.Suite
     RotationPlaybackTest::class,
     TransportAndLifecycleTest::class,
     VirtualMidiTest::class,
+    com.kimjisub.launchpad.MidiAppConnectionTest::class,
     SharedMidiPadTest::class,
     OptionWindowInputTest::class,
     StoreDownloadTest::class,

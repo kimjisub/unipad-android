@@ -11,7 +11,6 @@
 	<string name="warning">คำเตือน</string>
 	<string name="error">ข้อผิดพลาด</string>
 	<string name="errOccur">เกิดข้อผิดพลาด</string>
-	<string name="wait_a_sec">กรุณารอสักครู่…</string>
 	<string name="importing">กำลังนำเข้า</string>
 	<string name="loading">กำลังโหลด</string>
 	<string name="loading_phase_info">กำลังอ่านข้อมูล…</string>
@@ -81,7 +80,7 @@
 	<string name="fileSize">ขนาดไฟล์</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">เล่นอัตโนมัติ</string>
 	<string name="guidePlay">แนะนำ</string>
 	<string name="stepPractice">ทีละขั้น</string>
@@ -126,8 +125,8 @@
 	<string name="update_store_open">เปิดร้านค้า</string>
 	<string name="update_store_unavailable">เปิดร้านค้าไม่ได้ โปรดตรวจอีกครั้งภายหลัง</string>
 
-	<string name="permissionRequire">ต้องการสิทธิ์เข้าถึงพื้นที่จัดเก็บภายนอกเพื่อบันทึกไฟล์โปรเจกต์\nกรุณาให้สิทธิ์</string>
-	<string name="permissionDenied">แอปต้องการสิทธิ์เข้าถึงพื้นที่จัดเก็บภายนอก\nกรุณาเปิดสิทธิ์ใน [ตั้งค่า] > [สิทธิ์]</string>
+	<string name="storagePermissionTitle">ต้องให้สิทธิ์เข้าถึงพื้นที่จัดเก็บเพื่อบันทึกแพ็ก</string>
+	<string name="openSettings">เปิดการตั้งค่า</string>
 	<string name="guide_download_new">ดาวน์โหลดแพ็คใหม่</string>
 	<string name="guide_import_external">นำเข้าแพ็คที่ดาวน์โหลด</string>
 	<string name="guide_restore_packs">กู้คืนแพ็คที่หายไป</string>
@@ -137,10 +136,17 @@
 	<string name="guide_empty_step_pads">ไม่มี Launchpad? แตะแพดบนหน้าจอได้เลย</string>
 	<string name="guide_empty_link">คู่มือเริ่มต้นใช้งาน</string>
 	<string name="unipack_play">เล่น</string>
-	<string name="doYouWantToDeleteUniPack">คุณต้องการลบโปรเจกต์นี้หรือไม่?</string>
+	<string name="deletePackTitle">ลบ \"%1$s\"</string>
+	<string name="deleteFailed">ลบไม่ได้</string>
 	<string name="importComplete">นำเข้าแพ็คแล้ว!</string>
 	<string name="importPlayNow">เล่นเลย</string>
 	<string name="importFailed">นำเข้าล้มเหลว</string>
+	<string name="import_not_zip">ไม่ใช่ไฟล์ zip</string>
+	<string name="import_not_unipack">ไม่ใช่ UniPack</string>
+	<string name="import_cannot_open">เปิดไฟล์นี้ไม่ได้</string>
+	<string name="import_pick_another">เลือกไฟล์อื่น</string>
+	<string name="import_pack_structure">โครงสร้างแพ็ก</string>
+	<string name="close">ปิด</string>
 	<string name="copied">คัดลอกไปยังคลิปบอร์ดแล้ว</string>
 	<string name="skinMemoryErr">ไม่สามารถใช้สกินได้\nเริ่มแอปใหม่</string>
 	<string name="skinErr">ไม่สามารถใช้สกินได้\nรีเซ็ตสกิน</string>
@@ -158,7 +164,6 @@
 
 	<!--Theme-->
 	<string name="theme">ธีม</string>
-	<string name="requireRestart">ต้องเริ่มแอปใหม่</string>
 	<string name="doYouWantToRestartApp">คุณต้องการเริ่มแอปใหม่หรือไม่?</string>
 
 	<string name="theme_import_success">นำเข้าธีมสำเร็จ</string>
@@ -208,7 +213,7 @@
 	<string name="MPP_padSize">ขนาด Pad</string>
 	<string name="MPP_chain">เชน</string>
 	<string name="MPP_soundFiles">ไฟล์เสียง</string>
-	<string name="MPP_ledEvents">เหตุการณ์ Led</string>
+	<string name="MPP_ledEvents">เหตุการณ์ LED</string>
 	<string name="MPP_fileSize">ขนาดไฟล์</string>
 	<string name="MPP_playCount">จำนวนครั้งที่เล่น</string>
 	<string name="MPP_downloadedDate">วันที่ดาวน์โหลด</string>
@@ -228,6 +233,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">เว็บไซต์</string>
 	<string name="cd_bookmark">บุ๊กมาร์ก</string>
+	<string name="cd_more">ตัวเลือกเพิ่มเติม</string>
 	<string name="cd_delete">ลบ</string>
 	<string name="cd_logo">โลโก้ UniPad</string>
 	<string name="cd_autoplay_prev">ก่อนหน้า</string>
@@ -476,4 +482,7 @@
 	<string name="challenge_gone_text">โปรดเลือกแพ็คอื่นจากรายการแพ็ค</string>
 	<string name="challenge_go_to_list">ไปที่รายการแพ็ค</string>
 	<string name="challenge_target_description">เป้าหมายปัจจุบัน แถว %1$d คอลัมน์ %2$d เสร็จแล้ว %3$d จาก %4$d</string>
+	<string name="preview_name">ฟังตัวอย่าง</string>
+	<string name="preview_playing">กำลังเล่น</string>
+	<string name="preview_stopped">หยุดแล้ว</string>
 </resources>

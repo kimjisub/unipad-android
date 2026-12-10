@@ -56,6 +56,46 @@ import kotlin.math.abs
 /** Run at 2400 x 1080, density 420, font scales 1 and 2, in English and Korean. */
 class MidiSelectScreenTest {
     private val compose = createAndroidComposeRule<MidiSelectActivity>()
+    // A landscape Activity and UiAutomation can overwrite the user's rotation preference.
+    // Enter before either the Activity or locale change, and restore after both have closed.
+    private val rotation = object : TestRule {
+        override fun apply(base: Statement, description: Description) = object : Statement() {
+            override fun evaluate() {
+                val fields = listOf("accelerometer_rotation", "user_rotation")
+                fun snapshot() = fields.associateWith { name ->
+                    device.executeShellCommand("settings get system $name").trim().also {
+                        check(it == "null" || it.toIntOrNull() != null) { "Cannot save $name: $it" }
+                    }
+                }
+                val original = snapshot()
+                var failure: Throwable? = null
+                try {
+                    base.evaluate()
+                } catch (t: Throwable) {
+                    failure = t
+                    throw t
+                } finally {
+                    // Try both writes even if one fails, and keep the screen test's original error.
+                    val cleanupFailures = original.mapNotNull { (name, value) ->
+                        runCatching {
+                            device.executeShellCommand(
+                                if (value == "null") "settings delete system $name"
+                                else "settings put system $name $value",
+                            )
+                        }.exceptionOrNull()
+                    }.toMutableList()
+                    runCatching {
+                        val restored = snapshot()
+                        check(restored == original) { "Rotation settings were not restored: $original -> $restored" }
+                    }.exceptionOrNull()?.let { cleanupFailures.add(it) }
+                    cleanupFailures.firstOrNull()?.let { cleanupFailure ->
+                        cleanupFailures.drop(1).forEach(cleanupFailure::addSuppressed)
+                        failure?.addSuppressed(cleanupFailure) ?: throw cleanupFailure
+                    }
+                }
+            }
+        }
+    }
     // Choose the locale before launching the Activity. Changing it mid-test can leave
     // Espresso waiting forever for the old Activity's locale/configuration callback.
     private val language = object : TestRule {
@@ -68,7 +108,8 @@ class MidiSelectScreenTest {
             }
         }
     }
-    @get:Rule val rules: RuleChain = RuleChain.outerRule(Timeout.seconds(180)).around(language).around(compose)
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(Timeout.seconds(180))
+        .around(rotation).around(language).around(compose)
     private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private fun str(id: Int) = compose.activity.getString(id)
     private fun button(id: Int) = compose.onNode(hasText(str(id)) and hasClickAction())

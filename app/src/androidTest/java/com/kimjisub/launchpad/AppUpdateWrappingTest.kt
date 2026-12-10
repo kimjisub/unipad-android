@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad
 
+import android.graphics.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -108,18 +109,23 @@ class AppUpdateWrappingTest : BaseUITest() {
             takeScreenshot("${prefix}_failed")
             // A long status may ellipsize after three lines at the largest font size.
             checkText(R.string.update_failed, requireComplete = scale == 1f)
-            val notice = compose.onNode(hasTestTag("app_update_notice")).fetchSemanticsNode().boundsInRoot
+            val notice = device.findObject(By.res("app_update_notice")).visibleBounds
             val settings = device.findObject(By.desc(str(R.string.setting))).visibleBounds
             errors.checkSucceeds {
-                assertTrue("update target is below 48dp", notice.height >= 48 * density / 160f - 1)
+                assertTrue("update target is below 48dp", notice.height() >= 48 * density / 160f - 1)
                 if (scale == 1f) {
-                    assertTrue("update overlaps settings", notice.right <= settings.left)
-                    assertTrue("default footer exceeds its 48dp minimum", notice.height <= 48 * density / 160f + 1)
+                    // Settings is in the tool rail, the update control at the foot of the panel.
+                    assertFalse("update overlaps settings: update=$notice settings=$settings", Rect.intersects(notice, settings))
+                    assertTrue("default footer exceeds its 48dp minimum", notice.height() <= 48 * density / 160f + 1)
                 } else {
-                    // While the app's window is still appearing, the home screen's scrollable
-                    // workspace can be reported too, so only the app's own panel is considered.
+                    // The panel's own scrolling part, above the update control; the rail beside it
+                    // scrolls too. While the app's window is still appearing, the home screen's
+                    // scrollable workspace can be reported, so only the app's own nodes count. Text
+                    // drawn at most 1.3 times its size can fit the panel whole: then its last fact is checked.
                     val information = device.findObjects(By.pkg(PACKAGE_NAME).scrollable(true))
-                        .filter { it.visibleBounds.left < notice.center.x }.minByOrNull { it.visibleBounds.left }
+                        .filter { it.visibleBounds.left < notice.centerX() && it.visibleBounds.right > notice.centerX() }
+                        .minByOrNull { it.visibleBounds.left }
+                        ?: device.findObject(By.pkg(PACKAGE_NAME).desc(str(R.string.MPT_playCount)))
                     assertTrue(
                         "information overlaps update: information=${information?.visibleBounds} notice=$notice",
                         information != null && information.visibleBounds.bottom <= notice.top + 1,
@@ -141,6 +147,7 @@ class AppUpdateWrappingTest : BaseUITest() {
             val layouts = mutableListOf<TextLayoutResult>()
             text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
             val layout = layouts.single()
+            val control = compose.onNode(hasTestTag("app_update_notice")).fetchSemanticsNode().boundsInRoot
             println("Rendered '${layout.layoutInput.text}': lines=${layout.lineCount}, omitted=${layout.multiParagraph.didExceedMaxLines}, size=${layout.size}")
             assertTrue("more than three lines", layout.lineCount <= 3)
             if (requireComplete) assertFalse("update text is ellipsized: ${layout.layoutInput.text}", layout.multiParagraph.didExceedMaxLines)
@@ -157,7 +164,11 @@ class AppUpdateWrappingTest : BaseUITest() {
                     assertTrue("line $line ellipsis has no width", ellipsis.width > 0f)
                     assertTrue("line $line ellipsis clipped horizontally", ellipsis.left >= -1f && ellipsis.right <= layout.size.width + 1)
                 } else {
-                    assertTrue("line $line clipped horizontally", layout.getLineRight(line) - layout.getLineLeft(line) <= layout.size.width + 1)
+                    // A trailing mark (a Thai tone mark, say) can reach a few pixels past the text's
+                    // width; that is drawn, not clipped, while it stays inside the update control.
+                    val overhang = layout.getLineRight(line) - layout.getLineLeft(line) - layout.size.width
+                    assertTrue("line $line clipped horizontally", overhang <= 1 ||
+                        text.fetchSemanticsNode().boundsInRoot.left + layout.getLineRight(line) <= control.right + 1)
                 }
             }
             assertTrue("visible bounds clip the text", text.fetchSemanticsNode().boundsInRoot.height >= layout.getLineBottom(layout.lineCount - 1) - 1)
