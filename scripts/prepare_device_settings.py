@@ -22,21 +22,22 @@ ROTATION_SETTINGS = ("accelerometer_rotation", "user_rotation")
 # larger screen put them back when they end, but a run stopped inside one (a time limit, a killed
 # process) leaves them on the emulator, and every later run starts on that screen.
 DISPLAY_OVERRIDES = ("size", "density")
-# Samsung's screen resolution setting keeps its density here, and `wm density` reports it as an
-# override even when nobody set one (a Galaxy S8+ at WQHD+ reports "Override density: 560" over a
-# physical 420). A density override equal to this value is the device's own default, and a density
-# left by a test goes back to it with `wm density <this value>`.
+# Samsung's screen resolution setting. Its presence marks a phone with that setting, but it cannot say
+# which resolution the phone is set to: Samsung copies every `wm size` and `wm density` into it and keeps
+# the copy after a reset (after a test's `wm density 266` it reads 266, after `wm size 1600x2560` the size
+# reads 1600,2560).
 DEFAULT_DENSITY_SETTING = ("secure", "default_display_density_forced")
-# The size Samsung's screen resolution setting keeps. A lower resolution (FHD+ or HD+ on a WQHD+
-# panel) shows in `wm size` as an override of the whole panel scaled down, and its density is the
-# density above. When that density is the panel's physical one (a Galaxy S8+ at FHD+: 1080x2220 at
-# 420), `wm density` reports no override at all. The size and the density go together: `wm size reset`
-# clears the size, which leaves the whole panel at the lower resolution's density, a screen the setting
-# never offers, so the size goes back with `wm size <that resolution>` instead. Samsung also copies
-# every `wm size` into this value and keeps it after `wm size reset`, so it names a lower resolution
-# only while it is the whole panel scaled down: after a test's `wm size 1600x2560` it reads 1600,2560.
-# That is why `finish` writes the lower resolution a run found back before the copy is lost.
 DEFAULT_SIZE_SETTING = ("secure", "default_display_size_forced")
+# What the phone itself records, which `wm` never writes. Choosing a resolution in the display settings
+# writes its density to persist.sys.display_density (a Galaxy S8+: 560 at WQHD+, 420 at FHD+), and
+# ro.sf.init.lcd_density is the whole panel's (560). A lower resolution is the whole panel scaled by
+# their ratio (1440x2960 * 420 / 560 = 1080x2220), shown in `wm size` as an override. `wm density`
+# reports the chosen density as an override unless it is the physical one (420 on that phone, so FHD+
+# shows none). `wm density reset` returns to the whole panel's density, not the chosen one, and `wm
+# size reset` to the whole panel, so a setting a test left goes back with `wm size <that resolution>`
+# and `wm density <the chosen density>`.
+CHOSEN_DENSITY_PROPERTY = "persist.sys.display_density"
+PANEL_DENSITY_PROPERTY = "ro.sf.init.lcd_density"
 PROBE = "com.kimjisub.launchpad.dev.test/com.kimjisub.launchpad.DeviceSettingsProbe"
 # Packages whose processes run the tests, Orchestrator first so it cannot start the next test. A run
 # stopped by a time limit or a signal ends Gradle on the computer, but the instrumentation it started
@@ -54,52 +55,35 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def scaled_panel(size, physical):
-    """Whether `size` is the whole `physical` panel scaled down evenly, as a lower resolution is."""
+def resolution_defaults(snapshot):
+    """The size and density Samsung's resolution setting gives, from the densities the phone records,
+    or the reason they cannot be told."""
     try:
-        width, height = (int(part) for part in size.split("x"))
-        full_width, full_height = (int(part) for part in physical.split("x"))
+        chosen, panel = int(snapshot["chosen_density"]), int(snapshot["panel_density"])
+        width, height = (int(part) for part in snapshot["physical_size"].split("x"))
     except ValueError:
-        return False
-    return width < full_width and width * full_height == height * full_width
+        return None, (f"Samsung's screen resolution setting is on, but {CHOSEN_DENSITY_PROPERTY} "
+                      f"{snapshot['chosen_density']!r}, {PANEL_DENSITY_PROPERTY} {snapshot['panel_density']!r} "
+                      f"and the physical size {snapshot['physical_size']!r} do not say which resolution it chose")
+    if chosen == panel:
+        return {"display.density": str(chosen)}, None
+    if chosen > panel or (width * chosen) % panel or (height * chosen) % panel:
+        return None, (f"{CHOSEN_DENSITY_PROPERTY} {chosen} is not a resolution of the {width}x{height} panel "
+                      f"at density {panel}")
+    return {"display.density": str(chosen), "display.size": f"{width * chosen // panel}x{height * chosen // panel}"}, None
 
 
-def resolution_size(snapshot):
-    """The lower resolution Samsung's setting keeps, when it keeps one: the whole panel scaled down."""
-    size = snapshot.get("samsung_size_setting", "")
-    return size if scaled_panel(size, snapshot.get("physical_size", "")) else ""
-
-
-def effective_density(snapshot):
-    """The density the display uses: the override when `wm density` reports one, else the physical one."""
-    return snapshot["values"]["display.density"] or snapshot.get("physical_density", "")
-
-
-def unpaired_size_reset(before):
-    """Why resetting the size override in `before` cannot put the display back, or None.
-
-    On a Samsung phone whose display runs at its resolution setting's density, a size override that is
-    the whole panel scaled down looks like a lower resolution. When the setting does not name it, the
-    density belongs to it too, and neither `wm size reset` nor `wm density reset` brings the pair back.
-    """
-    size = before["values"]["display.size"]
-    defaults = before.get("device_defaults", {})
-    if (not size or "display.size" in defaults or not defaults
-            or effective_density(before) != defaults.get("display.density")):
-        return None
-    if scaled_panel(size, before.get("physical_size", "")):
-        return (f"Display size override {size} looks like a lower screen resolution of the "
-                f"{before['physical_size']} panel at density {defaults['display.density']}, but Samsung's "
-                f"resolution setting says {before.get('samsung_size_setting') or 'nothing'}")
-    return None
-
-
-def is_default(key, value, device_defaults=None):
-    if key == "display.size" and "display.size" in (device_defaults or {}):
-        # The phone is set to a lower resolution: no override is the whole panel, not the phone's own.
-        return value == device_defaults["display.size"]
+def is_default(key, value, snapshot=None):
+    defaults = (snapshot or {}).get("device_defaults", {})
+    if key in defaults:
+        # Samsung's resolution setting: the display runs at its density even when `wm density` reports
+        # no override, as that density is the physical one; and its size, which is no override only for
+        # the whole panel.
+        if key == "display.density":
+            value = value or snapshot.get("physical_density", "")
+        return value == defaults[key]
     if key.startswith("display."):
-        return value == "" or value == (device_defaults or {}).get(key)
+        return value == ""
     if value in ("", "null"):
         return True
     try:
@@ -136,15 +120,17 @@ class DeviceSettings:
         density = self.adb("shell", "settings", "get", *DEFAULT_DENSITY_SETTING)
         if density in ("", "null"):
             return snapshot
-        snapshot["device_defaults"] = {"display.density": density}
+        snapshot["samsung_density_setting"] = density
+        snapshot["samsung_size_setting"] = self.adb("shell", "settings", "get", *DEFAULT_SIZE_SETTING)
+        snapshot["chosen_density"] = self.adb("shell", "getprop", CHOSEN_DENSITY_PROPERTY)
+        snapshot["panel_density"] = self.adb("shell", "getprop", PANEL_DENSITY_PROPERTY)
         snapshot["physical_size"] = display["size"]["physical"]
         snapshot["physical_density"] = display["density"]["physical"]
-        setting = self.adb("shell", "settings", "get", *DEFAULT_SIZE_SETTING)
-        snapshot["samsung_size_setting"] = "" if setting == "null" else setting.replace(",", "x")
-        resolution = resolution_size(snapshot)
-        if resolution:
-            # Samsung's lower resolution: that size is the phone's own, whatever size the display has now.
-            snapshot["device_defaults"]["display.size"] = resolution
+        defaults, problem = resolution_defaults(snapshot)
+        if problem:
+            snapshot["resolution_error"] = problem
+        else:
+            snapshot["device_defaults"] = defaults
         return snapshot
 
     def rotation_snapshot(self):
@@ -153,10 +139,9 @@ class DeviceSettings:
     def reset(self, full_key, device_defaults=None):
         namespace, key = full_key.split(".")
         if full_key in (device_defaults or {}):
-            # Samsung's resolution setting: write its own size and density back. `wm size reset` would
-            # leave the whole panel at a lower resolution's density, and `wm density reset` returns to
-            # persist.sys.display_density, which need not be the setting's (a Galaxy S8+ set to 420
-            # returned to 560). Writing the physical density leaves no override, as the setting does.
+            # Samsung's resolution setting: write its own size and density back, as either reset returns
+            # to the whole panel instead. Writing the physical density leaves no override, as the
+            # setting does.
             self.adb("shell", "wm", key, device_defaults[full_key])
         elif namespace == "display":
             self.adb("shell", "wm", key, "reset")
@@ -183,22 +168,19 @@ class DeviceSettings:
         try:
             record["before"] = self.snapshot()
             record["rotation_before"] = self.rotation_snapshot()
-            defaults = record["before"].get("device_defaults")
-            record["reset"] = [key for key, value in record["before"]["values"].items()
-                               if not is_default(key, value, defaults)]
+            before = record["before"]
+            if "resolution_error" in before:
+                raise RuntimeError(f"{before['resolution_error']}: the display size and density cannot be "
+                                   "put back. Choose the screen resolution again in the phone's display settings")
+            record["reset"] = [key for key, value in before["values"].items() if not is_default(key, value, before)]
             self.save(record)
-            unpaired = unpaired_size_reset(record["before"])
-            if unpaired:
-                raise RuntimeError(f"{unpaired}: the size cannot be reset without its density. "
-                                   "Choose the screen resolution again in the phone's display settings")
             for full_key in record["reset"]:
-                self.reset(full_key, defaults)
+                self.reset(full_key, before.get("device_defaults"))
             deadline = time.monotonic() + 10
             while True:
                 record["after"] = self.snapshot()
                 self.save(record)
-                defaults = record["after"].get("device_defaults")
-                if all(is_default(key, value, defaults) for key, value in record["after"]["values"].items()):
+                if all(is_default(key, value, record["after"]) for key, value in record["after"]["values"].items()):
                     break
                 if time.monotonic() >= deadline:
                     raise RuntimeError("Device settings did not return to their defaults")
@@ -262,39 +244,52 @@ class DeviceSettings:
             stop["finished_at"] = now()
             self.save(record)
 
-    def restore_display(self, defaults):
-        """Write the display size and density in `defaults` back where they differ; what was found and
-        changed, for the record."""
+    def restore_display(self, before):
+        """Write the display size and density Samsung's resolution setting gives back where they differ;
+        what was found and changed, for the record."""
         keys = ("display.size", "display.density")
+        defaults = before["device_defaults"]
         found = self.snapshot()["values"]
-        changed = {key: found[key] for key in keys if not is_default(key, found[key], defaults)}
+        changed = {key: found[key] for key in keys if not is_default(key, found[key], before)}
         for key in changed:
             self.reset(key, defaults)
         deadline = time.monotonic() + 10
         while True:
             values = self.snapshot()["values"]
-            if all(is_default(key, values[key], defaults) for key in keys):
+            if all(is_default(key, values[key], before) for key in keys):
                 return {"status": "restored" if changed else "unchanged", "found": changed,
                         "values": {key: values[key] for key in keys}}
             if time.monotonic() >= deadline:
-                raise RuntimeError(f"Display did not return to the {defaults['display.size']} resolution: "
+                raise RuntimeError(f"Display did not return to the {defaults.get('display.size', 'whole panel')} "
+                                   f"resolution at density {defaults['display.density']}: "
                                    f"{ {key: values[key] for key in keys} }")
             time.sleep(0.2)
 
     def finish(self):
         record = json.loads(self.path.read_text())
         errors = []
+        before = record.get("before", {})
+        if "device_defaults" in before:
+            # Tests end with `wm size reset` or `wm density reset`, which go to the whole panel rather
+            # than the resolution the phone is set to. Put that resolution back first: Android 10 writes
+            # a requested rotation again after `wm size`, and the rotation restore below follows it.
+            try:
+                record["display_restore"] = self.restore_display(before)
+            except (subprocess.SubprocessError, RuntimeError) as error:
+                record["display_restore"] = {"status": "failed", "error": str(error)}
+                errors.append(error)
         original = record.get("rotation_before")
         if original is None:
             # Preparation stopped before it read the rotation, so there is nothing to put back.
             record["rotation_restore_status"] = "not_saved"
         else:
+            rotation_errors = []
             observed = {}
             try:
                 observed = self.rotation_snapshot()
                 record["rotation_before_restore"] = observed
             except subprocess.SubprocessError as error:
-                errors.append(error)
+                rotation_errors.append(error)
             # Attempt both restores even when one fails or the initial read was unavailable.
             for key, value in original.items():
                 if observed.get(key) == value:
@@ -305,26 +300,18 @@ class DeviceSettings:
                     else:
                         self.adb("shell", "settings", "put", "system", key, value)
                 except subprocess.SubprocessError as error:
-                    errors.append(error)
+                    rotation_errors.append(error)
             try:
                 restored = self.rotation_snapshot()
                 record["rotation_after_restore"] = restored
                 if restored != original:
                     raise RuntimeError(f"Rotation settings were not restored: {original} -> {restored}")
             except (subprocess.SubprocessError, RuntimeError) as error:
-                errors.append(error)
-            record["rotation_restore_status"] = "failed" if errors else "restored"
-            if errors:
-                record["rotation_restore_errors"] = [str(error) for error in errors]
-        resolution = record.get("before", {}).get("device_defaults", {})
-        if "display.size" in resolution:
-            # The phone was found at a lower resolution, and tests end with `wm size reset`, which leaves
-            # the whole panel at that resolution's density. Put the pair the run found back.
-            try:
-                record["display_restore"] = self.restore_display(resolution)
-            except (subprocess.SubprocessError, RuntimeError) as error:
-                record["display_restore"] = {"status": "failed", "error": str(error)}
-                errors.append(error)
+                rotation_errors.append(error)
+            record["rotation_restore_status"] = "failed" if rotation_errors else "restored"
+            if rotation_errors:
+                record["rotation_restore_errors"] = [str(error) for error in rotation_errors]
+            errors.extend(rotation_errors)
         try:
             record["final"] = self.snapshot()
         except subprocess.SubprocessError as error:

@@ -6,25 +6,24 @@ Both `ci-connected-tests.sh` and `run-base-features.sh` record the borrowed devi
 building or starting tests. Values other than an absent setting or numeric `1`
 are set to `1.0`. They also record the display size and density overrides `wm size`
 and `wm density` report, and reset any override (`wm size reset`, `wm density reset`).
-A density override equal to Samsung's `secure default_display_density_forced` is the
-density the phone's screen resolution setting chose (a Galaxy S8+ at WQHD+ reports
-`Override density: 560` over a physical 420), so it counts as no override.
-That setting's lower resolutions (FHD+, HD+) also override the size: the whole panel scaled
-down, kept in `secure default_display_size_forced`, at the setting's density. When that density
-is the panel's physical one, `wm density` reports no override (a Galaxy S8+ at FHD+:
-`Override size: 1080x2220`, `Physical density: 420`, settings `1080,2220` and `420`). Size and
-density go together: `wm size reset` clears the size and leaves the whole panel at the lower
-resolution's density, a screen the setting never offers. So on a phone set to a lower resolution
-that size is the phone's own: it stays, and any other size (a test's, or none at all after a size
-reset alone) goes back with `wm size <that resolution>`. A size override that looks like a lower
-resolution the setting does not name, at the setting's density, stops preparation before anything
-is changed, as neither reset brings that pair back. A density left by a test goes back with
-`wm density <the setting's density>`: `wm density reset` returns to `persist.sys.display_density`,
-which need not be the setting's. Samsung copies every `wm size` into its size setting and keeps the
-copy after `wm size reset` (after a test's `wm size 1600x2560` it reads `1600,2560`), and the tests end
-with `wm size reset`, so `finish` writes the lower resolution the run found back (`display_restore`
-on the summary line). A run killed without its exit handler on such a phone loses that record: the
-next preparation can only reset the size, leaving the whole panel at the lower resolution's density.
+On a Samsung phone with a screen resolution setting (one that has
+`secure default_display_density_forced`) the phone's own display is the resolution chosen there,
+not the whole panel. Choosing it writes its density to `persist.sys.display_density`, and
+`ro.sf.init.lcd_density` is the whole panel's; `wm` writes neither. A Galaxy S8+ (1440x2960 panel at
+560, physical density 420) reads 560 at WQHD+, 420 at FHD+ and 280 at HD+. A lower resolution is the
+whole panel scaled by their ratio (FHD+: 1080x2220, HD+: 720x1480) and shows in `wm size` as an
+override; `wm density` reports the chosen density as an override unless it is the physical one
+(`Override density: 560` at WQHD+, none at FHD+). That size and density count as no override, and a
+size or density left by a test goes back with `wm size <that resolution>` (`wm size reset` at the whole
+panel) and `wm density <the chosen density>`: `wm density reset` and `wm size reset` return to the whole
+panel (560, 1440x2960) whatever resolution is chosen. The secure settings themselves cannot say which
+resolution is chosen: Samsung copies every `wm size` and `wm density` into
+`default_display_size_forced` and `default_display_density_forced` and keeps the copy after a reset
+(after a test's `wm density 266` it reads 266). When those two properties do not name a resolution of
+the panel (missing, or not a whole ratio of it), preparation stops before anything is changed. The tests
+end with `wm size reset` and `wm density reset`, so on such a phone `finish` writes the chosen
+resolution back before it restores the rotation (`display_restore` on the summary line); a run killed
+without its exit handler is put back by the next preparation.
 Tests that turn the display into a tablet or a larger screen put these back when
 they end, but a run stopped inside one leaves them on the emulator: a later run then
 starts on a 720 dp-wide display, where the navigation bar is the taskbar and the
@@ -54,10 +53,11 @@ its exit handler: a folder without `ui-status.txt` holds a run that never finish
 
 - `device-settings.json`: timestamped `before`, normalized `after`, and `final`
   snapshots (an empty `display.size` or `display.density` means no override; `device_defaults`
-  holds Samsung's default density, and its lower resolution's size when the phone is set to one;
-  `physical_size`, `physical_density` and `samsung_size_setting` are what that check read), the keys
-  reset, app verification time, `display_restore` (what `finish` found and wrote back on a phone at
-  a lower resolution),
+  holds the density of Samsung's chosen resolution, and its size when that is a lower resolution;
+  `chosen_density`, `panel_density`, `physical_size` and `physical_density` are what it was worked out
+  from, `samsung_density_setting` and `samsung_size_setting` what the secure settings held, and
+  `resolution_error` why it could not be), the keys reset, app verification time, `display_restore`
+  (what `finish` found and wrote back on such a phone),
   and any preparation/read error.
 - `device-settings-app.txt`: raw app-process confirmation output.
 - `ui-status.txt`: its first line says whether preparation completed, when it ran,
