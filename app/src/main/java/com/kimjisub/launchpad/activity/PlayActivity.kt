@@ -11,6 +11,7 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -132,6 +133,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
@@ -224,6 +226,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
 import android.content.Intent
 import kotlin.math.roundToInt
@@ -245,6 +248,9 @@ class PlayActivity : BaseActivity() {
 	private var startReady by mutableStateOf(false)
 	// The open menu's width in pixels, safe-area padding included, so a notice can sit beside it.
 	private var optionPanelWidthPx = 0
+	/** Where the notice showing now sits in the window, so the open menu can keep its rows clear of it. */
+	private var noticeInWindow by mutableStateOf<IntRect?>(null)
+	private var noticeShown: View? = null
 	/** The play indicator sits above the pads in its short form: the space beside them is too narrow. */
 	private var indicatorAbove by mutableStateOf(false)
 	/**
@@ -612,7 +618,33 @@ class PlayActivity : BaseActivity() {
 	private fun showNotice(text: CharSequence) {
 		val snackbar = Snackbar.make(findViewById(android.R.id.content), text, Snackbar.LENGTH_SHORT)
 		keepClearOfOptionPanel(snackbar.view)
+		trackNoticePosition(snackbar)
 		snackbar.show()
+	}
+
+	/**
+	 * Where there is no room beside the menu (a small split screen), the notice still lies over the menu's bottom.
+	 * Its position lets the menu add that much room below its rows and lift them above it while it shows.
+	 */
+	private fun trackNoticePosition(snackbar: Snackbar) {
+		val notice = snackbar.view
+		val measure = View.OnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
+			val parent = view.parent as? View ?: return@OnLayoutChangeListener
+			val at = IntArray(2).also(parent::getLocationInWindow)
+			noticeShown = view
+			noticeInWindow = IntRect(at[0] + left, at[1] + top, at[0] + right, at[1] + bottom)
+		}
+		notice.addOnLayoutChangeListener(measure)
+		snackbar.addCallback(object : BaseTransientBottomBar.BaseCallback<Snackbar>() {
+			override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
+				notice.removeOnLayoutChangeListener(measure)
+				// A newer notice may already have taken its place; only the one still showing clears the position.
+				if (noticeShown === notice) {
+					noticeShown = null
+					noticeInWindow = null
+				}
+			}
+		})
 	}
 
 	private fun keepClearOfOptionPanel(notice: View) {
@@ -1422,6 +1454,28 @@ class PlayActivity : BaseActivity() {
 		// its own position while one of its pages is open, so going back returns to where it was.
 		val subPage = report != null && vm.menuPage != MenuPage.MAIN
 		val mainScroll = rememberScrollState()
+		// A notice with no room beside the menu lies over its bottom. While it shows, the rows get that much more room
+		// below them and move up by it, so the row just pressed, and every row after scrolling, stays above the notice.
+		// They move back when it goes, so notice after notice leaves the menu where it was.
+		var viewport by remember { mutableStateOf(IntRect.Zero) }
+		val notice = noticeInWindow
+		val underNotice = if (notice == null || notice.right <= viewport.left || notice.left >= viewport.right) 0
+		else (viewport.bottom - notice.top).coerceAtLeast(0)
+		var roomUnderRows by remember { mutableIntStateOf(0) }
+		LaunchedEffect(underNotice) {
+			val change = underNotice - roomUnderRows
+			suspend fun moveRows() {
+				if (!subPage) mainScroll.scroll(MutatePriority.PreventUserInput) { scrollBy(change.toFloat()) }
+			}
+			// Moving back comes before the room goes, which would otherwise clamp the menu scrolled to its end.
+			if (change < 0) moveRows()
+			roomUnderRows = underNotice
+			if (change > 0) {
+				// The added room reaches the scroll range only once laid out.
+				withFrameNanos { }
+				moveRows()
+			}
+		}
 
 		Column(
 			modifier = Modifier
@@ -1430,10 +1484,11 @@ class PlayActivity : BaseActivity() {
 				.background(panelBg)
 				.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
 				.width(280.dp)
+				.onGloballyPositioned { viewport = it.boundsInWindow().roundToIntRect() }
 				.then(if (subPage) Modifier else Modifier.resizeVerticalScroll(mainScroll))
 				.testTag("play_options")
 				.semantics { testTagsAsResourceId = true }
-				.padding(vertical = 24.dp),
+				.padding(top = 24.dp, bottom = 24.dp + with(LocalDensity.current) { roomUnderRows.toDp() }),
 		) {
 			when {
 				report != null && vm.menuPage == MenuPage.SOUND_FAILURES ->
