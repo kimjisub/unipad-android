@@ -258,6 +258,13 @@ class PlayActivity : BaseActivity() {
 	/** Where the notice showing now sits in the window, so the open menu can keep its rows clear of it. */
 	private var noticeInWindow by mutableStateOf<IntRect?>(null)
 	private var noticeShown: View? = null
+	/**
+	 * Where the menu's play controls start, and where they started when a mapping or restore was confirmed. Rows above
+	 * them come or go with it (the section challenge row goes with a mapping and comes back with a restore), most often
+	 * before its notice shows; a notice over the menu lifts the rows from where they were when it was confirmed.
+	 */
+	private var controlsTop by mutableIntStateOf(0)
+	private var controlsTopAtChange by mutableStateOf<Int?>(null)
 	/** The play indicator sits above the pads in its short form: the space beside them is too narrow. */
 	private var indicatorAbove by mutableStateOf(false)
 	/**
@@ -509,6 +516,7 @@ class PlayActivity : BaseActivity() {
 						confirmButton = {
 							PressOverlayTextButton(enabled = !vm.autoMappingActive, onClick = {
 								autoPlayChangeDialog = null
+								controlsTopAtChange = controlsTop
 								if (restore) vm.restoreAutoPlay() else vm.autoMapping()
 							}) { Text(stringResource(if (restore) string.autoPlayRestoreApply else string.autoMappingApply)) }
 						},
@@ -649,6 +657,7 @@ class PlayActivity : BaseActivity() {
 				if (noticeShown === notice) {
 					noticeShown = null
 					noticeInWindow = null
+					controlsTopAtChange = null
 				}
 			}
 		})
@@ -1469,13 +1478,11 @@ class PlayActivity : BaseActivity() {
 		val underNotice = if (notice == null || notice.right <= viewport.left || notice.left >= viewport.right) 0
 		else (viewport.bottom - notice.top).coerceAtLeast(0)
 		val clearOfNotice by rememberUpdatedState(if (subPage) 0 else underNotice)
-		// Where the play controls start. Rows above them can come or go while the notice shows (the section
-		// challenge row comes back once a restore is read); the menu then moves by as much, so the controls stay put.
-		var controlsTop by remember { mutableIntStateOf(0) }
 		var roomUnderRows by remember { mutableIntStateOf(0) }
 		var roomLaidOut by remember { mutableIntStateOf(0) }
 		LaunchedEffect(mainScroll) {
 			var lifted = 0f
+			// Where the controls started for this lift: rows that came or went above them since move the rows that much more.
 			var controlsTopAtLift: Int? = null
 			suspend fun liftTo(target: Int) {
 				val change = target - lifted
@@ -1496,7 +1503,8 @@ class PlayActivity : BaseActivity() {
 					roomUnderRows = 0
 					return@collect
 				}
-				val target = (clear + top - (controlsTopAtLift ?: top.also { controlsTopAtLift = it })).coerceAtLeast(0)
+				val from = controlsTopAtLift ?: (controlsTopAtChange ?: top).also { controlsTopAtLift = it }
+				val target = (clear + top - from).coerceAtLeast(0)
 				if (clear > roomUnderRows) {
 					roomUnderRows = clear
 					// The added room reaches the scroll range only once laid out.
@@ -1508,6 +1516,7 @@ class PlayActivity : BaseActivity() {
 				}
 			}
 		}
+
 		Column(
 			modifier = Modifier
 				.onSizeChanged { optionPanelWidthPx = it.width }
