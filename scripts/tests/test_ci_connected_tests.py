@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -94,7 +95,8 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                    probe_output="DEVICE_SETTINGS_READY\nINSTRUMENTATION_CODE: -1\n", earlier=None,
                    kill_during_tests=False, term_during_tests=False, captures=None, left_on_device=None, pull_exit=0, clear_exit=0,
                    check_fails_after_tests=False, adb_notice=False, term_during_preparation=False,
-                   install_exit=0, restore_fails=False):
+                   install_exit=0, restore_fails=False, preparation_signal=signal.SIGTERM, tee_exit=0,
+                   term_during_restore=False):
         """Run the script with fake adb/Gradle; Gradle writes `results` ({module: cases}).
 
         `sources` maps a module to its ExampleTest count or to {class name: (count, header)}.
@@ -106,9 +108,12 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         pulling copies everything and then exits with `pull_exit`. With `check_fails_after_tests` adb
         fails to look at the folder once the connected tests ran. With `adb_notice` adb also prints a
         server notice on stderr each time it looks at the folder. With `term_during_preparation` the
-        app-side settings check hangs and the runner's process group gets SIGTERM; the exit code is
-        returned. `install_exit` is adb's exit code for the preparation installs, and with
+        app-side settings check hangs and the runner's process group gets `preparation_signal`; the exit
+        code is returned. `install_exit` is adb's exit code for the preparation installs, and with
         `restore_fails` adb fails every rotation read after the first, so restoring the settings fails.
+        With `term_during_restore` that read hangs instead and the process group gets SIGTERM while the
+        exit handler runs; with `term_during_restore="runner"` only the script gets it, and the read fails
+        a second later. A nonzero `tee_exit` makes saving the connected Gradle output fail with it.
         """
         sources = {"app": 2, "design": 1} if sources is None else sources
         results = {"app": passed(2), "design": passed(1)} if results is None else results
@@ -150,7 +155,11 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                          'if [[ "$*" == *" install -r "* ]]; then exit "$INSTALL_EXIT"; fi\n'
                          'if [[ -n "$RESTORE_FAILS" && "$*" == *"settings get system accelerometer_rotation" ]] && '
                          '(( $(grep -c "settings get system accelerometer_rotation" adb-calls.txt) > 1 )); then\n'
-                         '  echo "error: device offline" >&2; exit 1; fi\n')
+                         '  echo "error: device offline" >&2; exit 1; fi\n'
+                         'if [[ -n "$RESTORE_HANG" && "$*" == *"settings get system accelerometer_rotation" ]] && '
+                         '(( $(grep -c "settings get system accelerometer_rotation" adb-calls.txt) > 1 )); then\n'
+                         '  : > restore-started; [[ "$RESTORE_HANG" == runner ]] || sleep 60\n'
+                         '  sleep 1; echo "error: device offline" >&2; exit 1; fi\n')
             script.write(f'if [[ "$*" == *DeviceSettingsProbe* ]]; then printf \'%s\' {shlex.quote(probe_output)}; fi\n')
         for folder, files in (("fake-saved-captures", captures), ("fake-device-captures", left_on_device)):
             for name, content in (files or {}).items():
@@ -178,18 +187,27 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                           "if [[ -d fake-results ]]; then cp -R fake-results/. .; fi\n"
                           f"printf '%s' {gradle_stdout}\nexit \"$GRADLE_EXIT\"\n")
         gradle.chmod(0o755)
+        if tee_exit:
+            tee = root / "tee"
+            tee.write_text("#!/bin/bash\nif [[ \"$1\" == *gradle-ui.txt ]]; then cat > /dev/null; "
+                           f"exit {tee_exit}; fi\nexec {shlex.quote(shutil.which('tee'))} \"$@\"\n")
+            tee.chmod(0o755)
         env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
                    GRADLE_EXIT=str(gradle_exit), LOGCAT_EXIT=str(logcat_exit),
                    PULL_EXIT=str(pull_exit), CLEAR_EXIT=str(clear_exit),
                    CHECK_FAILS="1" if check_fails_after_tests else "", ADB_NOTICE="1" if adb_notice else "",
                    INSTALL_EXIT=str(install_exit), RESTORE_FAILS="1" if restore_fails else "",
-                   PROBE_HANG="1" if term_during_preparation else "")
+                   PROBE_HANG="1" if term_during_preparation else "",
+                   RESTORE_HANG={False: "", True: "1"}.get(term_during_restore, term_during_restore))
         env.pop("ANDROID_SERIAL", None)
         if serial is not None:
             env["ANDROID_SERIAL"] = serial
         command = ["bash", str(RUNNER), *tests]
         if term_during_preparation:
-            return root, kill_once_started(command, root, env, "probe-started", sig=signal.SIGTERM)
+            return root, kill_once_started(command, root, env, "probe-started", sig=preparation_signal)
+        if term_during_restore:
+            return root, kill_once_started(command, root, env, "restore-started", sig=signal.SIGTERM,
+                                           group=term_during_restore is True)
         if kill_during_tests or term_during_tests:
             env["HANG"] = "1"
             return root, kill_once_started(command, root, env, "connected-started",
@@ -389,10 +407,15 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         root, result = self.run_runner()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assert_outcome(root, 0, "pass", "pass", 0, "none")
+        # The run's lines follow the settings summary in this order; the checker's lines come after them.
         lines = self.status(root).splitlines()
-        self.assertEqual(lines[1:8], [lines[1], lines[2], "run_verdict=pass", "test_verdict=pass",
-                                      "connected_gradle_exit_code=0", "first_failure=none", lines[7]])
-        self.assertRegex("\n".join(lines[1:3]), r"^exit_code=0\nelapsed_seconds=\d+$")
+        self.assertRegex("\n".join(lines[1:7]), r"^exit_code=0\nelapsed_seconds=\d+\nrun_verdict=pass\n"
+                         r"test_verdict=pass\nconnected_gradle_exit_code=0\nfirst_failure=none$")
+        self.assertEqual(lines[7:], (root / ".ci-results/ui-status.txt").read_text().splitlines()[7:])
+        self.assertIn("verdict=pass", lines[7:])
+        self.assertFalse(any(line.startswith(("exit_code=", "run_verdict=", "test_verdict=", "first_failure=",
+                                              "connected_gradle_exit_code=", "cleanup_failure="))
+                             for line in lines[7:]), lines[7:])
 
     def test_gradle_failure_after_passing_tests_keeps_its_code_and_says_the_tests_passed(self):
         # Every JUnit result and every test start is there; only Gradle's own verdict failed.
@@ -421,6 +444,21 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                                                                "design": passed(1)})
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assert_outcome(root, 1, "fail", "fail", 1, "connected_tests: Gradle exited 1; test check failed: app: 1 failure")
+
+    def test_hundreds_of_check_reasons_still_leave_the_summary_and_gradles_code(self):
+        # A full run that lost every start record: one reason line per test, far more than a pipe holds.
+        long_class = "com.kimjisub.launchpad.conformance.UniPackConformanceCompatibilityScenarioTest"
+        count = 1500
+        root, result = self.run_runner(gradle_exit=1, starts=[],
+                                       sources={"app": {long_class: (count, "")}, "design": 1},
+                                       results={"app": passed(count, long_class), "design": passed(1)})
+        self.assertEqual(result.returncode, 1, result.stderr[-2000:])
+        reasons = [line for line in self.status(root).splitlines() if line.startswith("reason=")]
+        self.assertGreater(len("\n".join(reasons)), 64 * 1024)  # more than a pipe buffer holds
+        self.assert_outcome(root, 1, "fail", "fail", 1,
+                            f"connected_tests: Gradle exited 1; test check failed: {reasons[0][len('reason='):]}")
+        record = json.loads((root / ".ci-results/device-settings.json").read_text())
+        self.assertEqual(set(record["final"]["values"]), set(record["before"]["values"]))
 
     def test_failing_test_with_successful_gradle_is_a_test_check_failure(self):
         root, result = self.run_runner(results={"app": [case(0), case(1, "failure")], "design": passed(1)})
@@ -469,6 +507,52 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         self.assert_outcome(root, 143, "fail", "not_run", "not_run",
                             "interrupted: SIGTERM (exit 143) during device_preparation "
                             "(the app-side settings check (DeviceSettingsProbe))")
+
+    def test_sigint_during_preparation_is_reported_as_an_interrupted_preparation(self):
+        root, exit_code = self.run_runner(term_during_preparation=True, preparation_signal=signal.SIGINT)
+        self.assertEqual(exit_code, 130)
+        self.assertFalse((root / "gradle-args.txt").exists())
+        self.assert_outcome(root, 130, "fail", "not_run", "not_run",
+                            "interrupted: SIGINT (exit 130) during device_preparation "
+                            "(the app-side settings check (DeviceSettingsProbe))")
+
+    def test_signal_while_finishing_still_restores_what_it_can_and_writes_the_summary(self):
+        # A second stop request (or the first, after the tests ended) must not end the exit handler.
+        root, exit_code = self.run_runner(term_during_restore=True)
+        self.assertEqual(exit_code, 1)
+        fields = self.outcome(root)
+        self.assertEqual(len(fields["cleanup_failure"]), 2, self.status(root))
+        self.assertIn("received SIGTERM while finishing the run", fields["cleanup_failure"])
+        self.assertIn("restoring the device settings was stopped before it finished", fields["cleanup_failure"])
+        self.assert_outcome(root, 1, "fail", "pass", 0, "cleanup: " + fields["cleanup_failure"][0],
+                            cleanup=fields["cleanup_failure"])
+
+    def test_signal_to_the_script_alone_does_not_hide_the_cleanup_step_failing_meanwhile(self):
+        # The step keeps running after the signal and then fails; the handled signal must not mask its code.
+        root, exit_code = self.run_runner(term_during_restore="runner")
+        self.assertEqual(exit_code, 1)
+        fields = self.outcome(root)
+        self.assertEqual(len(fields["cleanup_failure"]), 2, self.status(root))
+        self.assertIn("received SIGTERM while finishing the run", fields["cleanup_failure"])
+        restore = [line for line in fields["cleanup_failure"] if line.startswith("restoring the device settings ")]
+        self.assertEqual(len(restore), 1, fields["cleanup_failure"])
+        self.assertTrue(restore[0].startswith("restoring the device settings exited 1: "), restore)
+        self.assertIn("accelerometer_rotation", restore[0])
+        self.assert_outcome(root, 1, "fail", "pass", 0, "cleanup: " + fields["cleanup_failure"][0],
+                            cleanup=fields["cleanup_failure"])
+
+    def test_gradle_output_that_could_not_be_saved_is_named_beside_gradles_failure(self):
+        root, result = self.run_runner(gradle_exit=7, tee_exit=3)
+        self.assertEqual(result.returncode, 7, result.stdout + result.stderr)
+        self.assert_outcome(root, 7, "fail", "pass", 7,
+                            "connected_tests: Gradle exited 7; test check passed; saving the Gradle output "
+                            "to gradle-ui.txt exited 3, so gradle-ui.txt may be incomplete")
+
+    def test_gradle_output_that_could_not_be_saved_fails_a_passing_run(self):
+        root, result = self.run_runner(tee_exit=3)
+        self.assertEqual(result.returncode, 3, result.stdout + result.stderr)
+        self.assert_outcome(root, 3, "fail", "pass", 0,
+                            "connected_tests: saving the Gradle output to gradle-ui.txt exited 3")
 
     def test_signal_during_the_tests_leaves_gradles_code_unfinished(self):
         root, exit_code = self.run_runner(term_during_tests=True)

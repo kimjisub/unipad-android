@@ -52,8 +52,11 @@ stage=device_preparation
 step="recording and resetting the device settings"
 failure=""
 interrupted=""
-# The connected Gradle invocation's own exit code; not_run until it starts, unfinished while it runs.
+# The connected Gradle invocation's own exit code; not_run until it starts, unfinished until the
+# script has read it (a signal handled while Gradle ran leaves it unfinished even if Gradle had ended).
 connected_gradle_exit_code=not_run
+# Set when gradle-ui.txt could not be fully written, so a cause read from it is marked as possibly cut short.
+gradle_output_failure=""
 cleanup_failures=()
 # Prints present or absent; when adb itself fails, prints what adb reported instead.
 # adb's own notices (such as a restarted server) go to stderr and are ignored while adb succeeds.
@@ -108,17 +111,26 @@ gradle_error() {
     "$1" 2> /dev/null || true
 }
 # Runs one cleanup command; a failure is recorded and fails the run, but never replaces an earlier cause.
+# Its errors reach the console as they happen and are kept to name the failure.
 cleanup_step() {
-  local what="$1" errors="$RESULTS"/cleanup-errors.txt status=0 detail
+  local what="$1" errors="$RESULTS"/cleanup-errors.txt code_file="$RESULTS"/cleanup-exit-code.txt
+  local status="" detail
   shift
-  "$@" 2> "$errors" || status=$?
-  cat "$errors" >&2
-  if [[ "$status" -ne 0 ]]; then
-    detail="$(tail -n 1 "$errors")"
-    cleanup_failures+=("$(one_line "$what exited $status${detail:+: $detail}")")
+  rm -f "$code_file"
+  # tee reads to the end, so the command never gets SIGPIPE; stdout stays on the console (fd 3).
+  # The command writes its own exit code: a signal handled meanwhile resets PIPESTATUS to the handler's.
+  { { "$@" 2>&1 1>&3 3>&-; echo "$?" > "$code_file"; } | tee "$errors" >&2; } 3>&1 || true
+  { read -r status < "$code_file"; } 2> /dev/null || true
+  if [[ "$status" != 0 ]]; then
+    detail="$(tail -n 1 "$errors" 2> /dev/null || true)"
+    if [[ -z "$status" ]]; then
+      cleanup_failures+=("$(one_line "$what was stopped before it finished${detail:+: $detail}")")
+    else
+      cleanup_failures+=("$(one_line "$what exited $status${detail:+: $detail}")")
+    fi
     if [[ "$result" -eq 0 ]]; then result=1; fi
   fi
-  rm -f "$errors"
+  rm -f "$errors" "$code_file"
   return 0
 }
 # The cause of the failure the run stopped on, read before the exit handler's own steps can fail.
@@ -134,9 +146,17 @@ entry_failure() {
     echo "$stage: $step exited $result"
   fi
 }
+# A second signal while the exit handler runs is recorded instead of ending the handler: the settings
+# restore and ui-status.txt still follow. The step it reached (a child of this script) stops as usual.
+late_signal() {
+  cleanup_failures+=("received $1 while finishing the run")
+  if [[ "$result" -eq 0 ]]; then result=1; fi
+}
 finish() {
   result=$?
   trap - EXIT
+  trap 'late_signal SIGINT' INT
+  trap 'late_signal SIGTERM' TERM
   local first_failure="" check_reason gradle_reason
   if [[ "$result" -ne 0 ]]; then first_failure="$(entry_failure)"; fi
   # A run cut short ends on the computer, but the tests it started keep running on the device and
@@ -157,15 +177,16 @@ finish() {
     > "$RESULTS"/ui-check.txt 2>&1 || check=$?
   if [[ "$result" -eq 0 && "$check" -ne 0 ]]; then result=1; fi
   # verdict= stays the checker's; test_verdict says the same, or not_run when the connected tests never started.
-  test_verdict="$(sed -n 's/^verdict=//p' "$RESULTS"/ui-check.txt | tail -n 1)"
+  test_verdict="$(awk '/^verdict=/ { value = substr($0, 9) } END { print value }' "$RESULTS"/ui-check.txt)"
   if [[ "$connected_gradle_exit_code" == not_run ]]; then
     test_verdict=not_run
   elif [[ -z "$test_verdict" ]]; then
     test_verdict=fail
   fi
-  # An install failure explains the missing results that the checker lists before it.
-  check_reason="$(sed -n 's/^reason=\(install failure: .*\)/\1/p' "$RESULTS"/ui-check.txt | head -n 1)"
-  check_reason="${check_reason:-$(sed -n 's/^reason=//p' "$RESULTS"/ui-check.txt | head -n 1)}"
+  # An install failure explains the missing results that the checker lists before it. A full run can list
+  # one reason per test, so read the first match without a pipe that could end early (SIGPIPE under pipefail).
+  check_reason="$(awk '/^reason=install failure: / { sub(/^reason=/, ""); print; exit }' "$RESULTS"/ui-check.txt)"
+  check_reason="${check_reason:-$(awk '/^reason=/ { sub(/^reason=/, ""); print; exit }' "$RESULTS"/ui-check.txt)}"
   if [[ "$first_failure" == "connected_tests: Gradle exited "* ]]; then
     # Gradle's exit code is kept as found: a passing test check is reported, not taken as the cause.
     if [[ "$test_verdict" == pass ]]; then
@@ -175,6 +196,7 @@ finish() {
     fi
     gradle_reason="$(gradle_error "$RESULTS"/gradle-ui.txt)"
     first_failure+="${gradle_reason:+; Gradle reported: $gradle_reason}"
+    first_failure+="${gradle_output_failure:+; $gradle_output_failure, so gradle-ui.txt may be incomplete}"
   elif [[ -z "$first_failure" && "$check" -ne 0 ]]; then
     first_failure="test_check: ${check_reason:-the checker exited $check}"
   fi
@@ -248,8 +270,11 @@ set +e
 pipeline=("${PIPESTATUS[@]}")
 set -e
 connected_gradle_exit_code="${pipeline[0]}"
-if [[ "${pipeline[0]}" -ne 0 ]]; then exit "${pipeline[0]}"; fi
 if [[ "${pipeline[1]}" -ne 0 ]]; then
-  failure="saving the Gradle output to gradle-ui.txt exited ${pipeline[1]}"
+  gradle_output_failure="saving the Gradle output to gradle-ui.txt exited ${pipeline[1]}"
+fi
+if [[ "${pipeline[0]}" -ne 0 ]]; then exit "${pipeline[0]}"; fi
+if [[ -n "$gradle_output_failure" ]]; then
+  failure="$gradle_output_failure"
   exit "${pipeline[1]}"
 fi

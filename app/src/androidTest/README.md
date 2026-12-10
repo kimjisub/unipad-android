@@ -465,11 +465,14 @@ checker's `verdict=` (kept as it was) the file holds
 `run_verdict=` (`pass` only when the script exits 0), `test_verdict=` (the checker's verdict, or
 `not_run` when the connected tests never started), `connected_gradle_exit_code=` (the connected
 Gradle invocation's own exit code, `not_run` before it starts, `unfinished` when the run was stopped
-during it), `first_failure=` (`none`, or the stage and cause of the first failure on one line) and one
+before the script read that code — Gradle may have ended by then, so read `gradle-ui.txt`),
+`first_failure=` (`none`, or the stage and cause of the first failure on one line) and one
 `cleanup_failure=` per failed cleanup step. A Gradle failure keeps its exit code even when every test
 passed: `test_verdict=pass` with `run_verdict=fail` says the tests passed but Gradle itself failed,
-and `first_failure` quotes what Gradle reported without guessing why. A cleanup failure fails a
-passing run but never replaces an earlier cause or exit code. Below API 30 some tests are filtered by `@SdkSuppress`,
+and `first_failure` quotes what Gradle reported without guessing why, adding when `gradle-ui.txt`
+could not be fully saved. A cleanup failure fails a passing run but never replaces an earlier cause
+or exit code; a stop signal that arrives while the run is finishing is recorded as a
+`cleanup_failure` and the remaining cleanup and `ui-status.txt` still follow. Below API 30 some tests are filtered by `@SdkSuppress`,
 which fails the test count check, and below API 33 the
 [base feature tests](java/com/kimjisub/launchpad/basefeatures/README.md) fail on purpose, so a run
 of the whole suite needs an API 33+ device; on older devices pass the classes or methods that run there.
