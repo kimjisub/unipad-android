@@ -460,7 +460,16 @@ the app APK failed to install and no app test ran. GitHub CI does not run the UI
 It clears earlier results, then fails unless each module's JUnit XML lists exactly the expected
 number with no failure, error or skip and Gradle printed no install failure. It records the counts
 and reasons in `.ci-results/ui-status.txt`; the file is deleted when a run starts, so a missing
-`ui-status.txt` means that run never finished. Below API 30 some tests are filtered by `@SdkSuppress`,
+`ui-status.txt` means that run never finished. Read each `key=value` as a whole line: besides the
+checker's `verdict=` (kept as it was) the file holds
+`run_verdict=` (`pass` only when the script exits 0), `test_verdict=` (the checker's verdict, or
+`not_run` when the connected tests never started), `connected_gradle_exit_code=` (the connected
+Gradle invocation's own exit code, `not_run` before it starts, `unfinished` when the run was stopped
+during it), `first_failure=` (`none`, or the stage and cause of the first failure on one line) and one
+`cleanup_failure=` per failed cleanup step. A Gradle failure keeps its exit code even when every test
+passed: `test_verdict=pass` with `run_verdict=fail` says the tests passed but Gradle itself failed,
+and `first_failure` quotes what Gradle reported without guessing why. A cleanup failure fails a
+passing run but never replaces an earlier cause or exit code. Below API 30 some tests are filtered by `@SdkSuppress`,
 which fails the test count check, and below API 33 the
 [base feature tests](java/com/kimjisub/launchpad/basefeatures/README.md) fail on purpose, so a run
 of the whole suite needs an API 33+ device; on older devices pass the classes or methods that run there.

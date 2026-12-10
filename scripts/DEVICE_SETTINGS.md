@@ -43,7 +43,10 @@ its exit handler: a folder without `ui-status.txt` holds a run that never finish
 - `device-settings-app.txt`: raw app-process confirmation output.
 - `ui-status.txt`: its first line says whether preparation completed, when it ran,
   and each reset's old/new values; the following lines retain exit code and elapsed
-  time, plus the connected runner's existing test verdict.
+  time, plus the connected runner's existing test verdict. The connected runner also
+  writes `run_verdict`, `test_verdict`, `connected_gradle_exit_code`, `first_failure`
+  and any `cleanup_failure` lines between them (see the
+  [instrumented test inventory](../app/src/androidTest/README.md)).
 - `gradle-ui.txt` and (for the base suite) `instrumentation.txt`: raw test output.
   Connected tests also retain `preflight-build.txt`, `logcat.txt` and
   `test-starts.txt`.
