@@ -25,9 +25,15 @@ DISPLAY_OVERRIDES = ("size", "density")
 # Samsung's screen resolution setting keeps its density here, and `wm density` reports it as an
 # override even when nobody set one: `wm density reset` returns to it, not to the physical density
 # (a Galaxy S8+ at WQHD+ reports "Override density: 560" over a physical 420 straight after a reset).
-# A density override equal to this value is the device's own default. Samsung's matching size
-# setting is not used: on that phone it reads 720,1280 while `wm size` reports no override.
+# A density override equal to this value is the device's own default.
 DEFAULT_DENSITY_SETTING = ("secure", "default_display_density_forced")
+# The size Samsung's screen resolution setting keeps. A lower resolution (FHD+ or HD+ on a WQHD+
+# panel) shows in `wm size` as an override of the whole panel scaled down, paired with the density
+# above. The size and the density of that setting go together: resetting the size alone would leave
+# the full panel with the lower resolution's density, a screen the setting never offers. This value
+# alone does not prove a size override is the setting's: on a Galaxy S8+ at WQHD+ it reads 720,1280
+# while `wm size` reports no override, and the tests set 720x1280 themselves.
+DEFAULT_SIZE_SETTING = ("secure", "default_display_size_forced")
 PROBE = "com.kimjisub.launchpad.dev.test/com.kimjisub.launchpad.DeviceSettingsProbe"
 # Packages whose processes run the tests, Orchestrator first so it cannot start the next test. A run
 # stopped by a time limit or a signal ends Gradle on the computer, but the instrumentation it started
@@ -43,6 +49,41 @@ TEST_PROCESSES = ("^(com[.]kimjisub[.](launchpad[.]dev|design[.]test)|androidx[.
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def scaled_panel(size, physical):
+    """Whether `size` is the whole `physical` panel scaled down evenly, as a lower resolution is."""
+    try:
+        width, height = (int(part) for part in size.split("x"))
+        full_width, full_height = (int(part) for part in physical.split("x"))
+    except ValueError:
+        return False
+    return width < full_width and width * full_height == height * full_width
+
+
+def resolution_size(snapshot):
+    """The lower resolution Samsung's setting keeps, when it keeps one: the whole panel scaled down."""
+    size = snapshot.get("samsung_size_setting", "")
+    return size if scaled_panel(size, snapshot.get("physical_size", "")) else ""
+
+
+def unpaired_size_reset(before):
+    """Why resetting the size override in `before` on its own cannot put the display back, or None.
+
+    On a Samsung phone at a lower resolution the density counts as the phone's own and stays. If
+    `wm size reset` then clears the size, the whole panel is left at that lower resolution's density.
+    """
+    size = before["values"]["display.size"]
+    defaults = before.get("device_defaults", {})
+    if not size or "display.size" in defaults or before["values"]["display.density"] != defaults.get("display.density"):
+        return None
+    if scaled_panel(size, before.get("physical_size", "")):
+        # It looks like a lower resolution the setting does not name: resetting the density cannot
+        # bring its pair back either, as `wm density reset` returns to the same value.
+        return (f"Display size override {size} looks like a lower screen resolution of the "
+                f"{before['physical_size']} panel at density {defaults['display.density']}, but Samsung's "
+                f"resolution setting says {before.get('samsung_size_setting') or 'nothing'}")
+    return None
 
 
 def is_default(key, value, device_defaults=None):
@@ -67,19 +108,31 @@ class DeviceSettings:
         return subprocess.run(self.command + list(args), check=True, text=True,
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout).stdout.strip()
 
-    def display_override(self, name):
-        """The override `wm` reports for the display's size or density, or "" when it has none."""
-        match = re.search(rf"^Override {name}: (\S+)$", self.adb("shell", "wm", name), re.MULTILINE)
-        return match.group(1) if match else ""
+    def display(self, name):
+        """What `wm` reports for the display's size or density: {"physical": …, "override": …},
+        an empty string for either it does not report."""
+        output = self.adb("shell", "wm", name)
+        return {kind: match.group(1) if match else ""
+                for kind, match in ((kind, re.search(rf"^{kind.capitalize()} {name}: (\S+)$", output, re.MULTILINE))
+                                    for kind in ("physical", "override"))}
 
     def snapshot(self):
         values = {f"{namespace}.{key}": self.adb("shell", "settings", "get", namespace, key)
                   for namespace, key in SETTINGS}
-        values.update({f"display.{name}": self.display_override(name) for name in DISPLAY_OVERRIDES})
+        display = {name: self.display(name) for name in DISPLAY_OVERRIDES}
+        values.update({f"display.{name}": display[name]["override"] for name in DISPLAY_OVERRIDES})
         snapshot = {"time": now(), "values": values}
         density = self.adb("shell", "settings", "get", *DEFAULT_DENSITY_SETTING)
-        if density not in ("", "null"):
-            snapshot["device_defaults"] = {"display.density": density}
+        if density in ("", "null"):
+            return snapshot
+        snapshot["device_defaults"] = {"display.density": density}
+        snapshot["physical_size"] = display["size"]["physical"]
+        setting = self.adb("shell", "settings", "get", *DEFAULT_SIZE_SETTING)
+        snapshot["samsung_size_setting"] = "" if setting == "null" else setting.replace(",", "x")
+        size = values["display.size"]
+        if size and values["display.density"] == density and resolution_size(snapshot) == size:
+            # Samsung's lower resolution: its size and its density are both the phone's own.
+            snapshot["device_defaults"]["display.size"] = size
         return snapshot
 
     def rotation_snapshot(self):
@@ -114,17 +167,30 @@ class DeviceSettings:
             record["reset"] = [key for key, value in record["before"]["values"].items()
                                if not is_default(key, value, defaults)]
             self.save(record)
+            unpaired = unpaired_size_reset(record["before"])
+            if unpaired:
+                raise RuntimeError(f"{unpaired}: the size cannot be reset without its density. "
+                                   "Choose the screen resolution again in the phone's display settings")
+            # A size a stopped test left on a phone at a lower resolution must reset to that resolution,
+            # not to the whole panel, or the density no longer matches the screen.
+            size_after = resolution_size(record["before"]) if "display.size" in record["reset"] else None
             for full_key in record["reset"]:
                 self.reset(full_key)
             deadline = time.monotonic() + 10
             while True:
                 record["after"] = self.snapshot()
                 self.save(record)
+                after = record["after"]["values"]
                 defaults = record["after"].get("device_defaults")
-                if all(is_default(key, value, defaults) for key, value in record["after"]["values"].items()):
-                    break
+                if all(is_default(key, value, defaults) for key, value in after.items()):
+                    if size_after is None or after["display.size"] == size_after:
+                        break
+                    problem = (f"Display size reset left {after['display.size'] or 'the whole panel'} instead of "
+                               f"the {size_after} resolution at density {after['display.density']}")
+                else:
+                    problem = "Device settings did not return to their defaults"
                 if time.monotonic() >= deadline:
-                    raise RuntimeError("Device settings did not return to their defaults")
+                    raise RuntimeError(problem)
                 time.sleep(0.2)
             record["status"] = "awaiting_app"
         except (subprocess.SubprocessError, RuntimeError) as error:

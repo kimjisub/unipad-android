@@ -9,6 +9,14 @@ and `wm density` report, and reset any override (`wm size reset`, `wm density re
 A density override equal to Samsung's `secure default_display_density_forced` is the
 density the phone's screen resolution setting chose, and `wm density reset` returns to
 it (a Galaxy S8+ at WQHD+ reports `Override density: 560`), so it counts as no override.
+That setting's lower resolutions (FHD+, HD+) also override the size: the whole panel scaled
+down, kept in `secure default_display_size_forced`. Size and density go together, so a size
+override equal to that setting, at that density, is the phone's own too and both stay. A size
+override that looks like a lower resolution the setting does not name stops preparation before
+anything is reset: resetting the size alone would leave the whole panel at the lower resolution's
+density, and `wm density reset` returns to the same density. A size a stopped test left on a phone
+at a lower resolution must reset to that resolution; a reset that leaves the whole panel instead
+stops preparation.
 Tests that turn the display into a tablet or a larger screen put these back when
 they end, but a run stopped inside one leaves them on the emulator: a later run then
 starts on a 720 dp-wide display, where the navigation bar is the taskbar and the
@@ -38,7 +46,8 @@ its exit handler: a folder without `ui-status.txt` holds a run that never finish
 
 - `device-settings.json`: timestamped `before`, normalized `after`, and `final`
   snapshots (an empty `display.size` or `display.density` means no override; `device_defaults`
-  holds Samsung's default density when the phone has one), the keys reset, app verification time,
+  holds Samsung's default density, and its lower resolution's size when the phone is set to one;
+  `physical_size` and `samsung_size_setting` are what that check read), the keys reset, app verification time,
   and any preparation/read error.
 - `device-settings-app.txt`: raw app-process confirmation output.
 - `ui-status.txt`: its first line says whether preparation completed, when it ran,
