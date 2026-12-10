@@ -46,18 +46,39 @@ class MainBrowseLayoutTest {
 		val shows = 180.dp - 160.dp - placement.space
 		assertTrue("first tile shows ${shows.value}dp", shows >= 16.dp)
 
-		for (header in 0..240 step 7) for (extra in 20..700) for (rows in 1..8) for (tail in listOf(0, 18)) {
+		for (header in 0..240 step 7) for (extra in 0..700) for (rows in 1..8) for (tail in listOf(0, 18)) {
 			val viewport = (header + extra).dp
 			val p = factPlacement(viewport, header.dp, rows, tail.dp, 64.dp, 12.dp)
 			val factsTop = header.dp + p.space
 			val content = factsTop + p.tile * rows + 8.dp * (rows - 1) + tail.dp
 			if (content <= viewport) continue
+			val at = "header $header, area $viewport, $rows rows, tail $tail: $p"
+			assertTrue(at, p.tile in 44.dp..64.dp && p.space in 0.dp..16.dp)
+			if (extra < 16) {
+				// Too little under the header for 16dp of a tile: the tiles start right below it, so
+				// the edge still cuts the first one instead of an empty band.
+				assertEquals(at, 0f, p.space.value, 0f)
+				continue
+			}
 			val cut = (0 until rows).any { row ->
 				val top = factsTop + (p.tile + 8.dp) * row
 				viewport >= top + 16.dp && viewport <= top + p.tile - 8.dp
 			}
-			assertTrue("header $header, area $viewport, $rows rows, tail $tail: $p ends on no tile", cut)
-			assertTrue(p.tile in 44.dp..64.dp && p.space in 4.dp..16.dp)
+			assertTrue("$at ends on no tile", cut)
+			// The usual 4-16dp above the tiles is kept whenever it can show 16dp of one.
+			if (extra >= 20) assertTrue(at, p.space >= 4.dp)
+		}
+	}
+
+	@Test
+	fun aHeaderAlmostAsTallAsTheAreaLeavesNoEmptyBand() {
+		// A 640x360 pack panel's 176dp area under a header 10-11dp shorter than it: the usual 12dp
+		// above the tiles would end the area on the empty band under the header.
+		for (header in 156..176) {
+			val p = factPlacement(176.dp, header.dp, 4, 18.dp, 64.dp, 12.dp)
+			val shows = 176.dp - header.dp - p.space
+			val at = "header $header: $p"
+			if (header <= 160) assertTrue(at, shows >= 16.dp) else assertEquals(at, 0f, p.space.value, 0f)
 		}
 	}
 

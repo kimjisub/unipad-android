@@ -119,12 +119,15 @@ fun MainLibraryPanel(
 					Fact(R.drawable.sym_play_arrow, openCount.toString(), stringResource(R.string.MPT_playCount)),
 				),
 				tile = 52.dp,
-				space = 8.dp,
+				// The space under the version is the facts' own, so a short area can close it up
+				// rather than end on an empty band.
+				space = 16.dp,
 				stretchLast = true,
 				header = {
-					// Top-aligned, so the update notice below can change its height without moving anything.
+					// Top-aligned, so the update notice below can change its height without moving the logo;
+					// only the facts fit themselves to the room it leaves.
 					Column(
-						Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
+						Modifier.fillMaxWidth().padding(top = 16.dp),
 						horizontalAlignment = Alignment.CenterHorizontally,
 					) {
 						Image(
@@ -304,7 +307,10 @@ internal data class FactPlacement(val tile: Dp, val space: Dp)
  * the tiles' height and the space above them are chosen so the area's bottom edge cuts through a
  * tile: its top shows at least [FactPeek] and at least [FactCutMin] of it is hidden. A bottom edge
  * on a gap or just past a tile would look like the end of the panel, so nobody would scroll on.
- * Only a header taller than the area leaves no tile to show; then the edge cuts the header.
+ * The space above the tiles stays in [FactSpaceRange] when that is enough, and only then narrows
+ * towards nothing. A header that leaves less than [FactPeek] under it gets the tiles right below it,
+ * so the edge still cuts the first tile, however little of it shows; a header taller than the area
+ * leaves no tile to show, and the edge cuts the header.
  */
 internal fun factPlacement(viewport: Dp, header: Dp, rows: Int, tail: Dp, tile: Dp, space: Dp): FactPlacement {
 	if (rows <= 0) return FactPlacement(tile, space)
@@ -312,21 +318,27 @@ internal fun factPlacement(viewport: Dp, header: Dp, rows: Int, tail: Dp, tile: 
 	val fit = fitTile(space)
 	if (fit >= tile) return FactPlacement(tile, space)
 	if (fit >= FactMinHeight) return FactPlacement(fit, space)
+	if (header > viewport) return FactPlacement(FactMinHeight, space)
 	val wanted = space.value.toInt()
-	var best: FactPlacement? = null
-	var bestCost = Int.MAX_VALUE
-	for (s in FactSpaceRange) {
-		for (t in FactMinHeight.value.toInt()..FactMaxHeight.value.toInt()) {
-			val shows = fitTile(s.dp) >= t.dp || cutsThroughTile(viewport - header - s.dp, rows, t.dp)
-			// The tiles stay compact, and the space above them moves less than they do.
-			val cost = (t - FactMinHeight.value.toInt()) + 2 * abs(s - wanted)
-			if (shows && cost < bestCost) {
-				best = FactPlacement(t.dp, s.dp)
-				bestCost = cost
+	fun cheapest(spaces: IntRange): FactPlacement? {
+		var best: FactPlacement? = null
+		var bestCost = Int.MAX_VALUE
+		for (s in spaces) {
+			for (t in FactMinHeight.value.toInt()..FactMaxHeight.value.toInt()) {
+				val shows = fitTile(s.dp) >= t.dp || cutsThroughTile(viewport - header - s.dp, rows, t.dp)
+				// The tiles stay compact, and the space above them moves less than they do.
+				val cost = (t - FactMinHeight.value.toInt()) + 2 * abs(s - wanted)
+				if (shows && cost < bestCost) {
+					best = FactPlacement(t.dp, s.dp)
+					bestCost = cost
+				}
 			}
 		}
+		return best
 	}
-	return best ?: FactPlacement(FactMinHeight, space)
+	return cheapest(FactSpaceRange)
+		?: cheapest(0 until FactSpaceRange.first)
+		?: FactPlacement(FactMinHeight, 0.dp)
 }
 
 /** Whether an edge [edge] below the first tile's top cuts a tile, showing its top and hiding its rest. */

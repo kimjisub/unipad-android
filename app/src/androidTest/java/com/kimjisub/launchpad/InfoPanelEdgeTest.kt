@@ -10,6 +10,7 @@ import com.kimjisub.launchpad.manager.UpdateStatus
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.regex.Pattern
 import kotlin.math.abs
 
 /**
@@ -63,7 +64,9 @@ class InfoPanelEdgeTest : BaseUITest() {
 
     /**
      * The panel's scrolling part either holds every fact whole, or its bottom edge runs through a fact
-     * that shows at least [MIN_SHOWN_DP] of itself.
+     * that shows at least [MIN_SHOWN_DP] of itself. An area with less room than that under the header
+     * still ends on something: on a fact that starts right under the header's last line, or on the
+     * header itself. Never on an empty band under the header.
      */
     private fun assertEdgeCutsAFact(panel: Rect, facts: List<Int>, label: String) {
         val density = context.resources.displayMetrics.density
@@ -83,9 +86,18 @@ class InfoPanelEdgeTest : BaseUITest() {
             return
         }
         val cut = tiles.filter { abs(it.bottom - area.bottom) <= 2 }
+        if (cut.any { it.height() >= MIN_SHOWN_DP * density }) return
+        // The header's last line: the lowest text in the area outside the facts.
+        val headerBottom = device.findObjects(By.pkg(PACKAGE_NAME).text(Pattern.compile("(?s).+")))
+            .map(UiObject2::getVisibleBounds)
+            .filter { text -> !text.isEmpty && Rect.intersects(text, area) && tiles.none { Rect.intersects(it, text) } }
+            .maxOfOrNull { it.bottom }
+        println("Info panel edge, $label: header ends at $headerBottom")
+        val factRightUnderHeader = headerBottom != null && cut.any { it.top - headerBottom <= CLOSE_DP * density }
+        val headerCut = headerBottom != null && abs(headerBottom - area.bottom) <= 2
         assertTrue(
-            "$label: the scrolling part ends at ${area.bottom} on no fact (facts at [$found])",
-            cut.any { it.height() >= MIN_SHOWN_DP * density },
+            "$label: the scrolling part ends at ${area.bottom} on no fact (facts at [$found], header ends at $headerBottom)",
+            factRightUnderHeader || headerCut,
         )
     }
 
@@ -115,5 +127,7 @@ class InfoPanelEdgeTest : BaseUITest() {
         /** 411 × 868 dp, the same phone at its default resolution. */
         val WIDE = Display("868x411", 1080 to 2280, 420)
         const val MIN_SHOWN_DP = 12
+        /** How close under the header's last line a fact starts when the facts close up to it. */
+        const val CLOSE_DP = 4
     }
 }
