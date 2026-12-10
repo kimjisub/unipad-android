@@ -198,6 +198,8 @@ class MainActivity : BaseActivity() {
 	// Set from the first play press until the list is back, so a double press opens one play screen.
 	private var playOpening = false
 	private var scrollToTopTrigger by mutableIntStateOf(0)
+	// How many times this screen has read the pack folders; device tests count it.
+	private var listReads by mutableIntStateOf(0)
 	private var scrollToCenterIndex by mutableIntStateOf(-1)
 	private var scrollToCenterTrigger by mutableIntStateOf(0)
 	private var currentSort by mutableStateOf<Pair<MainTotalPanelViewModel.SortMethod, Boolean>?>(null)
@@ -509,6 +511,7 @@ class MainActivity : BaseActivity() {
 				if (unipackList.isEmpty()) closeSearch() else dropSelectionOutsideResults()
 
 				if (!keepPosition) scrollToTopTrigger++
+				listReads++
 				listLoaded = true
 				listRefreshing = false
 				if (refreshAgain) update()

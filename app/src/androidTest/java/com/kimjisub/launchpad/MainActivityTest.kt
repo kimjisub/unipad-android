@@ -496,7 +496,8 @@ class MainActivityTest : BaseUITest() {
     }
 
     private fun requestRefresh(main: MainActivity) {
-        MainActivity::class.java.getDeclaredMethod("update").apply { isAccessible = true }.invoke(main)
+        MainActivity::class.java.getDeclaredMethod("update", Boolean::class.javaPrimitiveType)
+            .apply { isAccessible = true }.invoke(main, false)
     }
 
     /** Completed list reads of the resumed main screen, once no read is running or starts for a while. */
@@ -510,7 +511,7 @@ class MainActivityTest : BaseUITest() {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 val main = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
                     .filterIsInstance<MainActivity>().singleOrNull() ?: return@runOnMainSync
-                count = (delegate(main, "scrollToTopTrigger") as MutableIntState).intValue
+                count = (delegate(main, "listReads") as MutableIntState).intValue
                 refreshing = (delegate(main, "listRefreshing") as MutableState<*>).value as Boolean
             }
             if (count != last || refreshing) {
