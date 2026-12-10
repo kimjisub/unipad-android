@@ -204,6 +204,15 @@ internal object DisplaySettings {
     }
 
     /**
+     * Writes the user rotation preference [rotation] (`free` or `lock N`) at the display's present size
+     * and density, and waits until the display has applied it (see [setUserRotation]).
+     */
+    fun writeRotation(device: UiDevice, rotation: String) {
+        val metrics = readMetrics(device)
+        setUserRotation(device, metrics.size, metrics.density, rotation)
+    }
+
+    /**
      * Writes the user rotation preference [rotation] (`free` or `lock N`) and waits until the display
      * has applied it. With [write] false nothing is written: the preference found is only waited for,
      * as where [with] leaves the rotation to the app.

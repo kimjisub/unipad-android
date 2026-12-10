@@ -122,8 +122,8 @@ class AudioOutputFailureTest {
         assertTrue("Cancelling the retry must keep the pack open", !activity.isFinishing && !activity.isDestroyed)
 
         // Back on the menu's main page, its first row still leads to the list, and quit returns to the pack list.
-        // The menu's own Back button, by its tag: the system navigation bar's Back has the same description.
-        screen.click(By.res("menu_back").desc(text(R.string.menu_back)))
+        // The menu's own Back button, in the app's window: the system navigation bar's Back has the same description.
+        screen.click(By.pkg(activity.packageName).desc(text(R.string.menu_back)))
         screen.node(By.res("menu_sound_failures"))
         screen.click(By.desc(text(R.string.quit)))
         screen.await("Quit did not close the failed pack") { activity.isFinishing || activity.isDestroyed }

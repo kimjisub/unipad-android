@@ -66,8 +66,9 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
      * Runs [block] with the display at [size], landscape, and restores both after. From Android 15 the
      * suite's display settings lock the rotation and put the lock back. On Android 13 and 14 no lock
      * survives the size change ([DisplaySettings.keepsRotationLock]), so the rotation is left free and
-     * the play screen's own landscape request turns the display; there auto-rotate has to be on before
-     * the test, or [DisplaySettings.with] refuses before anything changes. Before, a size change can
+     * the play screen's own landscape request turns the display; a lock to the natural rotation is
+     * freed for that time, and any other lock is refused by [DisplaySettings.with] before anything
+     * changes. Before, a size change can
      * re-lock the rotation to the portrait one (see [DisplaySettings.withPhoneDisplay]), so the rotation
      * preference read first is written again after each size change and read back.
      */
@@ -75,11 +76,17 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val landscape = if (size.first > size.second) Surface.ROTATION_0 else Surface.ROTATION_90
             val lock = if (DisplaySettings.keepsRotationLock) landscape else null
+            // A lock to the natural rotation, as a phone's portrait home screen leaves, is freed for the
+            // size change and written again once the size is back, when the home screen shows that rotation.
+            val previous = DisplaySettings.read(screen.device).rotation
+            val freed = lock == null && previous == "lock ${Surface.ROTATION_0}"
+            if (freed) DisplaySettings.writeRotation(screen.device, "free")
             resizedWithoutLock = lock == null
             try {
                 DisplaySettings.with(screen.device, size = size, rotation = lock, block = block)
             } finally {
                 resizedWithoutLock = false
+                if (freed) DisplaySettings.writeRotation(screen.device, previous)
             }
             return
         }
