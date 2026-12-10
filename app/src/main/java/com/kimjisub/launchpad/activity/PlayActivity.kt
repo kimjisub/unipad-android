@@ -242,6 +242,8 @@ class PlayActivity : BaseActivity() {
 	private var theme by mutableStateOf<IThemeResources?>(null)
 	private var logoLedColor by mutableIntStateOf(0)
 	private var startReady by mutableStateOf(false)
+	// The open menu's width in pixels, safe-area padding included, so a notice can sit beside it.
+	private var optionPanelWidthPx = 0
 	/** The play indicator sits above the pads in its short form: the space beside them is too narrow. */
 	private var indicatorAbove by mutableStateOf(false)
 	/**
@@ -390,7 +392,7 @@ class PlayActivity : BaseActivity() {
 		}
 
 		override fun showToast(resId: Int) {
-			Snackbar.make(findViewById(android.R.id.content), resId, Snackbar.LENGTH_SHORT).show()
+			showNotice(getString(resId))
 		}
 
 		override fun finishWithNotice(resId: Int) {
@@ -602,6 +604,30 @@ class PlayActivity : BaseActivity() {
 		startReady = theme != null
 	}
 
+	/**
+	 * A short notice at the bottom of the screen. While the menu is open it sits beside the menu, not over
+	 * it: a notice over the bottom rows took the tap meant for them (such as "Restore previous autoplay"
+	 * right after a restore) until it went away.
+	 */
+	private fun showNotice(text: CharSequence) {
+		val snackbar = Snackbar.make(findViewById(android.R.id.content), text, Snackbar.LENGTH_SHORT)
+		keepClearOfOptionPanel(snackbar.view)
+		snackbar.show()
+	}
+
+	private fun keepClearOfOptionPanel(notice: View) {
+		val panel = optionPanelWidthPx
+		if (!vm.isOptionWindowVisible || panel <= 0) return
+		val content = findViewById<View>(android.R.id.content)
+		val lp = notice.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+		// A window too narrow for a notice beside the menu (a small split screen) keeps it in its usual place.
+		val room = content.width - panel - lp.leftMargin - lp.rightMargin
+		if (room < NOTICE_MIN_WIDTH_DP * resources.displayMetrics.density) return
+		// The menu sits at the end edge. The notice takes these margins as its own and adds the system bars to them.
+		if (content.layoutDirection == View.LAYOUT_DIRECTION_RTL) lp.leftMargin += panel else lp.rightMargin += panel
+		notice.layoutParams = lp
+	}
+
 	private suspend fun initTheme() {
 		val themeId = p.selectedTheme
 		theme = try {
@@ -610,12 +636,12 @@ class PlayActivity : BaseActivity() {
 			throw e
 		} catch (e: OutOfMemoryError) {
 			Log.err("Theme OOM: $themeId", e)
-			Snackbar.make(findViewById(android.R.id.content), "${getString(string.skinMemoryErr)}\n$themeId", Snackbar.LENGTH_SHORT).show()
+			showNotice("${getString(string.skinMemoryErr)}\n$themeId")
 			showRestartDialog = true
 			null
 		} catch (e: Exception) {
 			Log.err("Theme load failed: $themeId", e)
-			Snackbar.make(findViewById(android.R.id.content), "${getString(string.skinErr)}\n$themeId", Snackbar.LENGTH_SHORT).show()
+			showNotice("${getString(string.skinErr)}\n$themeId")
 			p.selectedTheme = getPackageName()
 			// fullLoad, or the fallback carries no playbg/btn/chain drawables and the play screen
 			// renders black instead of the default skin (unipad-android#72).
@@ -1394,6 +1420,7 @@ class PlayActivity : BaseActivity() {
 
 		Column(
 			modifier = Modifier
+				.onSizeChanged { optionPanelWidthPx = it.width }
 				.fillMaxHeight()
 				.background(panelBg)
 				.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
@@ -2306,3 +2333,6 @@ private val LOGO_MIN_WIDTH = 24.dp
 
 /** Auto Mapping row colours, each kept readable on the option panel. */
 private data class AutoMappingColors(val label: Color, val arrow: Color, val progress: Color)
+
+// Narrower than this beside the menu, a notice keeps its usual place instead of wrapping into a column.
+private const val NOTICE_MIN_WIDTH_DP = 240

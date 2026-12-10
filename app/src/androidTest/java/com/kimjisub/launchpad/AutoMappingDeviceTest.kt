@@ -2,6 +2,7 @@ package com.kimjisub.launchpad
 
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Rect
 import android.os.SystemClock
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.activity.MainActivity
@@ -81,6 +82,33 @@ class AutoMappingDeviceTest : BaseUITest() {
         clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Second restore did not swap back", waitUntil(30_000L) { file.readText() == mapped })
         takeScreenshot("automapping_restored_again")
+    }
+
+    @Test
+    fun restoreNoticeSitsBesideTheMenuAndLeavesRestorePressable() {
+        enterPack()
+        clickRow(str(R.string.autoMapping))
+        clickRow(str(R.string.autoMappingApply))
+        val file = File(TestUniPack.folder(context), "autoPlay")
+        assertTrue("Mapping never saved", waitUntil(30_000L) { file.readText() != original })
+        assertTrue("Mapping did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
+        clickRow(restoreLabel)
+        clickRow(str(R.string.autoPlayRestoreApply))
+        assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
+        val text = device.wait(Until.findObject(By.text(str(R.string.autoPlayRestored))), 30_000L)
+        assertNotNull("Restore notice missing", text)
+        // The whole notice, not only its text: its outer frame is what took the taps.
+        val notice = (text!!.parent?.parent ?: text.parent ?: text).visibleBounds
+        val menu = device.findObject(By.res("play_options")).visibleBounds
+        takeScreenshot("restore_notice_beside_menu")
+        assertFalse("Notice $notice overlaps the menu $menu", Rect.intersects(notice, menu))
+        // Pressed while the notice is still up, the row opens its confirmation.
+        assertTrue("Notice left before the row could be pressed", device.hasObject(By.text(str(R.string.autoPlayRestored))))
+        menuRow(restoreLabel).click()
+        assertTrue(
+            "Restore row did not open its confirmation while the notice showed",
+            device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L),
+        )
     }
 
     @Test
