@@ -11,14 +11,12 @@
 	<string name="warning">Avviso</string>
 	<string name="error">ERRORE</string>
 	<string name="errOccur">Si è verificato un errore.</string>
-	<string name="wait_a_sec">Attendi un momento…</string>
 	<string name="importing">Importazione</string>
 	<string name="loading">Caricamento</string>
 	<string name="loading_phase_info">Lettura informazioni…</string>
 	<string name="loading_phase_keysound">Caricamento suoni…</string>
 	<string name="loading_phase_keyled">Caricamento LED…</string>
 	<string name="loading_phase_autoplay">Caricamento autoplay…</string>
-	<string name="loading_phase_audio">Caricamento audio…</string>
 	<string name="download">Scarica</string>
 	<string name="downloadWaiting">In attesa di download</string>
 	<string name="downloaded">Scaricato</string>
@@ -82,7 +80,7 @@
 	<string name="fileSize">Dimensione File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Riproduzione Automatica</string>
 	<string name="guidePlay">Guida</string>
 	<string name="stepPractice">Passo</string>
@@ -110,27 +108,24 @@
 	<!--Version-->
 	<string name="update_check">Cerca aggiornamenti</string>
 	<string name="update_offer_title">È disponibile una nuova versione</string>
-	<string name="update_offer_body">Scaricala ora o più tardi. Scegli quando installarla dopo aver finito di suonare.</string>
 	<string name="update_download">Scarica la nuova versione</string>
 	<string name="update_later">Più tardi</string>
 	<string name="update_downloading_title">Download della nuova versione</string>
 	<string name="update_ready_title">La nuova versione è pronta</string>
-	<string name="update_ready_body">L\'installazione riavvia l\'app. Tornerai all\'elenco dei pack.</string>
 	<string name="update_install">Installa e riavvia</string>
 	<string name="update_none">Al momento non ci sono aggiornamenti disponibili.</string>
-	<string name="update_check_failed">Impossibile cercare aggiornamenti. Controlla la connessione e riprova.</string>
-	<string name="update_check_again">Controlla di nuovo</string>
+	<string name="update_check_failed_title">Impossibile cercare aggiornamenti</string>
 	<string name="update_close">Chiudi</string>
-	<string name="update_failed">Impossibile completare l\'aggiornamento. Riprova più tardi.</string>
+	<string name="update_failed_title">Aggiornamento non riuscito</string>
 	<string name="update_retry">Riprova</string>
 	<string name="update_check_in_store">Controlla nel negozio</string>
-	<string name="update_unsupported">Su questo dispositivo, controlla gli aggiornamenti nel negozio.</string>
-	<string name="update_store_notice">Controllo su Google Play. L\'aggiornamento dell\'app potrebbe chiudere UniPad.</string>
+	<string name="update_in_app_unavailable">Aggiornamento in-app non disponibile</string>
+	<string name="update_store_ask">Aprire Google Play?</string>
 	<string name="update_store_open">Apri negozio</string>
-	<string name="update_store_unavailable">Impossibile aprire il negozio. Controlla di nuovo più tardi.</string>
+	<string name="update_store_open_failed">Impossibile aprire il negozio</string>
 
-	<string name="permissionRequire">È necessario l\'accesso alla memoria esterna per salvare i file del progetto.\nConcedi l\'autorizzazione.</string>
-	<string name="permissionDenied">L\'app richiede l\'accesso alla memoria esterna.\nAttiva le autorizzazioni in [Impostazioni] > [Autorizzazioni]</string>
+	<string name="storagePermissionTitle">Serve l’accesso all’archiviazione per salvare i pack</string>
+	<string name="openSettings">Apri impostazioni</string>
 	<string name="guide_download_new">Scarica nuovi pack</string>
 	<string name="guide_import_external">Importa pack scaricati</string>
 	<string name="guide_restore_packs">Recupera pack mancanti</string>
@@ -140,10 +135,17 @@
 	<string name="guide_empty_step_pads">Niente Launchpad? Tocca semplicemente i pad sullo schermo.</string>
 	<string name="guide_empty_link">Guida introduttiva</string>
 	<string name="unipack_play">Suona</string>
-	<string name="doYouWantToDeleteUniPack">Vuoi eliminare questo progetto?</string>
+	<string name="deletePackTitle">Elimina \"%1$s\"</string>
+	<string name="deleteFailed">Impossibile eliminare</string>
 	<string name="importComplete">Pack importato!</string>
 	<string name="importPlayNow">Suona ora</string>
 	<string name="importFailed">Importazione non riuscita</string>
+	<string name="import_not_zip">Non è un file ZIP</string>
+	<string name="import_not_unipack">Non è un UniPack</string>
+	<string name="import_cannot_open">Impossibile aprire questo file</string>
+	<string name="import_pick_another">Scegli un altro file</string>
+	<string name="import_pack_structure">Struttura del pack</string>
+	<string name="close">Chiudi</string>
 	<string name="copied">Copiato negli appunti.</string>
 	<string name="skinMemoryErr">Impossibile applicare la skin.\nRiavvia l\'app.</string>
 	<string name="skinErr">Impossibile applicare la skin.\nReimposta la skin.</string>
@@ -160,7 +162,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Riavvio dell\'app necessario.</string>
 	<string name="doYouWantToRestartApp">Vuoi riavviare l\'app?</string>
 
 	<string name="theme_import_success">Tema importato con successo.</string>
@@ -210,7 +211,7 @@
 	<string name="MPP_padSize">Dimensione Pad</string>
 	<string name="MPP_chain">Catena</string>
 	<string name="MPP_soundFiles">File Audio</string>
-	<string name="MPP_ledEvents">Eventi Led</string>
+	<string name="MPP_ledEvents">Eventi LED</string>
 	<string name="MPP_fileSize">Dimensione File</string>
 	<string name="MPP_playCount">Volte Giocato</string>
 	<string name="MPP_downloadedDate">Data Download</string>
@@ -230,6 +231,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Sito Web</string>
 	<string name="cd_bookmark">Segnalibro</string>
+	<string name="cd_more">Altre opzioni</string>
 	<string name="cd_delete">Elimina</string>
 	<string name="cd_logo">Logo UniPad</string>
 	<string name="cd_autoplay_prev">Precedente</string>
@@ -440,4 +442,66 @@
 	<string name="store_listfail_title">Impossibile caricare l\'elenco dei pack</string>
 	<string name="store_listfail_body">Controlla la connessione a Internet e riprova.</string>
 	<string name="store_listfail_retry">Riprova</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">Sfida di una sezione</string>
+	<string name="challenge_section_name">Sezione %1$d</string>
+	<string name="challenge_select_title">Una sezione al tuo ritmo</string>
+	<string name="challenge_select_detail">%1$s · %2$s · Facile</string>
+	<string name="challenge_select_text">Il gioco aspetta finché non premi il pad giusto.</string>
+	<string name="challenge_prepare">Prepara</string>
+	<string name="challenge_back_to_free_play">Torna a suonare liberamente</string>
+	<string name="challenge_back_short">Indietro</string>
+	<string name="challenge_preparing_title">Preparazione dei suoni</string>
+	<string name="challenge_preparing_text">Potrai premere «Inizia» al termine della preparazione.</string>
+	<string name="challenge_start">Inizia</string>
+	<string name="challenge_ready_title">Tutto pronto per iniziare</string>
+	<string name="challenge_ready_text">L\'1 nel contorno continuo è il bersaglio attuale, il 2 nel contorno tratteggiato è il prossimo. Non sono posizioni dei pad né numeri di catena. Non ci sono limiti di tempo né punteggio.</string>
+	<string name="challenge_progress">%1$d / %2$d completati</string>
+	<string name="challenge_progress_short">%1$d/%2$d fatti</string>
+	<string name="challenge_current_target">Bersaglio attuale:</string>
+	<string name="challenge_press_text">Premi l\'1 nel contorno continuo.</string>
+	<string name="challenge_pause">Metti in pausa</string>
+	<string name="challenge_target_short_before">Bersaglio</string>
+	<string name="challenge_target_short_after">· continuo</string>
+	<string name="challenge_pause_short">Pausa</string>
+	<string name="challenge_paused_title">In pausa</string>
+	<string name="challenge_paused_text">Premi «Continua» per riprendere dal prossimo bersaglio.</string>
+	<string name="challenge_continue">Continua</string>
+	<string name="challenge_start_over">Ricomincia</string>
+	<string name="challenge_lost_title">In pausa: la preparazione è andata persa</string>
+	<string name="challenge_lost_text">Controlla di nuovo i suoni e i dati della sezione.</string>
+	<string name="challenge_prepare_again">Prepara di nuovo</string>
+	<string name="challenge_preparing_again_text">Il gioco non inizierà da solo al termine della preparazione.</string>
+	<string name="challenge_ready_again_title">Puoi ricominciare</string>
+	<string name="challenge_ready_again_text">Il tentativo precedente si è fermato perché la preparazione è andata persa.</string>
+	<string name="challenge_start_from_beginning">Inizia dal principio</string>
+	<string name="challenge_failed_title">Impossibile preparare il gioco</string>
+	<string name="challenge_failed_text">Prepara di nuovo o torna a suonare liberamente.</string>
+	<string name="challenge_failed_retry">Riprova</string>
+	<string name="challenge_damaged_title">Impossibile preparare i dati danneggiati del gioco</string>
+	<string name="challenge_damaged_text">Puoi ancora suonare liberamente con un pack che si può aprire.</string>
+	<string name="challenge_none_title">Nessun gioco preparato per questo pack</string>
+	<string name="challenge_none_text">Puoi suonare liberamente.</string>
+	<string name="challenge_unconfirmed_title">Impossibile confermare il suono</string>
+	<string name="challenge_unconfirmed_text">Prepara di nuovo.</string>
+	<string name="challenge_completed_title">Sezione completata</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">Hai suonato %1$d bersaglio al tuo ritmo.</item>
+		<item quantity="many">Hai suonato tutti i %1$d bersagli al tuo ritmo.</item>
+		<item quantity="other">Hai suonato tutti i %1$d bersagli al tuo ritmo.</item>
+	</plurals>
+	<string name="challenge_try_again">Gioca ancora</string>
+	<string name="challenge_retry_title">Preparati a riprovare</string>
+	<string name="challenge_retry_text">Suona la stessa sezione dall\'inizio.</string>
+	<string name="challenge_chain_title">Tornare a suonare liberamente?</string>
+	<string name="challenge_chain_text">Per cambiare catena devi uscire dal gioco.</string>
+	<string name="challenge_keep_playing">Continua a giocare</string>
+	<string name="challenge_gone_title">Impossibile aprire il pack originale</string>
+	<string name="challenge_gone_text">Scegli un altro pack dall\'elenco.</string>
+	<string name="challenge_go_to_list">Vai all\'elenco dei pack</string>
+	<string name="challenge_target_description">Bersaglio attuale, riga %1$d, colonna %2$d, %3$d di %4$d completati</string>
+	<string name="preview_name">Anteprima</string>
+	<string name="preview_playing">In riproduzione</string>
+	<string name="preview_stopped">Fermo</string>
 </resources>

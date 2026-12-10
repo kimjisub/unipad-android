@@ -21,17 +21,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.traversalIndex
-import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.midi.MidiConnectionStatus
 import com.kimjisub.launchpad.midi.MidiConnectionStatus.Phase
+import com.kimjisub.launchpad.ui.compose.WholeWordsText
 
 /** Both web rows can be omitted together if the guide is still unavailable at release. */
 internal object MidiHelpLinks {
@@ -69,9 +72,9 @@ internal fun MidiStatusPanel(status: MidiConnectionStatus, onAllow: () -> Unit) 
 						status.modelUnknown || status.phase == Phase.PERMISSION -> Color(0xFFFFA726)
 						else -> MaterialTheme.colorScheme.onSurfaceVariant
 					}, CircleShape))
-				Text(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall.copy(lineBreak = guidanceLineBreak))
+				WholeWordsText(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
 			}
-			Text(stringResource(detail), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall.copy(lineBreak = guidanceLineBreak))
+			WholeWordsText(stringResource(detail), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 			if (status.connected && status.modelUnknown) Text(stringResource(R.string.midi_status_unknown), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
 			if (status.connected) status.firmware?.let {
 				Text(stringResource(R.string.midi_status_firmware, it), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
@@ -81,7 +84,22 @@ internal fun MidiStatusPanel(status: MidiConnectionStatus, onAllow: () -> Unit) 
 	}
 }
 
-private val guidanceLineBreak = LineBreak.Paragraph.copy(wordBreak = LineBreak.WordBreak.Phrase)
+/**
+ * A button of the help that carries its label itself: in one scrolled so far that only its edge shows,
+ * the label is out of sight, and a screen reader would not read it there and call the button nothing.
+ */
+@Composable
+internal fun HelpButton(
+	label: String,
+	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
+	labelModifier: Modifier = Modifier,
+	color: Color = Color.Unspecified,
+) {
+	TextButton(onClick = onClick, modifier = modifier.semantics { text = AnnotatedString(label) }) {
+		Text(label, labelModifier.clearAndSetSemantics { }, color = color)
+	}
+}
 
 internal val usbHelpQuestions = listOf(
 	R.string.midi_help_find to R.string.midi_help_find_body,
@@ -107,21 +125,20 @@ internal fun MidiConnectionHelp(
 		.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 		Text(stringResource(R.string.midi_help_title), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.titleMedium,
 			modifier = Modifier.semantics { heading(); traversalIndex = -3f })
-		TextButton(onClick = onClose, modifier = Modifier.semantics { traversalIndex = -2f }) { Text(stringResource(R.string.midi_help_close)) }
+		HelpButton(stringResource(R.string.midi_help_close), onClose, Modifier.semantics { traversalIndex = -2f })
 		questions.forEachIndexed { index, (question, body) ->
-			TextButton(onClick = { onExpand(index) }, modifier = Modifier.fillMaxWidth().semantics {
+			HelpButton(stringResource(question), { onExpand(index) }, Modifier.fillMaxWidth().semantics {
 				traversalIndex = if (expanded == index) 0f else index + 1f
 				stateDescription = if (expanded == index) expandedDescription else collapsedDescription
-			}) { Text(stringResource(question), modifier = Modifier.fillMaxWidth()) }
+			}, Modifier.fillMaxWidth())
 			if (expanded == index) {
-				Text(stringResource(body), color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium.copy(lineBreak = guidanceLineBreak), modifier = Modifier.padding(horizontal = 12.dp).semantics { traversalIndex = 0.1f })
-				if (question == R.string.midi_help_firmware && MidiHelpLinks.enabled) TextButton(onClick = { onBrowse(MidiHelpLinks.firmware) }, modifier = Modifier.semantics { traversalIndex = 0.2f }) {
-					Text(stringResource(R.string.midi_help_firmware_link))
-				}
+				WholeWordsText(stringResource(body), Modifier.fillMaxWidth().padding(horizontal = 12.dp), Modifier.semantics { traversalIndex = 0.1f },
+					color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
+				if (question == R.string.midi_help_firmware && MidiHelpLinks.enabled) HelpButton(stringResource(R.string.midi_help_firmware_link),
+					{ onBrowse(MidiHelpLinks.firmware) }, Modifier.semantics { traversalIndex = 0.2f })
 			}
 		}
-		if (MidiHelpLinks.enabled) TextButton(onClick = { onBrowse(MidiHelpLinks.guide) }, modifier = Modifier.semantics { traversalIndex = 9f }) {
-			Text(stringResource(R.string.midi_help_web_link))
-		}
+		if (MidiHelpLinks.enabled) HelpButton(stringResource(R.string.midi_help_web_link),
+			{ onBrowse(MidiHelpLinks.guide) }, Modifier.semantics { traversalIndex = 9f })
 	}
 }

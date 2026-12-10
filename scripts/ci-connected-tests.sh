@@ -9,8 +9,8 @@ CAPTURES_ON_DEVICE=/data/local/tmp/unipad_tests
 # Only the exit handler writes these, so a run that stops before it leaves none, not an earlier verdict.
 rm -f "$RESULTS"/ui-status.txt "$RESULTS"/ui-check.txt "$RESULTS"/logcat.txt "$RESULTS"/captures-pull.txt
 rm -rf "$RESULTS"/captures
-# Use only the emulator named by ANDROID_SERIAL (a local one or the hosted runner's).
-: "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the emulator serial from adb devices}"
+# Use only the device (phone or emulator) named by ANDROID_SERIAL: a local one or the hosted runner's.
+: "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the serial of the device (phone or emulator) from adb devices}"
 MODULES=(app design)
 CHECKER="$(dirname "${BASH_SOURCE[0]}")/check_connected_results.py"
 SELECTION=()
@@ -90,6 +90,11 @@ remove_probe_packages() {
 finish() {
   result=$?
   trap - EXIT
+  # A run cut short ends on the computer, but the tests it started keep running on the device and
+  # could still write settings after they are restored: stop them before anything else is read.
+  if ! device_settings stop; then
+    if [[ "$result" -eq 0 ]]; then result=1; fi
+  fi
   if [[ "$probe_installed" -eq 1 ]]; then
     if ! remove_probe_packages; then
       if [[ "$result" -eq 0 ]]; then result=1; fi

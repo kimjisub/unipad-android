@@ -11,14 +11,12 @@
 	<string name="warning">Peringatan</string>
 	<string name="error">KESALAHAN</string>
 	<string name="errOccur">Terjadi kesalahan.</string>
-	<string name="wait_a_sec">Tunggu sebentar…</string>
 	<string name="importing">Mengimpor</string>
 	<string name="loading">Memuat</string>
 	<string name="loading_phase_info">Membaca info…</string>
 	<string name="loading_phase_keysound">Memuat suara…</string>
 	<string name="loading_phase_keyled">Memuat LED…</string>
 	<string name="loading_phase_autoplay">Memuat autoplay…</string>
-	<string name="loading_phase_audio">Memuat audio…</string>
 	<string name="download">Unduh</string>
 	<string name="downloadWaiting">Menunggu Unduhan</string>
 	<string name="downloaded">Terunduh</string>
@@ -82,7 +80,7 @@
 	<string name="fileSize">Ukuran File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Putar Otomatis</string>
 	<string name="guidePlay">Panduan</string>
 	<string name="stepPractice">Langkah</string>
@@ -107,28 +105,25 @@
 
 	<!--Version-->
 	<string name="update_offer_title">Versi baru tersedia</string>
-	<string name="update_offer_body">Unduh sekarang atau nanti. Pilih waktu pemasangan setelah Anda selesai bermain.</string>
 	<string name="update_download">Unduh versi baru</string>
 	<string name="update_later">Nanti</string>
 	<string name="update_downloading_title">Mengunduh versi baru</string>
 	<string name="update_ready_title">Versi baru siap dipasang</string>
-	<string name="update_ready_body">Pemasangan akan memulai ulang aplikasi. Anda akan kembali ke daftar paket.</string>
 	<string name="update_install">Pasang dan mulai ulang</string>
 	<string name="update_none">Tidak ada pembaruan yang tersedia saat ini.</string>
 	<string name="update_close">Tutup</string>
-	<string name="update_failed">Pembaruan tidak dapat diselesaikan. Anda dapat mencoba lagi nanti.</string>
+	<string name="update_failed_title">Gagal memperbarui</string>
 	<string name="update_retry">Coba lagi</string>
-	<string name="update_unsupported">Di perangkat ini, periksa pembaruan di toko.</string>
-	<string name="update_store_notice">Memeriksa di Google Play. Memperbarui aplikasi dapat menutup UniPad.</string>
+	<string name="update_in_app_unavailable">Pembaruan dalam aplikasi tidak tersedia</string>
+	<string name="update_store_ask">Buka Google Play?</string>
 	<string name="update_store_open">Buka toko</string>
-	<string name="update_store_unavailable">Tidak dapat membuka toko. Silakan periksa lagi nanti.</string>
+	<string name="update_store_open_failed">Tidak dapat membuka toko</string>
 	<string name="update_check">Periksa pembaruan</string>
-	<string name="update_check_failed">Tidak dapat memeriksa pembaruan. Periksa koneksi Anda lalu coba lagi.</string>
-	<string name="update_check_again">Periksa lagi</string>
+	<string name="update_check_failed_title">Tidak dapat memeriksa pembaruan</string>
 	<string name="update_check_in_store">Periksa di toko</string>
 
-	<string name="permissionRequire">Akses penyimpanan eksternal diperlukan untuk menyimpan file proyek.\nDapatkan izin untuk hak ini.</string>
-	<string name="permissionDenied">Aplikasi memerlukan akses ke penyimpanan eksternal.\nSilakan aktifkan izin di [Pengaturan] > [Izin]</string>
+	<string name="storagePermissionTitle">Akses penyimpanan diperlukan untuk menyimpan pack</string>
+	<string name="openSettings">Buka setelan</string>
 	<string name="guide_download_new">Unduh pack baru</string>
 	<string name="guide_import_external">Impor pack yang diunduh</string>
 	<string name="guide_restore_packs">Pulihkan pack yang hilang</string>
@@ -138,10 +133,17 @@
 	<string name="guide_empty_step_pads">Tidak punya Launchpad? Cukup ketuk pad di layar.</string>
 	<string name="guide_empty_link">Panduan memulai</string>
 	<string name="unipack_play">Main</string>
-	<string name="doYouWantToDeleteUniPack">Apakah Anda ingin menghapus proyek ini?</string>
+	<string name="deletePackTitle">Hapus \"%1$s\"</string>
+	<string name="deleteFailed">Tidak dapat menghapus</string>
 	<string name="importComplete">Pack berhasil diimpor!</string>
 	<string name="importPlayNow">Main sekarang</string>
 	<string name="importFailed">Gagal mengimpor</string>
+	<string name="import_not_zip">Bukan file zip</string>
+	<string name="import_not_unipack">Bukan UniPack</string>
+	<string name="import_cannot_open">File ini tidak dapat dibuka</string>
+	<string name="import_pick_another">Pilih file lain</string>
+	<string name="import_pack_structure">Struktur pack</string>
+	<string name="close">Tutup</string>
 	<string name="copied">Disalin ke clipboard.</string>
 	<string name="skinMemoryErr">Gagal menerapkan skin.\nMulai ulang aplikasi.</string>
 	<string name="skinErr">Gagal menerapkan skin.\nReset skin.</string>
@@ -158,7 +160,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Memerlukan restart aplikasi.</string>
 	<string name="doYouWantToRestartApp">Apakah Anda ingin memulai ulang aplikasi?</string>
 
 	<string name="theme_import_success">Tema berhasil diimpor.</string>
@@ -208,7 +209,7 @@
 	<string name="MPP_padSize">Ukuran Pad</string>
 	<string name="MPP_chain">Rantai</string>
 	<string name="MPP_soundFiles">File Suara</string>
-	<string name="MPP_ledEvents">Event Led</string>
+	<string name="MPP_ledEvents">Event LED</string>
 	<string name="MPP_fileSize">Ukuran File</string>
 	<string name="MPP_playCount">Jumlah Main</string>
 	<string name="MPP_downloadedDate">Tanggal Unduh</string>
@@ -228,6 +229,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Situs Web</string>
 	<string name="cd_bookmark">Penanda</string>
+	<string name="cd_more">Opsi lainnya</string>
 	<string name="cd_delete">Hapus</string>
 	<string name="cd_logo">Logo UniPad</string>
 	<string name="cd_autoplay_prev">Sebelumnya</string>
@@ -438,4 +440,64 @@
 	<string name="store_listfail_title">Tidak dapat memuat daftar pack</string>
 	<string name="store_listfail_body">Periksa koneksi internet lalu coba lagi.</string>
 	<string name="store_listfail_retry">Coba lagi</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">Tantangan satu bagian</string>
+	<string name="challenge_section_name">Bagian %1$d</string>
+	<string name="challenge_select_title">Satu bagian dengan tempo Anda</string>
+	<string name="challenge_select_detail">%1$s · %2$s · Mudah</string>
+	<string name="challenge_select_text">Kami menunggu sampai Anda menekan pad yang benar.</string>
+	<string name="challenge_prepare">Siapkan</string>
+	<string name="challenge_back_to_free_play">Kembali ke main bebas</string>
+	<string name="challenge_back_short">Kembali</string>
+	<string name="challenge_preparing_title">Menyiapkan suara</string>
+	<string name="challenge_preparing_text">Anda dapat menekan “Mulai” setelah persiapan selesai.</string>
+	<string name="challenge_start">Mulai</string>
+	<string name="challenge_ready_title">Siap dimulai</string>
+	<string name="challenge_ready_text">Angka 1 di dalam garis utuh adalah target saat ini, dan angka 2 di dalam garis putus-putus adalah target berikutnya. Angka ini bukan posisi pad atau nomor rantai. Tidak ada batas waktu dan skor.</string>
+	<string name="challenge_progress">%1$d / %2$d selesai</string>
+	<string name="challenge_progress_short">%1$d/%2$d selesai</string>
+	<string name="challenge_current_target">Target saat ini:</string>
+	<string name="challenge_press_text">Tekan 1 di dalam garis utuh.</string>
+	<string name="challenge_pause">Jeda dulu</string>
+	<string name="challenge_target_short_before">Target</string>
+	<string name="challenge_target_short_after">· garis utuh</string>
+	<string name="challenge_pause_short">Jeda</string>
+	<string name="challenge_paused_title">Dijeda</string>
+	<string name="challenge_paused_text">Tekan “Lanjutkan” untuk menunggu di target berikutnya.</string>
+	<string name="challenge_continue">Lanjutkan</string>
+	<string name="challenge_start_over">Ulangi dari awal</string>
+	<string name="challenge_lost_title">Dijeda karena persiapan terputus</string>
+	<string name="challenge_lost_text">Periksa kembali suara dan data bagian.</string>
+	<string name="challenge_prepare_again">Siapkan lagi</string>
+	<string name="challenge_preparing_again_text">Permainan tidak akan dimulai otomatis setelah persiapan selesai.</string>
+	<string name="challenge_ready_again_title">Anda dapat mulai lagi dari awal</string>
+	<string name="challenge_ready_again_text">Percobaan sebelumnya berhenti karena persiapan terputus.</string>
+	<string name="challenge_start_from_beginning">Mulai dari awal</string>
+	<string name="challenge_failed_title">Permainan tidak dapat disiapkan</string>
+	<string name="challenge_failed_text">Siapkan lagi atau kembali ke main bebas.</string>
+	<string name="challenge_failed_retry">Coba lagi</string>
+	<string name="challenge_damaged_title">Data permainan rusak dan tidak dapat disiapkan</string>
+	<string name="challenge_damaged_text">Anda tetap dapat bermain bebas dengan pack yang bisa dibuka.</string>
+	<string name="challenge_none_title">Tidak ada permainan yang disiapkan untuk pack ini</string>
+	<string name="challenge_none_text">Anda dapat bermain bebas.</string>
+	<string name="challenge_unconfirmed_title">Suara tidak dapat dipastikan</string>
+	<string name="challenge_unconfirmed_text">Silakan siapkan lagi.</string>
+	<string name="challenge_completed_title">Satu bagian selesai</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">Anda memainkan semua %1$d target dengan tempo Anda.</item>
+	</plurals>
+	<string name="challenge_try_again">Coba lagi</string>
+	<string name="challenge_retry_title">Bersiap untuk mencoba lagi</string>
+	<string name="challenge_retry_text">Mainkan bagian yang sama dari awal.</string>
+	<string name="challenge_chain_title">Kembali ke main bebas?</string>
+	<string name="challenge_chain_text">Untuk mengganti rantai, Anda harus keluar dari permainan.</string>
+	<string name="challenge_keep_playing">Terus bermain</string>
+	<string name="challenge_gone_title">Pack asal tidak dapat dibuka</string>
+	<string name="challenge_gone_text">Pilih pack lain dari daftar pack.</string>
+	<string name="challenge_go_to_list">Ke daftar pack</string>
+	<string name="challenge_target_description">Target saat ini, baris %1$d, kolom %2$d, %3$d dari %4$d selesai</string>
+	<string name="preview_name">Pratinjau</string>
+	<string name="preview_playing">Sedang diputar</string>
+	<string name="preview_stopped">Berhenti</string>
 </resources>

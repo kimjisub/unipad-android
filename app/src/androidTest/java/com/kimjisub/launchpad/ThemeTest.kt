@@ -93,7 +93,7 @@ class ThemeTest : BaseUITest() {
             assertTrue("Could not return to the main screen", waitForMainScreen())
             takeScreenshot("theme_test_end")
         } finally {
-            prefs.selectedTheme = originalTheme
+            prefs.restore(PreferenceManager::selectedTheme, originalTheme)
         }
     }
 

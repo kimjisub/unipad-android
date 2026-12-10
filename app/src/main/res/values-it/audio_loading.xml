@@ -1,32 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">Impossibile aprire i suoni di questo pack</string>
-    <string name="audio_load_details">Dettagli</string>
-    <string name="audio_load_close">Chiudi</string>
     <string name="audio_load_retry">Riprova</string>
-    <string name="audio_load_pack_list">Elenco pack</string>
     <string name="audio_load_reason_limit">Troppo lungo o grande</string>
     <string name="audio_load_reason_unreadable">Impossibile leggere il file</string>
     <string name="audio_load_reason_decode">Impossibile riprodurre il suono</string>
     <string name="audio_load_reason_memory">Memoria del dispositivo insufficiente</string>
-    <plurals name="audio_load_limit">
-        <item quantity="one">%1$d suono è troppo lungo o grande e non verrà riprodotto</item>
-        <item quantity="other">%1$d suoni sono troppo lunghi o grandi e non verranno riprodotti</item>
-        <item quantity="many">%1$d suoni sono troppo lunghi o grandi e non verranno riprodotti</item>
+    <string name="sound_prep_progress_spoken">Caricamento suoni, %1$d%%</string>
+    <string name="sound_prep_pressed">Suono in caricamento\nRiprova tra un attimo</string>
+    <string name="sound_prep_release">Suono pronto\nRilascia e premi di nuovo</string>
+    <string name="sound_prep_all_ready">Tutti i suoni sono pronti</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="one">%1$d suono non caricato</item>
+        <item quantity="other">%1$d suoni non caricati</item>
+        <item quantity="many">%1$d suoni non caricati</item>
     </plurals>
-    <plurals name="audio_load_unreadable">
-        <item quantity="one">Impossibile leggere %1$d file audio</item>
-        <item quantity="other">Impossibile leggere %1$d file audio</item>
-        <item quantity="many">Impossibile leggere %1$d file audio</item>
+    <string name="autoplay_sounds_loading">Caricamento suoni\nper la riproduzione\nautomatica</string>
+    <string name="autoplay_sounds_ready">Riproduzione automatica\npronta\nPremi ▶</string>
+    <string name="autoplay_sounds_needed_ready">I suoni necessari\nalla riproduzione\nautomatica sono pronti\nPremi ▶</string>
+    <string name="autoplay_sounds_ready_without_some">La riproduzione automatica\npuò partire\nsenza alcuni suoni\nPremi ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">La riproduzione automatica\npuò partire senza suono\nPremi ▶</string>
+    <string name="autoplay_sounds_playing_without_some">Riproduzione automatica\nin corso senza alcuni suoni</string>
+    <string name="autoplay_sounds_playing_without_sound">Riproduzione automatica\nin corso senza suono</string>
+    <string name="cd_autoplay_play_waiting">Riproduci, caricamento dei suoni necessari</string>
+    <string name="cd_autoplay_play_without_some">Riproduci, senza alcuni suoni</string>
+    <string name="cd_autoplay_play_output_lost">Riproduci, uscita audio non disponibile</string>
+    <string name="sound_output_unavailable_state">Uscita audio non disponibile</string>
+    <string name="cd_autoplay_play_without_sound">Riproduci, senza suono</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="one">Menu, %1$d suono non caricato</item>
+        <item quantity="other">Menu, %1$d suoni non caricati</item>
+        <item quantity="many">Menu, %1$d suoni non caricati</item>
     </plurals>
-    <plurals name="audio_load_decode">
-        <item quantity="one">Impossibile riprodurre %1$d suono</item>
-        <item quantity="other">Impossibile riprodurre %1$d suoni</item>
-        <item quantity="many">Impossibile riprodurre %1$d suoni</item>
-    </plurals>
-    <plurals name="audio_load_memory">
-        <item quantity="one">Memoria insufficiente per caricare %1$d suono. Chiudi le altre app e riapri il pack.</item>
-        <item quantity="other">Memoria insufficiente per caricare %1$d suoni. Chiudi le altre app e riapri il pack.</item>
-        <item quantity="many">Memoria insufficiente per caricare %1$d suoni. Chiudi le altre app e riapri il pack.</item>
-    </plurals>
+    <string name="menu_back">Indietro</string>
+    <string name="sound_retry_load_again">Ricarica</string>
+    <string name="cd_chain">Catena %1$d</string>
+    <string name="cd_chain_sounds">Catena %1$d, %2$d%% dei suoni pronti</string>
 </resources>

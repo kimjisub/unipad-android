@@ -59,7 +59,7 @@ class AutoPlayRunnerPauseTimingTest {
 		every { pack.autoPlayTable } returns AutoPlay(elements)
 		val listener = mockk<AutoPlayRunner.Listener>(relaxed = true)
 		every { listener.onPadTouchOn(any(), any(), any(), any(), any()) } answers { presses += arg<Long>(4) }
-		every { listener.onEnd() } answers { endCount.incrementAndGet(); ended.countDown() }
+		every { listener.onEnd(any()) } answers { endCount.incrementAndGet(); ended.countDown() }
 		runner = AutoPlayRunner(pack, listener, ChainObserver())
 		runner.launch()
 		await { runner.progress == readyProgress }

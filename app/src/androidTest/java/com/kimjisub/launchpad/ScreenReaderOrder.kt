@@ -21,8 +21,11 @@ import androidx.test.platform.app.InstrumentationRegistry
  * does: before Android 11 and 9 they travel in the node's extras rather than in their own fields.
  */
 object ScreenReaderOrder {
-    /** [tag] is the node's Compose test tag or view id, if it has one. */
-    data class Stop(val name: String, val actionable: Boolean, val tag: String?, val bounds: Rect) {
+    /**
+     * [tag] is the node's Compose test tag or view id, if it has one. [labelOutOfView] is true for an item
+     * with no [name] whose label exists but is not on screen: a list scrolled to a sliver of the item.
+     */
+    data class Stop(val name: String, val actionable: Boolean, val tag: String?, val bounds: Rect, val labelOutOfView: Boolean) {
         override fun toString() = "\"$name\"${if (actionable) " (action)" else ""} ${tag ?: ""} $bounds"
     }
 
@@ -34,7 +37,9 @@ object ScreenReaderOrder {
     fun read(timeoutMs: Long = 5000L, automation: UiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation): List<Stop> {
         val nodes = items(activeRoot(timeoutMs, automation))
         return ordered(nodes).map { node ->
-            Stop(spokenName(node), isActionable(node), node.viewIdResourceName, Rect().also(node::getBoundsInScreen))
+            val name = spokenName(node)
+            Stop(name, isActionable(node), node.viewIdResourceName, Rect().also(node::getBoundsInScreen),
+                labelOutOfView = name.isBlank() && hasLabelOutOfView(node))
         }
     }
 
@@ -53,6 +58,11 @@ object ScreenReaderOrder {
     private fun items(root: AccessibilityNodeInfo): List<AccessibilityNodeInfo> {
         val found = mutableListOf<AccessibilityNodeInfo>()
         fun visit(node: AccessibilityNodeInfo, speakingAncestor: Boolean) {
+            // The automation connection serves nodes from its cache, which only the app's change events
+            // clear. Compose sends none while no accessibility service is enabled, as in these tests or
+            // while an automation connection without FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES holds
+            // TalkBack off, so the update notice was read with its earlier text after it had changed.
+            node.refresh()
             if (!node.isVisibleToUser) return
             val item = if (isFocusable(node)) true else !speakingAncestor && hasOwnSpeech(node)
             if (item) found += node
@@ -112,10 +122,16 @@ object ScreenReaderOrder {
     private fun collectDescendantSpeech(node: AccessibilityNodeInfo, into: MutableList<CharSequence>) {
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
+            child.refresh()
             if (!child.isVisibleToUser || isFocusable(child)) continue
             ownName(child)?.let { into += it } ?: collectDescendantSpeech(child, into)
             state(child)?.let { into += it }
         }
+    }
+
+    private fun hasLabelOutOfView(node: AccessibilityNodeInfo): Boolean = (0 until node.childCount).any { i ->
+        val child = node.getChild(i)
+        child != null && !isFocusable(child) && (!child.isVisibleToUser && ownName(child) != null || hasLabelOutOfView(child))
     }
 
     private fun ownName(node: AccessibilityNodeInfo): CharSequence? =

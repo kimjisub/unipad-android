@@ -10,7 +10,10 @@ any code that reaches Firebase without checking crashes the app at launch
 emulator:
 
 1. uninstalls the package, installs the candidate, adds the small audio-output test pack
-   (`firebase-off-check`), disables the provider with `pm disable` (and reads it back from
+   (`firebase-off-check`) with the app data folder's SELinux label, read back for every
+   file (otherwise the check stops with exit 2: on 2026-12-10 a pack pushed after another
+   check had reinstalled the app kept the earlier install's categories, the app could not
+   open it and the play screen check failed for both builds), disables the provider with `pm disable` (and reads it back from
    `dumpsys package`), and sets the app language to English;
 2. opens the app and walks main screen → Store, which must show
    "Couldn't load the pack list" → Back → Settings → Back → the test pack's play screen →

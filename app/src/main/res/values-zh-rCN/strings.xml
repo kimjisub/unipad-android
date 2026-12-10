@@ -12,14 +12,12 @@
 	<string name="warning">警告</string>
 	<string name="error">错误</string>
 	<string name="errOccur">发生错误。</string>
-	<string name="wait_a_sec">请稍等…</string>
 	<string name="importing">导入中</string>
 	<string name="loading">加载中</string>
 	<string name="loading_phase_info">读取信息中…</string>
 	<string name="loading_phase_keysound">加载音效中…</string>
 	<string name="loading_phase_keyled">加载LED中…</string>
 	<string name="loading_phase_autoplay">加载自动播放中…</string>
-	<string name="loading_phase_audio">加载音频中…</string>
 	<string name="download">下载</string>
 	<string name="downloadWaiting">等待下载</string>
 	<string name="downloaded">已下载</string>
@@ -108,27 +106,24 @@
 	<!--Version-->
 	<string name="update_check">检查更新</string>
 	<string name="update_offer_title">有新版本可用</string>
-	<string name="update_offer_body">可以现在或稍后获取。演奏结束后再选择何时安装。</string>
 	<string name="update_download">获取新版本</string>
 	<string name="update_later">稍后</string>
 	<string name="update_downloading_title">正在获取新版本</string>
 	<string name="update_ready_title">新版本已就绪</string>
-	<string name="update_ready_body">安装会重启应用，之后将回到包列表。</string>
 	<string name="update_install">安装并重启</string>
 	<string name="update_none">目前没有可用的更新。</string>
-	<string name="update_check_failed">无法检查更新。请检查网络连接后重试。</string>
-	<string name="update_check_again">再次检查</string>
+	<string name="update_check_failed_title">无法检查更新</string>
 	<string name="update_close">关闭</string>
-	<string name="update_failed">更新未能完成。您可以稍后重试。</string>
+	<string name="update_failed_title">更新失败</string>
 	<string name="update_retry">重试</string>
 	<string name="update_check_in_store">在商店中检查</string>
-	<string name="update_unsupported">在此设备上，请前往商店检查更新。</string>
-	<string name="update_store_notice">正在 Google Play 中检查。更新应用可能会关闭 UniPad。</string>
+	<string name="update_in_app_unavailable">无法在应用内更新</string>
+	<string name="update_store_ask">要打开 Google Play 吗？</string>
 	<string name="update_store_open">打开商店</string>
-	<string name="update_store_unavailable">无法打开商店。请稍后再检查。</string>
+	<string name="update_store_open_failed">无法打开商店</string>
 
-	<string name="permissionRequire">保存项目文件需要访问外部存储的权限。\n请为此权限获取权限。</string>
-	<string name="permissionDenied">应用程序需要访问外部存储。\n请在 [设置] > [权限] 中打开权限</string>
+	<string name="storagePermissionTitle">需要存储权限才能保存包</string>
+	<string name="openSettings">打开设置</string>
 	<string name="guide_download_new">下载新包</string>
 	<string name="guide_import_external">导入已下载的包</string>
 	<string name="guide_restore_packs">恢复丢失的包</string>
@@ -138,10 +133,17 @@
 	<string name="guide_empty_step_pads">没有 Launchpad？直接点按屏幕上的打击垫即可。</string>
 	<string name="guide_empty_link">入门指南</string>
 	<string name="unipack_play">演奏</string>
-	<string name="doYouWantToDeleteUniPack">您想删除此项目吗？</string>
+	<string name="deletePackTitle">删除“%1$s”</string>
+	<string name="deleteFailed">无法删除</string>
 	<string name="importComplete">包已导入！</string>
 	<string name="importPlayNow">立即演奏</string>
 	<string name="importFailed">导入失败</string>
+	<string name="import_not_zip">不是 ZIP 文件</string>
+	<string name="import_not_unipack">不是 UniPack</string>
+	<string name="import_cannot_open">无法打开此文件</string>
+	<string name="import_pick_another">选择其他文件</string>
+	<string name="import_pack_structure">UniPack 结构</string>
+	<string name="close">关闭</string>
 	<string name="copied">已复制到剪贴板。</string>
 	<string name="skinMemoryErr">皮肤应用失败。\n重新启动应用程序。</string>
 	<string name="skinErr">皮肤应用失败。\n重置皮肤。</string>
@@ -158,7 +160,6 @@
 
 	<!--Theme-->
 	<string name="theme">主题</string>
-	<string name="requireRestart">需要重启应用。</string>
 	<string name="doYouWantToRestartApp">您想重新启动应用吗？</string>
 
 	<string name="theme_import_success">主题导入成功。</string>
@@ -228,6 +229,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">网站</string>
 	<string name="cd_bookmark">书签</string>
+	<string name="cd_more">更多选项</string>
 	<string name="cd_delete">删除</string>
 	<string name="cd_logo">UniPad 标志</string>
 	<string name="cd_autoplay_prev">上一个</string>
@@ -440,4 +442,64 @@
 	<string name="store_listfail_title">无法加载包列表</string>
 	<string name="store_listfail_body">请检查互联网连接后重试。</string>
 	<string name="store_listfail_retry">重试</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">单段挑战</string>
+	<string name="challenge_section_name">段落 %1$d</string>
+	<string name="challenge_select_title">按自己的节奏完成一段</string>
+	<string name="challenge_select_detail">%1$s · %2$s · 简单</string>
+	<string name="challenge_select_text">会一直等到你按下正确的打击垫。</string>
+	<string name="challenge_prepare">准备</string>
+	<string name="challenge_back_to_free_play">返回自由演奏</string>
+	<string name="challenge_back_short">返回</string>
+	<string name="challenge_preparing_title">正在准备声音</string>
+	<string name="challenge_preparing_text">准备完成后即可点按“开始”。</string>
+	<string name="challenge_start">开始</string>
+	<string name="challenge_ready_title">可以开始了</string>
+	<string name="challenge_ready_text">实线框中的 1 是当前目标，虚线框中的 2 是下一个目标。它们不是打击垫位置，也不是页码。没有时间限制，也没有分数。</string>
+	<string name="challenge_progress">已完成 %1$d / %2$d</string>
+	<string name="challenge_progress_short">完成 %1$d/%2$d</string>
+	<string name="challenge_current_target">当前目标：</string>
+	<string name="challenge_press_text">按下实线框中的 1。</string>
+	<string name="challenge_pause">暂停一下</string>
+	<string name="challenge_target_short_before">目标</string>
+	<string name="challenge_target_short_after">· 实线</string>
+	<string name="challenge_pause_short">暂停</string>
+	<string name="challenge_paused_title">已暂停</string>
+	<string name="challenge_paused_text">点按“继续”，从下一个目标开始等待。</string>
+	<string name="challenge_continue">继续</string>
+	<string name="challenge_start_over">从头开始</string>
+	<string name="challenge_lost_title">演奏准备中断，已暂停</string>
+	<string name="challenge_lost_text">请重新检查声音和段落数据。</string>
+	<string name="challenge_prepare_again">重新准备</string>
+	<string name="challenge_preparing_again_text">准备完成后不会自动开始。</string>
+	<string name="challenge_ready_again_title">可以从头重新开始</string>
+	<string name="challenge_ready_again_text">上一次挑战因准备中断而停止。</string>
+	<string name="challenge_start_from_beginning">从开头开始</string>
+	<string name="challenge_failed_title">无法准备游戏</string>
+	<string name="challenge_failed_text">可以重新准备，或返回自由演奏。</string>
+	<string name="challenge_failed_retry">重试</string>
+	<string name="challenge_damaged_title">游戏数据已损坏，无法准备</string>
+	<string name="challenge_damaged_text">仍可使用能打开的包自由演奏。</string>
+	<string name="challenge_none_title">这个包没有准备好的游戏</string>
+	<string name="challenge_none_text">可以自由演奏。</string>
+	<string name="challenge_unconfirmed_title">无法确认声音</string>
+	<string name="challenge_unconfirmed_text">请重新准备。</string>
+	<string name="challenge_completed_title">完成了一段</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">你按自己的节奏演奏了 %1$d 个目标。</item>
+	</plurals>
+	<string name="challenge_try_again">再次挑战</string>
+	<string name="challenge_retry_title">准备再次挑战</string>
+	<string name="challenge_retry_text">从头演奏同一段。</string>
+	<string name="challenge_chain_title">要返回自由演奏吗？</string>
+	<string name="challenge_chain_text">要换页，需要先退出游戏。</string>
+	<string name="challenge_keep_playing">继续挑战</string>
+	<string name="challenge_gone_title">无法打开原来的包</string>
+	<string name="challenge_gone_text">请从包列表中选择其他包。</string>
+	<string name="challenge_go_to_list">前往包列表</string>
+	<string name="challenge_target_description">当前目标，第 %1$d 行第 %2$d 列，已完成 %3$d / %4$d</string>
+	<string name="preview_name">试听</string>
+	<string name="preview_playing">正在播放</string>
+	<string name="preview_stopped">已停止</string>
 </resources>

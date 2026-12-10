@@ -11,14 +11,12 @@
 	<string name="warning">Advertencia</string>
 	<string name="error">ERROR</string>
 	<string name="errOccur">Ha ocurrido un error.</string>
-	<string name="wait_a_sec">Espera un momento…</string>
 	<string name="importing">Importando</string>
 	<string name="loading">Cargando</string>
 	<string name="loading_phase_info">Leyendo información…</string>
 	<string name="loading_phase_keysound">Cargando sonidos…</string>
 	<string name="loading_phase_keyled">Cargando LEDs…</string>
 	<string name="loading_phase_autoplay">Cargando autoplay…</string>
-	<string name="loading_phase_audio">Cargando audio…</string>
 	<string name="download">Descargar</string>
 	<string name="downloadWaiting">Esperando Descarga</string>
 	<string name="downloaded">Descargado</string>
@@ -82,7 +80,7 @@
 	<string name="fileSize">Tamaño del Archivo</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Reproducción Automática</string>
 	<string name="guidePlay">Guía</string>
 	<string name="stepPractice">Paso</string>
@@ -109,28 +107,25 @@
 
 	<!--Version-->
 	<string name="update_offer_title">Hay una nueva versión disponible</string>
-	<string name="update_offer_body">Descárgala ahora o más tarde. Elige cuándo instalarla después de terminar de tocar.</string>
 	<string name="update_download">Obtener nueva versión</string>
 	<string name="update_later">Más tarde</string>
 	<string name="update_downloading_title">Descargando la nueva versión</string>
 	<string name="update_ready_title">La nueva versión está lista</string>
-	<string name="update_ready_body">La instalación reinicia la aplicación. Volverás a la lista de paquetes.</string>
 	<string name="update_install">Instalar y reiniciar</string>
 	<string name="update_none">No hay actualizaciones disponibles en este momento.</string>
 	<string name="update_close">Cerrar</string>
-	<string name="update_failed">No se pudo completar la actualización. Puedes intentarlo de nuevo más tarde.</string>
+	<string name="update_failed_title">No se pudo actualizar</string>
 	<string name="update_retry">Intentar de nuevo</string>
-	<string name="update_unsupported">En este dispositivo, comprueba las actualizaciones en la tienda.</string>
-	<string name="update_store_notice">Comprobando en Google Play. Actualizar la aplicación puede cerrar UniPad.</string>
+	<string name="update_in_app_unavailable">La actualización en la app no está disponible</string>
+	<string name="update_store_ask">¿Abrir Google Play?</string>
 	<string name="update_store_open">Abrir tienda</string>
-	<string name="update_store_unavailable">No se pudo abrir la tienda. Compruébalo de nuevo más tarde.</string>
+	<string name="update_store_open_failed">No se pudo abrir la tienda</string>
 	<string name="update_check">Comprobar actualizaciones</string>
-	<string name="update_check_failed">No se pudo comprobar si hay actualizaciones. Revisa tu conexión e inténtalo de nuevo.</string>
-	<string name="update_check_again">Comprobar de nuevo</string>
+	<string name="update_check_failed_title">No se pudo comprobar si hay actualizaciones</string>
 	<string name="update_check_in_store">Comprobar en la tienda</string>
 
-	<string name="permissionRequire">Se requiere acceso al almacenamiento externo para guardar archivos del proyecto.\nObtener permiso para este privilegio.</string>
-	<string name="permissionDenied">La app requiere acceso al almacenamiento externo.\nPor favor active los permisos en [Configuración] > [Permisos]</string>
+	<string name="storagePermissionTitle">Se necesita acceso al almacenamiento para guardar packs</string>
+	<string name="openSettings">Abrir ajustes</string>
 	<string name="guide_download_new">Descargar nuevos packs</string>
 	<string name="guide_import_external">Importar packs descargados</string>
 	<string name="guide_restore_packs">Recuperar packs faltantes</string>
@@ -140,10 +135,17 @@
 	<string name="guide_empty_step_pads">¿No tienes Launchpad? Solo toca los pads en la pantalla.</string>
 	<string name="guide_empty_link">Guía de inicio</string>
 	<string name="unipack_play">Reproducir</string>
-	<string name="doYouWantToDeleteUniPack">¿Deseas eliminar este proyecto?</string>
+	<string name="deletePackTitle">Eliminar «%1$s»</string>
+	<string name="deleteFailed">No se pudo eliminar</string>
 	<string name="importComplete">¡Pack importado!</string>
 	<string name="importPlayNow">Tocar ahora</string>
 	<string name="importFailed">Error al importar</string>
+	<string name="import_not_zip">No es un archivo ZIP</string>
+	<string name="import_not_unipack">No es un UniPack</string>
+	<string name="import_cannot_open">No se puede abrir este archivo</string>
+	<string name="import_pick_another">Elegir otro archivo</string>
+	<string name="import_pack_structure">Estructura del pack</string>
+	<string name="close">Cerrar</string>
 	<string name="copied">Copiado al portapapeles.</string>
 	<string name="skinMemoryErr">Error al aplicar el skin.\nReiniciar app.</string>
 	<string name="skinErr">Error al aplicar el skin.\nRestablecer skin.</string>
@@ -160,7 +162,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Requiere reiniciar la app.</string>
 	<string name="doYouWantToRestartApp">¿Deseas reiniciar la app?</string>
 
 	<string name="theme_import_success">Tema importado exitosamente.</string>
@@ -210,7 +211,7 @@
 	<string name="MPP_padSize">Tamaño del Pad</string>
 	<string name="MPP_chain">Cadena</string>
 	<string name="MPP_soundFiles">Archivos de Sonido</string>
-	<string name="MPP_ledEvents">Eventos Led</string>
+	<string name="MPP_ledEvents">Eventos LED</string>
 	<string name="MPP_fileSize">Tamaño del Archivo</string>
 	<string name="MPP_playCount">Veces Jugado</string>
 	<string name="MPP_downloadedDate">Fecha de Descarga</string>
@@ -230,6 +231,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Sitio Web</string>
 	<string name="cd_bookmark">Marcador</string>
+	<string name="cd_more">Más opciones</string>
 	<string name="cd_delete">Eliminar</string>
 	<string name="cd_logo">Logo de UniPad</string>
 	<string name="cd_autoplay_prev">Anterior</string>
@@ -440,4 +442,66 @@
 	<string name="store_listfail_title">No se pudo cargar la lista de packs</string>
 	<string name="store_listfail_body">Revisa tu conexión a internet e inténtalo de nuevo.</string>
 	<string name="store_listfail_retry">Reintentar</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">Reto de una sección</string>
+	<string name="challenge_section_name">Sección %1$d</string>
+	<string name="challenge_select_title">Una sección a tu ritmo</string>
+	<string name="challenge_select_detail">%1$s · %2$s · Fácil</string>
+	<string name="challenge_select_text">Esperaremos hasta que pulses el pad correcto.</string>
+	<string name="challenge_prepare">Preparar</string>
+	<string name="challenge_back_to_free_play">Volver a tocar libremente</string>
+	<string name="challenge_back_short">Volver</string>
+	<string name="challenge_preparing_title">Preparando los sonidos</string>
+	<string name="challenge_preparing_text">Cuando termine la preparación, podrás pulsar «Empezar».</string>
+	<string name="challenge_start">Empezar</string>
+	<string name="challenge_ready_title">Todo listo para empezar</string>
+	<string name="challenge_ready_text">El 1 dentro del contorno continuo es el objetivo actual y el 2 dentro del contorno discontinuo es el siguiente. No son posiciones de pads ni números de cadena. No hay límite de tiempo ni puntuación.</string>
+	<string name="challenge_progress">%1$d / %2$d completados</string>
+	<string name="challenge_progress_short">%1$d/%2$d hechos</string>
+	<string name="challenge_current_target">Objetivo actual:</string>
+	<string name="challenge_press_text">Pulsa el 1 dentro del contorno continuo.</string>
+	<string name="challenge_pause">Pausar</string>
+	<string name="challenge_target_short_before">Objetivo</string>
+	<string name="challenge_target_short_after">· continuo</string>
+	<string name="challenge_pause_short">Pausa</string>
+	<string name="challenge_paused_title">En pausa</string>
+	<string name="challenge_paused_text">Pulsa «Continuar» para seguir desde el siguiente objetivo.</string>
+	<string name="challenge_continue">Continuar</string>
+	<string name="challenge_start_over">Empezar de nuevo</string>
+	<string name="challenge_lost_title">En pausa porque se perdió la preparación</string>
+	<string name="challenge_lost_text">Vuelve a comprobar los sonidos y los datos de la sección.</string>
+	<string name="challenge_prepare_again">Preparar de nuevo</string>
+	<string name="challenge_preparing_again_text">El juego no empezará solo cuando termine la preparación.</string>
+	<string name="challenge_ready_again_title">Puedes empezar de nuevo</string>
+	<string name="challenge_ready_again_text">El intento anterior se detuvo porque se perdió la preparación.</string>
+	<string name="challenge_start_from_beginning">Empezar desde el principio</string>
+	<string name="challenge_failed_title">No se pudo preparar el juego</string>
+	<string name="challenge_failed_text">Vuelve a prepararlo o vuelve a tocar libremente.</string>
+	<string name="challenge_failed_retry">Intentar de nuevo</string>
+	<string name="challenge_damaged_title">No se pudieron preparar los datos dañados del juego</string>
+	<string name="challenge_damaged_text">Puedes seguir tocando libremente con un pack que se pueda abrir.</string>
+	<string name="challenge_none_title">Este pack no tiene un juego preparado</string>
+	<string name="challenge_none_text">Puedes tocar libremente.</string>
+	<string name="challenge_unconfirmed_title">No se pudo confirmar el sonido</string>
+	<string name="challenge_unconfirmed_text">Vuelve a prepararlo.</string>
+	<string name="challenge_completed_title">Sección completada</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">Has tocado %1$d objetivo a tu ritmo.</item>
+		<item quantity="many">Has tocado los %1$d objetivos a tu ritmo.</item>
+		<item quantity="other">Has tocado los %1$d objetivos a tu ritmo.</item>
+	</plurals>
+	<string name="challenge_try_again">Otra vez</string>
+	<string name="challenge_retry_title">Prepárate para volver a intentarlo</string>
+	<string name="challenge_retry_text">Toca la misma sección desde el principio.</string>
+	<string name="challenge_chain_title">¿Volver a tocar libremente?</string>
+	<string name="challenge_chain_text">Para cambiar de cadena tienes que salir del juego.</string>
+	<string name="challenge_keep_playing">Seguir jugando</string>
+	<string name="challenge_gone_title">No se pudo abrir el pack original</string>
+	<string name="challenge_gone_text">Elige otro pack de la lista.</string>
+	<string name="challenge_go_to_list">Ir a la lista de packs</string>
+	<string name="challenge_target_description">Objetivo actual, fila %1$d, columna %2$d, %3$d de %4$d completados</string>
+	<string name="preview_name">Vista previa</string>
+	<string name="preview_playing">Reproduciendo</string>
+	<string name="preview_stopped">Detenido</string>
 </resources>

@@ -186,7 +186,7 @@ class SettingsTest : BaseUITest() {
             assertTrue("Could not return to the main screen from settings", waitForMainScreen())
             takeScreenshot("settings_mod_end")
         } finally {
-            prefs.traceLogClassic = original
+            prefs.restore(PreferenceManager::traceLogClassic, original)
         }
     }
 
@@ -233,7 +233,7 @@ class SettingsTest : BaseUITest() {
             assertTrue("Failed to return to main screen after settings persistence test", waitForMainScreen())
             takeScreenshot("settings_persistence_end")
         } finally {
-            prefs.slideMode = original
+            prefs.restore(PreferenceManager::slideMode, original)
         }
     }
 

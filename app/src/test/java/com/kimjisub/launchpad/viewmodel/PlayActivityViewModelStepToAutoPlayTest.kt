@@ -7,10 +7,14 @@ import com.kimjisub.launchpad.manager.ChannelManager.Channel
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import com.kimjisub.launchpad.unipack.runner.LedRunner
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
+import io.mockk.Called
+import io.mockk.clearMocks
 import io.mockk.every
+import io.mockk.excludeRecords
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,11 +53,17 @@ class PlayActivityViewModelStepToAutoPlayTest(
     private val lights = mutableListOf<Pair<Int, Long>>()
     private val hints = mutableSetOf<Pair<Int, Int>>()
     private lateinit var vm: PlayActivityViewModel
+    private val fixtureMocks = mutableListOf<Any>()
+
+    private inline fun <reified T : Any> fixtureMock(): T =
+        mockk<T>(relaxed = true).also { fixtureMocks += it }
 
     @Before fun setUp() {
         Dispatchers.setMain(dispatcher)
         mockkStatic(SystemClock::class)
         every { SystemClock.elapsedRealtime() } answers { scheduler.currentTime }
+        // The clock supplies time; keeping one MockK invocation per runner tick is unnecessary.
+        excludeRecords { SystemClock.elapsedRealtime() }
         val folder = tmp.newFolder()
         File(folder, "info").writeText("title=Step transition\nproducerName=Test\nbuttonX=8\nbuttonY=8\nchain=2\nsquareButton=true\n")
         File(folder, "sounds").mkdir()
@@ -62,20 +72,21 @@ class PlayActivityViewModelStepToAutoPlayTest(
             "delay 500\ntouch 1 1\ndelay 2000\non 2 1\non 3 1\n" +
                 if (finalGroup) "" else "delay 1000\ntouch 4 1\ndelay 60000\n",
         )
-        vm = PlayActivityViewModel(mockk<UnipackRepository>(relaxed = true), UsageAnalytics { _, _ -> })
+        vm = PlayActivityViewModel(fixtureMock<UnipackRepository>(), UsageAnalytics { _, _ -> })
         vm.unipack = UniPackFolder(folder).load().loadDetail()
         vm.initState()
-        vm.soundRunner = mockk<SoundRunner>(relaxed = true).also { sound ->
+        vm.soundRunner = fixtureMock<SoundRunner>().also { sound ->
             every { sound.soundOn(any(), any(), any()) } answers {
                 if (!thirdArg<Boolean>()) plays += firstArg<Int>() to scheduler.currentTime
+                true
             }
         }
-        vm.ledRunner = mockk<LedRunner>(relaxed = true).also { led ->
+        vm.ledRunner = fixtureMock<LedRunner>().also { led ->
             every { led.eventOn(any(), any(), any()) } answers {
                 lights += firstArg<Int>() to thirdArg<Long>()
             }
         }
-        vm.uiCallback = mockk<PlayActivityViewModel.UiCallback>(relaxed = true).also { ui ->
+        vm.uiCallback = fixtureMock<PlayActivityViewModel.UiCallback>().also { ui ->
             every { ui.startGuideAnimation(any(), any(), any()) } answers {
                 hints += firstArg<Int>() to secondArg<Int>()
             }
@@ -117,8 +128,21 @@ class PlayActivityViewModelStepToAutoPlayTest(
         clearPlayViewModel(if (::vm.isInitialized) vm else null, drain = { scheduler.runCurrent() }) {
             scheduler.runCurrent()
             scope.cancel()
-            unmockkStatic(SystemClock::class)
-            Dispatchers.resetMain()
+            try {
+                // Guard against retaining clock calls as virtual time advances in each case.
+                verify(exactly = 0) { SystemClock.elapsedRealtime() }
+            } finally {
+                try {
+                    // Release answers and invocation histories before the next parameterized case.
+                    fixtureMocks.forEach { mock ->
+                        clearMocks(mock)
+                        verify { mock wasNot Called }
+                    }
+                } finally {
+                    unmockkStatic(SystemClock::class)
+                    Dispatchers.resetMain()
+                }
+            }
         }
     }
 

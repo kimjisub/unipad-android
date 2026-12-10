@@ -35,6 +35,7 @@ import com.kimjisub.launchpad.unipack.UniPackFolder
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -49,6 +50,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.Random
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -88,8 +90,8 @@ class StoreDownloadProgressDeviceTest {
         client?.let { it.dispatcher.executorService.shutdown(); it.connectionPool.evictAll() }
         override?.let { unloadKoinModules(it) }
         loadKoinModules(module { factory<StoreCatalog> { FirebaseStoreCatalog() } })
-        prefs.prevStoreCount = oldCount
-        prefs.downloadStoragePath = oldPath
+        prefs.restore(PreferenceManager::prevStoreCount, oldCount)
+        prefs.restore(PreferenceManager::downloadStoragePath, oldPath)
         workspace.listFiles().orEmpty().filter { it.name.startsWith(id) }.forEach { check(it.deleteRecursively()) }
     }
 
@@ -152,6 +154,44 @@ class StoreDownloadProgressDeviceTest {
         assertEquals("bar while unpacking", ProgressBarRangeInfo.Indeterminate, seen?.bar)
         await("the download did not finish", 60000) { File(workspace, id).isDirectory }
     }
+
+    /** A connection that breaks halfway is continued where it stopped, without showing a failure or less progress. */
+    @Test fun interruptedDownloadContinuesAndInstalls() {
+        val zip = packZip(files = 64)
+        openDetail(PackServer(zip, announceSize = true, holdAfter = null, cutAfter = zip.size / 2))
+        startDownload()
+
+        val percents = mutableListOf<Int>()
+        val percent = Regex(context.getString(R.string.store_download_progress, 999).split("999").joinToString("""(\d+)""") { Regex.escape(it) })
+        await("the download did not continue after the interruption", 60000) {
+            assertFalse("a continued download was shown as failed", detailHas(R.string.store_fail_title))
+            percent.find(snapshot()?.status.orEmpty())?.let { percents += it.groupValues[1].toInt() }
+            File(workspace, id).isDirectory
+        }
+        capture("continued")
+
+        assertEquals(TITLE, UniPackFolder(File(workspace, id)).load().title)
+        assertEquals(listOf(null, "bytes=${zip.size / 2}-"), server!!.ranges.toList())
+        assertEquals("progress went back: $percents", percents.sorted(), percents)
+    }
+
+    /** A file replaced by a smaller one after the connection broke installs whole, without the rest of the old one. */
+    @Test fun smallerFileAfterAnInterruptionInstalls() {
+        val zip = packZip(files = 64)
+        val small = packZip(files = 1)
+        assertTrue(small.size < zip.size / 2)
+        openDetail(PackServer(zip, announceSize = true, holdAfter = null, cutAfter = zip.size / 2, replacement = small))
+        startDownload()
+
+        await("the smaller file was not installed", 60000) {
+            assertFalse("the smaller file was shown as failed", detailHas(R.string.store_fail_title))
+            File(workspace, id).isDirectory
+        }
+
+        assertEquals(listOf("0.bin"), File(workspace, "$id/extra").list().orEmpty().toList())
+        assertEquals(listOf(null, "bytes=${zip.size / 2}-"), server!!.ranges.toList())
+    }
+
 
     /** A known size shows the percent on the bar and the amount with the reason to stay below it. */
     @Test fun knownSizeShowsThePercentOnTheBarAndTheAmountBelow() {
@@ -355,18 +395,24 @@ class StoreDownloadProgressDeviceTest {
     /**
      * Serves [body] once per request ([firstBody] instead to the first request, when given). With
      * [holdAfter], it sends that many bytes, waits long enough for the screen to show progress, sends
-     * another chunk and then holds the rest until [release].
+     * another chunk and then holds the rest until [release]. With [cutAfter], the connection of a
+     * request for the whole file breaks after that many bytes; a request for the rest is then answered
+     * with it, or with all of [replacement], a new version.
      */
     private class PackServer(
         private val body: ByteArray,
         private val announceSize: Boolean,
         private val holdAfter: Int?,
         private val firstBody: ByteArray? = null,
+        private val cutAfter: Int? = null,
+        private val replacement: ByteArray? = null,
     ) {
         private val socket = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
         val url = "http://127.0.0.1:${socket.localPort}/"
         val held = CountDownLatch(1)
         val release = CountDownLatch(1)
+        /** The Range header of each request, null for the whole file. */
+        val ranges = CopyOnWriteArrayList<String?>()
         private val workers = Executors.newCachedThreadPool()
         private val requests = java.util.concurrent.atomic.AtomicInteger()
 
@@ -379,8 +425,27 @@ class StoreDownloadProgressDeviceTest {
                             peer.soTimeout = 10000
                             val reader = peer.getInputStream().bufferedReader()
                             reader.readLine()
-                            while (!reader.readLine().isNullOrEmpty()) { /* consume headers */ }
+                            val range = generateSequence { reader.readLine()?.ifEmpty { null } }.toList()
+                                .firstOrNull { it.startsWith("Range: ") }?.removePrefix("Range: ")
+                            ranges += range
                             val output = peer.getOutputStream()
+                            if (range != null && replacement != null) {
+                                output.write(("HTTP/1.1 200 OK\r\nContent-Length: ${replacement.size}\r\nAccept-Ranges: bytes\r\n" +
+                                    "ETag: \"new\"\r\nConnection: close\r\n\r\n").toByteArray())
+                                output.write(replacement)
+                                output.flush()
+                                return@use
+                            }
+                            if (cutAfter != null) {
+                                val start = range?.removePrefix("bytes=")?.removeSuffix("-")?.toInt() ?: 0
+                                val status = if (range == null) "200 OK" else
+                                    "206 Partial Content\r\nContent-Range: bytes $start-${body.size - 1}/${body.size}"
+                                output.write(("HTTP/1.1 $status\r\nContent-Length: ${body.size - start}\r\nAccept-Ranges: bytes\r\n" +
+                                    "ETag: \"pack\"\r\nConnection: close\r\n\r\n").toByteArray())
+                                output.write(body, start, if (range == null) cutAfter else body.size - start)
+                                output.flush()
+                                return@use
+                            }
                             val payload = firstBody?.takeIf { requests.getAndIncrement() == 0 } ?: body
                             val length = if (announceSize) "Content-Length: ${payload.size}\r\n" else ""
                             output.write("HTTP/1.1 200 OK\r\n${length}Connection: close\r\n\r\n".toByteArray())

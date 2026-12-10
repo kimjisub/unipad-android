@@ -21,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import com.kimjisub.launchpad.activity.cappedFontScale
 
 @RunWith(AndroidJUnit4::class)
 class SearchKeyboardLayoutTest : PlaybackScreenTest() {
@@ -64,19 +65,20 @@ class SearchKeyboardLayoutTest : PlaybackScreenTest() {
             compose.waitForIdle()
             screen.node(By.text(FeatureScreen.TITLE))
             screen.await("Font scale did not reach the activity") {
-                screen.onMain { screen.resumed().resources.configuration.fontScale == fontScale.toFloat() }
+                screen.onMain { screen.resumed().resources.configuration.fontScale == cappedFontScale(fontScale.toFloat()) }
             }
             compose.onNodeWithContentDescription(screen.text(R.string.transfer_search)).performClick()
             compose.onNode(hasSetTextAction()).performTextInput("Base")
             compose.waitForIdle()
             val keyboardTop = screen.awaitKeyboardTopOnScreen()
             val windowTop = screen.onMain { screen.bounds(screen.resumed().window.decorView).top }
-            for (description in listOf(R.string.transfer_search, R.string.store, R.string.import_unipack)) {
-                val control = compose.onNode(hasContentDescription(screen.text(description)) and hasClickAction())
-                    .fetchSemanticsNode()
-                assertTrue("Search action ${screen.text(description)} must remain above the keyboard", control.boundsInWindow.bottom + windowTop <= keyboardTop)
-                assertEquals("Search action must remain fully visible", control.size.height.toFloat(), control.boundsInWindow.height, 1f)
-            }
+            // The rail's search button closes the search, so it stays above the keyboard. The rail's
+            // lower tools may sit under the keyboard; the list's own import and download buttons, checked
+            // below, stay reachable above it.
+            val control = compose.onNode(hasContentDescription(screen.text(R.string.transfer_search)) and hasClickAction())
+                .fetchSemanticsNode()
+            assertTrue("Search button must remain above the keyboard", control.boundsInWindow.bottom + windowTop <= keyboardTop)
+            assertEquals("Search button must remain fully visible", control.size.height.toFloat(), control.boundsInWindow.height, 1f)
             val label = screen.text(R.string.guide_import_external)
             val target = By.clickable(true).hasDescendant(By.text(label))
             val buttonMatcher = hasText(label) and hasClickAction()
@@ -123,7 +125,7 @@ class SearchKeyboardLayoutTest : PlaybackScreenTest() {
             assertEquals("Import button must retain its full width", button.size.width.toFloat(), visible.width, 1f)
             screen.device.pressBack()
             compose.waitForIdle()
-            // Dismissing the keyboard returns the sorting/search controls without clearing the query.
+            // Dismissing the keyboard keeps the search controls and the query.
             compose.onNode(hasContentDescription(screen.text(R.string.transfer_search)) and hasClickAction()).assertExists()
             compose.onNode(hasSetTextAction() and hasText("Base")).assertExists()
             screen.capture("$prefix-keyboard-dismissed")

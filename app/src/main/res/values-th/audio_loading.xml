@@ -1,24 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">ไม่สามารถเปิดเสียงของแพ็กนี้ได้</string>
-    <string name="audio_load_details">ดูรายละเอียด</string>
-    <string name="audio_load_close">ปิด</string>
     <string name="audio_load_retry">ลองอีกครั้ง</string>
-    <string name="audio_load_pack_list">รายการแพ็ก</string>
     <string name="audio_load_reason_limit">เสียงยาวหรือใหญ่เกินไป</string>
     <string name="audio_load_reason_unreadable">อ่านไฟล์ไม่ได้</string>
     <string name="audio_load_reason_decode">เล่นเสียงไม่ได้</string>
     <string name="audio_load_reason_memory">หน่วยความจำอุปกรณ์ไม่เพียงพอ</string>
-    <plurals name="audio_load_limit">
-        <item quantity="other">เสียง %1$d เสียงยาวหรือใหญ่เกินไปและจะไม่ถูกเล่น</item>
+    <string name="sound_prep_progress_spoken">กำลังโหลดเสียง %1$d%%</string>
+    <string name="sound_prep_pressed">เสียงยังโหลดไม่เสร็จ\nโปรดลองอีกครั้งในอีกสักครู่</string>
+    <string name="sound_prep_release">เสียงพร้อมแล้ว\nปล่อยนิ้วแล้วกดอีกครั้ง</string>
+    <string name="sound_prep_all_ready">เสียงทั้งหมดพร้อมแล้ว</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="other">โหลดเสียงไม่ได้ %1$d เสียง</item>
     </plurals>
-    <plurals name="audio_load_unreadable">
-        <item quantity="other">อ่านไฟล์เสียง %1$d ไฟล์ไม่ได้</item>
+    <string name="autoplay_sounds_loading">กำลังโหลดเสียง\nสำหรับเล่นอัตโนมัติ</string>
+    <string name="autoplay_sounds_ready">เล่นอัตโนมัติพร้อมแล้ว\nกด ▶</string>
+    <string name="autoplay_sounds_needed_ready">เสียงที่ต้องใช้\nในการเล่นอัตโนมัติ\nพร้อมแล้ว\nกด ▶</string>
+    <string name="autoplay_sounds_ready_without_some">เล่นอัตโนมัติได้\nโดยไม่มีบางเสียง\nกด ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">เล่นอัตโนมัติได้\nโดยไม่มีเสียง\nกด ▶</string>
+    <string name="autoplay_sounds_playing_without_some">กำลังเล่นอัตโนมัติ\nโดยไม่มีบางเสียง</string>
+    <string name="autoplay_sounds_playing_without_sound">กำลังเล่นอัตโนมัติ\nโดยไม่มีเสียง</string>
+    <string name="cd_autoplay_play_waiting">เล่น กำลังโหลดเสียงที่ต้องใช้</string>
+    <string name="cd_autoplay_play_without_some">เล่น โดยไม่มีบางเสียง</string>
+    <string name="cd_autoplay_play_output_lost">เล่น ใช้เอาต์พุตเสียงไม่ได้</string>
+    <string name="sound_output_unavailable_state">ใช้เอาต์พุตเสียงไม่ได้</string>
+    <string name="cd_autoplay_play_without_sound">เล่น โดยไม่มีเสียง</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="other">เมนู โหลดเสียงไม่ได้ %1$d เสียง</item>
     </plurals>
-    <plurals name="audio_load_decode">
-        <item quantity="other">เล่นเสียง %1$d เสียงไม่ได้</item>
-    </plurals>
-    <plurals name="audio_load_memory">
-        <item quantity="other">หน่วยความจำไม่เพียงพอ จึงโหลดเสียง %1$d เสียงไม่ได้ โปรดปิดแอปอื่นแล้วเปิดแพ็กอีกครั้ง</item>
-    </plurals>
+    <string name="menu_back">กลับ</string>
+    <string name="sound_retry_load_again">โหลดใหม่</string>
+    <string name="cd_chain">เชน %1$d</string>
+    <string name="cd_chain_sounds">เชน %1$d เสียงพร้อมแล้ว %2$d%%</string>
 </resources>

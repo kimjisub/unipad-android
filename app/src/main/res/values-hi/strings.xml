@@ -11,14 +11,12 @@
 	<string name="warning">चेतावनी</string>
 	<string name="error">त्रुटि</string>
 	<string name="errOccur">एक त्रुटि हुई है।</string>
-	<string name="wait_a_sec">कृपया प्रतीक्षा करें…</string>
 	<string name="importing">आयात हो रहा है</string>
 	<string name="loading">लोड हो रहा है</string>
 	<string name="loading_phase_info">जानकारी पढ़ रहा है…</string>
 	<string name="loading_phase_keysound">ध्वनियां लोड हो रही हैं…</string>
 	<string name="loading_phase_keyled">LED लोड हो रहे हैं…</string>
 	<string name="loading_phase_autoplay">ऑटोप्ले लोड हो रहा है…</string>
-	<string name="loading_phase_audio">ऑडियो लोड हो रहा है…</string>
 	<string name="download">डाउनलोड</string>
 	<string name="downloadWaiting">डाउनलोड प्रतीक्षा</string>
 	<string name="downloaded">डाउनलोड हुआ</string>
@@ -82,7 +80,7 @@
 	<string name="fileSize">फ़ाइल आकार</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">ऑटोप्ले</string>
 	<string name="guidePlay">गाइड</string>
 	<string name="stepPractice">चरण</string>
@@ -109,27 +107,24 @@
 	<!--Version-->
 	<string name="update_check">अपडेट देखें</string>
 	<string name="update_offer_title">नया संस्करण उपलब्ध है</string>
-	<string name="update_offer_body">इसे अभी या बाद में पाएँ। बजाना पूरा करने के बाद चुनें कि इसे कब इंस्टॉल करना है।</string>
 	<string name="update_download">नया संस्करण पाएँ</string>
 	<string name="update_later">बाद में</string>
 	<string name="update_downloading_title">नया संस्करण लिया जा रहा है</string>
 	<string name="update_ready_title">नया संस्करण तैयार है</string>
-	<string name="update_ready_body">इंस्टॉल करने पर ऐप फिर से शुरू होगा। आप पैक सूची पर लौट आएँगे।</string>
 	<string name="update_install">इंस्टॉल करें और फिर से शुरू करें</string>
 	<string name="update_none">अभी कोई अपडेट उपलब्ध नहीं है।</string>
-	<string name="update_check_failed">अपडेट नहीं देखे जा सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
-	<string name="update_check_again">फिर से देखें</string>
+	<string name="update_check_failed_title">अपडेट नहीं देखे जा सके</string>
 	<string name="update_close">बंद करें</string>
-	<string name="update_failed">अपडेट पूरा नहीं हो सका। आप बाद में फिर से कोशिश कर सकते हैं।</string>
+	<string name="update_failed_title">अपडेट नहीं हो सका</string>
 	<string name="update_retry">फिर से कोशिश करें</string>
 	<string name="update_check_in_store">स्टोर में देखें</string>
-	<string name="update_unsupported">इस डिवाइस पर, कृपया स्टोर में अपडेट देखें।</string>
-	<string name="update_store_notice">Google Play में देखा जा रहा है। ऐप अपडेट करने पर UniPad बंद हो सकता है।</string>
+	<string name="update_in_app_unavailable">ऐप में अपडेट उपलब्ध नहीं है</string>
+	<string name="update_store_ask">Google Play खोलें?</string>
 	<string name="update_store_open">स्टोर खोलें</string>
-	<string name="update_store_unavailable">स्टोर नहीं खुल सका। कृपया बाद में फिर से देखें।</string>
+	<string name="update_store_open_failed">स्टोर नहीं खुल सका</string>
 
-	<string name="permissionRequire">प्रोजेक्ट फ़ाइलें सहेजने के लिए बाहरी स्टोरेज एक्सेस आवश्यक है।\nइस अनुमति के लिए स्वीकृति प्राप्त करें।</string>
-	<string name="permissionDenied">ऐप को बाहरी स्टोरेज एक्सेस चाहिए।\nकृपया [सेटिंग] > [अनुमतियां] में अनुमतियां चालू करें</string>
+	<string name="storagePermissionTitle">पैक सेव करने के लिए स्टोरेज की अनुमति ज़रूरी है</string>
+	<string name="openSettings">सेटिंग्स खोलें</string>
 	<string name="guide_download_new">नए पैक डाउनलोड करें</string>
 	<string name="guide_import_external">डाउनलोड किए पैक आयात करें</string>
 	<string name="guide_restore_packs">गायब पैक पुनर्प्राप्त करें</string>
@@ -139,10 +134,17 @@
 	<string name="guide_empty_step_pads">Launchpad नहीं है? बस स्क्रीन पर पैड टैप करें।</string>
 	<string name="guide_empty_link">शुरुआती गाइड</string>
 	<string name="unipack_play">बजाएँ</string>
-	<string name="doYouWantToDeleteUniPack">क्या आप इस प्रोजेक्ट को हटाना चाहते हैं?</string>
+	<string name="deletePackTitle">\"%1$s\" हटाएं</string>
+	<string name="deleteFailed">हटाया नहीं जा सका</string>
 	<string name="importComplete">पैक आयात हो गया!</string>
 	<string name="importPlayNow">अभी बजाएँ</string>
 	<string name="importFailed">आयात विफल</string>
+	<string name="import_not_zip">यह zip फ़ाइल नहीं है</string>
+	<string name="import_not_unipack">यह UniPack नहीं है</string>
+	<string name="import_cannot_open">यह फ़ाइल नहीं खुल सकती</string>
+	<string name="import_pick_another">दूसरी फ़ाइल चुनें</string>
+	<string name="import_pack_structure">पैक की संरचना</string>
+	<string name="close">बंद करें</string>
 	<string name="copied">क्लिपबोर्ड पर कॉपी हुआ।</string>
 	<string name="skinMemoryErr">स्किन लागू करने में विफल।\nऐप पुनः आरंभ करें।</string>
 	<string name="skinErr">स्किन लागू करने में विफल।\nस्किन रीसेट करें।</string>
@@ -159,7 +161,6 @@
 
 	<!--Theme-->
 	<string name="theme">थीम</string>
-	<string name="requireRestart">ऐप पुनः आरंभ आवश्यक है।</string>
 	<string name="doYouWantToRestartApp">क्या आप ऐप पुनः आरंभ करना चाहते हैं?</string>
 
 	<string name="theme_import_success">थीम सफलतापूर्वक आयात हुई।</string>
@@ -209,7 +210,7 @@
 	<string name="MPP_padSize">पैड आकार</string>
 	<string name="MPP_chain">चेन</string>
 	<string name="MPP_soundFiles">साउंड फ़ाइलें</string>
-	<string name="MPP_ledEvents">Led इवेंट</string>
+	<string name="MPP_ledEvents">LED इवेंट</string>
 	<string name="MPP_fileSize">फ़ाइल आकार</string>
 	<string name="MPP_playCount">प्ले गिनती</string>
 	<string name="MPP_downloadedDate">डाउनलोड तिथि</string>
@@ -229,6 +230,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">वेबसाइट</string>
 	<string name="cd_bookmark">बुकमार्क</string>
+	<string name="cd_more">और विकल्प</string>
 	<string name="cd_delete">हटाएं</string>
 	<string name="cd_logo">UniPad लोगो</string>
 	<string name="cd_autoplay_prev">पिछला</string>
@@ -439,4 +441,65 @@
 	<string name="store_listfail_title">पैक सूची लोड नहीं हो सकी</string>
 	<string name="store_listfail_body">इंटरनेट कनेक्शन जाँचें और फिर से कोशिश करें।</string>
 	<string name="store_listfail_retry">फिर से कोशिश करें</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">एक हिस्से की चुनौती</string>
+	<string name="challenge_section_name">हिस्सा %1$d</string>
+	<string name="challenge_select_title">अपनी रफ़्तार से एक हिस्सा</string>
+	<string name="challenge_select_detail">%1$s · %2$s · आसान</string>
+	<string name="challenge_select_text">जब तक आप सही पैड नहीं दबाते, हम इंतज़ार करेंगे।</string>
+	<string name="challenge_prepare">तैयार करें</string>
+	<string name="challenge_back_to_free_play">खुलकर बजाने पर लौटें</string>
+	<string name="challenge_back_short">वापस</string>
+	<string name="challenge_preparing_title">आवाज़ें तैयार हो रही हैं</string>
+	<string name="challenge_preparing_text">तैयारी पूरी होने पर आप “शुरू करें” दबा सकते हैं।</string>
+	<string name="challenge_start">शुरू करें</string>
+	<string name="challenge_ready_title">शुरू करने के लिए तैयार</string>
+	<string name="challenge_ready_text">पूरी रेखा के अंदर का 1 मौजूदा लक्ष्य है और टूटी रेखा के अंदर का 2 अगला लक्ष्य है। ये पैड की जगह या चेन नंबर नहीं हैं। कोई समय सीमा या स्कोर नहीं है।</string>
+	<string name="challenge_progress">%1$d / %2$d पूरे</string>
+	<string name="challenge_progress_short">%1$d/%2$d पूरे</string>
+	<string name="challenge_current_target">मौजूदा लक्ष्य:</string>
+	<string name="challenge_press_text">पूरी रेखा के अंदर का 1 दबाएँ।</string>
+	<string name="challenge_pause">थोड़ा रुकें</string>
+	<string name="challenge_target_short_before">लक्ष्य</string>
+	<string name="challenge_target_short_after">· पूरी रेखा</string>
+	<string name="challenge_pause_short">रुकें</string>
+	<string name="challenge_paused_title">रुका हुआ है</string>
+	<string name="challenge_paused_text">अगले लक्ष्य से आगे बढ़ने के लिए “जारी रखें” दबाएँ।</string>
+	<string name="challenge_continue">जारी रखें</string>
+	<string name="challenge_start_over">फिर से शुरू करें</string>
+	<string name="challenge_lost_title">तैयारी टूट जाने से रुक गया</string>
+	<string name="challenge_lost_text">आवाज़ों और हिस्से के डेटा को फिर से जाँचें।</string>
+	<string name="challenge_prepare_again">फिर से तैयार करें</string>
+	<string name="challenge_preparing_again_text">तैयारी पूरी होने पर खेल अपने आप शुरू नहीं होगा।</string>
+	<string name="challenge_ready_again_title">आप शुरुआत से फिर शुरू कर सकते हैं</string>
+	<string name="challenge_ready_again_text">पिछली कोशिश तैयारी टूट जाने से रुक गई थी।</string>
+	<string name="challenge_start_from_beginning">शुरुआत से शुरू करें</string>
+	<string name="challenge_failed_title">खेल तैयार नहीं हो सका</string>
+	<string name="challenge_failed_text">फिर से तैयार करें या खुलकर बजाने पर लौटें।</string>
+	<string name="challenge_failed_retry">फिर से कोशिश करें</string>
+	<string name="challenge_damaged_title">खराब खेल डेटा तैयार नहीं हो सका</string>
+	<string name="challenge_damaged_text">जो पैक खुल सकता है, उसके साथ आप खुलकर बजा सकते हैं।</string>
+	<string name="challenge_none_title">इस पैक के लिए कोई तैयार खेल नहीं है</string>
+	<string name="challenge_none_text">आप खुलकर बजा सकते हैं।</string>
+	<string name="challenge_unconfirmed_title">आवाज़ की पुष्टि नहीं हो सकी</string>
+	<string name="challenge_unconfirmed_text">कृपया फिर से तैयार करें।</string>
+	<string name="challenge_completed_title">हिस्सा पूरा हुआ</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">आपने %1$d लक्ष्य अपनी रफ़्तार से बजाया।</item>
+		<item quantity="other">आपने सभी %1$d लक्ष्य अपनी रफ़्तार से बजाए।</item>
+	</plurals>
+	<string name="challenge_try_again">फिर से खेलें</string>
+	<string name="challenge_retry_title">फिर से कोशिश की तैयारी करें</string>
+	<string name="challenge_retry_text">वही हिस्सा शुरुआत से बजाएँ।</string>
+	<string name="challenge_chain_title">खुलकर बजाने पर लौटें?</string>
+	<string name="challenge_chain_text">चेन बदलने के लिए खेल से बाहर जाना होगा।</string>
+	<string name="challenge_keep_playing">खेलते रहें</string>
+	<string name="challenge_gone_title">मूल पैक नहीं खुल सका</string>
+	<string name="challenge_gone_text">पैक सूची से कोई दूसरा पैक चुनें।</string>
+	<string name="challenge_go_to_list">पैक सूची पर जाएँ</string>
+	<string name="challenge_target_description">मौजूदा लक्ष्य, पंक्ति %1$d, स्तंभ %2$d, %4$d में से %3$d पूरे</string>
+	<string name="preview_name">प्रीव्यू</string>
+	<string name="preview_playing">चल रहा है</string>
+	<string name="preview_stopped">रुका हुआ</string>
 </resources>

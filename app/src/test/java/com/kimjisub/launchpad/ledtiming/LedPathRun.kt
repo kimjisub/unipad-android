@@ -23,6 +23,7 @@ import kotlinx.coroutines.test.setMain
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.CoroutineContext
 
 /** A command as LedRunner handed it over, or as it reached the Launchpad driver, [ms] after autoplay started. */
@@ -177,7 +178,7 @@ class LedPathRun(private val pack: UniPack) {
 			vm.viewModelScope.launch { vm.chain.value = c }
 		}
 
-		override fun onEnd() = ended.countDown()
+		override fun onEnd(runGeneration: Long) = ended.countDown()
 		override fun onGuidePadOn(x: Int, y: Int, targetWallTimeMs: Long) {}
 		override fun onGuidePadOff(x: Int, y: Int) {}
 		override fun onGuideLedUpdate(x: Int, y: Int, velocity: Int) {}
@@ -202,6 +203,9 @@ class LedPathRun(private val pack: UniPack) {
 		every { SystemClock.elapsedRealtime() } answers { System.nanoTime() / 1_000_000 }
 		val autoPlay = AutoPlayRunner(pack, autoPlayListener, vm.chain)
 		try {
+			check(vm.viewModelScope.coroutineContext[ContinuationInterceptor] === main.immediate) {
+				"The play screen must use the LED fixture main dispatcher"
+			}
 			main.runAndWait {
 				vm.unipack = pack
 				vm.channelManager = ChannelManager(pack.buttonX, pack.buttonY)

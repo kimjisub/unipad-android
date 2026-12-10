@@ -11,14 +11,12 @@
 	<string name="warning">Uyarı</string>
 	<string name="error">HATA</string>
 	<string name="errOccur">Bir hata oluştu.</string>
-	<string name="wait_a_sec">Bir an bekleyin…</string>
 	<string name="importing">İçe aktarılıyor</string>
 	<string name="loading">Yükleniyor</string>
 	<string name="loading_phase_info">Bilgi okunuyor…</string>
 	<string name="loading_phase_keysound">Sesler yükleniyor…</string>
 	<string name="loading_phase_keyled">LED\'ler yükleniyor…</string>
 	<string name="loading_phase_autoplay">Otomatik oynatma yükleniyor…</string>
-	<string name="loading_phase_audio">Ses yükleniyor…</string>
 	<string name="download">İndir</string>
 	<string name="downloadWaiting">İndirme Bekleniyor</string>
 	<string name="downloaded">İndirildi</string>
@@ -82,7 +80,7 @@
 	<string name="fileSize">Dosya Boyutu</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Otomatik Oynatma</string>
 	<string name="guidePlay">Rehber</string>
 	<string name="stepPractice">Adım</string>
@@ -109,27 +107,24 @@
 	<!--Version-->
 	<string name="update_check">Güncellemeleri denetle</string>
 	<string name="update_offer_title">Yeni sürüm mevcut</string>
-	<string name="update_offer_body">Şimdi ya da daha sonra indirin. Çalmayı bitirdikten sonra ne zaman yükleneceğini seçin.</string>
 	<string name="update_download">Yeni sürümü al</string>
 	<string name="update_later">Daha sonra</string>
 	<string name="update_downloading_title">Yeni sürüm alınıyor</string>
 	<string name="update_ready_title">Yeni sürüm hazır</string>
-	<string name="update_ready_body">Yükleme uygulamayı yeniden başlatır. Paket listesine geri dönersiniz.</string>
 	<string name="update_install">Yükle ve yeniden başlat</string>
 	<string name="update_none">Şu anda güncelleme yok.</string>
-	<string name="update_check_failed">Güncellemeler denetlenemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
-	<string name="update_check_again">Tekrar denetle</string>
+	<string name="update_check_failed_title">Güncellemeler denetlenemedi</string>
 	<string name="update_close">Kapat</string>
-	<string name="update_failed">Güncelleme tamamlanamadı. Daha sonra tekrar deneyebilirsiniz.</string>
+	<string name="update_failed_title">Güncelleme başarısız</string>
 	<string name="update_retry">Tekrar dene</string>
 	<string name="update_check_in_store">Mağazada denetle</string>
-	<string name="update_unsupported">Bu cihazda lütfen güncellemeleri mağazada denetleyin.</string>
-	<string name="update_store_notice">Google Play\'de denetleniyor. Uygulamayı güncellemek UniPad\'i kapatabilir.</string>
+	<string name="update_in_app_unavailable">Uygulama içi güncelleme kullanılamıyor</string>
+	<string name="update_store_ask">Google Play açılsın mı?</string>
 	<string name="update_store_open">Mağazayı aç</string>
-	<string name="update_store_unavailable">Mağaza açılamadı. Lütfen daha sonra tekrar denetleyin.</string>
+	<string name="update_store_open_failed">Mağaza açılamadı</string>
 
-	<string name="permissionRequire">Proje dosyalarını kaydetmek için harici depolama erişimi gereklidir.\nBu izni verin.</string>
-	<string name="permissionDenied">Uygulama harici depolama erişimi gerektiriyor.\nLütfen [Ayarlar] > [İzinler] bölümünden izinleri açın</string>
+	<string name="storagePermissionTitle">Paketleri kaydetmek için depolama izni gerekiyor</string>
+	<string name="openSettings">Ayarları aç</string>
 	<string name="guide_download_new">Yeni paketler indir</string>
 	<string name="guide_import_external">İndirilen paketleri içe aktar</string>
 	<string name="guide_restore_packs">Kayıp paketleri kurtar</string>
@@ -139,10 +134,17 @@
 	<string name="guide_empty_step_pads">Launchpad\'iniz yok mu? Ekrandaki padlere dokunmanız yeterli.</string>
 	<string name="guide_empty_link">Başlangıç kılavuzu</string>
 	<string name="unipack_play">Çal</string>
-	<string name="doYouWantToDeleteUniPack">Bu projeyi silmek istiyor musunuz?</string>
+	<string name="deletePackTitle">\"%1$s\" öğesini sil</string>
+	<string name="deleteFailed">Silinemedi</string>
 	<string name="importComplete">Paket içe aktarıldı!</string>
 	<string name="importPlayNow">Şimdi çal</string>
 	<string name="importFailed">İçe aktarma başarısız</string>
+	<string name="import_not_zip">ZIP dosyası değil</string>
+	<string name="import_not_unipack">UniPack değil</string>
+	<string name="import_cannot_open">Bu dosya açılamıyor</string>
+	<string name="import_pick_another">Başka dosya seç</string>
+	<string name="import_pack_structure">Paket yapısı</string>
+	<string name="close">Kapat</string>
 	<string name="copied">Panoya kopyalandı.</string>
 	<string name="skinMemoryErr">Tema uygulanamadı.\nUygulamayı yeniden başlatın.</string>
 	<string name="skinErr">Tema uygulanamadı.\nTemayı sıfırlayın.</string>
@@ -159,7 +161,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Uygulama yeniden başlatılmalı.</string>
 	<string name="doYouWantToRestartApp">Uygulamayı yeniden başlatmak istiyor musunuz?</string>
 
 	<string name="theme_import_success">Tema başarıyla içe aktarıldı.</string>
@@ -209,7 +210,7 @@
 	<string name="MPP_padSize">Pad Boyutu</string>
 	<string name="MPP_chain">Zincir</string>
 	<string name="MPP_soundFiles">Ses Dosyaları</string>
-	<string name="MPP_ledEvents">Led Olayları</string>
+	<string name="MPP_ledEvents">LED Olayları</string>
 	<string name="MPP_fileSize">Dosya Boyutu</string>
 	<string name="MPP_playCount">Oynatma Sayısı</string>
 	<string name="MPP_downloadedDate">İndirme Tarihi</string>
@@ -229,6 +230,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Web Sitesi</string>
 	<string name="cd_bookmark">Yer İmi</string>
+	<string name="cd_more">Diğer seçenekler</string>
 	<string name="cd_delete">Sil</string>
 	<string name="cd_logo">UniPad Logosu</string>
 	<string name="cd_autoplay_prev">Önceki</string>
@@ -439,4 +441,65 @@
 	<string name="store_listfail_title">Paket listesi yüklenemedi</string>
 	<string name="store_listfail_body">İnternet bağlantınızı kontrol edip tekrar deneyin.</string>
 	<string name="store_listfail_retry">Tekrar dene</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">Tek bölüm meydan okuması</string>
+	<string name="challenge_section_name">Bölüm %1$d</string>
+	<string name="challenge_select_title">Kendi hızınızda bir bölüm</string>
+	<string name="challenge_select_detail">%1$s · %2$s · Kolay</string>
+	<string name="challenge_select_text">Doğru pad\'e basana kadar bekleriz.</string>
+	<string name="challenge_prepare">Hazırla</string>
+	<string name="challenge_back_to_free_play">Serbest çalmaya dön</string>
+	<string name="challenge_back_short">Geri dön</string>
+	<string name="challenge_preparing_title">Sesler hazırlanıyor</string>
+	<string name="challenge_preparing_text">Hazırlık bitince “Başla” düğmesine basabilirsiniz.</string>
+	<string name="challenge_start">Başla</string>
+	<string name="challenge_ready_title">Başlamaya hazır</string>
+	<string name="challenge_ready_text">Düz çizgi içindeki 1 şimdiki hedef, kesik çizgi içindeki 2 sonraki hedeftir. Bunlar pad konumu veya zincir numarası değildir. Süre sınırı ve puan yoktur.</string>
+	<string name="challenge_progress">%1$d / %2$d tamamlandı</string>
+	<string name="challenge_progress_short">%1$d/%2$d tamam</string>
+	<string name="challenge_current_target">Şimdiki hedef:</string>
+	<string name="challenge_press_text">Düz çizgi içindeki 1\'e basın.</string>
+	<string name="challenge_pause">Duraklat</string>
+	<string name="challenge_target_short_before">Hedef</string>
+	<string name="challenge_target_short_after">· düz çizgi</string>
+	<string name="challenge_pause_short">Duraklat</string>
+	<string name="challenge_paused_title">Duraklatıldı</string>
+	<string name="challenge_paused_text">Sonraki hedeften sürdürmek için “Devam et” düğmesine basın.</string>
+	<string name="challenge_continue">Devam et</string>
+	<string name="challenge_start_over">Baştan başla</string>
+	<string name="challenge_lost_title">Hazırlık kesildiği için duraklatıldı</string>
+	<string name="challenge_lost_text">Sesleri ve bölüm verilerini yeniden denetleyin.</string>
+	<string name="challenge_prepare_again">Yeniden hazırla</string>
+	<string name="challenge_preparing_again_text">Hazırlık bitince oyun kendiliğinden başlamaz.</string>
+	<string name="challenge_ready_again_title">Baştan başlayabilirsiniz</string>
+	<string name="challenge_ready_again_text">Önceki deneme, hazırlık kesildiği için durdu.</string>
+	<string name="challenge_start_from_beginning">En baştan başla</string>
+	<string name="challenge_failed_title">Oyun hazırlanamadı</string>
+	<string name="challenge_failed_text">Yeniden hazırlayın veya serbest çalmaya dönün.</string>
+	<string name="challenge_failed_retry">Tekrar dene</string>
+	<string name="challenge_damaged_title">Bozuk oyun verileri hazırlanamadı</string>
+	<string name="challenge_damaged_text">Açılabilen bir paketle serbest çalmaya devam edebilirsiniz.</string>
+	<string name="challenge_none_title">Bu paket için hazır oyun yok</string>
+	<string name="challenge_none_text">Serbestçe çalabilirsiniz.</string>
+	<string name="challenge_unconfirmed_title">Ses doğrulanamadı</string>
+	<string name="challenge_unconfirmed_text">Lütfen yeniden hazırlayın.</string>
+	<string name="challenge_completed_title">Bölüm tamamlandı</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">%1$d hedefi kendi hızınızda çaldınız.</item>
+		<item quantity="other">%1$d hedefin hepsini kendi hızınızda çaldınız.</item>
+	</plurals>
+	<string name="challenge_try_again">Yeniden oyna</string>
+	<string name="challenge_retry_title">Yeniden denemeye hazırlanın</string>
+	<string name="challenge_retry_text">Aynı bölümü baştan çalın.</string>
+	<string name="challenge_chain_title">Serbest çalmaya dönülsün mü?</string>
+	<string name="challenge_chain_text">Zinciri değiştirmek için oyundan çıkmanız gerekir.</string>
+	<string name="challenge_keep_playing">Oynamaya devam et</string>
+	<string name="challenge_gone_title">Asıl paket açılamadı</string>
+	<string name="challenge_gone_text">Paket listesinden başka bir paket seçin.</string>
+	<string name="challenge_go_to_list">Paket listesine git</string>
+	<string name="challenge_target_description">Şimdiki hedef, satır %1$d, sütun %2$d, %4$d hedeften %3$d tamamlandı</string>
+	<string name="preview_name">Ön dinleme</string>
+	<string name="preview_playing">Çalıyor</string>
+	<string name="preview_stopped">Durduruldu</string>
 </resources>

@@ -11,14 +11,12 @@
 	<string name="warning">경고</string>
 	<string name="error">에러</string>
 	<string name="errOccur">문제가 발생하였습니다.</string>
-	<string name="wait_a_sec">잠시만 기다려주세요…</string>
 	<string name="importing">불러오는 중</string>
 	<string name="loading">로딩중</string>
 	<string name="loading_phase_info">정보 읽는 중…</string>
 	<string name="loading_phase_keysound">사운드 로딩 중…</string>
 	<string name="loading_phase_keyled">LED 로딩 중…</string>
 	<string name="loading_phase_autoplay">오토플레이 로딩 중…</string>
-	<string name="loading_phase_audio">오디오 로딩 중…</string>
 	<string name="download">다운로드</string>
 	<string name="downloadWaiting">다운로드 대기중</string>
 	<string name="downloaded">다운로드 됨</string>
@@ -82,7 +80,7 @@
 	<string name="fileSize">용량</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">자동재생</string>
 	<string name="guidePlay">가이드</string>
 	<string name="stepPractice">스텝</string>
@@ -107,27 +105,24 @@
 	<!--Version-->
 	<string name="update_check">업데이트 확인</string>
 	<string name="update_offer_title">새 버전이 있어요</string>
-	<string name="update_offer_body">지금 받거나, 나중에 할 수 있어요. 설치는 연주를 마친 뒤 선택해 주세요.</string>
 	<string name="update_download">새 버전 받기</string>
 	<string name="update_later">나중에</string>
 	<string name="update_downloading_title">새 버전을 받고 있어요</string>
 	<string name="update_ready_title">새 버전을 다 받았어요</string>
-	<string name="update_ready_body">적용하면 앱이 다시 시작됩니다. 팩 목록으로 돌아옵니다.</string>
 	<string name="update_install">설치하고 다시 시작</string>
 	<string name="update_none">지금 받을 수 있는 업데이트가 없어요</string>
-	<string name="update_check_failed">업데이트를 확인하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.</string>
-	<string name="update_check_again">다시 확인</string>
+	<string name="update_check_failed_title">업데이트를 확인하지 못했어요</string>
 	<string name="update_close">닫기</string>
-	<string name="update_failed">업데이트를 완료하지 못했어요. 나중에 다시 시도할 수 있어요.</string>
+	<string name="update_failed_title">업데이트하지 못했어요</string>
 	<string name="update_retry">다시 시도</string>
 	<string name="update_check_in_store">스토어에서 확인</string>
-	<string name="update_unsupported">이 기기에서는 스토어에서 업데이트를 확인해 주세요.</string>
-	<string name="update_store_notice">Google Play에서 확인합니다. 앱을 업데이트하면 UniPad가 종료될 수 있어요.</string>
+	<string name="update_in_app_unavailable">앱 안에서 업데이트할 수 없어요</string>
+	<string name="update_store_ask">Google Play를 열까요?</string>
 	<string name="update_store_open">스토어 열기</string>
-	<string name="update_store_unavailable">스토어를 열 수 없어요. 나중에 다시 확인해 주세요.</string>
+	<string name="update_store_open_failed">스토어를 열 수 없어요</string>
 
-	<string name="permissionRequire">프로젝트 파일 저장을 위해서 저장소 접근 권한이 필요합니다.\n해당 권한에 대한 허가를 받습니다.</string>
-	<string name="permissionDenied">외부 저장소에 액세스해야합니다.\n[설정] > [권한]에서 권한을 켜십시오.</string>
+	<string name="storagePermissionTitle">팩을 저장하려면 저장소 권한이 필요해요</string>
+	<string name="openSettings">설정 열기</string>
 	<string name="guide_download_new">새로운 팩 다운로드</string>
 	<string name="guide_import_external">다운로드한 팩 불러오기</string>
 	<string name="guide_restore_packs">사라진 팩 복구하기</string>
@@ -137,10 +132,17 @@
 	<string name="guide_empty_step_pads">런치패드가 없어도 화면의 패드를 눌러 연주할 수 있어요.</string>
 	<string name="guide_empty_link">시작 안내 보기</string>
 	<string name="unipack_play">재생</string>
-	<string name="doYouWantToDeleteUniPack">유니팩을 삭제하시겠습니까?</string>
+	<string name="deletePackTitle">‘%1$s’ 삭제</string>
+	<string name="deleteFailed">삭제하지 못했어요</string>
 	<string name="importComplete">불러오기 성공!</string>
 	<string name="importPlayNow">지금 연주</string>
 	<string name="importFailed">불러오기 실패…</string>
+	<string name="import_not_zip">압축 파일이 아니에요</string>
+	<string name="import_not_unipack">유니팩이 아니에요</string>
+	<string name="import_cannot_open">이 파일을 열 수 없어요</string>
+	<string name="import_pick_another">다른 파일 고르기</string>
+	<string name="import_pack_structure">팩 구조 보기</string>
+	<string name="close">닫기</string>
 	<string name="copied">클립보드에 복사되었습니다.</string>
 	<string name="no_app_for_link">이 링크를 열 수 있는 앱이 없습니다.</string>
 	<string name="skinMemoryErr">스킨을 불러오는 도중 메모리 문제가 발생하였습니다.\n앱을 재시작합니다.</string>
@@ -160,7 +162,6 @@
 
 	<!--Theme-->
 	<string name="theme">테마</string>
-	<string name="requireRestart">앱 재시작이 필요합니다.</string>
 	<string name="doYouWantToRestartApp">앱을 재시작할까요?</string>
 
 	<string name="theme_import_success">테마를 불러왔습니다.</string>
@@ -215,7 +216,7 @@
 	<string name="MPP_padSize">패드 크기</string>
 	<string name="MPP_chain">체인</string>
 	<string name="MPP_soundFiles">사운드 파일</string>
-	<string name="MPP_ledEvents">Led 이벤트</string>
+	<string name="MPP_ledEvents">LED 이벤트</string>
 	<string name="MPP_fileSize">용량</string>
 	<string name="MPP_playCount">플레이 횟수</string>
 	<string name="MPP_downloadedDate">다운로드한 날짜</string>
@@ -235,6 +236,7 @@
 	<string name="cd_youtube">유튜브</string>
 	<string name="cd_website">웹사이트</string>
 	<string name="cd_bookmark">북마크</string>
+	<string name="cd_more">더보기</string>
 	<string name="cd_delete">삭제</string>
 	<string name="cd_logo">UniPad 로고</string>
 	<string name="cd_autoplay_prev">이전</string>
@@ -292,7 +294,6 @@
 	<string name="migration_same_as_source">원본과 동일</string>
 	<string name="migration_result">결과</string>
 	<string name="picker_unavailable">이 기기에는 파일이나 폴더를 고를 수 있는 앱이 없습니다.</string>
-	<string name="zip_folder_pick_hint">zip 파일이 있는 폴더(예: Download)를 연 다음 \'선택\'을 누르세요.</string>
 	<string name="zip_folder_title">불러올 zip 파일 고르기</string>
 	<string name="zip_folder_empty">이 폴더에는 zip 파일이 없습니다.</string>
 	<string name="zip_folder_failed">이 폴더를 읽지 못했습니다. 폴더를 다시 골라 주세요.</string>
@@ -328,7 +329,6 @@
 	<string name="midi_dual_pad_mode">두 장치 사용</string>
 	<string name="midi_reflected">둘째 장치 좌우 반전</string>
 	<string name="midi_swap_sides">좌우 바꾸기</string>
-	<string name="pack_no_playable_sounds">이 팩에서 재생할 수 있는 소리를 찾지 못했습니다. 소리 파일이 손상되었거나 지원하지 않는 형식일 수 있습니다.</string>
 	<string name="trace_display_style">흔적 표시 방식</string>
 	<string name="trace_numbers">숫자</string>
 	<string name="trace_lines">선과 점</string>
@@ -538,4 +538,64 @@
 	<string name="store_listfail_title">팩 목록을 불러오지 못했어요</string>
 	<string name="store_listfail_body">인터넷 연결을 확인하고 다시 시도해 주세요.</string>
 	<string name="store_listfail_retry">다시 시도</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">한 구간 도전</string>
+	<string name="challenge_section_name">구간 %1$d</string>
+	<string name="challenge_select_title">내 속도로 한 구간</string>
+	<string name="challenge_select_detail">%1$s · %2$s · 쉬움</string>
+	<string name="challenge_select_text">맞는 패드를 누를 때까지 기다려요.</string>
+	<string name="challenge_prepare">준비하기</string>
+	<string name="challenge_back_to_free_play">자유 연주로 돌아가기</string>
+	<string name="challenge_back_short">돌아가기</string>
+	<string name="challenge_preparing_title">소리를 준비하고 있어요</string>
+	<string name="challenge_preparing_text">준비가 끝나면 ‘시작’을 누를 수 있어요.</string>
+	<string name="challenge_start">시작</string>
+	<string name="challenge_ready_title">시작할 준비가 됐어요</string>
+	<string name="challenge_ready_text">실선 안의 1은 지금 목표, 점선 안의 2는 다음 목표예요. 패드 위치나 체인 번호가 아니에요. 시간 제한과 점수는 없어요.</string>
+	<string name="challenge_progress">%1$d / %2$d 완료</string>
+	<string name="challenge_progress_short">%1$d/%2$d 완료</string>
+	<string name="challenge_current_target">현재 목표:</string>
+	<string name="challenge_press_text">실선 안의 1을 눌러요.</string>
+	<string name="challenge_pause">잠시 멈춤</string>
+	<string name="challenge_target_short_before">목표</string>
+	<string name="challenge_target_short_after">· 실선</string>
+	<string name="challenge_pause_short">멈춤</string>
+	<string name="challenge_paused_title">잠시 멈췄어요</string>
+	<string name="challenge_paused_text">이어 하기를 누르면 다음 목표부터 기다려요.</string>
+	<string name="challenge_continue">이어 하기</string>
+	<string name="challenge_start_over">처음부터</string>
+	<string name="challenge_lost_title">연주 준비가 끊겨 잠시 멈췄어요</string>
+	<string name="challenge_lost_text">소리와 구간 자료를 다시 확인해 주세요.</string>
+	<string name="challenge_prepare_again">다시 준비</string>
+	<string name="challenge_preparing_again_text">준비가 끝나도 자동으로 시작하지 않아요.</string>
+	<string name="challenge_ready_again_title">처음부터 다시 시작할 수 있어요</string>
+	<string name="challenge_ready_again_text">앞선 도전은 준비가 끊겨 멈췄어요.</string>
+	<string name="challenge_start_from_beginning">처음부터 시작</string>
+	<string name="challenge_failed_title">게임을 준비하지 못했어요</string>
+	<string name="challenge_failed_text">다시 준비하거나 자유 연주로 돌아갈 수 있어요.</string>
+	<string name="challenge_failed_retry">다시 시도</string>
+	<string name="challenge_damaged_title">게임 자료가 손상돼 준비하지 못했어요</string>
+	<string name="challenge_damaged_text">자유 연주는 사용할 수 있는 팩으로 계속할 수 있어요.</string>
+	<string name="challenge_none_title">이 팩에는 준비된 게임이 없어요</string>
+	<string name="challenge_none_text">자유롭게 연주할 수 있어요.</string>
+	<string name="challenge_unconfirmed_title">소리를 확인하지 못했어요</string>
+	<string name="challenge_unconfirmed_text">다시 준비해 주세요.</string>
+	<string name="challenge_completed_title">한 구간을 끝냈어요</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">%1$d개 목표를 내 속도로 연주했어요.</item>
+	</plurals>
+	<string name="challenge_try_again">다시 도전</string>
+	<string name="challenge_retry_title">다시 도전할 준비를 해요</string>
+	<string name="challenge_retry_text">같은 구간을 처음부터 연주해요.</string>
+	<string name="challenge_chain_title">자유 연주로 돌아갈까요?</string>
+	<string name="challenge_chain_text">체인을 바꾸려면 게임을 나가야 해요.</string>
+	<string name="challenge_keep_playing">계속 도전</string>
+	<string name="challenge_gone_title">원래 팩을 열지 못했어요</string>
+	<string name="challenge_gone_text">팩 목록에서 다른 팩을 골라 주세요.</string>
+	<string name="challenge_go_to_list">팩 목록으로</string>
+	<string name="challenge_target_description">현재 목표, %1$d행 %2$d열, %3$d/%4$d 완료</string>
+	<string name="preview_name">미리듣기</string>
+	<string name="preview_playing">듣는 중</string>
+	<string name="preview_stopped">멈춤</string>
 </resources>

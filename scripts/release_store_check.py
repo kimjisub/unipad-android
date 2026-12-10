@@ -459,16 +459,42 @@ def verify_installed(adb, package, sha256):
         raise CheckFailed(f"The installed {package} does not match the supplied APK")
 
 
+# A file's SELinux label as `ls -dZ` prints it, e.g. u:object_r:app_data_file:s0:c238,c256,c512,c768.
+SECURITY_LABEL = re.compile(r"\bu:object_r:[\w.]+:s0(?::c\d+(?:,c\d+)*)?(?=\s)")
+
+
+def security_labels(listing):
+    """{path: label} from `ls -dZ` lines (paths without spaces); a line without a label cannot be judged."""
+    labels = {}
+    for line in listing.splitlines():
+        if not line.strip():
+            continue
+        match = SECURITY_LABEL.search(line + " ")
+        if not match:
+            raise CheckFailed(f"Cannot read a security label from {line!r}")
+        labels[line.split()[-1]] = match[0]
+    return labels
+
+
 def push_fixture_pack(adb, package, pack):
     """Put the small audio-output test pack in the app's library and return the ownership listing.
 
     The app must be installed and stopped; adb must be root.
+
+    files/ and everything under files/UniPack get the label of the app's own data folder, which is
+    then read back. A pushed file was seen keeping the categories of an earlier install of the app
+    (another check had uninstalled and reinstalled it on the same emulator), so the new app was
+    refused it (`avc: denied { open }`, "file was not found"); toybox `restorecon` without -D
+    leaves app data alone and did not repair it.
     """
     base = f"/data/user/0/{package}"
     # Keep the app's numeric uid/gid on everything pushed as root.
     owner = adb.shell("stat", "-c", "%u:%g", base)
     if not re.fullmatch(r"\d+:\d+", owner):
         raise CheckFailed(f"Cannot read app ownership: {owner!r}")
+    label = security_labels(adb.shell("ls", "-dZ", base)).get(base)
+    if not label or ":app_data_file:" not in label:
+        raise CheckFailed(f"Cannot read the app data folder's label: {label!r}")
     destination = f"{base}/files/UniPack/{pack}"
     adb.shell("mkdir", "-p", destination)
     adb.shell("mkdir", "-p", f"{destination}/sounds")
@@ -481,10 +507,19 @@ def push_fixture_pack(adb, package, pack):
     # itself: fixing only UniPack leaves root ownership and a generic label.
     adb.shell("chown", owner, f"{base}/files")
     adb.shell("chmod", "700", f"{base}/files")
-    adb.shell("restorecon", "-F", f"{base}/files")
+    adb.shell("chcon", label, f"{base}/files")
     adb.shell("chown", "-R", owner, f"{base}/files/UniPack")
     adb.shell("chmod", "-R", "u=rwX,go=", f"{base}/files/UniPack")
-    adb.shell("restorecon", "-RF", f"{base}/files/UniPack")
+    adb.shell("chcon", "-R", label, f"{base}/files/UniPack")
+    found = security_labels(adb.shell("ls", "-dZ", f"{base}/files"))
+    found.update(security_labels(adb.shell("find", f"{base}/files/UniPack", "-exec", "ls", "-dZ", "{}", "+")))
+    expected = {f"{base}/files", f"{base}/files/UniPack", f"{base}/files/UniPack/{pack}"}
+    if not expected <= set(found):
+        raise CheckFailed(f"The test pack's folders are not all listed: missing {sorted(expected - set(found))}")
+    wrong = {path: value for path, value in found.items() if value != label}
+    if wrong:
+        raise CheckFailed(f"{len(wrong)} of files/ and files/UniPack do not carry the app's label {label}: "
+                          + ", ".join(f"{path} {value}" for path, value in sorted(wrong.items())[:5]))
     return adb.shell("ls", "-ldZ", f"{base}/files", f"{base}/files/UniPack")
 
 

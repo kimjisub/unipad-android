@@ -3,10 +3,15 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shlex
+import signal
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
+# The fake runs start many processes each; run a few tests at a time (see concurrent_tests.py).
+from concurrent_tests import load_tests_side_by_side as load_tests, run_alone  # noqa: F401
 from forced_stop import kill_once_started
 
 RUNNER = Path(__file__).resolve().parents[1] / "ci-connected-tests.sh"
@@ -29,6 +34,9 @@ TEST_PACKAGES = ("com.kimjisub.launchpad.dev", "com.kimjisub.launchpad.dev.test"
 CAPTURES = "/data/local/tmp/unipad_tests"
 CAPTURES_CLEAR = f"-s emulator-5678 shell rm -rf {CAPTURES}"
 CAPTURES_CHECK = f"-s emulator-5678 shell if [ -d {CAPTURES} ]; then echo present; else echo absent; fi"
+# The exit handler force-stops these and then looks for test processes left on the device.
+STOPPED_PACKAGES = ("androidx.test.orchestrator", "com.kimjisub.launchpad.dev.test",
+                    "com.kimjisub.launchpad.dev", "com.kimjisub.design.test")
 
 
 def source(tests, class_name="ExampleTest", header=""):
@@ -60,16 +68,38 @@ def passed(count, class_name="ExampleTest"):
 
 
 class ConnectedTestRunnerTest(unittest.TestCase):
+    @run_alone  # Patches subprocess.run for the whole process while it builds the fixture.
+    def test_fake_output_and_start_markers_need_no_cat_or_touch_processes(self):
+        text = "DEVICE_SETTINGS_READY\nINSTRUMENTATION_CODE: -1\n' %s $HOME $(exit 99)\n\n"
+        # Build fresh fixtures without running the full driver a second time just to test them.
+        with patch.object(subprocess, "run"):
+            root, _ = self.run_runner(probe_output=text, gradle_output=text)
+        starts = "".join(f"10-25 12:00:00.000 123 456 I TestRunner: started: {method}({name})\n"
+                         for name, method in (("ExampleTest", "test0"), ("ExampleTest", "test1"),
+                                              ("DesignTest", "test0")))
+        command = ["bash", "-c", "cat() { return 97; }; touch() { return 98; }; "
+                   "export -f cat touch; exec \"$@\"", "fixture"]
+        env = dict(os.environ, GRADLE_EXIT="0", LOGCAT_EXIT="0", HANG="")
+        for args, expected in ((["./adb", "DeviceSettingsProbe"], text),
+                               (["./adb", "TestRunner:I"], starts),
+                               (["./gradlew"], text + "\n")):
+            with self.subTest(args=args):
+                result = subprocess.run(command + args, cwd=root, env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected)
+        self.assertTrue((root / "logcat-ready").exists())
+
     def run_runner(self, gradle_exit=0, logcat_exit=0, serial="emulator-5678",
                    sources=None, results=None, gradle_output="gradle-output", stale=None, tests=(), starts=None,
                    probe_output="DEVICE_SETTINGS_READY\nINSTRUMENTATION_CODE: -1\n", earlier=None,
-                   kill_during_tests=False, captures=None, left_on_device=None, pull_exit=0, clear_exit=0,
+                   kill_during_tests=False, term_during_tests=False, captures=None, left_on_device=None, pull_exit=0, clear_exit=0,
                    check_fails_after_tests=False, adb_notice=False):
         """Run the script with fake adb/Gradle; Gradle writes `results` ({module: cases}).
 
         `sources` maps a module to its ExampleTest count or to {class name: (count, header)}.
         `earlier` maps result file names to contents a previous run left behind. With
         `kill_during_tests` the connected tests hang and the runner is SIGKILLed; the exit code is returned.
+        `term_during_tests` sends SIGTERM to the runner's process group instead, as a time limit does.
         `captures` maps file names to contents the tests save in the device capture folder and
         `left_on_device` those an earlier run left there. Clearing the folder exits with `clear_exit`;
         pulling copies everything and then exits with `pull_exit`. With `check_fails_after_tests` adb
@@ -98,22 +128,21 @@ class ConnectedTestRunnerTest(unittest.TestCase):
             path = root / "fake-results" / module / RESULTS / "debug/emulator-5678 - 15/TEST-new.xml"
             path.parent.mkdir(parents=True)
             path.write_text(junit_xml(cases))
-        (root / "fake-gradle-output.txt").write_text(gradle_output + "\n")
-        (root / "probe.txt").write_text(probe_output)
         for name, content in (earlier or {}).items():
             path = root / ".ci-results" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
         starts = [item for cases in results.values() for item in cases] if starts is None else starts
-        (root / "fake-starts.txt").write_text("".join(
+        starts_output = "".join(
             f"10-25 12:00:00.000 123 456 I TestRunner: started: {name}({classname})\n"
-            for classname, name, _ in starts))
+            for classname, name, _ in starts)
         adb = root / "adb"
+        # Fixed responses belong to this invocation; shell builtins avoid a child per read/marker.
         adb.write_text("#!/bin/bash\nprintf '%s\\n' \"$*\" >> adb-calls.txt\n"
                        "if [[ \"$*\" == *'logcat -d'* ]]; then echo diagnostic-output; exit \"$LOGCAT_EXIT\"; fi\n"
-                       "if [[ \"$*\" == *'TestRunner:I'* ]]; then cat fake-starts.txt; touch logcat-ready; fi\n")
+                       f"if [[ \"$*\" == *'TestRunner:I'* ]]; then printf '%s' {shlex.quote(starts_output)}; : > logcat-ready; fi\n")
         with adb.open("a") as script:
-            script.write('if [[ "$*" == *DeviceSettingsProbe* ]]; then cat probe.txt; fi\n')
+            script.write(f'if [[ "$*" == *DeviceSettingsProbe* ]]; then printf \'%s\' {shlex.quote(probe_output)}; fi\n')
         for folder, files in (("fake-saved-captures", captures), ("fake-device-captures", left_on_device)):
             for name, content in (files or {}).items():
                 path = root / folder / name
@@ -132,12 +161,13 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                          '  exit "$PULL_EXIT"; fi\n')
         adb.chmod(0o755)
         gradle = root / "gradlew"
+        gradle_stdout = shlex.quote(gradle_output + "\n")
         gradle.write_text("#!/bin/bash\n[[ \"$*\" == *assembleDebug* ]] && exit 0\nprintf '%s\\n' \"$*\" > gradle-args.txt\nprintf '%s\\n' connected-tests >> adb-calls.txt\n"
                           "for ((i=0; i<100; i++)); do [[ -f logcat-ready ]] && break; sleep 0.01; done\n"
-                          "if [[ -n \"${HANG:-}\" ]]; then touch connected-started; sleep 60; fi\n"
+                          "if [[ -n \"${HANG:-}\" ]]; then : > connected-started; sleep 60; fi\n"
                           "if [[ -d fake-saved-captures ]]; then mkdir -p fake-device-captures; cp -R fake-saved-captures/. fake-device-captures/; fi\n"
                           "if [[ -d fake-results ]]; then cp -R fake-results/. .; fi\n"
-                          "cat fake-gradle-output.txt\nexit \"$GRADLE_EXIT\"\n")
+                          f"printf '%s' {gradle_stdout}\nexit \"$GRADLE_EXIT\"\n")
         gradle.chmod(0o755)
         env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ["PATH"],
                    GRADLE_EXIT=str(gradle_exit), LOGCAT_EXIT=str(logcat_exit),
@@ -147,9 +177,10 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         if serial is not None:
             env["ANDROID_SERIAL"] = serial
         command = ["bash", str(RUNNER), *tests]
-        if kill_during_tests:
+        if kill_during_tests or term_during_tests:
             env["HANG"] = "1"
-            return root, kill_once_started(command, root, env, "connected-started")
+            return root, kill_once_started(command, root, env, "connected-started",
+                                           sig=signal.SIGTERM if term_during_tests else signal.SIGKILL)
         result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True)
         return root, result
 
@@ -187,10 +218,12 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         self.assertIn("diagnostic-output", (root / ".ci-results/logcat.txt").read_text())
         self.assertRegex(self.status(root), rf"exit_code={exit_code}\nelapsed_seconds=\d+\n")
         self.assertCountEqual([line for line in (root / "adb-calls.txt").read_text().splitlines()
-                          if not any(part in line for part in ("shell settings", "shell wm ", "DeviceSettingsProbe", " install -r "))],
+                          if not any(part in line for part in ("shell settings", "shell wm ", "DeviceSettingsProbe", " install -r ",
+                                                               " shell pgrep -f "))],
                          [f"-s emulator-5678 uninstall {package}" for package in TEST_PACKAGES]
                          + [f"-s emulator-5678 uninstall {package}" for package in TEST_PACKAGES[:2]]
                          + ["connected-tests"]
+                         + [f"-s emulator-5678 shell am force-stop {package}" for package in STOPPED_PACKAGES]
                          + ["-s emulator-5678 logcat -c", "-s emulator-5678 logcat -d -v threadtime",
                             CAPTURES_CLEAR, CAPTURES_CHECK, CAPTURES_CHECK,
                             "-s emulator-5678 logcat -v threadtime TestRunner:I AndroidTestOrchestrator:I *:S"])
@@ -325,6 +358,23 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         self.assertEqual(exit_code, -9)
         for name in earlier:
             self.assertFalse((root / ".ci-results" / name).exists(), f"{name} from the earlier run remains")
+
+    def test_run_stopped_by_a_time_limit_stops_the_device_tests_before_restoring_settings(self):
+        root, exit_code = self.run_runner(term_during_tests=True)
+        self.assertEqual(exit_code, 143)
+        calls = (root / "adb-calls.txt").read_text().splitlines()
+        tests_started = calls.index("connected-tests")
+        stops = [calls.index(f"-s emulator-5678 shell am force-stop {package}", tests_started)
+                 for package in STOPPED_PACKAGES]
+        self.assertEqual(stops[0], min(stops), "Orchestrator must stop before it starts the next test")
+        waited = next(i for i, call in enumerate(calls) if i > tests_started and " shell pgrep -f " in call)
+        restore_read = calls.index("-s emulator-5678 shell settings get system accelerometer_rotation", tests_started)
+        self.assertLess(max(stops), waited)
+        self.assertLess(waited, restore_read)
+        self.assertLess(waited, calls.index("-s emulator-5678 logcat -d -v threadtime"))
+        status = self.status(root)
+        self.assertIn(" test_apps=stopped\n", status)
+        self.assertRegex(status, r"exit_code=143\n")
 
     def test_refused_selection_leaves_no_earlier_summary(self):
         root, result = self.run_runner(tests=["com.example.Missing"],

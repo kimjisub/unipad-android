@@ -11,14 +11,12 @@
 	<string name="warning">Предупреждение</string>
 	<string name="error">ОШИБКА</string>
 	<string name="errOccur">Произошла ошибка.</string>
-	<string name="wait_a_sec">Подождите немного…</string>
 	<string name="importing">Импорт</string>
 	<string name="loading">Загрузка</string>
 	<string name="loading_phase_info">Чтение информации…</string>
 	<string name="loading_phase_keysound">Загрузка звуков…</string>
 	<string name="loading_phase_keyled">Загрузка LED…</string>
 	<string name="loading_phase_autoplay">Загрузка автовоспроизведения…</string>
-	<string name="loading_phase_audio">Загрузка аудио…</string>
 	<string name="download">Скачать</string>
 	<string name="downloadWaiting">Ожидание загрузки</string>
 	<string name="downloaded">Загружено</string>
@@ -82,7 +80,7 @@
 	<string name="fileSize">Размер файла</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Автовоспроизведение</string>
 	<string name="guidePlay">Гид</string>
 	<string name="stepPractice">Шаг</string>
@@ -111,27 +109,24 @@
 	<!--Version-->
 	<string name="update_check">Проверить обновления</string>
 	<string name="update_offer_title">Доступна новая версия</string>
-	<string name="update_offer_body">Скачайте сейчас или позже. Выберите, когда установить, после окончания игры.</string>
 	<string name="update_download">Скачать новую версию</string>
 	<string name="update_later">Позже</string>
 	<string name="update_downloading_title">Загрузка новой версии</string>
 	<string name="update_ready_title">Новая версия готова</string>
-	<string name="update_ready_body">Установка перезапустит приложение. Вы вернётесь к списку паков.</string>
 	<string name="update_install">Установить и перезапустить</string>
 	<string name="update_none">Сейчас обновлений нет.</string>
-	<string name="update_check_failed">Не удалось проверить обновления. Проверьте подключение и повторите попытку.</string>
-	<string name="update_check_again">Проверить снова</string>
+	<string name="update_check_failed_title">Не удалось проверить обновления</string>
 	<string name="update_close">Закрыть</string>
-	<string name="update_failed">Не удалось завершить обновление. Повторите попытку позже.</string>
+	<string name="update_failed_title">Не удалось обновить</string>
 	<string name="update_retry">Повторить</string>
 	<string name="update_check_in_store">Проверить в магазине</string>
-	<string name="update_unsupported">На этом устройстве проверяйте обновления в магазине.</string>
-	<string name="update_store_notice">Проверка в Google Play. При обновлении UniPad может закрыться.</string>
+	<string name="update_in_app_unavailable">Обновление в приложении недоступно</string>
+	<string name="update_store_ask">Открыть Google Play?</string>
 	<string name="update_store_open">Открыть магазин</string>
-	<string name="update_store_unavailable">Не удалось открыть магазин. Проверьте позже.</string>
+	<string name="update_store_open_failed">Не удалось открыть магазин</string>
 
-	<string name="permissionRequire">Для сохранения файлов проекта необходим доступ к внешнему хранилищу.\nПредоставьте разрешение.</string>
-	<string name="permissionDenied">Приложению необходим доступ к внешнему хранилищу.\nВключите разрешения в [Настройки] > [Разрешения]</string>
+	<string name="storagePermissionTitle">Чтобы сохранять паки, нужен доступ к хранилищу</string>
+	<string name="openSettings">Открыть настройки</string>
 	<string name="guide_download_new">Скачать новые паки</string>
 	<string name="guide_import_external">Импортировать скачанные паки</string>
 	<string name="guide_restore_packs">Восстановить потерянные паки</string>
@@ -141,10 +136,17 @@
 	<string name="guide_empty_step_pads">Нет Launchpad? Просто нажимайте пэды на экране.</string>
 	<string name="guide_empty_link">Руководство для начала</string>
 	<string name="unipack_play">Играть</string>
-	<string name="doYouWantToDeleteUniPack">Вы хотите удалить этот проект?</string>
+	<string name="deletePackTitle">Удалить «%1$s»</string>
+	<string name="deleteFailed">Не удалось удалить</string>
 	<string name="importComplete">Пак импортирован!</string>
 	<string name="importPlayNow">Играть</string>
 	<string name="importFailed">Ошибка импорта</string>
+	<string name="import_not_zip">Это не ZIP-файл</string>
+	<string name="import_not_unipack">Это не UniPack</string>
+	<string name="import_cannot_open">Не удаётся открыть файл</string>
+	<string name="import_pick_another">Выбрать другой файл</string>
+	<string name="import_pack_structure">Структура пака</string>
+	<string name="close">Закрыть</string>
 	<string name="copied">Скопировано в буфер обмена.</string>
 	<string name="skinMemoryErr">Не удалось применить скин.\nПерезапустите приложение.</string>
 	<string name="skinErr">Не удалось применить скин.\nСбросить скин.</string>
@@ -161,7 +163,6 @@
 
 	<!--Theme-->
 	<string name="theme">Тема</string>
-	<string name="requireRestart">Требуется перезапуск приложения.</string>
 	<string name="doYouWantToRestartApp">Хотите перезапустить приложение?</string>
 
 	<string name="theme_import_success">Тема успешно импортирована.</string>
@@ -211,7 +212,7 @@
 	<string name="MPP_padSize">Размер пэда</string>
 	<string name="MPP_chain">Цепочка</string>
 	<string name="MPP_soundFiles">Звуковые файлы</string>
-	<string name="MPP_ledEvents">События Led</string>
+	<string name="MPP_ledEvents">События LED</string>
 	<string name="MPP_fileSize">Размер файла</string>
 	<string name="MPP_playCount">Количество игр</string>
 	<string name="MPP_downloadedDate">Дата загрузки</string>
@@ -231,6 +232,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Веб-сайт</string>
 	<string name="cd_bookmark">Закладка</string>
+	<string name="cd_more">Другие параметры</string>
 	<string name="cd_delete">Удалить</string>
 	<string name="cd_logo">Логотип UniPad</string>
 	<string name="cd_autoplay_prev">Предыдущий</string>
@@ -441,4 +443,67 @@
 	<string name="store_listfail_title">Не удалось загрузить список паков</string>
 	<string name="store_listfail_body">Проверьте подключение к интернету и попробуйте ещё раз.</string>
 	<string name="store_listfail_retry">Повторить</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">Испытание: один фрагмент</string>
+	<string name="challenge_section_name">Фрагмент %1$d</string>
+	<string name="challenge_select_title">Один фрагмент в своём темпе</string>
+	<string name="challenge_select_detail">%1$s · %2$s · Легко</string>
+	<string name="challenge_select_text">Мы подождём, пока вы не нажмёте нужный пэд.</string>
+	<string name="challenge_prepare">Подготовить</string>
+	<string name="challenge_back_to_free_play">Вернуться к свободной игре</string>
+	<string name="challenge_back_short">Назад</string>
+	<string name="challenge_preparing_title">Подготовка звуков</string>
+	<string name="challenge_preparing_text">Когда подготовка закончится, можно будет нажать «Начать».</string>
+	<string name="challenge_start">Начать</string>
+	<string name="challenge_ready_title">Можно начинать</string>
+	<string name="challenge_ready_text">Цифра 1 в сплошной рамке — текущая цель, цифра 2 в пунктирной рамке — следующая. Это не положение пэда и не номер цепочки. Нет ни ограничения по времени, ни очков.</string>
+	<string name="challenge_progress">Пройдено %1$d / %2$d</string>
+	<string name="challenge_progress_short">%1$d/%2$d готово</string>
+	<string name="challenge_current_target">Текущая цель:</string>
+	<string name="challenge_press_text">Нажмите 1 в сплошной рамке.</string>
+	<string name="challenge_pause">Приостановить</string>
+	<string name="challenge_target_short_before">Цель</string>
+	<string name="challenge_target_short_after">· сплошная</string>
+	<string name="challenge_pause_short">Пауза</string>
+	<string name="challenge_paused_title">Пауза</string>
+	<string name="challenge_paused_text">Нажмите «Продолжить», чтобы перейти к следующей цели.</string>
+	<string name="challenge_continue">Продолжить</string>
+	<string name="challenge_start_over">Начать заново</string>
+	<string name="challenge_lost_title">Пауза: подготовка прервалась</string>
+	<string name="challenge_lost_text">Проверьте звуки и данные фрагмента ещё раз.</string>
+	<string name="challenge_prepare_again">Подготовить снова</string>
+	<string name="challenge_preparing_again_text">После подготовки игра не начнётся сама.</string>
+	<string name="challenge_ready_again_title">Можно начать заново</string>
+	<string name="challenge_ready_again_text">Прошлая попытка остановилась, потому что подготовка прервалась.</string>
+	<string name="challenge_start_from_beginning">Начать с начала</string>
+	<string name="challenge_failed_title">Не удалось подготовить игру</string>
+	<string name="challenge_failed_text">Подготовьте её снова или вернитесь к свободной игре.</string>
+	<string name="challenge_failed_retry">Повторить</string>
+	<string name="challenge_damaged_title">Данные игры повреждены, подготовить их не удалось</string>
+	<string name="challenge_damaged_text">Свободная игра доступна с любым паком, который открывается.</string>
+	<string name="challenge_none_title">Для этого пака нет готовой игры</string>
+	<string name="challenge_none_text">Можно играть свободно.</string>
+	<string name="challenge_unconfirmed_title">Не удалось подтвердить звук</string>
+	<string name="challenge_unconfirmed_text">Подготовьте снова.</string>
+	<string name="challenge_completed_title">Фрагмент пройден</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">Сыграно целей в своём темпе: %1$d.</item>
+		<item quantity="few">Сыграно целей в своём темпе: %1$d.</item>
+		<item quantity="many">Сыграно целей в своём темпе: %1$d.</item>
+		<item quantity="other">Сыграно целей в своём темпе: %1$d.</item>
+	</plurals>
+	<string name="challenge_try_again">Ещё раз</string>
+	<string name="challenge_retry_title">Подготовка к новой попытке</string>
+	<string name="challenge_retry_text">Сыграйте тот же фрагмент с начала.</string>
+	<string name="challenge_chain_title">Вернуться к свободной игре?</string>
+	<string name="challenge_chain_text">Чтобы сменить цепочку, нужно выйти из игры.</string>
+	<string name="challenge_keep_playing">Играть дальше</string>
+	<string name="challenge_gone_title">Не удалось открыть исходный пак</string>
+	<string name="challenge_gone_text">Выберите другой пак в списке.</string>
+	<string name="challenge_go_to_list">К списку паков</string>
+	<string name="challenge_target_description">Текущая цель, ряд %1$d, столбец %2$d, пройдено %3$d из %4$d</string>
+	<string name="preview_name">Прослушать</string>
+	<string name="preview_playing">Воспроизводится</string>
+	<string name="preview_stopped">Остановлено</string>
 </resources>

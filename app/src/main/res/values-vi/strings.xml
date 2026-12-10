@@ -11,14 +11,12 @@
 	<string name="warning">Cảnh báo</string>
 	<string name="error">LỖI</string>
 	<string name="errOccur">Đã xảy ra lỗi.</string>
-	<string name="wait_a_sec">Chờ một chút…</string>
 	<string name="importing">Đang nhập</string>
 	<string name="loading">Đang tải</string>
 	<string name="loading_phase_info">Đang đọc thông tin…</string>
 	<string name="loading_phase_keysound">Đang tải âm thanh…</string>
 	<string name="loading_phase_keyled">Đang tải LED…</string>
 	<string name="loading_phase_autoplay">Đang tải tự động phát…</string>
-	<string name="loading_phase_audio">Đang tải audio…</string>
 	<string name="download">Tải xuống</string>
 	<string name="downloadWaiting">Chờ Tải xuống</string>
 	<string name="downloaded">Đã tải xuống</string>
@@ -82,7 +80,7 @@
 	<string name="fileSize">Kích thước File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Tự động phát</string>
 	<string name="guidePlay">Hướng dẫn</string>
 	<string name="stepPractice">Từng bước</string>
@@ -108,27 +106,24 @@
 	<!--Version-->
 	<string name="update_check">Kiểm tra cập nhật</string>
 	<string name="update_offer_title">Đã có phiên bản mới</string>
-	<string name="update_offer_body">Tải ngay hoặc để sau. Chọn thời điểm cài đặt sau khi bạn chơi xong.</string>
 	<string name="update_download">Tải phiên bản mới</string>
 	<string name="update_later">Để sau</string>
 	<string name="update_downloading_title">Đang tải phiên bản mới</string>
 	<string name="update_ready_title">Phiên bản mới đã sẵn sàng</string>
-	<string name="update_ready_body">Cài đặt sẽ khởi động lại ứng dụng. Bạn sẽ quay về danh sách pack.</string>
 	<string name="update_install">Cài đặt và khởi động lại</string>
 	<string name="update_none">Hiện không có bản cập nhật nào.</string>
-	<string name="update_check_failed">Không thể kiểm tra cập nhật. Hãy kiểm tra kết nối rồi thử lại.</string>
-	<string name="update_check_again">Kiểm tra lại</string>
+	<string name="update_check_failed_title">Không thể kiểm tra cập nhật</string>
 	<string name="update_close">Đóng</string>
-	<string name="update_failed">Không thể hoàn tất cập nhật. Bạn có thể thử lại sau.</string>
+	<string name="update_failed_title">Cập nhật không thành công</string>
 	<string name="update_retry">Thử lại</string>
 	<string name="update_check_in_store">Kiểm tra trong cửa hàng</string>
-	<string name="update_unsupported">Trên thiết bị này, vui lòng kiểm tra cập nhật trong cửa hàng.</string>
-	<string name="update_store_notice">Đang kiểm tra trên Google Play. Cập nhật ứng dụng có thể đóng UniPad.</string>
+	<string name="update_in_app_unavailable">Không thể cập nhật trong ứng dụng</string>
+	<string name="update_store_ask">Mở Google Play?</string>
 	<string name="update_store_open">Mở cửa hàng</string>
-	<string name="update_store_unavailable">Không thể mở cửa hàng. Vui lòng kiểm tra lại sau.</string>
+	<string name="update_store_open_failed">Không thể mở cửa hàng</string>
 
-	<string name="permissionRequire">Cần quyền truy cập bộ nhớ ngoài để lưu file dự án.\nXin cấp quyền cho đặc quyền này.</string>
-	<string name="permissionDenied">Ứng dụng cần quyền truy cập bộ nhớ ngoài.\nVui lòng bật quyền trong [Cài đặt] > [Quyền]</string>
+	<string name="storagePermissionTitle">Cần quyền truy cập bộ nhớ để lưu gói</string>
+	<string name="openSettings">Mở cài đặt</string>
 	<string name="guide_download_new">Tải pack mới</string>
 	<string name="guide_import_external">Nhập pack đã tải</string>
 	<string name="guide_restore_packs">Khôi phục pack bị mất</string>
@@ -138,10 +133,17 @@
 	<string name="guide_empty_step_pads">Không có Launchpad? Chỉ cần chạm vào các pad trên màn hình.</string>
 	<string name="guide_empty_link">Hướng dẫn bắt đầu</string>
 	<string name="unipack_play">Chơi</string>
-	<string name="doYouWantToDeleteUniPack">Bạn có muốn xóa dự án này không?</string>
+	<string name="deletePackTitle">Xóa \"%1$s\"</string>
+	<string name="deleteFailed">Không xóa được</string>
 	<string name="importComplete">Đã nhập pack!</string>
 	<string name="importPlayNow">Chơi ngay</string>
 	<string name="importFailed">Nhập thất bại</string>
+	<string name="import_not_zip">Không phải tệp zip</string>
+	<string name="import_not_unipack">Không phải UniPack</string>
+	<string name="import_cannot_open">Không mở được tệp này</string>
+	<string name="import_pick_another">Chọn tệp khác</string>
+	<string name="import_pack_structure">Cấu trúc pack</string>
+	<string name="close">Đóng</string>
 	<string name="copied">Đã sao chép vào clipboard.</string>
 	<string name="skinMemoryErr">Không thể áp dụng skin.\nKhởi động lại ứng dụng.</string>
 	<string name="skinErr">Không thể áp dụng skin.\nĐặt lại skin.</string>
@@ -158,7 +160,6 @@
 
 	<!--Theme-->
 	<string name="theme">Giao diện</string>
-	<string name="requireRestart">Cần khởi động lại ứng dụng.</string>
 	<string name="doYouWantToRestartApp">Bạn có muốn khởi động lại ứng dụng không?</string>
 
 	<string name="theme_import_success">Nhập giao diện thành công.</string>
@@ -208,7 +209,7 @@
 	<string name="MPP_padSize">Kích thước Pad</string>
 	<string name="MPP_chain">Chuỗi</string>
 	<string name="MPP_soundFiles">File Âm thanh</string>
-	<string name="MPP_ledEvents">Sự kiện Led</string>
+	<string name="MPP_ledEvents">Sự kiện LED</string>
 	<string name="MPP_fileSize">Kích thước File</string>
 	<string name="MPP_playCount">Số lần Chơi</string>
 	<string name="MPP_downloadedDate">Ngày Tải xuống</string>
@@ -228,6 +229,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Trang web</string>
 	<string name="cd_bookmark">Đánh dấu</string>
+	<string name="cd_more">Tùy chọn khác</string>
 	<string name="cd_delete">Xóa</string>
 	<string name="cd_logo">Logo UniPad</string>
 	<string name="cd_autoplay_prev">Trước</string>
@@ -438,4 +440,64 @@
 	<string name="store_listfail_title">Không tải được danh sách pack</string>
 	<string name="store_listfail_body">Hãy kiểm tra kết nối internet và thử lại.</string>
 	<string name="store_listfail_retry">Thử lại</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">Thử thách một đoạn</string>
+	<string name="challenge_section_name">Đoạn %1$d</string>
+	<string name="challenge_select_title">Một đoạn theo nhịp của bạn</string>
+	<string name="challenge_select_detail">%1$s · %2$s · Dễ</string>
+	<string name="challenge_select_text">Trò chơi sẽ chờ đến khi bạn nhấn đúng pad.</string>
+	<string name="challenge_prepare">Chuẩn bị</string>
+	<string name="challenge_back_to_free_play">Quay lại chơi tự do</string>
+	<string name="challenge_back_short">Quay lại</string>
+	<string name="challenge_preparing_title">Đang chuẩn bị âm thanh</string>
+	<string name="challenge_preparing_text">Bạn có thể nhấn “Bắt đầu” khi chuẩn bị xong.</string>
+	<string name="challenge_start">Bắt đầu</string>
+	<string name="challenge_ready_title">Sẵn sàng bắt đầu</string>
+	<string name="challenge_ready_text">Số 1 trong khung nét liền là mục tiêu hiện tại, số 2 trong khung nét đứt là mục tiêu tiếp theo. Đây không phải vị trí pad hay số chuỗi. Không có giới hạn thời gian và không tính điểm.</string>
+	<string name="challenge_progress">Xong %1$d / %2$d</string>
+	<string name="challenge_progress_short">Xong %1$d/%2$d</string>
+	<string name="challenge_current_target">Mục tiêu hiện tại:</string>
+	<string name="challenge_press_text">Nhấn số 1 trong khung nét liền.</string>
+	<string name="challenge_pause">Tạm dừng</string>
+	<string name="challenge_target_short_before">Mục tiêu</string>
+	<string name="challenge_target_short_after">· nét liền</string>
+	<string name="challenge_pause_short">Dừng</string>
+	<string name="challenge_paused_title">Đã tạm dừng</string>
+	<string name="challenge_paused_text">Nhấn “Tiếp tục” để chờ ở mục tiêu tiếp theo.</string>
+	<string name="challenge_continue">Tiếp tục</string>
+	<string name="challenge_start_over">Làm lại từ đầu</string>
+	<string name="challenge_lost_title">Đã tạm dừng vì phần chuẩn bị bị gián đoạn</string>
+	<string name="challenge_lost_text">Hãy kiểm tra lại âm thanh và dữ liệu của đoạn.</string>
+	<string name="challenge_prepare_again">Chuẩn bị lại</string>
+	<string name="challenge_preparing_again_text">Trò chơi sẽ không tự bắt đầu khi chuẩn bị xong.</string>
+	<string name="challenge_ready_again_title">Bạn có thể bắt đầu lại</string>
+	<string name="challenge_ready_again_text">Lần chơi trước đã dừng vì phần chuẩn bị bị gián đoạn.</string>
+	<string name="challenge_start_from_beginning">Bắt đầu từ đầu</string>
+	<string name="challenge_failed_title">Không thể chuẩn bị trò chơi</string>
+	<string name="challenge_failed_text">Hãy chuẩn bị lại hoặc quay lại chơi tự do.</string>
+	<string name="challenge_failed_retry">Thử lại</string>
+	<string name="challenge_damaged_title">Không thể chuẩn bị vì dữ liệu trò chơi bị hỏng</string>
+	<string name="challenge_damaged_text">Bạn vẫn có thể chơi tự do với pack mở được.</string>
+	<string name="challenge_none_title">Pack này không có trò chơi được chuẩn bị sẵn</string>
+	<string name="challenge_none_text">Bạn có thể chơi tự do.</string>
+	<string name="challenge_unconfirmed_title">Không thể xác nhận âm thanh</string>
+	<string name="challenge_unconfirmed_text">Vui lòng chuẩn bị lại.</string>
+	<string name="challenge_completed_title">Đã xong một đoạn</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">Bạn đã chơi hết %1$d mục tiêu theo nhịp của mình.</item>
+	</plurals>
+	<string name="challenge_try_again">Chơi lại</string>
+	<string name="challenge_retry_title">Chuẩn bị để chơi lại</string>
+	<string name="challenge_retry_text">Chơi lại cùng đoạn này từ đầu.</string>
+	<string name="challenge_chain_title">Quay lại chơi tự do?</string>
+	<string name="challenge_chain_text">Muốn đổi chuỗi, bạn phải thoát trò chơi.</string>
+	<string name="challenge_keep_playing">Tiếp tục chơi</string>
+	<string name="challenge_gone_title">Không thể mở pack ban đầu</string>
+	<string name="challenge_gone_text">Hãy chọn một pack khác trong danh sách.</string>
+	<string name="challenge_go_to_list">Đến danh sách pack</string>
+	<string name="challenge_target_description">Mục tiêu hiện tại, hàng %1$d, cột %2$d, xong %3$d trên %4$d</string>
+	<string name="preview_name">Nghe thử</string>
+	<string name="preview_playing">Đang phát</string>
+	<string name="preview_stopped">Đã dừng</string>
 </resources>

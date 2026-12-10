@@ -2,14 +2,21 @@ package com.kimjisub.launchpad
 
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Rect
 import android.os.SystemClock
+import android.view.View
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.SplashActivity
 import com.kimjisub.launchpad.manager.AppVisibility
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Condition
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
@@ -20,11 +27,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class AutoMappingDeviceTest : BaseUITest() {
-    private val confirmation = "Fit the autoplay? Waits will match sound lengths. Your current autoplay will be backed up. Simultaneous pads stay together."
-    private val restoreLabel = "Restore previous autoplay"
+    private val confirmation get() = str(R.string.autoMappingConfirm)
+    private val restoreLabel get() = str(R.string.autoPlayRestore)
     private val original = "d 20\non 1 1\non 2 1\nd 50\non 3 1\nd 99\n"
 
     private fun enterPack() {
@@ -37,12 +45,18 @@ class AutoMappingDeviceTest : BaseUITest() {
     private fun menuRow(label: String): UiObject2 {
         val selector = By.text(label)
         val row = device.wait(Until.findObject(selector), 2000L)
-            ?: device.findObject(By.res("play_options"))?.scrollUntil(Direction.DOWN, Until.findObject(selector))
+            ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, selector)
         assertNotNull("Menu row missing: $label", row)
         return row!!
     }
 
-    private fun clickRow(label: String) = menuRow(label).click()
+    private fun clickRow(label: String) {
+        // On windows too narrow to show them beside the menu, save/restore notices cover its bottom rows and take the next tap.
+        assertTrue("Notice still covers control: $label", device.wait(
+            Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 5000L,
+        ))
+        menuRow(label).click()
+    }
 
     @Test
     fun confirmingAndRestoringKeepsBothVersionsAcrossReopening() {
@@ -52,7 +66,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         takeScreenshot("automapping_confirmation")
         assertTrue("Mapping must ask before changing the pack", device.wait(Until.hasObject(By.text(confirmation)), 5000L))
         assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
-        clickRow("Fit")
+        clickRow(str(R.string.autoMappingApply))
         val file = File(TestUniPack.folder(context), "autoPlay")
         assertTrue("Mapping never saved", waitUntil(30_000L) { file.readText() != original })
         assertTrue("Mapping did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
@@ -64,13 +78,78 @@ class AutoMappingDeviceTest : BaseUITest() {
         openPlayOptions()
         clickRow(restoreLabel)
         takeScreenshot("automapping_restore_confirmation")
-        clickRow("Restore")
+        clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
-        assertTrue("Restore did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
+        // Shown last, and on narrow windows over the bottom rows: waiting for it to appear lets the next tap wait for it to leave.
+        assertTrue("Restore did not finish", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
         clickRow(restoreLabel)
-        clickRow("Restore")
+        clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Second restore did not swap back", waitUntil(30_000L) { file.readText() == mapped })
         takeScreenshot("automapping_restored_again")
+    }
+
+    @Test
+    fun restoreNoticeSitsBesideTheMenuAndLeavesRestorePressable() {
+        assertRestoreNoticeBesideMenu("restore_notice_beside_menu")
+    }
+
+    /** Tablets centre the notice; beside the menu it must still start and end inside the window. */
+    @Test
+    fun restoreNoticeStaysWholeBesideTheMenuOnATabletSizedWindow() {
+        fun override(command: String, label: String) = device.executeShellCommand(command).lineSequence()
+            .firstOrNull { it.startsWith(label) }?.substringAfter(":")?.trim()
+        val size = override("wm size", "Override size:")
+        val density = override("wm density", "Override density:")
+        try {
+            // About 960 x 600 dp: the smallest tablet layout, where a notice is narrower than the window.
+            device.executeShellCommand("wm size 1000x1600")
+            device.executeShellCommand("wm density 266")
+            assertRestoreNoticeBesideMenu("restore_notice_beside_menu_tablet")
+        } finally {
+            device.executeShellCommand("wm size ${size ?: "reset"}")
+            device.executeShellCommand("wm density ${density ?: "reset"}")
+        }
+    }
+
+    private fun assertRestoreNoticeBesideMenu(capture: String) {
+        enterPack()
+        clickRow(str(R.string.autoMapping))
+        clickRow(str(R.string.autoMappingApply))
+        val file = File(TestUniPack.folder(context), "autoPlay")
+        assertTrue("Mapping never saved", waitUntil(30_000L) { file.readText() != original })
+        assertTrue("Mapping did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
+        clickRow(restoreLabel)
+        clickRow(str(R.string.autoPlayRestoreApply))
+        assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
+        assertNotNull("Restore notice missing", device.wait(Until.findObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
+        // The notice is up for about two seconds: read where it is and press the row before anything slower.
+        val (notice, window) = noticeAndWindowOnScreen()
+        val menu = device.findObject(By.res("play_options")).visibleBounds
+        val noticeStillUp = device.hasObject(By.text(str(R.string.autoPlayRestored)))
+        menuRow(restoreLabel).click()
+        val confirmationOpened = device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L)
+        takeScreenshot(capture)
+        assertTrue("Notice $notice is not wholly inside the window $window", window.contains(notice))
+        // The whole notice, not only its text: its outer frame is what took the taps.
+        assertFalse("Notice $notice overlaps the menu $menu", Rect.intersects(notice, menu))
+        assertTrue("Notice left before the row could be pressed", noticeStillUp)
+        assertTrue("Restore row did not open its confirmation while the notice showed", confirmationOpened)
+    }
+
+    /** The notice frame and the window it is shown in, on screen and not clipped to what is visible. */
+    private fun noticeAndWindowOnScreen(): Pair<Rect, Rect> {
+        var result: Pair<Rect, Rect>? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+            val content = activity.findViewById<View>(android.R.id.content)
+            val text = activity.findViewById<View>(com.google.android.material.R.id.snackbar_text)
+            var frame: View = text
+            while (frame.parent !== content) frame = frame.parent as View
+            fun onScreen(view: View) = IntArray(2).also(view::getLocationOnScreen)
+                .let { (x, y) -> Rect(x, y, x + view.width, y + view.height) }
+            result = onScreen(frame) to onScreen(content)
+        }
+        return result!!
     }
 
     @Test
@@ -110,7 +189,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         takeScreenshot("${capturePrefix}_before_restore")
         assertTrue("Legacy backup must enable restore", restoreRow.isEnabled)
         clickRow(restoreLabel)
-        clickRow("Restore")
+        clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Legacy restore did not persist", waitUntil(30_000L) { file.readText() == original })
         assertTrue("Restore did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
         assertFiles(original, mapped)
@@ -119,7 +198,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         openTestPackInPlay()
         openPlayOptions()
         clickRow(restoreLabel)
-        clickRow("Restore")
+        clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Undo did not persist", waitUntil(30_000L) { file.readText() == mapped })
         assertTrue("Undo did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
         assertFiles(mapped, original)
@@ -142,7 +221,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         val vm = screen.vm()
         HeldFirstDurationRead(vm).use { firstRead ->
             clickRow(str(R.string.autoMapping))
-            clickRow("Fit")
+            clickRow(str(R.string.autoMappingApply))
             assertTrue("Mapping did not start reading", firstRead.started.await(30, TimeUnit.SECONDS))
             assertTrue("The input must still be mapping before leaving", screen.onMain { vm.autoMappingActive })
             assertEquals("Mapping must not have saved before leaving", input, file.readText())
@@ -170,15 +249,46 @@ class AutoMappingDeviceTest : BaseUITest() {
             // Swipe across the display, not that child's bounds, with one device-timed gesture.
             val width = device.displayWidth
             val height = device.displayHeight
-            device.executeShellCommand(
-                "input swipe ${width / 2} ${height * 9 / 10} ${width / 2} ${height / 4} 150",
-            )
             val label = context.applicationInfo.loadLabel(context.packageManager).toString()
             val selector = By.pkg(launcherPackage).text(label)
-            if (!screen.has(selector)) {
-                screen.node(By.pkg(launcherPackage).scrollable(true))
-                    .scrollUntil(Direction.DOWN, Until.findObject(selector))
+            fun launcherTexts() = device.findObjects(By.pkg(launcherPackage)).mapNotNull { runCatching { it.text }.getOrNull() }.toSet()
+            // The names once they stop changing: the home screen is still filling in when the launcher first shows.
+            fun settledTexts(): Set<String> {
+                var last = launcherTexts()
+                repeat(10) {
+                    SystemClock.sleep(300)
+                    val now = launcherTexts()
+                    if (now == last) return now
+                    last = now
+                }
+                return last
             }
+            // A swipe that starts on One UI's dock can leave the home screen in place (Galaxy S10e, Android 12):
+            // the drawer is open once the launcher settles on other names or shows the icon. Retry from higher up.
+            val home = settledTexts()
+            val drawerOpened = listOf(height * 9 / 10, height * 3 / 4, height * 3 / 4).any { fromY ->
+                device.executeShellCommand("input swipe ${width / 2} $fromY ${width / 2} ${height / 4} 150")
+                device.wait(Condition<UiDevice, Boolean> { it.hasObject(selector) || launcherTexts() != home }, 3_000L) &&
+                    (screen.has(selector) || settledTexts() != home)
+            }
+            assertTrue("The app drawer did not open: ${launcherTexts()}", drawerOpened)
+            val drawerList = By.pkg(launcherPackage).scrollable(true)
+            // The drawer opens with an animation: wait for the icon or a list to scroll before looking further.
+            device.wait(Condition<UiDevice, Boolean> { it.hasObject(selector) || it.hasObject(drawerList) }, 10_000L)
+            // Samsung's One UI Home pages its app drawer sideways and reopens it on the page last shown: page back
+            // to the first page, then forward to the last. Paging comes first because its pager may be marked
+            // scrollable, and scrolling it down swipes up, which closes the drawer (Galaxy S10e, Android 12).
+            // A drawer that does not page leaves the names unchanged and stops after one swipe each way.
+            pages@ for (fromX in listOf(width / 10, width * 9 / 10)) {
+                for (page in 0 until 10) {
+                    if (screen.has(selector)) break@pages
+                    val before = launcherTexts()
+                    device.executeShellCommand("input swipe $fromX ${height / 2} ${width - fromX} ${height / 2} 200")
+                    SystemClock.sleep(500)
+                    if (launcherTexts() == before) break
+                }
+            }
+            if (!screen.has(selector) && device.hasObject(drawerList)) scrollUntilFound(drawerList, Direction.DOWN, selector)
             val icon = screen.node(selector)
             takeScreenshot("automapping_launcher_icon")
             icon.click()
@@ -211,7 +321,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         val screen = FeatureScreen()
         val vm = screen.vm()
         clickRow(str(R.string.autoMapping))
-        clickRow("Fit")
+        clickRow(str(R.string.autoMappingApply))
         assertTrue("Mapping did not start", waitUntil(30_000L) {
             screen.onMain { vm.autoMappingActive && vm.autoMappingProgress > 0 }
         })
@@ -315,7 +425,13 @@ class AutoMappingDeviceTest : BaseUITest() {
             assertFalse("Cancel started mapping", vm.autoMappingActive || vm.autoPlayBackupAvailable)
         }
         assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
-        assertTrue("No-backup explanation missing", device.wait(Until.hasObject(By.text("No saved backup")), 5000L))
+        // On a short screen (Galaxy S10e) the restore row ends the visible menu and its explanation is below it.
+        val noBackup = By.text(str(R.string.autoPlayNoBackup))
+        takeScreenshot("automapping_cancelled_menu")
+        assertNotNull(
+            "No-backup explanation missing",
+            device.wait(Until.findObject(noBackup), 5000L) ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, noBackup),
+        )
         assertTrue("Restore must be disabled", !menuRow(restoreLabel).isEnabled)
         takeScreenshot("automapping_cancelled_no_backup")
     }

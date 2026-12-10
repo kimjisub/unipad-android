@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
@@ -48,7 +49,6 @@ class ZipPicker internal constructor(
 	private val route: ZipPickRoute,
 	private val launchDocument: () -> Boolean,
 	private val launchFolder: () -> Boolean,
-	private val context: Context,
 	internal val folder: MutableState<Uri?>,
 	internal val onPicked: (Uri) -> Unit,
 ) {
@@ -58,11 +58,7 @@ class ZipPicker internal constructor(
 		ZipPickRoute.FOLDER -> pickFolder()
 	}
 
-	internal fun pickFolder(): Boolean {
-		val launched = launchFolder()
-		if (launched) Toast.makeText(context, R.string.zip_folder_pick_hint, Toast.LENGTH_LONG).show()
-		return launched
-	}
+	internal fun pickFolder(): Boolean = launchFolder()
 }
 
 /**
@@ -90,8 +86,7 @@ fun <I> rememberZipPicker(
 		ZipPicker(
 			route = route,
 			launchDocument = { documentLauncher.tryLaunch(documentInput) },
-			launchFolder = { folderLauncher.tryLaunch(null) },
-			context = context,
+			launchFolder = { folderLauncher.tryLaunch(DOWNLOAD_FOLDER) },
 			folder = folder,
 			onPicked = { uri -> currentOnPicked(uri) },
 		)
@@ -167,13 +162,25 @@ fun ZipFolderDialog(picker: ZipPicker) {
 	)
 }
 
-/** Android 7.x hides the device's own storage in the picker unless asked; its Download folder lives there. */
+/** The device storage's Download folder, where browsers and messengers save zips. */
+private val DOWNLOAD_FOLDER: Uri =
+	DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download")
+
+/**
+ * Android 7.x hides the device's own storage in the picker unless asked; its Download folder lives
+ * there. The picker is asked to start in [input] too, which only Android 8 and later honour.
+ */
 private class OpenFolderShowingDeviceStorage : ActivityResultContracts.OpenDocumentTree() {
 	override fun createIntent(context: Context, input: Uri?): Intent =
-		super.createIntent(context, input).putExtra(EXTRA_SHOW_ADVANCED, true)
+		super.createIntent(context, input)
+			.putExtra(EXTRA_SHOW_ADVANCED, true)
+			.apply { if (input != null) putExtra(EXTRA_INITIAL_URI, input) }
 
 	private companion object {
 		/** `DocumentsContract.EXTRA_SHOW_ADVANCED`, which is hidden from the SDK. */
 		const val EXTRA_SHOW_ADVANCED = "android.content.extra.SHOW_ADVANCED"
+
+		/** `DocumentsContract.EXTRA_INITIAL_URI`, which the SDK names from Android 8 on. */
+		const val EXTRA_INITIAL_URI = "android.provider.extra.INITIAL_URI"
 	}
 }

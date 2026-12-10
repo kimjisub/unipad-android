@@ -2,6 +2,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -13,30 +14,46 @@ SPEC.loader.exec_module(settings)
 
 
 class DeviceSettingsTest(unittest.TestCase):
-    def device(self, values=None, overrides=None):
+    def device(self, values=None, overrides=None, samsung_density=None):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         device = settings.DeviceSettings("adb", "borrowed-device", directory.name)
         values = dict(values or {f"{ns}.{key}": "1.0" for ns, key in settings.SETTINGS})
+        values.setdefault("system.accelerometer_rotation", "0")
+        values.setdefault("system.user_rotation", "0")
         values.update({f"display.{name}": "" for name in settings.DISPLAY_OVERRIDES})
         values.update({f"display.{name}": value for name, value in (overrides or {}).items()})
+        if samsung_density:
+            # Samsung's screen resolution setting: `wm density` reports it as an override, and
+            # `wm density reset` returns to it rather than to the physical density.
+            values["secure.default_display_density_forced"] = samsung_density
+            values["display.density"] = values["display.density"] or samsung_density
         physical = {"size": "1080x2400", "density": "420"}
         calls = []
+        # Process ids the device reports for each look at the test processes; then none are left.
+        self.running = []
 
         def adb(*args, **kwargs):
             calls.append(args)
             if args[:2] == ("shell", "wm"):
                 name = args[2]
                 if args[3:] == ("reset",):
-                    values[f"display.{name}"] = ""
+                    values[f"display.{name}"] = samsung_density if name == "density" and samsung_density else ""
                     return ""
                 override = values[f"display.{name}"]
                 return f"Physical {name}: {physical[name]}" + (f"\nOverride {name}: {override}" if override else "")
+            if args[:3] == ("shell", "am", "force-stop"):
+                return ""
+            if args[0] == "shell" and args[1].startswith("pgrep -f "):
+                return self.running.pop(0) if self.running else ""
             if args[:2] == ("shell", "settings"):
                 key = ".".join(args[3:5])
                 if args[2] == "get":
-                    return values[key]
-                values[key] = args[5]
+                    return values.get(key, "null")
+                if args[2] == "delete":
+                    values.pop(key, None)
+                else:
+                    values[key] = args[5]
                 return ""
             return "INSTRUMENTATION_RESULT: stream=fontScale=1.0\nDEVICE_SETTINGS_READY\n\nINSTRUMENTATION_CODE: -1"
 
@@ -87,6 +104,37 @@ class DeviceSettingsTest(unittest.TestCase):
         record = json.loads(device.path.read_text())
         self.assertEqual(record["reset"], [])
         self.assertEqual(record["before"]["values"]["display.density"], "")
+
+    def test_samsung_resolution_density_is_the_default_and_is_not_reset(self):
+        device, _, calls = self.device(samsung_density="560")
+        device.prepare()
+        device.verify()
+        device.finish()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["before"]["values"]["display.density"], "560")
+        self.assertEqual(record["before"]["device_defaults"], {"display.density": "560"})
+        self.assertEqual(record["reset"], [])
+        self.assertNotIn(("shell", "wm", "density", "reset"), calls)
+        self.assertEqual(record["status"], "ready")
+        self.assertIn(" reset=none ", (device.directory / "device-settings-summary.txt").read_text())
+
+    def test_samsung_density_left_by_a_stopped_test_returns_to_the_resolution_default(self):
+        device, _, calls = self.device(overrides={"density": "240"}, samsung_density="560")
+        device.prepare()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["reset"], ["display.density"])
+        self.assertIn(("shell", "wm", "density", "reset"), calls)
+        self.assertEqual(record["after"]["values"]["display.density"], "560")
+        self.assertEqual(record["status"], "awaiting_app")
+        self.assertIn("display.density='240'->'560'",
+                      (device.directory / "device-settings-summary.txt").read_text())
+
+    def test_samsung_size_setting_does_not_excuse_a_size_override(self):
+        device, values, calls = self.device(overrides={"size": "720x1280"}, samsung_density="560")
+        values["secure.default_display_size_forced"] = "720,1280"
+        device.prepare()
+        self.assertEqual(json.loads(device.path.read_text())["reset"], ["display.size"])
+        self.assertIn(("shell", "wm", "size", "reset"), calls)
 
     def test_a_display_override_that_stays_stops_preparation(self):
         device, _, _ = self.device(overrides={"density": "240"})
@@ -149,6 +197,140 @@ class DeviceSettingsTest(unittest.TestCase):
         with self.assertRaises(subprocess.TimeoutExpired):
             device.finish()
         self.assertIn("final_error", json.loads(device.path.read_text()))
+
+    def test_rotation_is_preserved_instead_of_normalized_and_restored_after_instrumentation(self):
+        device, values, calls = self.device()
+        values["system.user_rotation"] = "2"
+        device.prepare()
+        self.assertEqual(values["system.user_rotation"], "2")
+        self.assertFalse(any(args[2] == "put" for args in calls))
+        values["system.user_rotation"] = "3"
+        device.finish()
+        self.assertEqual(values["system.user_rotation"], "2")
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["rotation_before"]["user_rotation"], "2")
+        self.assertEqual(record["rotation_before_restore"]["user_rotation"], "3")
+        self.assertEqual(record["rotation_restore_status"], "restored")
+
+    def test_enabled_auto_rotation_keeps_its_saved_angle_too(self):
+        device, values, _ = self.device()
+        values.update({"system.accelerometer_rotation": "1", "system.user_rotation": "2"})
+        device.prepare()
+        values.update({"system.accelerometer_rotation": "0", "system.user_rotation": "3"})
+        device.finish()
+        self.assertEqual((values["system.accelerometer_rotation"], values["system.user_rotation"]), ("1", "2"))
+
+    def test_absent_rotation_settings_are_deleted_after_instrumentation(self):
+        device, values, calls = self.device()
+        values.pop("system.accelerometer_rotation")
+        values.pop("system.user_rotation")
+        device.prepare()
+        values.update({"system.accelerometer_rotation": "0", "system.user_rotation": "3"})
+        device.finish()
+        self.assertNotIn("system.accelerometer_rotation", values)
+        self.assertNotIn("system.user_rotation", values)
+        self.assertIn(("shell", "settings", "delete", "system", "user_rotation"), calls)
+
+    def test_one_failed_rotation_write_does_not_skip_the_other_restore(self):
+        device, values, _ = self.device()
+        device.prepare()
+        values.update({"system.accelerometer_rotation": "1", "system.user_rotation": "3"})
+        adb = device.adb
+
+        def failing(*args, **kwargs):
+            if args[:5] == ("shell", "settings", "put", "system", "accelerometer_rotation"):
+                raise subprocess.CalledProcessError(1, "adb")
+            return adb(*args, **kwargs)
+
+        device.adb = failing
+        with self.assertRaises(subprocess.CalledProcessError):
+            device.finish()
+        self.assertEqual(values["system.user_rotation"], "0")
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["rotation_restore_status"], "failed")
+        self.assertTrue(record["rotation_restore_errors"])
+
+    def test_a_rotation_write_that_does_not_apply_fails_the_run(self):
+        device, values, _ = self.device()
+        device.prepare()
+        values["system.user_rotation"] = "3"
+        adb = device.adb
+        device.adb = lambda *args, **kwargs: "" if args[:3] == ("shell", "settings", "put") else adb(*args, **kwargs)
+        with self.assertRaisesRegex(RuntimeError, "Rotation settings were not restored"):
+            device.finish()
+
+    def test_stop_force_stops_orchestrator_first_then_waits_for_every_test_process(self):
+        device, _, calls = self.device()
+        device.prepare()
+        self.running = ["4321\n4400", "4400"]
+        device.stop()
+        stops = [args[3] for args in calls if args[:3] == ("shell", "am", "force-stop")]
+        self.assertEqual(stops, list(settings.TEST_PACKAGES))
+        self.assertEqual(stops[0], "androidx.test.orchestrator")
+        looks = [i for i, args in enumerate(calls) if args[0] == "shell" and args[1].startswith("pgrep -f ")]
+        self.assertEqual(len(looks), 3)
+        self.assertGreater(looks[0], max(i for i, args in enumerate(calls) if args[2:3] == ("force-stop",)))
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["test_apps_stop"]["status"], "stopped")
+        self.assertEqual(record["test_apps_stop"]["remaining"], [])
+        self.assertIn(" test_apps=stopped", (device.directory / "device-settings-summary.txt").read_text())
+
+    def test_one_failed_force_stop_does_not_skip_the_others_and_fails(self):
+        device, _, calls = self.device()
+        device.prepare()
+        adb = device.adb
+
+        def failing(*args, **kwargs):
+            if args[:4] == ("shell", "am", "force-stop", "androidx.test.orchestrator"):
+                raise subprocess.CalledProcessError(1, "adb")
+            return adb(*args, **kwargs)
+
+        device.adb = failing
+        with self.assertRaisesRegex(RuntimeError, "Could not force-stop every test package"):
+            device.stop()
+        self.assertEqual([args[3] for args in calls if args[:3] == ("shell", "am", "force-stop")],
+                         list(settings.TEST_PACKAGES[1:]))
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["test_apps_stop"]["status"], "failed")
+        self.assertIn(" test_apps=failed", (device.directory / "device-settings-summary.txt").read_text())
+
+    def test_test_processes_that_outlive_the_wait_fail_the_stop(self):
+        device, _, _ = self.device()
+        device.prepare()
+        self.running = ["4321"] * 3
+        with patch.object(settings.time, "monotonic", side_effect=[0, 1, 11]), \
+                patch.object(settings.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "still running after force-stop: \\['4321'\\]"):
+                device.stop()
+        self.assertEqual(json.loads(device.path.read_text())["test_apps_stop"]["status"], "failed")
+
+    def test_the_test_process_pattern_matches_test_processes_and_not_the_shell_that_runs_it(self):
+        pattern = re.compile(settings.TEST_PROCESSES)
+        for command_line in ("com.kimjisub.launchpad.dev", "com.kimjisub.launchpad.dev:leakcanary",
+                             "com.kimjisub.launchpad.dev.test", "com.kimjisub.design.test",
+                             "androidx.test.orchestrator",
+                             "app_process /system/bin com.android.commands.am.Am instrument -w -r -e "
+                             "targetInstrumentation com.kimjisub.launchpad.dev.test/com.kimjisub.launchpad."
+                             "BrowserTestRunner androidx.test.orchestrator/androidx.test.orchestrator."
+                             "AndroidTestOrchestrator",
+                             "app_process /system/bin com.android.commands.am.Am instrument -w "
+                             "com.kimjisub.design.test/androidx.test.runner.AndroidJUnitRunner"):
+            with self.subTest(command_line=command_line):
+                self.assertTrue(pattern.search(command_line))
+        for command_line in (f"sh -c pgrep -f '{settings.TEST_PROCESSES}'; true",
+                             "com.kimjisub.launchpad", "com.android.systemui",
+                             "app_process /system/bin com.android.commands.am.Am instrument -w "
+                             "io.appium.uiautomator2.server.test/androidx.test.runner.AndroidJUnitRunner"):
+            with self.subTest(command_line=command_line):
+                self.assertFalse(pattern.search(command_line))
+
+    def test_finish_after_preparation_stopped_before_reading_rotation_says_nothing_was_saved(self):
+        device, _, _ = self.device()
+        device.save({"started_at": settings.now(), "status": "failed", "reset": []})
+        device.finish()
+        self.assertEqual(json.loads(device.path.read_text())["rotation_restore_status"], "not_saved")
+        self.assertIn(" rotation_restore=not_saved ",
+                      (device.directory / "device-settings-summary.txt").read_text())
 
 
 if __name__ == "__main__":
