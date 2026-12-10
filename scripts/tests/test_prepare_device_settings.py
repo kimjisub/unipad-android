@@ -14,7 +14,7 @@ SPEC.loader.exec_module(settings)
 
 
 class DeviceSettingsTest(unittest.TestCase):
-    def device(self, values=None, overrides=None):
+    def device(self, values=None, overrides=None, samsung_density=None):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         device = settings.DeviceSettings("adb", "borrowed-device", directory.name)
@@ -23,6 +23,11 @@ class DeviceSettingsTest(unittest.TestCase):
         values.setdefault("system.user_rotation", "0")
         values.update({f"display.{name}": "" for name in settings.DISPLAY_OVERRIDES})
         values.update({f"display.{name}": value for name, value in (overrides or {}).items()})
+        if samsung_density:
+            # Samsung's screen resolution setting: `wm density` reports it as an override, and
+            # `wm density reset` returns to it rather than to the physical density.
+            values["secure.default_display_density_forced"] = samsung_density
+            values["display.density"] = values["display.density"] or samsung_density
         physical = {"size": "1080x2400", "density": "420"}
         calls = []
         # Process ids the device reports for each look at the test processes; then none are left.
@@ -33,7 +38,7 @@ class DeviceSettingsTest(unittest.TestCase):
             if args[:2] == ("shell", "wm"):
                 name = args[2]
                 if args[3:] == ("reset",):
-                    values[f"display.{name}"] = ""
+                    values[f"display.{name}"] = samsung_density if name == "density" and samsung_density else ""
                     return ""
                 override = values[f"display.{name}"]
                 return f"Physical {name}: {physical[name]}" + (f"\nOverride {name}: {override}" if override else "")
@@ -99,6 +104,37 @@ class DeviceSettingsTest(unittest.TestCase):
         record = json.loads(device.path.read_text())
         self.assertEqual(record["reset"], [])
         self.assertEqual(record["before"]["values"]["display.density"], "")
+
+    def test_samsung_resolution_density_is_the_default_and_is_not_reset(self):
+        device, _, calls = self.device(samsung_density="560")
+        device.prepare()
+        device.verify()
+        device.finish()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["before"]["values"]["display.density"], "560")
+        self.assertEqual(record["before"]["device_defaults"], {"display.density": "560"})
+        self.assertEqual(record["reset"], [])
+        self.assertNotIn(("shell", "wm", "density", "reset"), calls)
+        self.assertEqual(record["status"], "ready")
+        self.assertIn(" reset=none ", (device.directory / "device-settings-summary.txt").read_text())
+
+    def test_samsung_density_left_by_a_stopped_test_returns_to_the_resolution_default(self):
+        device, _, calls = self.device(overrides={"density": "240"}, samsung_density="560")
+        device.prepare()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["reset"], ["display.density"])
+        self.assertIn(("shell", "wm", "density", "reset"), calls)
+        self.assertEqual(record["after"]["values"]["display.density"], "560")
+        self.assertEqual(record["status"], "awaiting_app")
+        self.assertIn("display.density='240'->'560'",
+                      (device.directory / "device-settings-summary.txt").read_text())
+
+    def test_samsung_size_setting_does_not_excuse_a_size_override(self):
+        device, values, calls = self.device(overrides={"size": "720x1280"}, samsung_density="560")
+        values["secure.default_display_size_forced"] = "720,1280"
+        device.prepare()
+        self.assertEqual(json.loads(device.path.read_text())["reset"], ["display.size"])
+        self.assertIn(("shell", "wm", "size", "reset"), calls)
 
     def test_a_display_override_that_stays_stops_preparation(self):
         device, _, _ = self.device(overrides={"density": "240"})

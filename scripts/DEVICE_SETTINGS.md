@@ -6,6 +6,9 @@ Both `ci-connected-tests.sh` and `run-base-features.sh` record the borrowed devi
 building or starting tests. Values other than an absent setting or numeric `1`
 are set to `1.0`. They also record the display size and density overrides `wm size`
 and `wm density` report, and reset any override (`wm size reset`, `wm density reset`).
+A density override equal to Samsung's `secure default_display_density_forced` is the
+density the phone's screen resolution setting chose, and `wm density reset` returns to
+it (a Galaxy S8+ at WQHD+ reports `Override density: 560`), so it counts as no override.
 Tests that turn the display into a tablet or a larger screen put these back when
 they end, but a run stopped inside one leaves them on the emulator: a later run then
 starts on a 720 dp-wide display, where the navigation bar is the taskbar and the
@@ -34,7 +37,9 @@ its exit handler: a folder without `ui-status.txt` holds a run that never finish
 (killed, disconnected or still running), never a pass.
 
 - `device-settings.json`: timestamped `before`, normalized `after`, and `final`
-  snapshots (an empty `display.size` or `display.density` means no override), the keys reset, app verification time, and any preparation/read error.
+  snapshots (an empty `display.size` or `display.density` means no override; `device_defaults`
+  holds Samsung's default density when the phone has one), the keys reset, app verification time,
+  and any preparation/read error.
 - `device-settings-app.txt`: raw app-process confirmation output.
 - `ui-status.txt`: its first line says whether preparation completed, when it ran,
   and each reset's old/new values; the following lines retain exit code and elapsed
