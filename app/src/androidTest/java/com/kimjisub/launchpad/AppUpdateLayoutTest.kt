@@ -94,8 +94,7 @@ class AppUpdateLayoutTest : BaseUITest() {
             val picker = device.currentPackageName
             source.emit(UpdateStatus.Downloaded)
             assertEquals("file picker was left", picker, device.currentPackageName)
-            device.pressBack()
-            assertTrue(waitForMainScreen())
+            assertTrue("file picker did not return to Main", closeFilePickerToMain())
             assertFalse(device.hasObject(By.res("app_update_dialog")))
             assertTrue(device.wait(Until.hasObject(noticeSaying(R.string.update_ready_title)), 5000L))
         } finally { MainActivity.appUpdateSourceForTest = null }

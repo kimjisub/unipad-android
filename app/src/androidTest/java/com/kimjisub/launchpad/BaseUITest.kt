@@ -300,6 +300,21 @@ abstract class BaseUITest {
         )
     }
 
+    /**
+     * Leave the system file picker without choosing a file and wait for Main. The picker reopens
+     * in the last folder used on the device (for example Documents/Unipad after the backup tests),
+     * and each Back first goes up one folder, so one Back is not enough. Back is pressed again only
+     * while the picker is still in front: once UniPad is in front no further Back is sent, which
+     * could otherwise leave Main.
+     */
+    protected fun closeFilePickerToMain(): Boolean {
+        repeat(6) {
+            if (device.currentPackageName == PACKAGE_NAME || waitForMainScreen(1500L)) return waitForMainScreen()
+            device.pressBack()
+        }
+        return waitForMainScreen()
+    }
+
     /** FBStoreActivity is shown when its total panel's pack count label appears. */
     protected fun waitForStoreScreen(timeoutMs: Long = 10000L): Boolean =
         device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).text(str(R.string.STP_count))), timeoutMs)

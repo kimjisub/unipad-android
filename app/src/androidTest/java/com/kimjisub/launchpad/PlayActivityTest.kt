@@ -430,12 +430,7 @@ class PlayActivityTest : BaseUITest() {
         assertTrue("File picker did not open", pickerOpened)
         takeScreenshot("after_load_unipack_click")
 
-        // Close the file picker without choosing a file
-        repeat(3) {
-            if (waitForMainScreen(1500L)) return@repeat
-            device.pressBack()
-        }
-        assertTrue("App is not in a normal state after Load UniPack test", waitForMainScreen())
+        assertTrue("App is not in a normal state after Load UniPack test", closeFilePickerToMain())
         takeScreenshot("load_unipack_test_end")
     }
 
