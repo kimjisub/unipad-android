@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad
 
+import android.os.Build
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
@@ -21,8 +22,9 @@ import org.junit.runner.RunWith
 /**
  * Every category of the settings tab in every language the app ships, at the largest text the
  * app draws: no word of it is cut off or dropped to an ellipsis, and the app's own storage keeps
- * its warning mark. One case per language group keeps
- * a failure's report short; each language gets a screenshot per category.
+ * its warning mark and, on Android 13+ where the app has a language of its own, is named in that
+ * language. One case per language group keeps a failure's report short; each language gets a
+ * screenshot per category.
  */
 @RunWith(AndroidJUnit4::class)
 class SettingsTabLanguagesTest : BaseUITest() {
@@ -54,6 +56,13 @@ class SettingsTabLanguagesTest : BaseUITest() {
                         val mark = hasContentDescription(str(R.string.workspace_desc_app_storage)) and
                             hasAnyAncestor(hasTestTag("main_settings"))
                         if (!exists(mark)) cut += "$language / $name: the app storage mark is missing"
+                        // Below Android 13 the app offers no language of its own (the test sets one
+                        // that reaches the screens only), so folder names follow the device there.
+                        val appStorage = hasText(str(R.string.workspace_app_storage)) and
+                            hasAnyAncestor(hasTestTag("main_settings"))
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !exists(appStorage)) {
+                            cut += "$language / $name: the app storage is not named in this language"
+                        }
                     }
                 }
             }
