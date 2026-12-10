@@ -107,24 +107,21 @@
 	<!--Version-->
 	<string name="update_check">अपडेट देखें</string>
 	<string name="update_offer_title">नया संस्करण उपलब्ध है</string>
-	<string name="update_offer_body">इसे अभी या बाद में पाएँ। बजाना पूरा करने के बाद चुनें कि इसे कब इंस्टॉल करना है।</string>
 	<string name="update_download">नया संस्करण पाएँ</string>
 	<string name="update_later">बाद में</string>
 	<string name="update_downloading_title">नया संस्करण लिया जा रहा है</string>
 	<string name="update_ready_title">नया संस्करण तैयार है</string>
-	<string name="update_ready_body">इंस्टॉल करने पर ऐप फिर से शुरू होगा। आप पैक सूची पर लौट आएँगे।</string>
 	<string name="update_install">इंस्टॉल करें और फिर से शुरू करें</string>
 	<string name="update_none">अभी कोई अपडेट उपलब्ध नहीं है।</string>
-	<string name="update_check_failed">अपडेट नहीं देखे जा सके। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
-	<string name="update_check_again">फिर से देखें</string>
+	<string name="update_check_failed_title">अपडेट नहीं देखे जा सके</string>
 	<string name="update_close">बंद करें</string>
-	<string name="update_failed">अपडेट पूरा नहीं हो सका। आप बाद में फिर से कोशिश कर सकते हैं।</string>
+	<string name="update_failed_title">अपडेट नहीं हो सका</string>
 	<string name="update_retry">फिर से कोशिश करें</string>
 	<string name="update_check_in_store">स्टोर में देखें</string>
-	<string name="update_unsupported">इस डिवाइस पर, कृपया स्टोर में अपडेट देखें।</string>
-	<string name="update_store_notice">Google Play में देखा जा रहा है। ऐप अपडेट करने पर UniPad बंद हो सकता है।</string>
+	<string name="update_in_app_unavailable">ऐप में अपडेट उपलब्ध नहीं है</string>
+	<string name="update_store_ask">Google Play खोलें?</string>
 	<string name="update_store_open">स्टोर खोलें</string>
-	<string name="update_store_unavailable">स्टोर नहीं खुल सका। कृपया बाद में फिर से देखें।</string>
+	<string name="update_store_open_failed">स्टोर नहीं खुल सका</string>
 
 	<string name="storagePermissionTitle">पैक सेव करने के लिए स्टोरेज की अनुमति ज़रूरी है</string>
 	<string name="openSettings">सेटिंग्स खोलें</string>

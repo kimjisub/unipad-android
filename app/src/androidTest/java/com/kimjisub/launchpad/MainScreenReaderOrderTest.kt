@@ -46,7 +46,7 @@ class MainScreenReaderOrderTest : BaseUITest() {
             for ((status, name) in listOf(
                 UpdateStatus.Downloading(0.4f) to "${str(R.string.update_downloading_title)}, 40%",
                 UpdateStatus.Downloaded to str(R.string.update_ready_title),
-                UpdateStatus.Failed to str(R.string.update_failed),
+                UpdateStatus.Failed to str(R.string.update_failed_title),
             )) {
                 source.push(status)
                 awaitOrder(status.toString(), name)

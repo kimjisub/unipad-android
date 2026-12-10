@@ -96,24 +96,21 @@
 	<!--Version-->
 	<string name="update_check">Tingnan ang mga update</string>
 	<string name="update_offer_title">May bagong bersyon na</string>
-	<string name="update_offer_body">Kunin ito ngayon o mamaya. Piliin kung kailan ito i-install pagkatapos mong tumugtog.</string>
 	<string name="update_download">Kunin ang bagong bersyon</string>
 	<string name="update_later">Mamaya</string>
 	<string name="update_downloading_title">Kinukuha ang bagong bersyon</string>
 	<string name="update_ready_title">Handa na ang bagong bersyon</string>
-	<string name="update_ready_body">Magre-restart ang app kapag nag-install. Babalik ka sa listahan ng pack.</string>
 	<string name="update_install">I-install at i-restart</string>
 	<string name="update_none">Walang available na update sa ngayon.</string>
-	<string name="update_check_failed">Hindi ma-check ang mga update. Tingnan ang iyong koneksyon at subukan ulit.</string>
-	<string name="update_check_again">Tingnan ulit</string>
+	<string name="update_check_failed_title">Hindi ma-check ang mga update</string>
 	<string name="update_close">Isara</string>
-	<string name="update_failed">Hindi natapos ang update. Maaari mong subukan ulit mamaya.</string>
+	<string name="update_failed_title">Hindi na-update</string>
 	<string name="update_retry">Subukan ulit</string>
 	<string name="update_check_in_store">Tingnan sa tindahan</string>
-	<string name="update_unsupported">Sa device na ito, pakitingnan ang mga update sa tindahan.</string>
-	<string name="update_store_notice">Tinitingnan sa Google Play. Maaaring magsara ang UniPad kapag in-update ang app.</string>
+	<string name="update_in_app_unavailable">Hindi available ang update sa loob ng app</string>
+	<string name="update_store_ask">Buksan ang Google Play?</string>
 	<string name="update_store_open">Buksan ang tindahan</string>
-	<string name="update_store_unavailable">Hindi mabuksan ang tindahan. Pakitingnan ulit mamaya.</string>
+	<string name="update_store_open_failed">Hindi mabuksan ang tindahan</string>
 
 	<string name="storagePermissionTitle">Kailangan ng access sa imbakan para mai-save ang mga pack</string>
 	<string name="openSettings">Buksan ang mga setting</string>

@@ -61,6 +61,33 @@ class FirstRunGuideStringsTest {
 		assertEquals(strings("values").keys.filter { it.startsWith("update_") }.toSet(), UPDATE_CHECK.toSet())
 	}
 
+	@Test
+	fun updateStatesAreOneLineWithoutASecondSentence() {
+		val problems = (listOf("values") + languages()).flatMap { folder ->
+			val local = strings(folder)
+			UPDATE_ONE_LINE.mapNotNull { key ->
+				val text = local[key] ?: return@mapNotNull "$folder: $key missing"
+				val inner = text.trimEnd('?', '？')
+				when {
+					SENTENCE_END.containsMatchIn(text) -> "$folder: $key has a full stop: $text"
+					'?' in inner || '？' in inner -> "$folder: $key asks more than one thing: $text"
+					'\n' in text -> "$folder: $key has a line break: $text"
+					else -> null
+				}
+			}
+		}
+		assertTrue(problems.joinToString("\n"), problems.isEmpty())
+	}
+
+	@Test
+	fun noLanguageKeepsAnUpdateStringTheAppNoLongerHas() {
+		val english = strings("values").keys.filter { it.startsWith("update_") }.toSet()
+		val leftovers = languages().flatMap { folder ->
+			strings(folder).keys.filter { it.startsWith("update_") && it !in english }.map { "$folder: $it" }
+		}
+		assertTrue(leftovers.joinToString("\n"), leftovers.isEmpty())
+	}
+
 	private companion object {
 		val PLACEHOLDER = Regex("%\\d+\\$[sd]")
 		val GUIDE = listOf(
@@ -75,10 +102,18 @@ class FirstRunGuideStringsTest {
 			"first_play_menu_help_desc", "first_play_set_title", "first_play_set_desc",
 		)
 		val UPDATE_CHECK = listOf(
-			"update_check", "update_offer_title", "update_offer_body", "update_download", "update_later",
-			"update_downloading_title", "update_ready_title", "update_ready_body", "update_install", "update_none",
-			"update_check_failed", "update_check_again", "update_close", "update_failed", "update_retry",
-			"update_check_in_store", "update_unsupported", "update_store_notice", "update_store_open", "update_store_unavailable",
+			"update_check", "update_offer_title", "update_download", "update_later",
+			"update_downloading_title", "update_ready_title", "update_install", "update_none",
+			"update_check_failed_title", "update_close", "update_failed_title", "update_retry",
+			"update_check_in_store", "update_in_app_unavailable", "update_store_ask", "update_store_open",
+			"update_store_open_failed",
 		)
+		/** The update states the notice and its dialogs say in one line, with the buttons doing the rest. */
+		val UPDATE_ONE_LINE = listOf(
+			"update_offer_title", "update_downloading_title", "update_ready_title", "update_failed_title",
+			"update_check_failed_title", "update_in_app_unavailable", "update_store_ask", "update_store_open_failed",
+		)
+		/** A full stop in any of the shipped scripts; a question mark is allowed only at the end. */
+		val SENTENCE_END = Regex("[.。।။!！]")
 	}
 }

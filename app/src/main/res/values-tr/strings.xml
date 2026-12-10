@@ -107,24 +107,21 @@
 	<!--Version-->
 	<string name="update_check">Güncellemeleri denetle</string>
 	<string name="update_offer_title">Yeni sürüm mevcut</string>
-	<string name="update_offer_body">Şimdi ya da daha sonra indirin. Çalmayı bitirdikten sonra ne zaman yükleneceğini seçin.</string>
 	<string name="update_download">Yeni sürümü al</string>
 	<string name="update_later">Daha sonra</string>
 	<string name="update_downloading_title">Yeni sürüm alınıyor</string>
 	<string name="update_ready_title">Yeni sürüm hazır</string>
-	<string name="update_ready_body">Yükleme uygulamayı yeniden başlatır. Paket listesine geri dönersiniz.</string>
 	<string name="update_install">Yükle ve yeniden başlat</string>
 	<string name="update_none">Şu anda güncelleme yok.</string>
-	<string name="update_check_failed">Güncellemeler denetlenemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
-	<string name="update_check_again">Tekrar denetle</string>
+	<string name="update_check_failed_title">Güncellemeler denetlenemedi</string>
 	<string name="update_close">Kapat</string>
-	<string name="update_failed">Güncelleme tamamlanamadı. Daha sonra tekrar deneyebilirsiniz.</string>
+	<string name="update_failed_title">Güncelleme başarısız</string>
 	<string name="update_retry">Tekrar dene</string>
 	<string name="update_check_in_store">Mağazada denetle</string>
-	<string name="update_unsupported">Bu cihazda lütfen güncellemeleri mağazada denetleyin.</string>
-	<string name="update_store_notice">Google Play\'de denetleniyor. Uygulamayı güncellemek UniPad\'i kapatabilir.</string>
+	<string name="update_in_app_unavailable">Uygulama içi güncelleme kullanılamıyor</string>
+	<string name="update_store_ask">Google Play açılsın mı?</string>
 	<string name="update_store_open">Mağazayı aç</string>
-	<string name="update_store_unavailable">Mağaza açılamadı. Lütfen daha sonra tekrar denetleyin.</string>
+	<string name="update_store_open_failed">Mağaza açılamadı</string>
 
 	<string name="storagePermissionTitle">Paketleri kaydetmek için depolama izni gerekiyor</string>
 	<string name="openSettings">Ayarları aç</string>

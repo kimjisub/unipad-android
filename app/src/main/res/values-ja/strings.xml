@@ -106,24 +106,21 @@
 	<!--Version-->
 	<string name="update_check">アップデートを確認</string>
 	<string name="update_offer_title">新しいバージョンがあります</string>
-	<string name="update_offer_body">今すぐでも後でも入手できます。インストールするタイミングは演奏を終えてから選べます。</string>
 	<string name="update_download">新しいバージョンを入手</string>
 	<string name="update_later">後で</string>
 	<string name="update_downloading_title">新しいバージョンを入手しています</string>
 	<string name="update_ready_title">新しいバージョンの準備ができました</string>
-	<string name="update_ready_body">インストールするとアプリが再起動し、パックの一覧に戻ります。</string>
 	<string name="update_install">インストールして再起動</string>
 	<string name="update_none">現在利用できるアップデートはありません。</string>
-	<string name="update_check_failed">アップデートを確認できませんでした。接続を確認してもう一度お試しください。</string>
-	<string name="update_check_again">もう一度確認</string>
+	<string name="update_check_failed_title">アップデートを確認できませんでした</string>
 	<string name="update_close">閉じる</string>
-	<string name="update_failed">アップデートを完了できませんでした。後でもう一度お試しください。</string>
+	<string name="update_failed_title">アップデートできませんでした</string>
 	<string name="update_retry">もう一度試す</string>
 	<string name="update_check_in_store">ストアで確認</string>
-	<string name="update_unsupported">この端末では、ストアでアップデートを確認してください。</string>
-	<string name="update_store_notice">Google Play で確認します。アプリを更新すると UniPad が終了することがあります。</string>
+	<string name="update_in_app_unavailable">アプリ内でアップデートできません</string>
+	<string name="update_store_ask">Google Play を開きますか？</string>
 	<string name="update_store_open">ストアを開く</string>
-	<string name="update_store_unavailable">ストアを開けませんでした。後でもう一度確認してください。</string>
+	<string name="update_store_open_failed">ストアを開けませんでした</string>
 
 	<string name="storagePermissionTitle">パックを保存するにはストレージへのアクセスが必要です</string>
 	<string name="openSettings">設定を開く</string>

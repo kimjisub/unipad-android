@@ -105,10 +105,10 @@ class AppUpdateWrappingTest : BaseUITest() {
             checkText(R.string.update_check, requireComplete = true)
             source.emit(UpdateStatus.Failed)
             compose.waitForIdle()
-            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_failed))), 10000L))
+            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_failed_title))), 10000L))
             takeScreenshot("${prefix}_failed")
             // A long status may ellipsize after three lines at the largest font size.
-            checkText(R.string.update_failed, requireComplete = scale == 1f)
+            checkText(R.string.update_failed_title, requireComplete = scale == 1f)
             val notice = device.findObject(By.res("app_update_notice")).visibleBounds
             val settings = device.findObject(By.desc(str(R.string.setting))).visibleBounds
             errors.checkSucceeds {
