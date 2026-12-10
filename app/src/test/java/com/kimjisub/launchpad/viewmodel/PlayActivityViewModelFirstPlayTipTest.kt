@@ -67,7 +67,7 @@ class PlayActivityViewModelFirstPlayTipTest {
 
 	/** A pack whose chain 1 has a sound on pad (4, 0) (row 5, column 1) and chain 2 on (1, 6); its other pads are silent. */
 	private fun open(newInstall: Boolean = true) {
-		guide = FirstPlayGuide(MemoryStore()).apply {
+		guide = FirstPlayGuide(MemoryStore(), tipsOffered = true).apply {
 			recordLaunch { !newInstall }
 			settle(0)
 		}

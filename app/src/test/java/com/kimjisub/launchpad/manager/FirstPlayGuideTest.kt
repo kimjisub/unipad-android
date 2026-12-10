@@ -37,7 +37,7 @@ class FirstPlayGuideTest {
 
 	private val store = MemoryStore()
 
-	private fun guide() = FirstPlayGuide(store)
+	private fun guide() = FirstPlayGuide(store, tipsOffered = true)
 
 	private fun newInstall(): FirstPlayGuide = guide().apply {
 		recordLaunch { false }
@@ -109,6 +109,37 @@ class FirstPlayGuideTest {
 		first.storeTipShown()
 		val relaunched = guide().apply { recordLaunch { true } }
 		assertTrue("A record of this version's own launch does not make a new install an existing user", relaunched.playTipDue)
+	}
+
+	@Test fun aBuildWithoutTheTipsLeavesAFreshInstallUndecided() {
+		val off = FirstPlayGuide(store, tipsOffered = false)
+		off.recordLaunch { false }
+		off.settle(packCount = 0)
+		assertEquals(FirstPlayGuide.INSTALL_PENDING, store.install)
+		assertEquals(listOf(false, false, false), off.shows())
+
+		// The first build that offers the tips decides from the packs this person has by then.
+		val later = guide()
+		later.recordLaunch { true }
+		later.settle(packCount = 3)
+		assertEquals(FirstPlayGuide.INSTALL_EXISTING, store.install)
+		assertEquals(listOf(false, false, false), later.shows())
+	}
+
+	@Test fun aBuildWithoutTheTipsStillMarksAnUpdateAsAnExistingUser() {
+		val off = FirstPlayGuide(store, tipsOffered = false)
+		off.recordLaunch { true }
+		off.settle(packCount = 0)
+		assertEquals(FirstPlayGuide.INSTALL_EXISTING, store.install)
+		assertTrue(store.ended)
+	}
+
+	@Test fun thisBuildDoesNotOfferTheTips() {
+		assertFalse(FirstPlayGuide.offered)
+		val guide = FirstPlayGuide(store)
+		guide.recordLaunch { false }
+		guide.settle(packCount = 0)
+		assertEquals(FirstPlayGuide.INSTALL_PENDING, store.install)
 	}
 
 	@Test fun anUpdateFromAVersionThatLeftItsLaunchRecordIsAnExistingUser() {
@@ -185,7 +216,7 @@ class FirstPlayGuideTest {
 
 	@Test fun aReinstallStartsFromAnEmptyStateAsANewInstall() {
 		newInstall().apply { playTipShown(); end() }
-		val reinstalled = FirstPlayGuide(MemoryStore()).apply {
+		val reinstalled = FirstPlayGuide(MemoryStore(), tipsOffered = true).apply {
 			recordLaunch { false }
 			settle(packCount = 0)
 		}

@@ -17,7 +17,7 @@ import java.io.File
  * Ending the guide and counting a direct press are separate: closing either tip, a direct press that
  * requests a sound and turning on auto play all end it, but only the direct press is counted.
  */
-class FirstPlayGuide(private val store: Store) {
+class FirstPlayGuide(private val store: Store, private val tipsOffered: Boolean = offered) {
 
 	interface Store {
 		/** [INSTALL_NEW], [INSTALL_EXISTING], [INSTALL_PENDING], or null before the first launch of this version. */
@@ -44,9 +44,13 @@ class FirstPlayGuide(private val store: Store) {
 		if (earlier) store.ended = true
 	}
 
-	/** The pack list's count once it is known: a launch with no earlier record and no packs is a new install. */
+	/**
+	 * The pack list's count once it is known: a launch with no earlier record and no packs is a new install.
+	 * A build that does not offer the tips leaves the answer pending, so the first build that offers them
+	 * decides from the pack count it sees then, not from this install's empty first list.
+	 */
 	fun settle(packCount: Int) = guarded {
-		if (store.install != INSTALL_PENDING) return@guarded
+		if (!tipsOffered || store.install != INSTALL_PENDING) return@guarded
 		val new = packCount == 0
 		store.install = if (new) INSTALL_NEW else INSTALL_EXISTING
 		store.ended = !new
@@ -107,6 +111,16 @@ class FirstPlayGuide(private val store: Store) {
 		const val INSTALL_NEW = "new"
 		const val INSTALL_EXISTING = "existing"
 		const val INSTALL_PENDING = "pending"
+
+		/**
+		 * Whether this build offers the first-play tips: the tip on the play screen, the "No sound?"
+		 * row in the play menu and the Settings row that shows the tips again. When it is off, the
+		 * first launch is still recorded (an install from an earlier version stays an existing user),
+		 * but a fresh install is left undecided until a build that offers the tips sees its packs.
+		 *
+		 * False only on the 4.4.0 release branch; the main branch keeps it true.
+		 */
+		val offered: Boolean = false
 
 		/**
 		 * Whether an earlier version of the app has run here. Every version since 4.0 opens the pack

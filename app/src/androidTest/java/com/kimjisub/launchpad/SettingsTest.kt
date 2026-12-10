@@ -14,8 +14,6 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.google.android.gms.oss.licenses.v2.OssLicensesMenuActivity
-import com.kimjisub.launchpad.manager.FirstPlayGuide
-import com.kimjisub.launchpad.manager.PreferenceFirstPlayGuideStore
 import com.kimjisub.launchpad.manager.PreferenceManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -38,7 +36,6 @@ class SettingsTest : BaseUITest() {
 
     private companion object {
         const val SYSTEM_SETTINGS_PACKAGE = "com.android.settings"
-        const val FIRST_PLAY_GUIDE_PREFS = "first_play_guide"
         const val MAX_SETTING_SCROLLS = 8
     }
 
@@ -82,53 +79,23 @@ class SettingsTest : BaseUITest() {
     }
 
     /**
-     * Settings › Play's first row turns both first-play tips back on. Tapping it opens nothing, leaves
-     * the screen where it was and changes no other setting.
+     * This build offers no first-play tips, so Settings › Play has no row that turns them back on:
+     * the section starts with the tap order row.
      */
     @Test
-    fun showFirstPlayTipsAgainOpensNothingAndChangesNoOtherSetting() {
-        val guidePrefs = context.getSharedPreferences(FIRST_PLAY_GUIDE_PREFS, 0)
-        val savedGuide = guidePrefs.all.toMap()
-        val guide = FirstPlayGuide(PreferenceFirstPlayGuideStore(context))
-        try {
-            assertTrue(
-                "Could not store an ended guide",
-                guidePrefs.edit().clear()
-                    .putString("install", FirstPlayGuide.INSTALL_EXISTING)
-                    .putBoolean("ended", true)
-                    .putBoolean("store_tip_shown", true)
-                    .putBoolean("play_tip_shown", true)
-                    .commit()
-            )
-            assertTrue("The ended guide still offers the play tip", !guide.playTipDue)
-
-            launchToMainScreen()
-            openSettings()
-            val settingsActivity = resumedActivity()
-            val otherSettings = context.getSharedPreferences("data", 0).all.toMap()
-
-            settingRow(R.string.first_play_set_title).click()
-            device.waitForIdle()
-            Thread.sleep(1000L)
-            takeScreenshot("settings_first_play_tips_again")
-
-            assertTrue("The play tip did not come back", waitUntil { guide.playTipDue })
-            assertTrue("The Store tip did not come back for an empty library", guide.storeTipDue(0))
-            assertTrue("A direct press was counted by the Settings row", !guide.directPressCounted)
-            assertEquals("Tapping the row opened another screen", settingsActivity, resumedActivity())
-            assertNotNull("The row left the screen", device.findObject(By.textStartsWith(str(R.string.first_play_set_title))))
-            assertEquals("Tapping the row changed another setting", otherSettings, context.getSharedPreferences("data", 0).all.toMap())
-        } finally {
-            val editor = guidePrefs.edit().clear()
-            savedGuide.forEach { (key, value) ->
-                when (value) {
-                    is String -> editor.putString(key, value)
-                    is Boolean -> editor.putBoolean(key, value)
-                }
-            }
-            // A failed restore must not hide the test's own failure; the next test starts from what is saved.
-            editor.commit()
-        }
+    fun settingsOffersNoRowForFirstPlayTips() {
+        launchToMainScreen()
+        openSettings()
+        // Looked for both before and after scrolling to the Play section, so a row the scroll
+        // moved off the screen is not missed.
+        fun assertNoTipsRow(where: String) = assertNull(
+            "Settings offers a row for first-play tips this build does not show ($where)",
+            device.findObject(By.textStartsWith(str(R.string.first_play_set_title)))
+        )
+        assertNoTipsRow("as opened")
+        settingRow(R.string.trace_log_classic)
+        takeScreenshot("settings_without_first_play_tips_row")
+        assertNoTipsRow("at the Play section")
     }
 
     private fun withTapOrderChoice(value: Boolean?, action: () -> Unit) {
