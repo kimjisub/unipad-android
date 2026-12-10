@@ -10,7 +10,6 @@
 	<string name="warning">คำเตือน</string>
 	<string name="error">ข้อผิดพลาด</string>
 	<string name="errOccur">เกิดข้อผิดพลาด</string>
-	<string name="wait_a_sec">กรุณารอสักครู่…</string>
 	<string name="importing">กำลังนำเข้า</string>
 	<string name="loading">กำลังโหลด</string>
 	<string name="loading_phase_info">กำลังอ่านข้อมูล…</string>
@@ -105,24 +104,21 @@
 	<!--Version-->
 	<string name="update_check">ตรวจหาอัปเดต</string>
 	<string name="update_offer_title">มีเวอร์ชันใหม่แล้ว</string>
-	<string name="update_offer_body">รับเลยหรือรับภายหลังก็ได้ เลือกเวลาติดตั้งหลังจากเล่นเสร็จ</string>
 	<string name="update_download">รับเวอร์ชันใหม่</string>
 	<string name="update_later">ภายหลัง</string>
 	<string name="update_downloading_title">กำลังรับเวอร์ชันใหม่</string>
 	<string name="update_ready_title">เวอร์ชันใหม่พร้อมแล้ว</string>
-	<string name="update_ready_body">การติดตั้งจะรีสตาร์ตแอป คุณจะกลับไปที่รายการแพ็ค</string>
 	<string name="update_install">ติดตั้งและรีสตาร์ต</string>
 	<string name="update_none">ขณะนี้ไม่มีอัปเดต</string>
-	<string name="update_check_failed">ตรวจหาอัปเดตไม่ได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
-	<string name="update_check_again">ตรวจอีกครั้ง</string>
+	<string name="update_check_failed_title">ตรวจหาอัปเดตไม่ได้</string>
 	<string name="update_close">ปิด</string>
-	<string name="update_failed">อัปเดตไม่สำเร็จ คุณลองอีกครั้งภายหลังได้</string>
+	<string name="update_failed_title">อัปเดตไม่สำเร็จ</string>
 	<string name="update_retry">ลองอีกครั้ง</string>
 	<string name="update_check_in_store">ตรวจในร้านค้า</string>
-	<string name="update_unsupported">ในอุปกรณ์นี้ โปรดตรวจหาอัปเดตในร้านค้า</string>
-	<string name="update_store_notice">กำลังตรวจใน Google Play การอัปเดตแอปอาจทำให้ UniPad ปิดลง</string>
+	<string name="update_in_app_unavailable">อัปเดตในแอปไม่ได้</string>
+	<string name="update_store_ask">เปิด Google Play ไหม</string>
 	<string name="update_store_open">เปิดร้านค้า</string>
-	<string name="update_store_unavailable">เปิดร้านค้าไม่ได้ โปรดตรวจอีกครั้งภายหลัง</string>
+	<string name="update_store_open_failed">เปิดร้านค้าไม่ได้</string>
 
 	<string name="storagePermissionTitle">ต้องให้สิทธิ์เข้าถึงพื้นที่จัดเก็บเพื่อบันทึกแพ็ก</string>
 	<string name="openSettings">เปิดการตั้งค่า</string>
@@ -140,6 +136,12 @@
 	<string name="importComplete">นำเข้าแพ็คแล้ว!</string>
 	<string name="importPlayNow">เล่นเลย</string>
 	<string name="importFailed">นำเข้าล้มเหลว</string>
+	<string name="import_not_zip">ไม่ใช่ไฟล์ zip</string>
+	<string name="import_not_unipack">ไม่ใช่ UniPack</string>
+	<string name="import_cannot_open">เปิดไฟล์นี้ไม่ได้</string>
+	<string name="import_pick_another">เลือกไฟล์อื่น</string>
+	<string name="import_pack_structure">โครงสร้างแพ็ก</string>
+	<string name="close">ปิด</string>
 	<string name="copied">คัดลอกไปยังคลิปบอร์ดแล้ว</string>
 	<string name="skinMemoryErr">ไม่สามารถใช้สกินได้\nเริ่มแอปใหม่</string>
 	<string name="skinErr">ไม่สามารถใช้สกินได้\nรีเซ็ตสกิน</string>

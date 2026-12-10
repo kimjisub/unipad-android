@@ -10,7 +10,6 @@
 	<string name="warning">Uyarı</string>
 	<string name="error">HATA</string>
 	<string name="errOccur">Bir hata oluştu.</string>
-	<string name="wait_a_sec">Bir an bekleyin…</string>
 	<string name="importing">İçe aktarılıyor</string>
 	<string name="loading">Yükleniyor</string>
 	<string name="loading_phase_info">Bilgi okunuyor…</string>
@@ -106,24 +105,21 @@
 	<!--Version-->
 	<string name="update_check">Güncellemeleri denetle</string>
 	<string name="update_offer_title">Yeni sürüm mevcut</string>
-	<string name="update_offer_body">Şimdi ya da daha sonra indirin. Çalmayı bitirdikten sonra ne zaman yükleneceğini seçin.</string>
 	<string name="update_download">Yeni sürümü al</string>
 	<string name="update_later">Daha sonra</string>
 	<string name="update_downloading_title">Yeni sürüm alınıyor</string>
 	<string name="update_ready_title">Yeni sürüm hazır</string>
-	<string name="update_ready_body">Yükleme uygulamayı yeniden başlatır. Paket listesine geri dönersiniz.</string>
 	<string name="update_install">Yükle ve yeniden başlat</string>
 	<string name="update_none">Şu anda güncelleme yok.</string>
-	<string name="update_check_failed">Güncellemeler denetlenemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
-	<string name="update_check_again">Tekrar denetle</string>
+	<string name="update_check_failed_title">Güncellemeler denetlenemedi</string>
 	<string name="update_close">Kapat</string>
-	<string name="update_failed">Güncelleme tamamlanamadı. Daha sonra tekrar deneyebilirsiniz.</string>
+	<string name="update_failed_title">Güncelleme başarısız</string>
 	<string name="update_retry">Tekrar dene</string>
 	<string name="update_check_in_store">Mağazada denetle</string>
-	<string name="update_unsupported">Bu cihazda lütfen güncellemeleri mağazada denetleyin.</string>
-	<string name="update_store_notice">Google Play\'de denetleniyor. Uygulamayı güncellemek UniPad\'i kapatabilir.</string>
+	<string name="update_in_app_unavailable">Uygulama içi güncelleme kullanılamıyor</string>
+	<string name="update_store_ask">Google Play açılsın mı?</string>
 	<string name="update_store_open">Mağazayı aç</string>
-	<string name="update_store_unavailable">Mağaza açılamadı. Lütfen daha sonra tekrar denetleyin.</string>
+	<string name="update_store_open_failed">Mağaza açılamadı</string>
 
 	<string name="storagePermissionTitle">Paketleri kaydetmek için depolama izni gerekiyor</string>
 	<string name="openSettings">Ayarları aç</string>
@@ -141,6 +137,12 @@
 	<string name="importComplete">Paket içe aktarıldı!</string>
 	<string name="importPlayNow">Şimdi çal</string>
 	<string name="importFailed">İçe aktarma başarısız</string>
+	<string name="import_not_zip">ZIP dosyası değil</string>
+	<string name="import_not_unipack">UniPack değil</string>
+	<string name="import_cannot_open">Bu dosya açılamıyor</string>
+	<string name="import_pick_another">Başka dosya seç</string>
+	<string name="import_pack_structure">Paket yapısı</string>
+	<string name="close">Kapat</string>
 	<string name="copied">Panoya kopyalandı.</string>
 	<string name="skinMemoryErr">Tema uygulanamadı.\nUygulamayı yeniden başlatın.</string>
 	<string name="skinErr">Tema uygulanamadı.\nTemayı sıfırlayın.</string>

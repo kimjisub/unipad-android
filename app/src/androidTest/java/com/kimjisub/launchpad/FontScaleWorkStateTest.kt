@@ -28,6 +28,7 @@ import com.kimjisub.launchpad.midi.MidiTransportGate
 import com.kimjisub.launchpad.midi.PeripheralDevice
 import com.kimjisub.launchpad.midi.PeripheralMidiAccess
 import com.kimjisub.launchpad.midi.UsbPeripheralConnection
+import com.kimjisub.launchpad.tool.ImportFailure
 import com.kimjisub.launchpad.ui.compose.ImportResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
@@ -127,14 +128,17 @@ class FontScaleWorkStateTest {
                     }
                     "error" -> {
                         assertTrue("Expected error, got $result", result is ImportResult.Error)
+                        assertEquals(ImportFailure.NOT_ZIP, (result as ImportResult.Error).failure)
                         awaitText(context.getString(R.string.importFailed), "import_${hold}_${outcome}")
+                        awaitText(context.getString(R.string.import_not_zip), "import_${hold}_${outcome}")
                     }
                 }
                 SystemClock.sleep(1000)
                 assertSame("Result was replaced by font scale recreation", original, screen(scenario))
                 assertEquals(result, onMain { state<ImportResult?>(original, "importResult").value })
                 capture("import_${hold}_${outcome}_result")
-                compose.onNodeWithText(context.getString(android.R.string.ok)).performClick()
+                val close = if (outcome == "error") R.string.close else android.R.string.ok
+                compose.onNodeWithText(context.getString(close)).performClick()
                 await("Cap did not apply after closing result") { screen(scenario) !== original }
                 val recreated = screen(scenario)
                 assertEquals(1.3f, onMain { recreated.resources.configuration.fontScale }, 0.01f)

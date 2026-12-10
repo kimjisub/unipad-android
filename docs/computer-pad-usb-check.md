@@ -14,8 +14,8 @@ not replace it with a later passing run.
 ## What to prepare
 
 - A phone and a USB data cable (a charge-only cable shows no MIDI at all).
-- A build of UniPad that shows **Computer MIDI pad** in Settings. The entry is currently shown in
-  debug builds only (`COMPUTER_PAD_ENTRY` in `app/build.gradle`).
+- A build of UniPad that shows **Computer MIDI pad** in Settings: debug and release builds both
+  show it (`COMPUTER_PAD_ENTRY` in `app/build.gradle`).
 - A Mac for the computer side. `scripts/computer_pad_midi.swift` uses CoreMIDI only and runs with
   the `swift` that comes with Xcode or the Command Line Tools; nothing else is installed.
 - A way to record the phone's screen: the phone's own screen recorder, or `adb shell screenrecord`

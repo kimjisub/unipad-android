@@ -10,7 +10,6 @@
 	<string name="warning">Peringatan</string>
 	<string name="error">KESALAHAN</string>
 	<string name="errOccur">Terjadi kesalahan.</string>
-	<string name="wait_a_sec">Tunggu sebentar…</string>
 	<string name="importing">Mengimpor</string>
 	<string name="loading">Memuat</string>
 	<string name="loading_phase_info">Membaca info…</string>
@@ -104,24 +103,21 @@
 
 	<!--Version-->
 	<string name="update_offer_title">Versi baru tersedia</string>
-	<string name="update_offer_body">Unduh sekarang atau nanti. Pilih waktu pemasangan setelah Anda selesai bermain.</string>
 	<string name="update_download">Unduh versi baru</string>
 	<string name="update_later">Nanti</string>
 	<string name="update_downloading_title">Mengunduh versi baru</string>
 	<string name="update_ready_title">Versi baru siap dipasang</string>
-	<string name="update_ready_body">Pemasangan akan memulai ulang aplikasi. Anda akan kembali ke daftar paket.</string>
 	<string name="update_install">Pasang dan mulai ulang</string>
 	<string name="update_none">Tidak ada pembaruan yang tersedia saat ini.</string>
 	<string name="update_close">Tutup</string>
-	<string name="update_failed">Pembaruan tidak dapat diselesaikan. Anda dapat mencoba lagi nanti.</string>
+	<string name="update_failed_title">Gagal memperbarui</string>
 	<string name="update_retry">Coba lagi</string>
-	<string name="update_unsupported">Di perangkat ini, periksa pembaruan di toko.</string>
-	<string name="update_store_notice">Memeriksa di Google Play. Memperbarui aplikasi dapat menutup UniPad.</string>
+	<string name="update_in_app_unavailable">Pembaruan dalam aplikasi tidak tersedia</string>
+	<string name="update_store_ask">Buka Google Play?</string>
 	<string name="update_store_open">Buka toko</string>
-	<string name="update_store_unavailable">Tidak dapat membuka toko. Silakan periksa lagi nanti.</string>
+	<string name="update_store_open_failed">Tidak dapat membuka toko</string>
 	<string name="update_check">Periksa pembaruan</string>
-	<string name="update_check_failed">Tidak dapat memeriksa pembaruan. Periksa koneksi Anda lalu coba lagi.</string>
-	<string name="update_check_again">Periksa lagi</string>
+	<string name="update_check_failed_title">Tidak dapat memeriksa pembaruan</string>
 	<string name="update_check_in_store">Periksa di toko</string>
 
 	<string name="storagePermissionTitle">Akses penyimpanan diperlukan untuk menyimpan pack</string>
@@ -140,6 +136,12 @@
 	<string name="importComplete">Pack berhasil diimpor!</string>
 	<string name="importPlayNow">Main sekarang</string>
 	<string name="importFailed">Gagal mengimpor</string>
+	<string name="import_not_zip">Bukan file zip</string>
+	<string name="import_not_unipack">Bukan UniPack</string>
+	<string name="import_cannot_open">File ini tidak dapat dibuka</string>
+	<string name="import_pick_another">Pilih file lain</string>
+	<string name="import_pack_structure">Struktur pack</string>
+	<string name="close">Tutup</string>
 	<string name="copied">Disalin ke clipboard.</string>
 	<string name="skinMemoryErr">Gagal menerapkan skin.\nMulai ulang aplikasi.</string>
 	<string name="skinErr">Gagal menerapkan skin.\nReset skin.</string>

@@ -22,6 +22,12 @@ ROTATION_SETTINGS = ("accelerometer_rotation", "user_rotation")
 # larger screen put them back when they end, but a run stopped inside one (a time limit, a killed
 # process) leaves them on the emulator, and every later run starts on that screen.
 DISPLAY_OVERRIDES = ("size", "density")
+# Samsung's screen resolution setting keeps its density here, and `wm density` reports it as an
+# override even when nobody set one: `wm density reset` returns to it, not to the physical density
+# (a Galaxy S8+ at WQHD+ reports "Override density: 560" over a physical 420 straight after a reset).
+# A density override equal to this value is the device's own default. Samsung's matching size
+# setting is not used: on that phone it reads 720,1280 while `wm size` reports no override.
+DEFAULT_DENSITY_SETTING = ("secure", "default_display_density_forced")
 PROBE = "com.kimjisub.launchpad.dev.test/com.kimjisub.launchpad.DeviceSettingsProbe"
 # Packages whose processes run the tests, Orchestrator first so it cannot start the next test. A run
 # stopped by a time limit or a signal ends Gradle on the computer, but the instrumentation it started
@@ -39,9 +45,9 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def is_default(key, value):
+def is_default(key, value, device_defaults=None):
     if key.startswith("display."):
-        return value == ""
+        return value == "" or value == (device_defaults or {}).get(key)
     if value in ("", "null"):
         return True
     try:
@@ -70,7 +76,11 @@ class DeviceSettings:
         values = {f"{namespace}.{key}": self.adb("shell", "settings", "get", namespace, key)
                   for namespace, key in SETTINGS}
         values.update({f"display.{name}": self.display_override(name) for name in DISPLAY_OVERRIDES})
-        return {"time": now(), "values": values}
+        snapshot = {"time": now(), "values": values}
+        density = self.adb("shell", "settings", "get", *DEFAULT_DENSITY_SETTING)
+        if density not in ("", "null"):
+            snapshot["device_defaults"] = {"display.density": density}
+        return snapshot
 
     def rotation_snapshot(self):
         return {key: self.adb("shell", "settings", "get", "system", key) for key in ROTATION_SETTINGS}
@@ -100,8 +110,9 @@ class DeviceSettings:
         try:
             record["before"] = self.snapshot()
             record["rotation_before"] = self.rotation_snapshot()
+            defaults = record["before"].get("device_defaults")
             record["reset"] = [key for key, value in record["before"]["values"].items()
-                               if not is_default(key, value)]
+                               if not is_default(key, value, defaults)]
             self.save(record)
             for full_key in record["reset"]:
                 self.reset(full_key)
@@ -109,7 +120,8 @@ class DeviceSettings:
             while True:
                 record["after"] = self.snapshot()
                 self.save(record)
-                if all(is_default(key, value) for key, value in record["after"]["values"].items()):
+                defaults = record["after"].get("device_defaults")
+                if all(is_default(key, value, defaults) for key, value in record["after"]["values"].items()):
                     break
                 if time.monotonic() >= deadline:
                     raise RuntimeError("Device settings did not return to their defaults")

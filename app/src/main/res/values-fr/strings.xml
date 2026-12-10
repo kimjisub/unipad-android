@@ -10,7 +10,6 @@
 	<string name="warning">Avertissement</string>
 	<string name="error">ERREUR</string>
 	<string name="errOccur">Une erreur s\'est produite.</string>
-	<string name="wait_a_sec">Veuillez patienter…</string>
 	<string name="importing">Importation</string>
 	<string name="loading">Chargement</string>
 	<string name="loading_phase_info">Lecture des informations…</string>
@@ -107,24 +106,21 @@
 	<!--Version-->
 	<string name="update_check">Rechercher des mises à jour</string>
 	<string name="update_offer_title">Une nouvelle version est disponible</string>
-	<string name="update_offer_body">Téléchargez-la maintenant ou plus tard. Choisissez quand l\'installer après avoir fini de jouer.</string>
 	<string name="update_download">Obtenir la nouvelle version</string>
 	<string name="update_later">Plus tard</string>
 	<string name="update_downloading_title">Téléchargement de la nouvelle version</string>
 	<string name="update_ready_title">La nouvelle version est prête</string>
-	<string name="update_ready_body">L\'installation redémarre l\'application. Vous reviendrez à la liste des packs.</string>
 	<string name="update_install">Installer et redémarrer</string>
 	<string name="update_none">Aucune mise à jour disponible pour le moment.</string>
-	<string name="update_check_failed">Impossible de rechercher des mises à jour. Vérifiez votre connexion et réessayez.</string>
-	<string name="update_check_again">Vérifier à nouveau</string>
+	<string name="update_check_failed_title">Impossible de rechercher des mises à jour</string>
 	<string name="update_close">Fermer</string>
-	<string name="update_failed">La mise à jour n\'a pas pu aboutir. Vous pourrez réessayer plus tard.</string>
+	<string name="update_failed_title">Échec de la mise à jour</string>
 	<string name="update_retry">Réessayer</string>
 	<string name="update_check_in_store">Vérifier dans la boutique</string>
-	<string name="update_unsupported">Sur cet appareil, veuillez rechercher les mises à jour dans la boutique.</string>
-	<string name="update_store_notice">Vérification sur Google Play. La mise à jour de l\'application peut fermer UniPad.</string>
+	<string name="update_in_app_unavailable">Mise à jour dans l\'application indisponible</string>
+	<string name="update_store_ask">Ouvrir Google Play ?</string>
 	<string name="update_store_open">Ouvrir la boutique</string>
-	<string name="update_store_unavailable">Impossible d\'ouvrir la boutique. Veuillez vérifier plus tard.</string>
+	<string name="update_store_open_failed">Impossible d\'ouvrir la boutique</string>
 
 	<string name="storagePermissionTitle">L’accès au stockage est nécessaire pour enregistrer les packs</string>
 	<string name="openSettings">Ouvrir les paramètres</string>
@@ -142,6 +138,12 @@
 	<string name="importComplete">Pack importé !</string>
 	<string name="importPlayNow">Jouer maintenant</string>
 	<string name="importFailed">Échec de l\'importation</string>
+	<string name="import_not_zip">Pas un fichier ZIP</string>
+	<string name="import_not_unipack">Pas un UniPack</string>
+	<string name="import_cannot_open">Impossible d\'ouvrir ce fichier</string>
+	<string name="import_pick_another">Choisir un autre fichier</string>
+	<string name="import_pack_structure">Structure d\'un pack</string>
+	<string name="close">Fermer</string>
 	<string name="copied">Copié dans le presse-papiers.</string>
 	<string name="skinMemoryErr">Impossible d\'appliquer le skin.\nRedémarrer l\'application.</string>
 	<string name="skinErr">Impossible d\'appliquer le skin.\nRéinitialiser le skin.</string>

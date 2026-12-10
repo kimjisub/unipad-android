@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -31,6 +32,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,6 +51,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
@@ -57,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.manager.FileManager
+import com.kimjisub.launchpad.tool.ImportFailure
 import com.kimjisub.launchpad.ui.theme.Background1
 import com.kimjisub.launchpad.ui.theme.DarkSurface
 import com.kimjisub.launchpad.ui.theme.DarkSurfaceHighest
@@ -65,6 +69,7 @@ import com.kimjisub.launchpad.ui.theme.Green
 import com.kimjisub.launchpad.ui.theme.Orange
 import com.kimjisub.launchpad.ui.theme.OverlayLight
 import com.kimjisub.launchpad.ui.theme.Red
+import com.kimjisub.launchpad.ui.theme.SkyBlue
 import com.kimjisub.launchpad.ui.theme.TitleColor
 import com.kimjisub.launchpad.ui.theme.White
 import com.kimjisub.launchpad.unipack.UniPack
@@ -73,7 +78,7 @@ import java.io.File
 sealed class ImportResult {
 	data class Success(val folder: File, val unipack: UniPack, val byteSize: Long) : ImportResult()
 	data class Warning(val message: String) : ImportResult()
-	data class Error(val message: String) : ImportResult()
+	data class Error(val failure: ImportFailure) : ImportResult()
 }
 
 @Composable
@@ -82,13 +87,7 @@ fun ImportProgressDialog() {
 		onDismissRequest = {},
 		confirmButton = {},
 		title = { Text(stringResource(R.string.importing)) },
-		text = {
-			Column {
-				Text(stringResource(R.string.wait_a_sec))
-				Spacer(Modifier.height(16.dp))
-				LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-			}
-		},
+		text = { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) },
 	)
 }
 
@@ -100,14 +99,17 @@ private val SecondaryButtonMinWidth = 96.dp
 private val ButtonGap = 10.dp
 
 /**
- * Result of a UniPack import: status line, pack summary (or the error text) and the actions.
- * The body scrolls on its own so the buttons stay visible on small screens and large font scales.
+ * Result of a UniPack import: status line, pack summary (or the warning text, or the failure's
+ * cause) and the actions. The body scrolls on its own so the buttons stay visible on small screens
+ * and large font scales.
  */
 @Composable
 fun ImportResultDialog(
 	result: ImportResult,
 	onDismiss: () -> Unit,
 	onPlayNow: (ImportResult.Success) -> Unit,
+	onPickAnother: () -> Unit,
+	onOpenPackStructure: () -> Unit,
 ) {
 	AppDialog(
 		onDismissRequest = onDismiss,
@@ -142,7 +144,7 @@ fun ImportResultDialog(
 						when (result) {
 							is ImportResult.Success -> PackSummary(result)
 							is ImportResult.Warning -> MessageBox(result.message)
-							is ImportResult.Error -> MessageBox(result.message)
+							is ImportResult.Error -> FailureCause(result.failure, onOpenPackStructure)
 						}
 					}
 					if (scrollState.canScrollForward) {
@@ -158,8 +160,8 @@ fun ImportResultDialog(
 
 				val okText = stringResource(android.R.string.ok)
 				Box(Modifier.padding(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 20.dp)) {
-					if (result is ImportResult.Success) {
-						ActionButtons(
+					when (result) {
+						is ImportResult.Success -> ActionButtons(
 							secondary = { SecondaryButton(text = okText, onClick = onDismiss) },
 							primary = {
 								PrimaryButton(
@@ -169,8 +171,18 @@ fun ImportResultDialog(
 								)
 							},
 						)
-					} else {
-						SecondaryButton(text = okText, onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+						is ImportResult.Warning ->
+							SecondaryButton(text = okText, onClick = onDismiss, modifier = Modifier.fillMaxWidth())
+						is ImportResult.Error -> ActionButtons(
+							secondary = { SecondaryButton(text = stringResource(R.string.close), onClick = onDismiss) },
+							primary = {
+								PrimaryButton(
+									text = stringResource(R.string.import_pick_another),
+									icon = Icons.Filled.FolderOpen,
+									onClick = onPickAnother,
+								)
+							},
+						)
 					}
 				}
 			}
@@ -289,6 +301,38 @@ private fun MessageBox(message: String) {
 			.background(OverlayLight, RoundedCornerShape(10.dp))
 			.padding(horizontal = 12.dp, vertical = 10.dp),
 	)
+}
+
+/** One line saying why the import failed, in place of the error itself; nothing for an unknown cause. */
+@Composable
+private fun FailureCause(failure: ImportFailure, onOpenPackStructure: () -> Unit) {
+	val cause = when (failure) {
+		ImportFailure.NOT_ZIP -> R.string.import_not_zip
+		ImportFailure.NOT_UNIPACK -> R.string.import_not_unipack
+		ImportFailure.CANNOT_OPEN -> R.string.import_cannot_open
+		ImportFailure.OTHER -> return
+	}
+	Text(
+		text = stringResource(cause),
+		color = White,
+		fontSize = 16.sp,
+		lineHeight = 22.sp,
+		fontWeight = FontWeight.SemiBold,
+		modifier = Modifier.padding(top = 10.dp),
+	)
+	if (failure == ImportFailure.NOT_UNIPACK) {
+		TextButton(
+			onClick = onOpenPackStructure,
+			contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
+		) {
+			Text(
+				text = stringResource(R.string.import_pack_structure),
+				fontSize = 13.sp,
+				color = SkyBlue,
+				textDecoration = TextDecoration.Underline,
+			)
+		}
+	}
 }
 
 @Composable

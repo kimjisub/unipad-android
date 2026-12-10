@@ -8,9 +8,11 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import firebase_off_check as fo  # noqa: E402
 from release_store_check import CheckFailed, Node, ScreenTimeout  # noqa: E402
+from fake_app_labels import EARLIER_INSTALL_LABEL, AppDataLabels  # noqa: E402
 
 PACKAGE = 'com.kimjisub.launchpad'
 CRASH = (f'11-24 10:00:05.000  1234  1234 E AndroidRuntime: Process: {PACKAGE}, PID: 1234\n'
@@ -30,6 +32,7 @@ class FakeAdb:
         # Activities above the main screen, top last; `stuck_on` keeps one there when Back is pressed.
         self.activities, self.stuck_on = [], stuck_on
         self.commands = []
+        self.labels = AppDataLabels(PACKAGE)
 
     def run(self, *args, timeout=60, check=True):
         command = ' '.join(args)
@@ -40,6 +43,9 @@ class FakeAdb:
             return b''
         if command == 'unroot':
             self.is_root = False
+            return b''
+        if args[0] == 'push':
+            self.labels.push(args[2])
             return b''
         if command.startswith('logcat -d -b crash'):
             return (self.crash_disabled if self.disabled else '').encode()
@@ -53,7 +59,9 @@ class FakeAdb:
         return self.shell_output(command).encode()
 
     def shell(self, *args, timeout=60, check=True):
-        return self.run('shell', *args, timeout=timeout, check=check).decode().strip()
+        output = self.run('shell', *args, timeout=timeout, check=check).decode().strip()
+        answer = self.labels.shell(args)
+        return output if answer is None else answer
 
     def shell_output(self, command):
         command = command.removeprefix('shell ')
@@ -140,12 +148,14 @@ class FakeScreen:
 class RunTest(unittest.TestCase):
     def run_check(self, **options):
         screen_options = {k: options.pop(k) for k in ('missing', 'close_fails', 'launch_error') if k in options}
+        labels = options.pop('labels', None)
         with tempfile.TemporaryDirectory() as tmp:
             apk = Path(tmp) / 'universal.apk'
             apk.write_bytes(b'apk')
             out = Path(tmp) / 'out'
             out.mkdir()
             adb = FakeAdb(hashlib.sha256(b'apk').hexdigest(), **options)
+            adb.labels = labels or adb.labels
             screen = FakeScreen(adb, **screen_options)
             with mock.patch.object(fo.time, 'sleep'), mock.patch.object(fo, 'FIREBASE_LOG_TIMEOUT', 0):
                 code = fo.run_and_record(fo.FirebaseOffCheck(adb, screen, apk, out))
@@ -215,6 +225,25 @@ class RunTest(unittest.TestCase):
         code, result, adb, screen = self.run_check(fail_on=('install /',))
         self.assertEqual((code, result['verdict']), (2, None))
         self.assertIn('install', result['error'])
+
+    def test_a_pack_file_the_app_could_not_open_stops_the_check_before_the_walk(self):
+        # 2026-12-10: the pushed pack kept an earlier install's categories and the play screen check failed both builds.
+        info = f'/data/user/0/{PACKAGE}/files/UniPack/{fo.PACK}/info'
+        labels = AppDataLabels(PACKAGE, pushed_label=EARLIER_INSTALL_LABEL, chcon_ignored={info})
+        code, result, adb, screen = self.run_check(labels=labels)
+        self.assertEqual((code, result['verdict'], result['failures']), (2, None, []))
+        self.assertIn(f'{info} {EARLIER_INSTALL_LABEL}', result['error'])
+        self.assertNotIn('launch', ' '.join(screen.actions))
+        # Stopped before the provider was disabled or the language changed: only the provider and screen are restored.
+        self.assertFalse(adb.disabled)
+        self.assertIn('close', screen.actions)
+        self.assertFalse([c for c in adb.commands if 'set-app-locales' in c])
+
+    def test_a_pack_pushed_with_an_earlier_installs_categories_is_relabelled_and_the_check_runs(self):
+        labels = AppDataLabels(PACKAGE, pushed_label=EARLIER_INSTALL_LABEL)
+        code, result, adb, screen = self.run_check(labels=labels)
+        self.assertEqual((code, result['verdict']), (0, 'passed'))
+        self.assertEqual({path for path, label in labels.paths.items() if label != labels.label}, set())
 
     def test_a_cleanup_error_after_a_pass_exits_2_and_keeps_the_verdict(self):
         code, result, adb, screen = self.run_check(close_fails=True)

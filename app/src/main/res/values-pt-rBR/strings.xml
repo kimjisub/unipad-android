@@ -10,7 +10,6 @@
 	<string name="warning">Aviso</string>
 	<string name="error">ERRO</string>
 	<string name="errOccur">Ocorreu um erro.</string>
-	<string name="wait_a_sec">Aguarde um momento…</string>
 	<string name="importing">Importando</string>
 	<string name="loading">Carregando</string>
 	<string name="loading_phase_info">Lendo informações…</string>
@@ -106,24 +105,21 @@
 
 	<!--Version-->
 	<string name="update_offer_title">Uma nova versão está disponível</string>
-	<string name="update_offer_body">Baixe agora ou mais tarde. Escolha quando instalar depois de terminar de tocar.</string>
 	<string name="update_download">Baixar nova versão</string>
 	<string name="update_later">Mais tarde</string>
 	<string name="update_downloading_title">Baixando a nova versão</string>
 	<string name="update_ready_title">A nova versão está pronta</string>
-	<string name="update_ready_body">A instalação reinicia o aplicativo. Você voltará à lista de pacotes.</string>
 	<string name="update_install">Instalar e reiniciar</string>
 	<string name="update_none">Nenhuma atualização está disponível no momento.</string>
 	<string name="update_close">Fechar</string>
-	<string name="update_failed">Não foi possível concluir a atualização. Tente novamente mais tarde.</string>
+	<string name="update_failed_title">Falha na atualização</string>
 	<string name="update_retry">Tentar novamente</string>
-	<string name="update_unsupported">Neste dispositivo, verifique as atualizações na loja.</string>
-	<string name="update_store_notice">Verificando no Google Play. A atualização do aplicativo pode fechar o UniPad.</string>
+	<string name="update_in_app_unavailable">Atualização no app indisponível</string>
+	<string name="update_store_ask">Abrir o Google Play?</string>
 	<string name="update_store_open">Abrir loja</string>
-	<string name="update_store_unavailable">Não foi possível abrir a loja. Verifique novamente mais tarde.</string>
+	<string name="update_store_open_failed">Não foi possível abrir a loja</string>
 	<string name="update_check">Verificar atualizações</string>
-	<string name="update_check_failed">Não foi possível verificar atualizações. Verifique sua conexão e tente novamente.</string>
-	<string name="update_check_again">Verificar novamente</string>
+	<string name="update_check_failed_title">Não foi possível verificar atualizações</string>
 	<string name="update_check_in_store">Verificar na loja</string>
 
 	<string name="storagePermissionTitle">É preciso acesso ao armazenamento para salvar pacotes</string>
@@ -142,6 +138,12 @@
 	<string name="importComplete">Pack importado!</string>
 	<string name="importPlayNow">Tocar agora</string>
 	<string name="importFailed">Falha ao importar</string>
+	<string name="import_not_zip">Não é um arquivo ZIP</string>
+	<string name="import_not_unipack">Não é um UniPack</string>
+	<string name="import_cannot_open">Não foi possível abrir este arquivo</string>
+	<string name="import_pick_another">Escolher outro arquivo</string>
+	<string name="import_pack_structure">Estrutura do pack</string>
+	<string name="close">Fechar</string>
 	<string name="copied">Copiado para a área de transferência.</string>
 	<string name="skinMemoryErr">Falha ao aplicar o skin.\nReiniciar app.</string>
 	<string name="skinErr">Falha ao aplicar o skin.\nRedefinir skin.</string>
