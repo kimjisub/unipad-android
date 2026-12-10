@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -365,7 +366,10 @@ private fun SettingsScreen(
 	) {
 		// In a narrow window (split screen) the named list would leave the content a sliver.
 		val compactNav = maxWidth < COMPACT_SETTINGS_WIDTH
-		CompositionLocalProvider(LocalSettingsPadding provides if (compactNav) 12.dp else 24.dp) {
+		CompositionLocalProvider(
+			LocalSettingsPadding provides if (compactNav) 12.dp else 24.dp,
+			LocalCompactSettings provides compactNav,
+		) {
 			Row(modifier = Modifier.fillMaxSize()) {
 				// Left navigation rail
 				CategoryNav(
@@ -430,6 +434,18 @@ private fun SettingsScreen(
 	}
 }
 
+/** A storage place's Transfer button, its touch area at least 48 dp. */
+@Composable
+private fun TransferButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+	TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) {
+		Text(
+			text = stringResource(R.string.transfer_button),
+			color = Accent,
+			fontSize = 12.sp,
+		)
+	}
+}
+
 // -- Left navigation --
 
 /** Below this width the categories show their icons only, named for screen readers. */
@@ -437,6 +453,9 @@ private val COMPACT_SETTINGS_WIDTH = 480.dp
 
 /** Space around a category's content: halved in a narrow window, where every dp goes to the rows. */
 private val LocalSettingsPadding = compositionLocalOf { 24.dp }
+
+/** Whether the settings sit in a narrow window, where a row's text takes the row's whole width. */
+private val LocalCompactSettings = compositionLocalOf { false }
 
 @Composable
 private fun CategoryNav(
@@ -874,6 +893,7 @@ private fun StorageContent(
 			// -- Workspaces: radio (download target) --
 			SectionLabel(stringResource(R.string.settings_storage))
 
+			val compact = LocalCompactSettings.current
 			SettingsCard {
 				workspaces.forEachIndexed { index, workspace ->
 					val isDownloadTarget = workspace.file.path == downloadPath
@@ -909,10 +929,12 @@ private fun StorageContent(
 								verticalAlignment = Alignment.CenterVertically,
 								modifier = Modifier.padding(top = 2.dp),
 							) {
+								// The count gives way first, so the mark beside it always keeps its room.
 								Text(
 									text = stringResource(R.string.workspace_unipack_count, unipackCount),
 									fontSize = 12.sp,
 									color = TextSecondary,
+									modifier = Modifier.weight(1f, fill = false),
 								)
 								// Packs here go when UniPad is uninstalled: one mark on that place
 								// alone, its meaning read out by screen readers.
@@ -926,16 +948,15 @@ private fun StorageContent(
 									)
 								}
 							}
+							// In a narrow window Transfer goes under the count, lined up with the
+							// text, and the name and count take the row's width.
+							if (compact) {
+								TransferButton(Modifier.offset(x = (-12).dp)) { onTransferClick(workspace.file.path) }
+							}
 						}
-						Spacer(Modifier.width(8.dp))
-						TextButton(
-							onClick = { onTransferClick(workspace.file.path) },
-						) {
-							Text(
-								text = stringResource(R.string.transfer_button),
-								color = Accent,
-								fontSize = 12.sp,
-							)
+						if (!compact) {
+							Spacer(Modifier.width(8.dp))
+							TransferButton { onTransferClick(workspace.file.path) }
 						}
 						Spacer(Modifier.width(4.dp))
 						RadioButton(

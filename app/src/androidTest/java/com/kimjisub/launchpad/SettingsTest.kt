@@ -69,9 +69,14 @@ class SettingsTest : BaseUITest() {
             val row = device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.workspace_app_storage))), 5000L)
             assertNotNull("The storage rows did not appear", row)
             takeScreenshot("settings_narrow_window")
-            // Its name fits on one or two lines; squeezed, it ran down the screen a letter at a time.
-            val twoLines = 60 * context.resources.displayMetrics.density
-            assertTrue("The storage row's name is ${row!!.visibleBounds.height()} px tall", row.visibleBounds.height() <= twoLines)
+            // Its name fits on one line; squeezed, it ran down the screen a letter at a time, and
+            // beside a button it still folded onto two or three.
+            val dp = context.resources.displayMetrics.density
+            assertTrue("The storage row's name is ${row!!.visibleBounds.height()} px tall", row.visibleBounds.height() <= 30 * dp)
+            // The mark that the app's storage goes with the app keeps its room beside the count.
+            val mark = device.wait(Until.findObject(By.pkg(PACKAGE_NAME).desc(str(R.string.workspace_desc_app_storage))), 3000L)
+            assertNotNull("The app storage mark is missing in a narrow window", mark)
+            assertTrue("The app storage mark is ${mark!!.visibleBounds.width()} px wide", mark.visibleBounds.width() >= 10 * dp)
 
             // The themes beside the settings tab keep their names readable too.
             device.findObject(By.pkg(PACKAGE_NAME).desc(str(R.string.settings_theme))).click()

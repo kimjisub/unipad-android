@@ -95,7 +95,8 @@ import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.compose.ZipFolderDialog
 import com.kimjisub.launchpad.ui.compose.rememberZipPicker
-import com.kimjisub.launchpad.ui.theme.Orange
+import com.kimjisub.launchpad.ui.theme.BrandOrange
+import com.kimjisub.launchpad.ui.theme.OnBrandOrange
 import com.kimjisub.launchpad.ui.theme.PadCyan
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -392,7 +393,7 @@ private fun ThemeScreen(
 				if (canApply) {
 					Button(
 						onClick = { onApply(selectedIndex) },
-						colors = ButtonDefaults.buttonColors(containerColor = Orange, contentColor = Color.White),
+						colors = ButtonDefaults.buttonColors(containerColor = BrandOrange, contentColor = OnBrandOrange),
 						shape = RoundedCornerShape(24.dp),
 						contentPadding = PaddingValues(horizontal = 16.dp),
 						modifier = Modifier
