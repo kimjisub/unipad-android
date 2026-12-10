@@ -688,11 +688,13 @@ private fun PlayContent(
 ) = CategoryColumn {
 	SettingsCard {
 		// Turns both first-play tips back on for their next chance; opens nothing now.
-		SettingsRow(
-			title = stringResource(R.string.first_play_set_title),
-			onClick = onShowFirstPlayTipsAgain,
-		)
-		CardDivider()
+		if (FirstPlayGuide.offered) {
+			SettingsRow(
+				title = stringResource(R.string.first_play_set_title),
+				onClick = onShowFirstPlayTipsAgain,
+			)
+			CardDivider()
+		}
 		SettingsRow(
 			title = stringResource(R.string.trace_log_classic),
 			onClick = { onTraceLogClassicChange(!traceLogClassic) },
