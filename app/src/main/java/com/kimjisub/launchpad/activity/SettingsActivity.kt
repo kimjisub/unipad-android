@@ -440,7 +440,7 @@ private fun CategoryNav(
 			IconButton(onClick = onBackClick) {
 				Icon(
 					imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-					contentDescription = null,
+					contentDescription = stringResource(R.string.menu_back),
 					tint = TextPrimary,
 				)
 			}

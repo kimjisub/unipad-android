@@ -76,8 +76,11 @@ class SettingsTest : BaseUITest() {
         assertTrue("The settings tab is not the chosen one beside the move screen", waitForTab("settings"))
         takeScreenshot("move_inside_settings")
 
-        // Back returns to the storage category, still in the settings tab.
-        device.pressBack()
+        // The arrow is named for screen readers, and it returns to the storage category, still in
+        // the settings tab.
+        val back = device.findObject(By.pkg(PACKAGE_NAME).desc(str(R.string.menu_back)))
+        assertNotNull("The move screen's back arrow has no name", back)
+        back.click()
         assertTrue(
             "Back did not return to the storage category",
             device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_button))), 5000L)

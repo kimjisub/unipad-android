@@ -45,6 +45,10 @@ class ThemeTest : BaseUITest() {
             // Themes open inside the settings tab: the rail stays beside them with settings chosen.
             assertTrue("The themes covered the rail", device.hasObject(By.res("main_rail")))
             assertTrue("The settings tab is not the chosen one beside the themes", waitForTab("settings"))
+            assertTrue(
+                "The themes' back arrow has no name",
+                device.hasObject(By.pkg(PACKAGE_NAME).desc(str(R.string.menu_back)).clickable(true))
+            )
             takeScreenshot("theme_activity_opened")
 
             val rows = themeRows()
