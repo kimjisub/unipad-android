@@ -53,10 +53,13 @@ class SettingsTest : BaseUITest() {
     fun narrowWindowLeavesTheSettingsContentReadable() {
         val sizes = device.executeShellCommand("wm size").lines()
         val override = sizes.firstOrNull { it.startsWith("Override size:") }?.substringAfter(":")?.trim()
-        val physical = sizes.first { it.startsWith("Physical size:") }.substringAfter(":").trim()
-        val short = physical.split("x").minOf { it.toInt() }
+        val (width, height) = sizes.first { it.startsWith("Physical size:") }.substringAfter(":").trim()
+            .split("x").map { it.toInt() }
+        // The landscape screen about 460 dp wide, as half a phone in split screen, whatever the device.
+        val long = 460 * context.resources.displayMetrics.densityDpi / 160
+        val short = minOf(minOf(width, height), long * 9 / 10)
         try {
-            device.executeShellCommand("wm size ${short}x${short * 10 / 9}")
+            device.executeShellCommand(if (width > height) "wm size ${long}x${short}" else "wm size ${short}x${long}")
             launchToMainScreen()
             device.findObject(By.desc(str(R.string.setting))).click()
             assertTrue("The settings tab is not the chosen one", waitForTab("settings"))

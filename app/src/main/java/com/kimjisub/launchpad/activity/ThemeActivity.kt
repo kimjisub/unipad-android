@@ -307,8 +307,8 @@ private fun ThemeScreen(
 			.background(Color(0xFF161E2B)),
 	) {
 		// A third of a narrow window (split screen) cut the theme names to a letter; there the list
-		// takes up to 240 dp, leaving the preview at least two fifths.
-		val leftPanelWidth = (maxWidth * 0.35f).coerceAtLeast(minOf(THEME_LIST_MIN_WIDTH, maxWidth * 0.6f))
+		// takes up to 240 dp, leaving the preview at least three tenths.
+		val leftPanelWidth = (maxWidth * 0.35f).coerceAtLeast(minOf(THEME_LIST_MIN_WIDTH, maxWidth * 0.7f))
 		val animatedLeftWidth by animateDpAsState(
 			targetValue = if (isFullscreen) 0.dp else leftPanelWidth,
 			animationSpec = tween(300),

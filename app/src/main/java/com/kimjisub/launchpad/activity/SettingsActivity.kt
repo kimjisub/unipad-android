@@ -65,6 +65,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -363,63 +365,65 @@ private fun SettingsScreen(
 	) {
 		// In a narrow window (split screen) the named list would leave the content a sliver.
 		val compactNav = maxWidth < COMPACT_SETTINGS_WIDTH
-		Row(modifier = Modifier.fillMaxSize()) {
-			// Left navigation rail
-			CategoryNav(
-				selectedCategory = selectedCategory,
-				onCategorySelect = { selectedCategory = it },
-				onBackClick = onBackClick,
-				onThemeClick = onThemeClick,
-				iconsOnly = compactNav,
-				modifier = Modifier
-					.width(if (compactNav) 72.dp else 220.dp)
-					.fillMaxHeight(),
-			)
+		CompositionLocalProvider(LocalSettingsPadding provides if (compactNav) 12.dp else 24.dp) {
+			Row(modifier = Modifier.fillMaxSize()) {
+				// Left navigation rail
+				CategoryNav(
+					selectedCategory = selectedCategory,
+					onCategorySelect = { selectedCategory = it },
+					onBackClick = onBackClick,
+					onThemeClick = onThemeClick,
+					iconsOnly = compactNav,
+					modifier = Modifier
+						.width(if (compactNav) 72.dp else 220.dp)
+						.fillMaxHeight(),
+				)
 
-			// Right content area
-			Box(
-				modifier = Modifier
-					.weight(1f)
-					.fillMaxHeight(),
-			) {
-				when (selectedCategory) {
-					SettingsCategory.DEVICE -> DeviceContent(
-						onReconnectClick = onReconnectClick,
-						onComputerPadClick = onComputerPadClick,
-					)
+				// Right content area
+				Box(
+					modifier = Modifier
+						.weight(1f)
+						.fillMaxHeight(),
+				) {
+					when (selectedCategory) {
+						SettingsCategory.DEVICE -> DeviceContent(
+							onReconnectClick = onReconnectClick,
+							onComputerPadClick = onComputerPadClick,
+						)
 
-					SettingsCategory.PLAY -> PlayContent(
-						onShowFirstPlayTipsAgain = onShowFirstPlayTipsAgain,
-						traceLogClassic = traceLogClassic,
-						onTraceLogClassicChange = {
-							prefManager.traceLogClassic = it
-							traceLogClassic = it
-						},
-						slideMode = slideMode,
-						onSlideModeChange = {
-							prefManager.slideMode = it
-							slideMode = it
-						},
-					)
+						SettingsCategory.PLAY -> PlayContent(
+							onShowFirstPlayTipsAgain = onShowFirstPlayTipsAgain,
+							traceLogClassic = traceLogClassic,
+							onTraceLogClassicChange = {
+								prefManager.traceLogClassic = it
+								traceLogClassic = it
+							},
+							slideMode = slideMode,
+							onSlideModeChange = {
+								prefManager.slideMode = it
+								slideMode = it
+							},
+						)
 
-					SettingsCategory.COMMUNITY -> CommunityContent(onItemClick = onCommunityItemClick)
+						SettingsCategory.COMMUNITY -> CommunityContent(onItemClick = onCommunityItemClick)
 
-					SettingsCategory.INFO -> InfoContent(
-						appVersionInfo = appVersionInfo,
-						onGithubClick = onGithubClick,
-						onOssLicenseClick = onOssLicenseClick,
-						onFcmTokenCopy = onFcmTokenCopy,
-						onLanguageClick = onLanguageClick,
-					)
+						SettingsCategory.INFO -> InfoContent(
+							appVersionInfo = appVersionInfo,
+							onGithubClick = onGithubClick,
+							onOssLicenseClick = onOssLicenseClick,
+							onFcmTokenCopy = onFcmTokenCopy,
+							onLanguageClick = onLanguageClick,
+						)
 
-					SettingsCategory.STORAGE -> StorageContent(
-						prefManager = prefManager,
-						workspaceManager = workspaceManager,
-						highlightBackup = highlightBackup,
-						onTransferClick = onTransferClick,
-						onBackupClick = onBackupClick,
-						onRestoreClick = onRestoreClick,
-					)
+						SettingsCategory.STORAGE -> StorageContent(
+							prefManager = prefManager,
+							workspaceManager = workspaceManager,
+							highlightBackup = highlightBackup,
+							onTransferClick = onTransferClick,
+							onBackupClick = onBackupClick,
+							onRestoreClick = onRestoreClick,
+						)
+					}
 				}
 			}
 		}
@@ -430,6 +434,9 @@ private fun SettingsScreen(
 
 /** Below this width the categories show their icons only, named for screen readers. */
 private val COMPACT_SETTINGS_WIDTH = 480.dp
+
+/** Space around a category's content: halved in a narrow window, where every dp goes to the rows. */
+private val LocalSettingsPadding = compositionLocalOf { 24.dp }
 
 @Composable
 private fun CategoryNav(
@@ -621,7 +628,7 @@ private fun CategoryColumn(content: @Composable ColumnScope.() -> Unit) {
 			.fillMaxSize()
 			.resizeVerticalScroll()
 			.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Bottom))
-			.padding(24.dp),
+			.padding(LocalSettingsPadding.current),
 		content = content,
 	)
 }
@@ -862,7 +869,7 @@ private fun StorageContent(
 				.fillMaxSize()
 				.resizeVerticalScroll()
 				.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Bottom))
-				.padding(24.dp),
+				.padding(LocalSettingsPadding.current),
 		) {
 			// -- Workspaces: radio (download target) --
 			SectionLabel(stringResource(R.string.settings_storage))
