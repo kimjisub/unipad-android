@@ -86,14 +86,15 @@ class MainScreenReaderOrderTest : BaseUITest() {
 
     private fun q(id: Int) = Regex.escape(str(id))
 
-    /** The rail top to bottom. */
+    /** The rail top to bottom: the library and store tabs, the library's tools, the settings tab. */
     private fun rail(): List<Expected> {
         val sorts = listOf(R.string.sort_title, R.string.sort_producer, R.string.sort_download_date).joinToString("|", transform = ::q)
         val orders = listOf(R.string.sort_ascending, R.string.sort_descending).joinToString("|", transform = ::q)
         return listOf(
+            exactly(str(R.string.main_tab_library)),
+            exactly(str(R.string.store)),
             exactly(str(R.string.transfer_search)),
             pattern(Regex("${q(R.string.sort_order)}, ($sorts), ($orders)")),
-            exactly(str(R.string.store)),
             exactly(str(R.string.import_unipack)),
             exactly(str(R.string.setting)),
         )

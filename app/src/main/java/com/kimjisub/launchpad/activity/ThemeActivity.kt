@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.activity
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,7 +13,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -63,6 +62,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
@@ -87,12 +89,15 @@ import com.kimjisub.launchpad.manager.resolveBundledThemeId
 import com.kimjisub.launchpad.manager.loadTheme
 import com.kimjisub.launchpad.tool.PlayLayout
 import com.kimjisub.launchpad.tool.ZipThemeImporter
+import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.compose.ZipFolderDialog
 import com.kimjisub.launchpad.ui.compose.rememberZipPicker
-import com.kimjisub.launchpad.ui.theme.Orange
+import com.kimjisub.launchpad.ui.theme.BrandOrange
+import com.kimjisub.launchpad.ui.theme.OnBrandOrange
+import com.kimjisub.launchpad.ui.theme.PadCyan
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import com.kimjisub.launchpad.tool.Log
@@ -100,11 +105,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class ThemeActivity : BaseActivity() {
-
-	companion object {
-		/** Shared with the iOS app; the site picks English or Korean from the browser language. */
-		private const val THEME_GUIDE_URL = "https://unipad.io/docs/theme"
-	}
 
 	// Imports run in the screen's composition scope, which recreating the screen would cancel.
 	private var themeImports by mutableIntStateOf(0)
@@ -115,69 +115,98 @@ class ThemeActivity : BaseActivity() {
 		super.onCreate(savedInstanceState)
 
 		setContent {
-			// getThemePackList enumerates assets and external storage and decodes every icon; it
-			// ran inside composition on the main thread.
-			var themes by remember { mutableStateOf<List<ThemeItem>>(emptyList()) }
-			var appliedIndex by remember(themes) { mutableIntStateOf(getSavedTheme(themes)) }
-			val scope = rememberCoroutineScope()
-			suspend fun reloadThemes() {
-				themes = withContext(Dispatchers.IO) { ThemeTool.getThemePackList(applicationContext) }
-			}
-			LaunchedEffect(Unit) { reloadThemes() }
-
-			ThemeScreen(
-				themes = themes,
-				appliedIndex = appliedIndex,
+			ThemeContent(
+				activity = this,
+				prefManager = p,
 				onBackClick = { finish() },
-				onApply = { index ->
-					if (index < themes.size) {
-						p.selectedTheme = themes[index].id
-						appliedIndex = index
-					}
-				},
-				onCreateGuide = {
-					browse(THEME_GUIDE_URL)
-				},
-				onImport = { uri ->
-					// Copying and extracting the ZIP used to run inside the click handler on main.
-					themeImports++
-					scope.launch {
-						try {
-							withContext(Dispatchers.IO) { ZipThemeImporter.import(this@ThemeActivity, uri) }
-							reloadThemes()
-							Toast.makeText(this@ThemeActivity, getString(R.string.theme_import_success), Toast.LENGTH_SHORT).show()
-						} catch (e: ZipThemeImporter.InvalidThemeException) {
-							Toast.makeText(this@ThemeActivity, "${getString(R.string.theme_import_invalid)}\n${e.message}", Toast.LENGTH_SHORT).show()
-						} catch (e: Exception) {
-							Toast.makeText(this@ThemeActivity, "${getString(R.string.theme_import_failed)}\n${e.message}", Toast.LENGTH_SHORT).show()
-						} finally {
-							themeImports--
-						}
-					}
-				},
-				onDelete = { themeItem ->
-					val folderName = themeItem.id.removePrefix("zip://")
-					scope.launch {
-						val deleted = withContext(Dispatchers.IO) { ZipThemeImporter.delete(this@ThemeActivity, folderName) }
-						if (deleted) {
-							if (p.selectedTheme == themeItem.id) {
-								p.selectedTheme = packageName
-							}
-							reloadThemes()
-						}
-					}
-				},
+				onImportCount = { themeImports += it },
 			)
 		}
 	}
+}
 
-	private fun getSavedTheme(themes: List<ThemeItem>): Int {
-		val selectedThemeId = resolveBundledThemeId(p.selectedTheme) { name ->
-			themes.any { it.id == "asset://$name" }
-		}
-		val index = themes.indexOfFirst { it.id == selectedThemeId }
-		return if (index >= 0) index else 0
+/** Shared with the iOS app; the site picks English or Korean from the browser language. */
+private const val THEME_GUIDE_URL = "https://unipad.io/docs/theme"
+
+/**
+ * The themes: the list, the chosen one's preview, applying, adding from a ZIP and deleting. Shown on a
+ * screen of its own and inside the settings tab. [onImportCount] gets +1 when an import starts and -1
+ * when it ends, so the screen holding it can wait before it is recreated.
+ */
+
+/** The narrowest the theme list gets while the window allows it. */
+private val THEME_LIST_MIN_WIDTH = 240.dp
+
+@Composable
+internal fun ThemeContent(
+	activity: ComponentActivity,
+	prefManager: PreferenceManager,
+	onBackClick: () -> Unit,
+	onImportCount: (Int) -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	// getThemePackList enumerates assets and external storage and decodes every icon; it
+	// ran inside composition on the main thread.
+	var themes by remember { mutableStateOf<List<ThemeItem>>(emptyList()) }
+	var appliedIndex by remember(themes) { mutableIntStateOf(savedThemeIndex(prefManager, themes)) }
+	val scope = rememberCoroutineScope()
+	suspend fun reloadThemes() {
+		themes = withContext(Dispatchers.IO) { ThemeTool.getThemePackList(activity.applicationContext) }
 	}
+	LaunchedEffect(Unit) { reloadThemes() }
+
+	ThemeScreen(
+		themes = themes,
+		appliedIndex = appliedIndex,
+		onBackClick = onBackClick,
+		onApply = { index ->
+			if (index < themes.size) {
+				prefManager.selectedTheme = themes[index].id
+				appliedIndex = index
+			}
+		},
+		onCreateGuide = {
+			activity.browse(THEME_GUIDE_URL)
+		},
+		onImport = { uri ->
+			// Copying and extracting the ZIP used to run inside the click handler on main.
+			onImportCount(1)
+			scope.launch {
+				try {
+					withContext(Dispatchers.IO) { ZipThemeImporter.import(activity, uri) }
+					reloadThemes()
+					Toast.makeText(activity, activity.getString(R.string.theme_import_success), Toast.LENGTH_SHORT).show()
+				} catch (e: ZipThemeImporter.InvalidThemeException) {
+					Toast.makeText(activity, "${activity.getString(R.string.theme_import_invalid)}\n${e.message}", Toast.LENGTH_SHORT).show()
+				} catch (e: Exception) {
+					Toast.makeText(activity, "${activity.getString(R.string.theme_import_failed)}\n${e.message}", Toast.LENGTH_SHORT).show()
+				} finally {
+					onImportCount(-1)
+				}
+			}
+		},
+		onDelete = { themeItem ->
+			val folderName = themeItem.id.removePrefix("zip://")
+			scope.launch {
+				val deleted = withContext(Dispatchers.IO) { ZipThemeImporter.delete(activity, folderName) }
+				if (deleted) {
+					if (prefManager.selectedTheme == themeItem.id) {
+						prefManager.selectedTheme = activity.packageName
+					}
+					reloadThemes()
+				}
+			}
+		},
+		modifier = modifier,
+	)
+}
+
+private fun savedThemeIndex(prefManager: PreferenceManager, themes: List<ThemeItem>): Int {
+	val selectedThemeId = resolveBundledThemeId(prefManager.selectedTheme) { name ->
+		themes.any { it.id == "asset://$name" }
+	}
+	val index = themes.indexOfFirst { it.id == selectedThemeId }
+	return if (index >= 0) index else 0
 }
 
 internal data class PreviewBitmaps(
@@ -199,6 +228,7 @@ private fun ThemeScreen(
 	onCreateGuide: () -> Unit,
 	onImport: (Uri) -> Unit,
 	onDelete: (ThemeItem) -> Unit,
+	modifier: Modifier = Modifier,
 ) {
 	val context = LocalContext.current
 	// Resolved in composition so the message follows configuration changes (lint LocalContextGetResourceValueCall)
@@ -273,11 +303,13 @@ private fun ThemeScreen(
 	}
 
 	BoxWithConstraints(
-		modifier = Modifier
+		modifier = modifier
 			.fillMaxSize()
 			.background(Color(0xFF161E2B)),
 	) {
-		val leftPanelWidth = maxWidth * 0.35f
+		// A third of a narrow window (split screen) cut the theme names to a letter; there the list
+		// takes up to 240 dp, leaving the preview at least three tenths.
+		val leftPanelWidth = (maxWidth * 0.35f).coerceAtLeast(minOf(THEME_LIST_MIN_WIDTH, maxWidth * 0.7f))
 		val animatedLeftWidth by animateDpAsState(
 			targetValue = if (isFullscreen) 0.dp else leftPanelWidth,
 			animationSpec = tween(300),
@@ -307,7 +339,7 @@ private fun ThemeScreen(
 					IconButton(onClick = onBackClick) {
 						Icon(
 							imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-							contentDescription = null,
+							contentDescription = stringResource(R.string.menu_back),
 							tint = Color.White,
 						)
 					}
@@ -326,13 +358,17 @@ private fun ThemeScreen(
 					}
 				}
 
+				// The one main action, Apply, sits under the list and only while the chosen theme is not
+				// the applied one; the applied theme carries the check instead.
+				val canApply = selectedIndex < themes.size && selectedIndex != appliedIndex
+				val bottomInset = safeBottom.asPaddingValues().calculateBottomPadding()
 				LazyColumn(
 					modifier = Modifier.weight(1f),
 					contentPadding = PaddingValues(
 						start = 12.dp,
 						top = 4.dp,
 						end = 12.dp,
-						bottom = 4.dp + safeBottom.asPaddingValues().calculateBottomPadding(),
+						bottom = 4.dp + if (canApply) 0.dp else bottomInset,
 					),
 				) {
 					itemsIndexed(themes) { index, theme ->
@@ -341,7 +377,6 @@ private fun ThemeScreen(
 							isSelected = index == selectedIndex,
 							isApplied = index == appliedIndex,
 							onClick = { selectedIndex = index },
-							onApply = { onApply(index) },
 							onLongClick = if (theme.isDeletable) {
 								{ deleteTarget = theme }
 							} else null,
@@ -352,6 +387,31 @@ private fun ThemeScreen(
 						AddThemeGuideItem(
 							isSelected = selectedIndex == themes.size,
 							onClick = { selectedIndex = themes.size },
+						)
+					}
+				}
+				if (canApply) {
+					Button(
+						onClick = { onApply(selectedIndex) },
+						colors = ButtonDefaults.buttonColors(containerColor = BrandOrange, contentColor = OnBrandOrange),
+						shape = RoundedCornerShape(24.dp),
+						contentPadding = PaddingValues(horizontal = 16.dp),
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(start = 12.dp, top = 4.dp, end = 12.dp, bottom = 12.dp + bottomInset)
+							.height(48.dp),
+					) {
+						Icon(
+							imageVector = Icons.Default.Check,
+							contentDescription = null,
+							modifier = Modifier.size(20.dp),
+						)
+						Spacer(modifier = Modifier.width(8.dp))
+						Text(
+							text = stringResource(R.string.apply),
+							fontSize = 15.sp,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis,
 						)
 					}
 				}
@@ -396,23 +456,17 @@ private fun ThemeListItem(
 	isSelected: Boolean,
 	isApplied: Boolean,
 	onClick: () -> Unit,
-	onApply: () -> Unit,
 	onLongClick: (() -> Unit)? = null,
 ) {
 	val bitmap = remember(theme.id) {
 		theme.icon.toBitmap().asImageBitmap()
 	}
-	val borderColor = if (isSelected) Orange else Color.Transparent
-	val bgColor = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent
-
 	Row(
 		verticalAlignment = Alignment.CenterVertically,
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(vertical = 3.dp)
-			.clip(RoundedCornerShape(10.dp))
-			.border(1.5.dp, borderColor, RoundedCornerShape(10.dp))
-			.background(bgColor)
+			.selectedRowMark(isSelected)
 			.then(
 				if (onLongClick != null) {
 					Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -438,85 +492,79 @@ private fun ThemeListItem(
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)
+			// The kind (built-in or ZIP) leads the secondary line in the same quiet colour as the author.
+			val secondary = Color.White.copy(alpha = 0.6f)
 			Row(
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				ThemeTypeBadge(theme.type)
-				Spacer(modifier = Modifier.width(6.dp))
 				Text(
-					text = "${theme.author}  ${theme.version ?: ""}".trim(),
-					color = Color.White.copy(alpha = 0.6f),
+					text = stringResource(
+						when (theme.type) {
+							ThemeType.BUILTIN -> R.string.theme_type_builtin
+							ThemeType.ZIP -> R.string.theme_type_zip
+						}
+					),
+					color = secondary,
 					fontSize = 11.sp,
 					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
 				)
+				val byline = listOfNotNull(theme.author.takeIf { it.isNotBlank() }, theme.version?.takeIf { it.isNotBlank() })
+				if (byline.isNotEmpty()) {
+					Text(
+						text = byline.joinToString(" ", prefix = " · "),
+						color = secondary,
+						fontSize = 11.sp,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis,
+					)
+				}
 			}
 		}
 		if (isApplied) {
 			Icon(
 				imageVector = Icons.Default.Check,
 				contentDescription = null,
-				tint = Orange,
+				tint = Color.White.copy(alpha = 0.8f),
 				modifier = Modifier.size(22.dp),
 			)
-		} else if (isSelected) {
-			Button(
-				onClick = onApply,
-				colors = ButtonDefaults.buttonColors(containerColor = Orange),
-				shape = RoundedCornerShape(6.dp),
-				modifier = Modifier.height(30.dp),
-				contentPadding = PaddingValues(horizontal = 12.dp),
-			) {
-				Text(
-					text = stringResource(R.string.apply),
-					color = Color.White,
-					fontSize = 12.sp,
-				)
-			}
 		}
 	}
 }
 
-@Composable
-private fun ThemeTypeBadge(type: ThemeType) {
-	val (label, color) = when (type) {
-		ThemeType.BUILTIN -> stringResource(R.string.theme_type_builtin) to Color(0xFF4CAF50)
-		ThemeType.ZIP -> stringResource(R.string.theme_type_zip) to Color(0xFF42A5F5)
+/** The chosen row, marked as the chosen tab is on the rail: a lighter plate and a cyan bar at its left edge. */
+private fun Modifier.selectedRowMark(isSelected: Boolean): Modifier = this
+	.clip(RoundedCornerShape(10.dp))
+	.background(if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent)
+	.drawBehind {
+		if (isSelected) {
+			val barHeight = 20.dp.toPx()
+			drawRect(
+				color = PadCyan,
+				topLeft = Offset(0f, (size.height - barHeight) / 2),
+				size = Size(3.dp.toPx(), barHeight),
+			)
+		}
 	}
-	Text(
-		text = label,
-		color = color,
-		fontSize = 9.sp,
-		maxLines = 1,
-		modifier = Modifier
-			.border(1.dp, color.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
-			.padding(horizontal = 4.dp, vertical = 1.dp),
-	)
-}
 
 @Composable
 private fun AddThemeGuideItem(
 	isSelected: Boolean,
 	onClick: () -> Unit,
 ) {
-	val borderColor = if (isSelected) Orange else Color.Transparent
-	val bgColor = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent
-
+	// Marked like a chosen theme when it is the one chosen.
 	Row(
 		verticalAlignment = Alignment.CenterVertically,
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(vertical = 3.dp)
-			.clip(RoundedCornerShape(10.dp))
-			.border(1.5.dp, borderColor, RoundedCornerShape(10.dp))
-			.background(bgColor)
+			.selectedRowMark(isSelected)
 			.clickable(onClick = onClick)
 			.padding(horizontal = 12.dp, vertical = 10.dp),
 	) {
 		Icon(
 			imageVector = Icons.Default.Add,
 			contentDescription = null,
-			tint = Orange,
+			tint = Color.White,
 			modifier = Modifier.size(24.dp),
 		)
 		Spacer(modifier = Modifier.width(10.dp))
@@ -564,7 +612,7 @@ private fun AddThemePanel(
 				Icon(
 					imageVector = Icons.Outlined.FolderOpen,
 					contentDescription = null,
-					tint = Orange,
+					tint = Color.White.copy(alpha = 0.8f),
 					modifier = Modifier.size(28.dp),
 				)
 				Spacer(modifier = Modifier.width(14.dp))
@@ -573,12 +621,6 @@ private fun AddThemePanel(
 						text = stringResource(R.string.theme_add_zip),
 						color = Color.White,
 						fontSize = 15.sp,
-					)
-					Spacer(modifier = Modifier.height(2.dp))
-					Text(
-						text = stringResource(R.string.theme_add_zip_desc),
-						color = Color.White.copy(alpha = 0.5f),
-						fontSize = 12.sp,
 					)
 				}
 			}
@@ -598,7 +640,7 @@ private fun AddThemePanel(
 				Icon(
 					imageVector = Icons.Outlined.Edit,
 					contentDescription = null,
-					tint = Orange,
+					tint = Color.White.copy(alpha = 0.8f),
 					modifier = Modifier.size(28.dp),
 				)
 				Spacer(modifier = Modifier.width(14.dp))
@@ -608,39 +650,7 @@ private fun AddThemePanel(
 						color = Color.White,
 						fontSize = 15.sp,
 					)
-					Spacer(modifier = Modifier.height(2.dp))
-					Text(
-						text = stringResource(R.string.theme_add_create_desc),
-						color = Color.White.copy(alpha = 0.5f),
-						fontSize = 12.sp,
-					)
 				}
-			}
-
-			Spacer(modifier = Modifier.height(20.dp))
-
-			// APK theme deprecation notice
-			Row(
-				verticalAlignment = Alignment.Top,
-				modifier = Modifier
-					.fillMaxWidth()
-					.clip(RoundedCornerShape(12.dp))
-					.background(Color.White.copy(alpha = 0.04f))
-					.padding(14.dp),
-			) {
-				Icon(
-					imageVector = Icons.Outlined.Info,
-					contentDescription = null,
-					tint = Color.White.copy(alpha = 0.4f),
-					modifier = Modifier.size(18.dp),
-				)
-				Spacer(modifier = Modifier.width(10.dp))
-				Text(
-					text = stringResource(R.string.theme_apk_deprecated),
-					color = Color.White.copy(alpha = 0.4f),
-					fontSize = 11.sp,
-					lineHeight = 16.sp,
-				)
 			}
 		}
 	}

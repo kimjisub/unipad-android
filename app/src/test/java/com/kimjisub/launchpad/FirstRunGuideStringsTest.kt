@@ -99,7 +99,7 @@ class FirstRunGuideStringsTest {
 			"first_play_step_tap", "first_play_coach_title_ring", "first_play_coach_title_any", "first_play_coach_title_short",
 			"first_play_coach_help", "first_play_coach_close", "first_play_help_title", "first_play_help_volume",
 			"first_play_help_output", "first_play_help_silent_pads", "first_play_help_back", "first_play_menu_help",
-			"first_play_menu_help_desc", "first_play_set_title", "first_play_set_desc",
+			"first_play_menu_help_desc", "first_play_set_title",
 		)
 		val UPDATE_CHECK = listOf(
 			"update_check", "update_offer_title", "update_download", "update_later",
