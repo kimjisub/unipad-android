@@ -14,9 +14,12 @@ import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.api.file.FileApi
 import com.kimjisub.launchpad.manager.PreferenceManager
@@ -128,6 +131,64 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
         assertEquals("the ring went backwards: $seen", seen, seen.sorted())
     }
 
+    /**
+     * A pack downloaded from the store and then deleted from the library is offered for download
+     * again when the store tab opens, and downloads again, rather than staying "Downloaded".
+     */
+    @Test fun packDeletedFromTheLibraryCanBeDownloadedAgain() {
+        openStoreWith(PackServer(packZip(), failAfterRelease = false))
+        startDownload()
+        assertTrue("download never reached the server", server!!.held.await(10, TimeUnit.SECONDS))
+        server!!.release.countDown()
+        await("the download did not finish", 30000) { File(workspace, id).isDirectory }
+        val downloaded = str(R.string.downloaded)
+        compose.waitUntil(10000) { rowSays(downloaded) }
+
+        openTab("library")
+        compose.waitUntil(10000) { exists(hasTestTag("main_pack_$id")) }
+        // The library's delete removes the pack's folder; the store reads the library afresh.
+        assertTrue("the pack folder could not be removed", File(workspace, id).deleteRecursively())
+
+        openTab("store")
+        compose.waitUntil(10000) { !rowSays(downloaded) }
+        compose.waitUntil(5000) {
+            exists(hasContentDescription(str(R.string.download)) and hasAnyAncestor(hasTestTag("store_detail")))
+        }
+        capture("store-after-library-delete")
+        startDownload()
+        await("the deleted pack could not be downloaded again", 30000) { File(workspace, id).isDirectory }
+        compose.waitUntil(10000) { rowSays(downloaded) }
+    }
+
+    /**
+     * Back from the library while the store downloads stays on the library and says why, as the
+     * store's own screen did: leaving would end the screen whose scope runs the download.
+     */
+    @Test fun backFromTheLibraryWhileDownloadingKeepsTheDownload() {
+        openStoreWith(PackServer(packZip(), failAfterRelease = false))
+        startDownload()
+        assertTrue("download never reached the server", server!!.held.await(10, TimeUnit.SECONDS))
+        openTab("library")
+        compose.waitUntil(5000) { storeTabHasProgress() }
+
+        device.pressBack()
+        val refusal = str(R.string.canNotQuitWhileDownloading)
+        val said = device.wait(Until.hasObject(By.text(refusal)), 5000)
+        capture("back-while-downloading")
+        assertEquals("Back left the main screen mid-download", Lifecycle.State.RESUMED, main!!.state)
+        assertTrue("Back did not say a download is running", said)
+        assertTrue("the library tab was left", exists(hasTestTag("main_tab_library") and isSelected()))
+
+        server!!.release.countDown()
+        await("the download was dropped after Back", 30000) { File(workspace, id).isDirectory }
+        // With the download done, Back from the library leaves as before.
+        compose.waitUntil(10000) { !storeTabHasProgress() }
+        device.pressBack()
+        await("Back did not leave the main screen once the download was done", 10000) {
+            main!!.state == Lifecycle.State.DESTROYED
+        }
+    }
+
     /** A download that fails while the library is shown marks the store tab, heard as "Failed", until the store opens. */
     @Test fun failureSeenFromTheLibraryMarksTheStoreTab() {
         openStoreWith(PackServer(packZip(), failAfterRelease = true))
@@ -220,7 +281,6 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
         compose.onAllNodes(hasTestTag("store_pack_$id") and hasText(text, substring = true))
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
 
-    /** The value of the store tab's progress ring, null while there is none or its end is unknown. */
     /** The store tab ring's share, or null without a ring or while it spins (the pack is being unpacked). */
     private fun storeTabProgress(): Float? =
         compose.onAllNodes(hasAnyAncestor(hasTestTag("main_tab_store")) and

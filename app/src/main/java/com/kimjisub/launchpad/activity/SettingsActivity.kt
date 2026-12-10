@@ -85,6 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -172,6 +173,7 @@ internal fun SettingsContent(
 	modifier: Modifier = Modifier,
 	requestKey: Int = 0,
 	topKey: Int = 0,
+	onBackupHighlightShown: () -> Unit = {},
 	onThemeImportCount: (Int) -> Unit = {},
 	onTransferScreen: (running: Boolean?) -> Unit = {},
 ) {
@@ -225,6 +227,7 @@ internal fun SettingsContent(
 					initialCategory = if (openStorage) SettingsCategory.STORAGE else SettingsCategory.DEVICE,
 					requestKey = requestKey,
 					highlightBackup = highlightBackup,
+					onBackupHighlightShown = onBackupHighlightShown,
 					onBackClick = onBackClick,
 					onThemeClick = { subScreen = SettingsSubScreen.THEME },
 					onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
@@ -339,6 +342,7 @@ private fun SettingsScreen(
 	initialCategory: SettingsCategory = SettingsCategory.DEVICE,
 	requestKey: Int = 0,
 	highlightBackup: Boolean = false,
+	onBackupHighlightShown: () -> Unit = {},
 	onBackClick: (() -> Unit)?,
 	onThemeClick: () -> Unit,
 	onGithubClick: () -> Unit,
@@ -423,6 +427,7 @@ private fun SettingsScreen(
 							prefManager = prefManager,
 							workspaceManager = workspaceManager,
 							highlightBackup = highlightBackup,
+							onBackupHighlightShown = onBackupHighlightShown,
 							onTransferClick = onTransferClick,
 							onBackupClick = onBackupClick,
 							onRestoreClick = onRestoreClick,
@@ -853,6 +858,7 @@ private fun StorageContent(
 	prefManager: PreferenceManager,
 	workspaceManager: WorkspaceManager,
 	highlightBackup: Boolean = false,
+	onBackupHighlightShown: () -> Unit = {},
 	onTransferClick: (sourcePath: String) -> Unit = {},
 	onBackupClick: () -> Unit = {},
 	onRestoreClick: () -> Unit = {},
@@ -981,6 +987,7 @@ private fun StorageContent(
 					prefManager = prefManager,
 					snackbarHostState = snackbarHostState,
 					highlightBackup = highlightBackup,
+					onBackupHighlightShown = onBackupHighlightShown,
 					onBackupClick = onBackupClick,
 					onRestoreClick = onRestoreClick,
 				)
@@ -1003,6 +1010,7 @@ private fun BackupSection(
 	prefManager: PreferenceManager,
 	snackbarHostState: SnackbarHostState,
 	highlightBackup: Boolean = false,
+	onBackupHighlightShown: () -> Unit = {},
 	onBackupClick: () -> Unit = {},
 	onRestoreClick: () -> Unit = {},
 ) {
@@ -1017,6 +1025,11 @@ private fun BackupSection(
 	var backupUri by remember { mutableStateOf(backupFolder.usableUri) }
 	var unipackCount by remember { mutableIntStateOf(0) }
 	var isHighlighted by remember { mutableStateOf(highlightBackup) }
+	// The highlight answers one request: shown, it is handed back, so opening the storage again
+	// later does not light it once more.
+	LaunchedEffect(Unit) {
+		if (highlightBackup) onBackupHighlightShown()
+	}
 	var showRecoveryDialog by remember { mutableStateOf(false) }
 	var refreshKey by remember { mutableIntStateOf(0) }
 
@@ -1089,11 +1102,13 @@ private fun BackupSection(
 	}
 
 	val highlightModifier = if (isHighlighted) {
-		Modifier.border(
-			width = 2.dp,
-			color = Accent.copy(alpha = highlightAlpha),
-			shape = RoundedCornerShape(12.dp),
-		)
+		Modifier
+			.border(
+				width = 2.dp,
+				color = Accent.copy(alpha = highlightAlpha),
+				shape = RoundedCornerShape(12.dp),
+			)
+			.testTag("settings_backup_highlighted")
 	} else {
 		Modifier
 	}

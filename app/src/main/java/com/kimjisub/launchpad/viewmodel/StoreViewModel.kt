@@ -68,11 +68,17 @@ class StoreViewModel(
 	var installedCount by mutableIntStateOf(0)
 		private set
 
-	/** Whether the store is on screen; a download that fails while it is not is shown on the tab bar. */
+	/**
+	 * Whether the store is on screen; a download that fails while it is not is shown on the tab bar.
+	 * Shown again, it reads the library afresh: a pack deleted there meanwhile can be downloaded again.
+	 */
 	var visible = false
 		set(value) {
 			field = value
-			if (value) failedWhileAway = false
+			if (value) {
+				failedWhileAway = false
+				if (opened) readLibrary()
+			}
 		}
 
 	var failedWhileAway by mutableStateOf(false)
@@ -90,16 +96,8 @@ class StoreViewModel(
 			delay(CATALOG_TIMEOUT_MS)
 			if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
 		}
-		viewModelScope.launch(Dispatchers.IO) {
-			val list = ws.getUnipacks()
-			// Store entries that arrived before this finished were flagged "not downloaded" for good.
-			withContext(Dispatchers.Main) {
-				downloadList = list
-				for (item in storeItems) {
-					if (!item.downloading) item.downloaded = list.any { it.unipack.id == item.storeVO.code }
-				}
-			}
-		}
+		// Store entries that arrive before this finishes are marked again once it has.
+		readLibrary()
 		catalog.attach(object : StoreCatalog.Listener {
 			override fun onAdded(pack: StoreVO, key: String) {
 				catalogState = CatalogState.LOADED
@@ -122,6 +120,28 @@ class StoreViewModel(
 				if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
 			}
 		})
+	}
+
+	/**
+	 * Reads which store packs are in the library and marks each entry downloaded or not. A pack
+	 * installed while the folders were being read is read again rather than marked from the old list.
+	 */
+	private fun readLibrary() {
+		val installs = installedCount
+		viewModelScope.launch(Dispatchers.IO) {
+			val list = ws.getUnipacks()
+			withContext(Dispatchers.Main) {
+				if (installedCount != installs) return@withContext readLibrary()
+				downloadList = list
+				for (item in storeItems) {
+					if (item.downloading) continue
+					val inLibrary = list.any { it.unipack.id == item.storeVO.code }
+					// "Downloaded" stays only on a pack still in the library.
+					if (item.downloaded && !inLibrary) item.playText = ""
+					item.downloaded = inLibrary
+				}
+			}
+		}
 	}
 
 	/** Reads the catalogue again after it could not be read. */

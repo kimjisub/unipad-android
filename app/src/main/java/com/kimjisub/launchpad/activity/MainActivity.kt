@@ -99,6 +99,7 @@ import com.kimjisub.launchpad.unipack.runner.PackPreviewController
 import com.kimjisub.launchpad.unipack.runner.PreviewTimeline
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import com.google.android.material.snackbar.Snackbar
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.ValueEventListener
@@ -820,6 +821,11 @@ class MainActivity : BaseActivity() {
 		BackHandler(enabled = mainTab == MainTab.STORE && store.selectedItem != null) {
 			store.toggle(null)
 		}
+		// Back from the library can end this screen, and with it a store download running in its scope:
+		// as the store's own screen did, it stays and says why.
+		BackHandler(enabled = library && store.downloading) {
+			Snackbar.make(findViewById(android.R.id.content), string.canNotQuitWhileDownloading, Snackbar.LENGTH_SHORT).show()
+		}
 		BackHandler(enabled = library && searchOpen) {
 			closeSearch()
 		}
@@ -899,6 +905,10 @@ class MainActivity : BaseActivity() {
 							onBackClick = null,
 							requestKey = settingsRequest,
 							topKey = settingsTopTrigger,
+							onBackupHighlightShown = {
+								settingsOpenStorage = false
+								settingsHighlightBackup = false
+							},
 							onThemeImportCount = { themeImports += it },
 							onTransferScreen = { transferScreen = it },
 							modifier = Modifier.testTag("main_settings"),
