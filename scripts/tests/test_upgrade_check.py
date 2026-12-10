@@ -627,5 +627,334 @@ class LegacyThemeTest(unittest.TestCase):
             uc.main(['--serial', 's', '--old', 'o.apk', '--new', 'n.apk', '--out', f'{tmp}/out', '--scenario', 'legacy-theme'])
         self.assertIn(('shell', f'am force-stop {uc.SNAPSHOT_HELPER}'), devices[0].calls)
 
+
+ORIGINAL_HASH = hashlib.sha256(uc.ORIGINAL_AUTOPLAY.encode()).hexdigest()
+MAPPED_HASH = hashlib.sha256(uc.MAPPED_AUTOPLAY.encode()).hexdigest()
+STORE = dict(code='_Small', folder='_Small', title='Small Store Pack', url='https://files.example/store/_Small.zip',
+             size=10, archive_sha256='ff', local='/nonexistent')
+
+
+def real_snapshot():
+    """A snapshot of the real scenario before the upgrade: pack A mapped by the app, a Store pack and its row."""
+    before = snapshot()
+    before['files'] = {f'{p["id"]}/{name}': hashlib.sha256(content).hexdigest()
+                       for p in uc.PACKS for name, content in uc.autoplay_files(p.get('autoplay_backup')).items()}
+    before['files'] |= {'upgrade_check_a/autoPlay': MAPPED_HASH, 'upgrade_check_a/autoPlay_previous': ORIGINAL_HASH,
+                        '_Small/info': 'a1', '_Small/Sounds/a.mp3': 'b2'}
+    before['db']['rows']['_Small'] = dict(bookmark=0, openCount=0, lastOpenedAt=None, createdAt=1_792_979_540_009)
+    before['titles'] = sorted(before['titles'] + [STORE['title']])
+    return before
+
+
+class RealAutofitTest(unittest.TestCase):
+    def test_a_finished_mapping_by_the_app_is_accepted(self):
+        self.assertEqual(uc.autofit_problems(real_snapshot()['files']), [])
+        self.assertEqual(uc.autoplay_seed_mismatches(real_snapshot()['files'], uc.AUTOFIT_PACK), [])
+        # Without naming the pack the app mapped, its changed autoPlay reads as a rewritten seed.
+        self.assertIn('upgrade_check_a/autoPlay', uc.autoplay_seed_mismatches(real_snapshot()['files'])[0])
+
+    def test_an_unmapped_or_half_saved_result_is_named(self):
+        unchanged = real_snapshot()['files'] | {'upgrade_check_a/autoPlay': ORIGINAL_HASH}
+        self.assertIn('was not changed by Auto Mapping', uc.autofit_problems(unchanged)[0])
+        no_backup = real_snapshot()['files']
+        del no_backup['upgrade_check_a/autoPlay_previous']
+        self.assertIn('does not hold the original autoplay', uc.autofit_problems(no_backup)[0])
+        unfinished = real_snapshot()['files'] | {'upgrade_check_a/.autoPlay.transaction/original': ORIGINAL_HASH}
+        self.assertIn('left its save unfinished', uc.autofit_problems(unfinished)[0])
+
+    def test_labels_are_found_by_text_or_description_and_pressed_at_their_centre(self):
+        ui = ('<hierarchy><node text="" content-desc="Menu" enabled="true" bounds="[10,20][30,60]" />'
+              '<node text="Auto Mapping…" enabled="true" bounds="[0,0][5,5]" />'
+              '<node text="자동 맞춤" enabled="true" bounds="[100,200][300,220]" />'
+              '<node text="Fit" enabled="false" bounds="[0,0][10,10]" /></hierarchy>')
+        self.assertEqual(uc.find_label(ui, uc.AUTOFIT_LABELS['menu']), (20, 40))
+        self.assertEqual(uc.find_label(ui, uc.AUTOFIT_LABELS['auto-mapping']), (200, 210))
+        self.assertIsNone(uc.find_label(ui, uc.AUTOFIT_LABELS['fit']))
+        self.assertIsNone(uc.find_label('ERROR: could not get idle state.', ('Menu',)))
+
+    def test_the_autofit_screen_not_found_stops_the_run_with_exit_2_and_its_dump(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = uc.UpgradeRun(FakeDevice(), Path('old.apk'), Path('new.apk'), 'p', Path(tmp))
+            clock = iter(range(0, 1000, 5))
+            with mock.patch.object(uc.time, 'sleep'), mock.patch.object(uc.time, 'monotonic', side_effect=lambda: next(clock)), \
+                    mock.patch.object(run, 'screenshot'), self.assertRaises(uc.SetupError) as raised:
+                run.real_autofit(Path(tmp) / 'autofit')
+            self.assertTrue((Path(tmp) / 'autofit' / 'menu.xml').exists())
+        self.assertIn('no Menu / 메뉴 on the older build\'s play screen', str(raised.exception))
+        self.assertIn('autofit/menu.xml', str(raised.exception))
+        self.assert_exit(raised.exception, 2)
+
+    def test_the_autofit_is_pressed_through_the_menu_and_waits_for_the_saved_backup(self):
+        screens = iter([
+            '<hierarchy><node content-desc="Menu" bounds="[0,0][10,10]" /></hierarchy>',
+            '<hierarchy><node text="Auto Mapping" bounds="[0,20][100,40]" /></hierarchy>',
+            '<hierarchy><node text="Cancel" bounds="[0,0][2,2]" /><node text="Fit" bounds="[50,50][70,60]" /></hierarchy>',
+        ])
+        listings = iter(['.autoPlay.transaction\nautoPlay\ninfo', 'autoPlay\nautoPlay_previous\ninfo'])
+
+        class AutofitDevice(FakeDevice):
+            def sh(self, command, check=True):
+                self.calls.append(('shell', command))
+                if 'uiautomator dump' in command:
+                    return next(screens)
+                return next(listings) if command.startswith('ls -a') else ''
+
+        with tempfile.TemporaryDirectory() as tmp:
+            device = AutofitDevice()
+            device.pull = mock.Mock(return_value=True)
+            run = uc.UpgradeRun(device, Path('old.apk'), Path('new.apk'), 'p', Path(tmp))
+            with mock.patch.object(uc.time, 'sleep'), mock.patch.object(run, 'screenshot'):
+                run.real_autofit(Path(tmp) / 'autofit')
+        taps = [c[1] for c in device.calls if c[0] == 'shell' and c[1].startswith('input tap')]
+        self.assertEqual(taps, ['input tap 5 5', 'input tap 50 30', 'input tap 60 55'])
+        self.assertIn('am start -n p/.activity.PlayActivity', device.calls[0][1])
+        self.assertEqual([c.args[0].rsplit('/', 1)[1] for c in device.pull.call_args_list], ['autoPlay', 'autoPlay_previous'])
+
+    def test_a_mapping_that_is_never_saved_stops_the_run(self):
+        class NeverSaved(FakeDevice):
+            def sh(self, command, check=True):
+                self.calls.append(('shell', command))
+                if 'uiautomator dump' in command:
+                    return ('<hierarchy><node content-desc="Menu" bounds="[0,0][10,10]" /><node text="Auto Mapping" '
+                            'bounds="[0,0][10,10]" /><node text="Fit" bounds="[0,0][10,10]" /></hierarchy>')
+                return 'autoPlay\ninfo' if command.startswith('ls -a') else ''
+
+        with tempfile.TemporaryDirectory() as tmp:
+            run = uc.UpgradeRun(NeverSaved(), Path('old.apk'), Path('new.apk'), 'p', Path(tmp))
+            clock = iter(range(0, 1000, 5))
+            with mock.patch.object(uc.time, 'sleep'), mock.patch.object(uc.time, 'monotonic', side_effect=lambda: next(clock)), \
+                    mock.patch.object(run, 'screenshot'), self.assertRaisesRegex(uc.SetupError, 'did not save autoPlay_previous'):
+                run.real_autofit(Path(tmp) / 'autofit')
+
+    def assert_exit(self, error, code):
+        """main() turns this error, raised by the first scenario, into `code`."""
+        identity = dict(package='p', signers=['k'], version_name='a')
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(uc, 'Device', side_effect=lambda serial: FakeDevice()), \
+                mock.patch.object(uc, 'universal_apk', side_effect=lambda source, work: source), \
+                mock.patch.object(uc, 'apk_identity', side_effect=lambda apk: identity | dict(version_code=int(apk.stem))), \
+                mock.patch.object(uc.UpgradeRun, 'scenario', side_effect=error), \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(uc.main(['--serial', 's', '--old', '1.apk', '--new', '2.apk', '--out', f'{tmp}/out',
+                                      '--scenario', 'real-autofit-store']), code)
+            if code == 2:
+                self.assertIn(str(error), (Path(tmp) / 'out' / 'setup-error.txt').read_text())
+
+    def prepared(self, tmp, before, store_error=None):
+        """prepare() of the real scenario with the device steps replaced; returns the run and the calls made."""
+        run = uc.UpgradeRun(FakeDevice(), Path('old.apk'), Path('new.apk'), 'p', Path(tmp))
+        created = {key: row['createdAt'] for key, row in before['db']['rows'].items()}
+        order = []
+        patches = [mock.patch.object(run, 'launch'),
+                   mock.patch.object(run, 'store_pack', side_effect=store_error, return_value=STORE),
+                   mock.patch.object(run, 'wait_for_rows', side_effect=lambda f, s: order.append(('rows', s['code'])) or created),
+                   mock.patch.object(run, 'real_autofit', side_effect=lambda f: order.append('autofit')),
+                   mock.patch.object(run, 'seed', side_effect=lambda f, t: order.append('seed')),
+                   mock.patch.object(run, 'snapshot', return_value=before),
+                   mock.patch.object(run, 'events', return_value=[])]
+        with contextlib.ExitStack() as stack:
+            for patch in patches:
+                stack.enter_context(patch)
+            result = run.prepare(Path(tmp) / 'real-autofit-store', None, real=True)
+        return run, order, result
+
+    def test_the_app_maps_and_holds_the_store_pack_before_the_settings_are_seeded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run, order, before = self.prepared(tmp, real_snapshot())
+        self.assertEqual(order, [('rows', '_Small'), 'autofit', 'seed'])
+        self.assertIn(STORE['title'], run.titles)
+
+    def test_a_store_pack_that_cannot_be_prepared_stops_the_run_with_exit_2(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(uc.SetupError) as raised:
+            self.prepared(tmp, real_snapshot(), store_error=uc.StorePackError('the Store list answered HTTP 503'))
+        self.assertIn('real-autofit-store: the Store list answered HTTP 503; see store-pack/requests.json', str(raised.exception))
+        self.assert_exit(raised.exception, 2)
+
+    def test_a_baseline_without_the_apps_mapping_or_store_pack_is_refused(self):
+        unmapped = real_snapshot()
+        unmapped['files']['upgrade_check_a/autoPlay'] = ORIGINAL_HASH
+        no_store = real_snapshot()
+        no_store['files'] = {k: v for k, v in no_store['files'].items() if not k.startswith('_Small/')}
+        unlisted = real_snapshot()
+        unlisted['titles'].remove(STORE['title'])
+        for before, text in ((unmapped, "older build's Auto Mapping"), (no_store, 'Store pack folder _Small'),
+                             (unlisted, 'does not list the packs')):
+            with self.subTest(text), tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(uc.SetupError, text):
+                self.prepared(tmp, before)
+
+    def scenario(self, after):
+        with tempfile.TemporaryDirectory() as tmp:
+            run = uc.UpgradeRun(FakeDevice(), Path('old.apk'), Path('new.apk'), 'p', Path(tmp))
+            run.store = STORE
+            with mock.patch.object(run, 'prepare', return_value=real_snapshot()), \
+                    mock.patch.object(run, 'upgrade', return_value=[]), mock.patch.object(run, 'snapshot', return_value=after), \
+                    mock.patch.object(run, 'events', return_value=[]):
+                result = run.scenario('real-autofit-store', None)
+            written = json.loads((Path(tmp) / 'real-autofit-store' / 'result.json').read_text())
+        self.assertEqual(written['problems'], result['problems'])
+        return result
+
+    def test_an_unchanged_upgrade_passes_and_records_the_autofit_and_store_pack(self):
+        result = self.scenario(real_snapshot())
+        self.assertTrue(result['passed'], result['problems'])
+        self.assertEqual(result['real_autofit']['files']['upgrade_check_a/autoPlay'], dict(before=MAPPED_HASH, after=MAPPED_HASH))
+        self.assertTrue(result['real_autofit']['same_as_seeded_layout'])
+        self.assertEqual(result['store_pack']['row_after']['openCount'], 0)
+        self.assertNotIn('local', result['store_pack'])
+
+    def test_a_changed_autofit_result_after_the_upgrade_fails_with_exit_1(self):
+        for path, value in (('upgrade_check_a/autoPlay', ORIGINAL_HASH), ('upgrade_check_a/autoPlay_previous', None)):
+            with self.subTest(path):
+                after = real_snapshot()
+                if value is None:
+                    del after['files'][path]
+                else:
+                    after['files'][path] = value
+                result = self.scenario(after)
+                self.assertFalse(result['passed'])
+                self.assertIn(f'the real autofit result changed after the upgrade: {path}',
+                              '\n'.join(result['problems']))
+                self.assertTrue(any('pack files differ' in p for p in result['problems']))
+        failed = dict(scenario='real-autofit-store', passed=False, problems=result['problems'],
+                      after=dict(db=dict(rows={}), prefs={}), pack_files=0)
+        self.assert_exit_of_result(failed, 1)
+
+    def test_a_store_pack_the_upgrade_moves_or_forgets_fails(self):
+        renamed = real_snapshot()
+        renamed['files'] = {k.replace('_Small/', '_Small (2)/'): v for k, v in renamed['files'].items()}
+        forgotten = real_snapshot()
+        del forgotten['db']['rows']['_Small']
+        for after, text in ((renamed, 'Store pack _Small: files in _Small/ differ'),
+                            (forgotten, 'Store pack _Small: database row _Small')):
+            with self.subTest(text):
+                result = self.scenario(after)
+                self.assertFalse(result['passed'])
+                self.assertIn(text, '\n'.join(result['problems']))
+
+    def assert_exit_of_result(self, result, code):
+        identity = dict(package='p', signers=['k'], version_name='a')
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(uc, 'Device', side_effect=lambda serial: FakeDevice()), \
+                mock.patch.object(uc, 'universal_apk', side_effect=lambda source, work: source), \
+                mock.patch.object(uc, 'apk_identity', side_effect=lambda apk: identity | dict(version_code=int(apk.stem))), \
+                mock.patch.object(uc.UpgradeRun, 'scenario', return_value=result), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(uc.main(['--serial', 's', '--old', '1.apk', '--new', '2.apk', '--out', f'{tmp}/out',
+                                      '--scenario', 'real-autofit-store']), code)
+            report = json.loads((Path(tmp) / 'out' / 'report.json').read_text())
+        self.assertEqual(report['results'][0]['problems'], result['problems'])
+
+
+class FakeResponse(io.BytesIO):
+    def __init__(self, status, headers=None, body=b''):
+        super().__init__(body)
+        self.status, self.headers = status, FakeHeaders(headers or {})
+
+
+class FakeHeaders(dict):
+    def items(self):
+        return list(super().items())
+
+
+class FakeOpener:
+    """Answers by (method, url); records what was sent."""
+    def __init__(self, answers):
+        self.answers, self.sent = answers, []
+
+    def open(self, request, timeout):
+        self.sent.append((request.get_method(), request.full_url))
+        return self.answers[(request.get_method(), request.full_url)]()
+
+
+def store_zip(files):
+    buffer = io.BytesIO()
+    import zipfile
+    with zipfile.ZipFile(buffer, 'w') as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    return buffer.getvalue()
+
+
+class StorePackTest(unittest.TestCase):
+    LIST = {'-a': dict(code='_Big', title='Big', URL='https://files.example/store/_Big.zip'),
+            '-b': dict(code='_Small', title='Small', URL='https://files.example/store/_Small.zip'),
+            '-c': dict(code='_NoFile', title='No file'), '-d': 'not an entry', '-e': dict(title='no code')}
+
+    def answers(self, archive):
+        return {('GET', uc.STORE_LIST_URL): lambda: FakeResponse(200, body=json.dumps(self.LIST).encode()),
+                ('HEAD', 'https://files.example/store/_Big.zip'): lambda: FakeResponse(200, {'Content-Length': '900'}),
+                ('HEAD', 'https://files.example/store/_Small.zip'): lambda: FakeResponse(200, {'Content-Length': '100'}),
+                ('GET', 'https://files.example/store/_Small.zip'): lambda: FakeResponse(200, body=archive)}
+
+    def test_the_smallest_pack_is_fetched_from_its_own_file_and_unpacked_like_a_store_download(self):
+        archive = store_zip({'Small Pack/info': 'title=Small Pack Title\nbuttonX=8\n', 'Small Pack/keySound': '',
+                             '__MACOSX/._info': 'x', 'readme.txt': 'r'})
+        opener = FakeOpener(self.answers(archive))
+        with tempfile.TemporaryDirectory() as tmp:
+            store = uc.prepare_store_pack(Path(tmp) / 'store-pack', uc.Http(opener))
+            root = Path(store['local'])
+            self.assertEqual(sorted(p.name for p in root.iterdir()), ['info', 'keySound'])
+            log = json.loads((Path(tmp) / 'store-pack' / 'requests.json').read_text())
+            saved = json.loads((Path(tmp) / 'store-pack' / 'store-pack.json').read_text())
+        self.assertEqual((store['code'], store['folder'], store['title'], store['size']),
+                         ('_Small', '_Small', 'Small Pack Title', 100))
+        self.assertEqual(saved['code'], '_Small')
+        self.assertEqual(log['counting_gets_sent'], 0)
+        self.assertEqual([(r['method'], r['url']) for r in log['requests']], [
+            ('GET', uc.STORE_LIST_URL), ('HEAD', 'https://files.example/store/_Big.zip'),
+            ('HEAD', 'https://files.example/store/_Small.zip'), ('GET', 'https://files.example/store/_Small.zip')])
+        self.assertFalse(any(uc.counting_request(m, u) for m, u in opener.sent))
+
+    def test_a_redirect_to_a_counting_function_is_refused_before_it_is_sent(self):
+        answers = self.answers(b'')
+        answers[('GET', 'https://files.example/store/_Small.zip')] = lambda: FakeResponse(
+            302, {'Location': f'{uc.LEGACY_DOWNLOAD_URL}?code=_Small'})
+        opener = FakeOpener(answers)
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(uc.StorePackError, 'would count a download'):
+                uc.prepare_store_pack(Path(tmp) / 'store-pack', uc.Http(opener))
+            log = json.loads((Path(tmp) / 'store-pack' / 'requests.json').read_text())
+        self.assertEqual(log['counting_gets_sent'], 0)
+        self.assertEqual(log['requests'][-1]['refused'], 'would count a download')
+        self.assertNotIn(('GET', f'{uc.LEGACY_DOWNLOAD_URL}?code=_Small'), opener.sent)
+
+    def test_store_pack_failures_are_store_pack_errors(self):
+        cases = {
+            'answered HTTP 503': {('GET', uc.STORE_LIST_URL): lambda: FakeResponse(503)},
+            'not JSON': {('GET', uc.STORE_LIST_URL): lambda: FakeResponse(200, body=b'<html>')},
+            'answered a HEAD request': {('GET', uc.STORE_LIST_URL): lambda: FakeResponse(200, body=json.dumps(self.LIST).encode()),
+                                         ('HEAD', 'https://files.example/store/_Big.zip'): lambda: FakeResponse(404),
+                                         ('HEAD', 'https://files.example/store/_Small.zip'): lambda: FakeResponse(200)},
+            'not a ZIP archive': self.answers(b'not a zip'),
+            'holds no pack info': self.answers(store_zip({'a/readme.txt': 'r', 'b/readme.txt': 'r'})),
+            'has no title': self.answers(store_zip({'info': 'buttonX=8\n'})),
+        }
+        for text, answers in cases.items():
+            with self.subTest(text), tempfile.TemporaryDirectory() as tmp:
+                with self.assertRaisesRegex(uc.StorePackError, text):
+                    uc.prepare_store_pack(Path(tmp) / 'store-pack', uc.Http(FakeOpener(answers)))
+                self.assertTrue((Path(tmp) / 'store-pack' / 'requests.json').exists())
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(uc.StorePackError, 'could not be prepared'):
+            def offline():
+                raise OSError('network is unreachable')
+            uc.prepare_store_pack(Path(tmp) / 'store-pack', uc.Http(FakeOpener({('GET', uc.STORE_LIST_URL): offline})))
+
+    def test_counting_requests_are_the_counting_functions_by_get(self):
+        self.assertTrue(uc.counting_request('GET', f'{uc.LEGACY_DOWNLOAD_URL}?code=x'))
+        self.assertTrue(uc.counting_request('GET', f'https://{uc.COUNTING_HOST}/increaseDownloadCount'))
+        self.assertFalse(uc.counting_request('HEAD', f'{uc.LEGACY_DOWNLOAD_URL}?code=x'))
+        self.assertFalse(uc.counting_request('GET', 'https://unipack.unipad.io/store/downloadUniPackLegacy.zip'))
+        self.assertFalse(uc.counting_request('GET', uc.STORE_LIST_URL))
+
+    def test_folder_names_and_titles_are_read_as_the_older_build_does(self):
+        self.assertEqual(uc.store_folder_name('a:b?c'), 'abc')
+        self.assertEqual(uc.pack_title('﻿title= 노래 \nproducerName=x\n'.encode()), '노래')
+        self.assertEqual(uc.pack_title('title=가나\n'.encode('cp949')), '가나')
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'p'
+            (root / 'Outer' / 'Inner').mkdir(parents=True)
+            (root / 'Outer' / 'Inner' / 'Info').write_text('title=x')
+            (root / '.hidden').write_text('h')
+            uc.unwrap_pack(root)
+            self.assertEqual(sorted(p.name for p in root.iterdir()), ['.hidden', 'Info'])
+
 if __name__ == '__main__':
     unittest.main()
