@@ -28,11 +28,12 @@ DISPLAY_OVERRIDES = ("size", "density")
 # A density override equal to this value is the device's own default.
 DEFAULT_DENSITY_SETTING = ("secure", "default_display_density_forced")
 # The size Samsung's screen resolution setting keeps. A lower resolution (FHD+ or HD+ on a WQHD+
-# panel) shows in `wm size` as an override of the whole panel scaled down, paired with the density
-# above. The size and the density of that setting go together: resetting the size alone would leave
-# the full panel with the lower resolution's density, a screen the setting never offers. This value
-# alone does not prove a size override is the setting's: on a Galaxy S8+ at WQHD+ it reads 720,1280
-# while `wm size` reports no override, and the tests set 720x1280 themselves.
+# panel) shows in `wm size` as an override of the whole panel scaled down, and its density is the
+# density above. When that density is the panel's physical one (a Galaxy S8+ at FHD+: 1080x2220 at
+# 420), `wm density` reports no override at all. The size and the density go together: `wm size reset`
+# clears the size, which leaves the whole panel at the lower resolution's density, a screen the setting
+# never offers, so the size goes back with `wm size <that resolution>` instead. This value alone does
+# not name a lower resolution: on a Galaxy S8+ at WQHD+ it reads 1080,2400, not a scaled panel.
 DEFAULT_SIZE_SETTING = ("secure", "default_display_size_forced")
 PROBE = "com.kimjisub.launchpad.dev.test/com.kimjisub.launchpad.DeviceSettingsProbe"
 # Packages whose processes run the tests, Orchestrator first so it cannot start the next test. A run
@@ -67,19 +68,24 @@ def resolution_size(snapshot):
     return size if scaled_panel(size, snapshot.get("physical_size", "")) else ""
 
 
-def unpaired_size_reset(before):
-    """Why resetting the size override in `before` on its own cannot put the display back, or None.
+def effective_density(snapshot):
+    """The density the display uses: the override when `wm density` reports one, else the physical one."""
+    return snapshot["values"]["display.density"] or snapshot.get("physical_density", "")
 
-    On a Samsung phone at a lower resolution the density counts as the phone's own and stays. If
-    `wm size reset` then clears the size, the whole panel is left at that lower resolution's density.
+
+def unpaired_size_reset(before):
+    """Why resetting the size override in `before` cannot put the display back, or None.
+
+    On a Samsung phone whose display runs at its resolution setting's density, a size override that is
+    the whole panel scaled down looks like a lower resolution. When the setting does not name it, the
+    density belongs to it too, and neither `wm size reset` nor `wm density reset` brings the pair back.
     """
     size = before["values"]["display.size"]
     defaults = before.get("device_defaults", {})
-    if not size or "display.size" in defaults or before["values"]["display.density"] != defaults.get("display.density"):
+    if (not size or "display.size" in defaults or not defaults
+            or effective_density(before) != defaults.get("display.density")):
         return None
     if scaled_panel(size, before.get("physical_size", "")):
-        # It looks like a lower resolution the setting does not name: resetting the density cannot
-        # bring its pair back either, as `wm density reset` returns to the same value.
         return (f"Display size override {size} looks like a lower screen resolution of the "
                 f"{before['physical_size']} panel at density {defaults['display.density']}, but Samsung's "
                 f"resolution setting says {before.get('samsung_size_setting') or 'nothing'}")
@@ -87,6 +93,9 @@ def unpaired_size_reset(before):
 
 
 def is_default(key, value, device_defaults=None):
+    if key == "display.size" and "display.size" in (device_defaults or {}):
+        # The phone is set to a lower resolution: no override is the whole panel, not the phone's own.
+        return value == device_defaults["display.size"]
     if key.startswith("display."):
         return value == "" or value == (device_defaults or {}).get(key)
     if value in ("", "null"):
@@ -127,20 +136,24 @@ class DeviceSettings:
             return snapshot
         snapshot["device_defaults"] = {"display.density": density}
         snapshot["physical_size"] = display["size"]["physical"]
+        snapshot["physical_density"] = display["density"]["physical"]
         setting = self.adb("shell", "settings", "get", *DEFAULT_SIZE_SETTING)
         snapshot["samsung_size_setting"] = "" if setting == "null" else setting.replace(",", "x")
-        size = values["display.size"]
-        if size and values["display.density"] == density and resolution_size(snapshot) == size:
-            # Samsung's lower resolution: its size and its density are both the phone's own.
-            snapshot["device_defaults"]["display.size"] = size
+        resolution = resolution_size(snapshot)
+        if resolution:
+            # Samsung's lower resolution: that size is the phone's own, whatever size the display has now.
+            snapshot["device_defaults"]["display.size"] = resolution
         return snapshot
 
     def rotation_snapshot(self):
         return {key: self.adb("shell", "settings", "get", "system", key) for key in ROTATION_SETTINGS}
 
-    def reset(self, full_key):
+    def reset(self, full_key, device_defaults=None):
         namespace, key = full_key.split(".")
-        if namespace == "display":
+        if full_key == "display.size" and full_key in (device_defaults or {}):
+            # A lower resolution's size: `wm size reset` would leave the whole panel at its density.
+            self.adb("shell", "wm", key, device_defaults[full_key])
+        elif namespace == "display":
             self.adb("shell", "wm", key, "reset")
         else:
             self.adb("shell", "settings", "put", namespace, key, "1.0")
@@ -171,26 +184,17 @@ class DeviceSettings:
             if unpaired:
                 raise RuntimeError(f"{unpaired}: the size cannot be reset without its density. "
                                    "Choose the screen resolution again in the phone's display settings")
-            # A size a stopped test left on a phone at a lower resolution must reset to that resolution,
-            # not to the whole panel, or the density no longer matches the screen.
-            size_after = resolution_size(record["before"]) if "display.size" in record["reset"] else None
             for full_key in record["reset"]:
-                self.reset(full_key)
+                self.reset(full_key, defaults)
             deadline = time.monotonic() + 10
             while True:
                 record["after"] = self.snapshot()
                 self.save(record)
-                after = record["after"]["values"]
                 defaults = record["after"].get("device_defaults")
-                if all(is_default(key, value, defaults) for key, value in after.items()):
-                    if size_after is None or after["display.size"] == size_after:
-                        break
-                    problem = (f"Display size reset left {after['display.size'] or 'the whole panel'} instead of "
-                               f"the {size_after} resolution at density {after['display.density']}")
-                else:
-                    problem = "Device settings did not return to their defaults"
+                if all(is_default(key, value, defaults) for key, value in record["after"]["values"].items()):
+                    break
                 if time.monotonic() >= deadline:
-                    raise RuntimeError(problem)
+                    raise RuntimeError("Device settings did not return to their defaults")
                 time.sleep(0.2)
             record["status"] = "awaiting_app"
         except (subprocess.SubprocessError, RuntimeError) as error:

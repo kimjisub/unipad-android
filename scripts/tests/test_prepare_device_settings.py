@@ -14,8 +14,7 @@ SPEC.loader.exec_module(settings)
 
 
 class DeviceSettingsTest(unittest.TestCase):
-    def device(self, values=None, overrides=None, samsung_density=None, physical_size="1080x2400",
-               size_reset_to=""):
+    def device(self, values=None, overrides=None, samsung_density=None, physical_size="1080x2400"):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         device = settings.DeviceSettings("adb", "borrowed-device", directory.name)
@@ -24,12 +23,14 @@ class DeviceSettingsTest(unittest.TestCase):
         values.setdefault("system.user_rotation", "0")
         values.update({f"display.{name}": "" for name in settings.DISPLAY_OVERRIDES})
         values.update({f"display.{name}": value for name, value in (overrides or {}).items()})
-        if samsung_density:
-            # Samsung's screen resolution setting: `wm density` reports it as an override, and
-            # `wm density reset` returns to it rather than to the physical density.
-            values["secure.default_display_density_forced"] = samsung_density
-            values["display.density"] = values["display.density"] or samsung_density
         physical = {"size": physical_size, "density": "420"}
+        # Samsung's screen resolution setting: `wm density` reports its density as an override, and
+        # `wm density reset` returns to it rather than to the physical density. When it is the physical
+        # density (a Galaxy S8+ at FHD+), `wm density` reports no override.
+        density_default = samsung_density if samsung_density != physical["density"] else ""
+        if samsung_density:
+            values["secure.default_display_density_forced"] = samsung_density
+            values["display.density"] = values["display.density"] or density_default
         calls = []
         # Process ids the device reports for each look at the test processes; then none are left.
         self.running = []
@@ -39,7 +40,11 @@ class DeviceSettingsTest(unittest.TestCase):
             if args[:2] == ("shell", "wm"):
                 name = args[2]
                 if args[3:] == ("reset",):
-                    values[f"display.{name}"] = (samsung_density or "") if name == "density" else size_reset_to
+                    # A real `wm size reset` clears the override, whatever Samsung's setting says.
+                    values[f"display.{name}"] = (density_default or "") if name == "density" else ""
+                    return ""
+                if args[3:]:
+                    values[f"display.{name}"] = args[3]
                     return ""
                 override = values[f"display.{name}"]
                 return f"Physical {name}: {physical[name]}" + (f"\nOverride {name}: {override}" if override else "")
@@ -137,58 +142,109 @@ class DeviceSettingsTest(unittest.TestCase):
         self.assertEqual(json.loads(device.path.read_text())["reset"], ["display.size"])
         self.assertIn(("shell", "wm", "size", "reset"), calls)
 
-    def lower_resolution(self, size_override="1080x2220", size_setting="1080,2220", size_reset_to=""):
-        """A Galaxy S8+ whose screen resolution setting is FHD+: the WQHD+ panel scaled to 1080x2220
-        with that resolution's density 420, both reported by `wm` as overrides."""
-        device, values, calls = self.device(overrides={"size": size_override}, samsung_density="420",
-                                            physical_size="1440x2960", size_reset_to=size_reset_to)
+    def lower_resolution(self, overrides=None, size_setting="1080,2220"):
+        """A Galaxy S8+ whose screen resolution setting is FHD+, as the phone reports it: the 1440x2960
+        panel with a size override of 1080x2220 and no density override, as that resolution's density
+        420 is the physical one; Samsung's setting keeps 1080,2220 and 420."""
+        device, values, calls = self.device(overrides={"size": "1080x2220"} | (overrides or {}),
+                                            samsung_density="420", physical_size="1440x2960")
         values["secure.default_display_size_forced"] = size_setting
         return device, values, calls
 
-    def test_samsung_lower_resolution_keeps_its_size_with_its_density(self):
-        device, _, calls = self.lower_resolution()
+    @staticmethod
+    def display_writes(calls):
+        return [args for args in calls if args[:2] == ("shell", "wm") and args[3:]]
+
+    def test_samsung_lower_resolution_keeps_its_size_and_density(self):
+        device, values, calls = self.lower_resolution()
         device.prepare()
         device.verify()
         device.finish()
         record = json.loads(device.path.read_text())
         self.assertEqual(record["before"]["values"]["display.size"], "1080x2220")
+        self.assertEqual(record["before"]["values"]["display.density"], "")
         self.assertEqual(record["before"]["device_defaults"], {"display.density": "420", "display.size": "1080x2220"})
         self.assertEqual(record["reset"], [])
-        self.assertFalse(any(args[:2] == ("shell", "wm") and args[3:] == ("reset",) for args in calls))
+        self.assertEqual(self.display_writes(calls), [])
+        self.assertEqual(values["display.size"], "1080x2220")
         self.assertEqual(record["final"]["values"]["display.size"], "1080x2220")
         self.assertEqual(record["status"], "ready")
 
-    def test_a_lower_resolution_the_setting_does_not_name_stops_before_any_reset(self):
-        for setting in ("720,1280", "null"):
+    def test_the_whole_panel_at_a_lower_resolution_density_returns_to_that_resolution(self):
+        # A size reset alone left the S8+ at 1440x2960 with FHD+'s density 420 while the setting
+        # still says FHD+; the next preparation must not take that screen as the phone's own.
+        device, values, calls = self.lower_resolution(overrides={"size": ""})
+        device.prepare()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["reset"], ["display.size"])
+        self.assertEqual(self.display_writes(calls), [("shell", "wm", "size", "1080x2220")])
+        self.assertEqual(values["display.size"], "1080x2220")
+        self.assertEqual(record["after"]["values"]["display.size"], "1080x2220")
+        self.assertEqual(record["status"], "awaiting_app")
+        self.assertIn("display.size=''->'1080x2220'",
+                      (device.directory / "device-settings-summary.txt").read_text())
+
+    def test_a_density_left_by_a_stopped_test_at_lower_resolution_keeps_the_resolution_size(self):
+        device, values, calls = self.lower_resolution(overrides={"density": "320"})
+        device.prepare()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["reset"], ["display.density"])
+        self.assertEqual(self.display_writes(calls), [("shell", "wm", "density", "reset")])
+        self.assertEqual(values["display.size"], "1080x2220")
+        self.assertEqual(record["after"]["values"], record["before"]["values"] | {"display.density": ""})
+        self.assertEqual(record["status"], "awaiting_app")
+
+    def test_a_size_left_by_a_stopped_test_at_lower_resolution_returns_to_that_resolution(self):
+        device, values, calls = self.lower_resolution(overrides={"size": "1600x2560"})
+        device.prepare()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["reset"], ["display.size"])
+        self.assertEqual(self.display_writes(calls), [("shell", "wm", "size", "1080x2220")])
+        self.assertEqual(record["after"]["values"]["display.size"], "1080x2220")
+        self.assertEqual(record["status"], "awaiting_app")
+
+    def test_a_lower_resolution_size_that_does_not_stay_stops_preparation(self):
+        device, values, _ = self.lower_resolution(overrides={"size": "1600x2560"})
+        adb = device.adb
+
+        def ignore_size(*args, **kwargs):
+            result = adb(*args, **kwargs)
+            if args[:3] == ("shell", "wm", "size") and args[3:]:
+                values["display.size"] = ""
+            return result
+
+        device.adb = ignore_size
+        with patch.object(settings.time, "monotonic", side_effect=[0, 11]):
+            with self.assertRaisesRegex(RuntimeError, "did not return to their defaults"):
+                device.prepare()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["status"], "failed")
+        self.assertEqual(record["after"]["values"]["display.size"], "")
+
+    def test_a_lower_resolution_the_setting_does_not_name_stops_before_any_change(self):
+        for setting in ("1080,2400", "720,1280", "null"):
             with self.subTest(setting=setting):
                 device, values, calls = self.lower_resolution(size_setting=setting)
                 with self.assertRaisesRegex(RuntimeError, "1080x2220 looks like a lower screen resolution.*"
                                                           "cannot be reset without its density"):
                     device.prepare()
-                self.assertFalse(any(args[:2] == ("shell", "wm") and args[3:] == ("reset",) for args in calls))
+                self.assertEqual(self.display_writes(calls), [])
                 self.assertEqual(values["display.size"], "1080x2220")
                 record = json.loads(device.path.read_text())
                 self.assertEqual(record["status"], "failed")
                 self.assertEqual(record["reset"], ["display.size"])
 
-    def test_a_size_left_by_a_stopped_test_at_lower_resolution_returns_to_that_resolution(self):
-        device, _, calls = self.lower_resolution(size_override="1600x2560", size_reset_to="1080x2220")
+    def test_samsung_full_resolution_leaves_the_size_alone(self):
+        # The S8+ at WQHD+: no size override, density 560 over a physical 420, and a size setting
+        # that is not the panel scaled down.
+        device, values, calls = self.device(samsung_density="560", physical_size="1440x2960")
+        values["secure.default_display_size_forced"] = "1080,2400"
         device.prepare()
         record = json.loads(device.path.read_text())
-        self.assertEqual(record["reset"], ["display.size"])
-        self.assertIn(("shell", "wm", "size", "reset"), calls)
-        self.assertEqual(record["after"]["values"]["display.size"], "1080x2220")
+        self.assertEqual(record["before"]["device_defaults"], {"display.density": "560"})
+        self.assertEqual(record["reset"], [])
+        self.assertEqual(self.display_writes(calls), [])
         self.assertEqual(record["status"], "awaiting_app")
-
-    def test_a_size_reset_that_leaves_the_whole_panel_at_lower_resolution_density_stops_preparation(self):
-        device, _, _ = self.lower_resolution(size_override="1600x2560", size_reset_to="")
-        with patch.object(settings.time, "monotonic", side_effect=[0, 11]):
-            with self.assertRaisesRegex(RuntimeError, "left the whole panel instead of the 1080x2220 "
-                                                      "resolution at density 420"):
-                device.prepare()
-        record = json.loads(device.path.read_text())
-        self.assertEqual(record["status"], "failed")
-        self.assertEqual(record["after"]["values"]["display.size"], "")
 
     def test_a_display_override_that_stays_stops_preparation(self):
         device, _, _ = self.device(overrides={"density": "240"})
