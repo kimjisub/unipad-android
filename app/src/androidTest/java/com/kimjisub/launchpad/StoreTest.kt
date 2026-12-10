@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -124,7 +125,7 @@ class StoreTest : BaseUITest() {
         assertTrue("Store closed on the first Back", waitForStoreScreen())
         assertTrue("Store tab left on the first Back", waitForTab("store"))
         device.pressBack()
-        assertTrue("Could not return to the library from store", waitForTab("library"))
+        assertTrue("Could not return to the library from store", tabChosen("library"))
         takeScreenshot("store_browsing_end")
     }
 
@@ -133,7 +134,7 @@ class StoreTest : BaseUITest() {
         launchMain()
         openStore()
         device.pressBack()
-        assertTrue("Could not return to the library", waitForTab("library"))
+        assertTrue("Could not return to the library", tabChosen("library"))
         takeScreenshot("store_nav_end")
     }
 
@@ -320,6 +321,17 @@ class StoreTest : BaseUITest() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) handlePermissionDialogs()
         waitForMainButton()
     }
+
+    /**
+     * Whether the rail's tab [name] becomes the chosen one. Read through Compose, whose test clock
+     * draws the frame that a Back changed only while the test waits for Compose.
+     */
+    private fun tabChosen(name: String): Boolean = runCatching {
+        composeTestRule.waitUntil(5000L) {
+            composeTestRule.onAllNodes(hasTestTag("main_tab_$name") and isSelected())
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
+    }.isSuccess
 
     private fun openStore() {
         composeTestRule.onNodeWithContentDescription(str(R.string.store)).performClick()
