@@ -24,7 +24,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -90,6 +92,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -351,67 +355,72 @@ private fun SettingsScreen(
 	var traceLogClassic by remember { mutableStateOf(prefManager.traceLogClassic) }
 	var slideMode by remember { mutableStateOf(prefManager.slideMode) }
 
-	Row(
+	BoxWithConstraints(
 		modifier = modifier
 			.fillMaxSize()
 			.background(ContentBg)
 			.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Horizontal)),
 	) {
-		// Left navigation rail
-		CategoryNav(
-			selectedCategory = selectedCategory,
-			onCategorySelect = { selectedCategory = it },
-			onBackClick = onBackClick,
-			onThemeClick = onThemeClick,
-			modifier = Modifier
-				.width(220.dp)
-				.fillMaxHeight(),
-		)
+		// In a narrow window (split screen) the named list would leave the content a sliver.
+		val compactNav = maxWidth < COMPACT_SETTINGS_WIDTH
+		Row(modifier = Modifier.fillMaxSize()) {
+			// Left navigation rail
+			CategoryNav(
+				selectedCategory = selectedCategory,
+				onCategorySelect = { selectedCategory = it },
+				onBackClick = onBackClick,
+				onThemeClick = onThemeClick,
+				iconsOnly = compactNav,
+				modifier = Modifier
+					.width(if (compactNav) 72.dp else 220.dp)
+					.fillMaxHeight(),
+			)
 
-		// Right content area
-		Box(
-			modifier = Modifier
-				.weight(1f)
-				.fillMaxHeight(),
-		) {
-			when (selectedCategory) {
-				SettingsCategory.DEVICE -> DeviceContent(
-					onReconnectClick = onReconnectClick,
-					onComputerPadClick = onComputerPadClick,
-				)
+			// Right content area
+			Box(
+				modifier = Modifier
+					.weight(1f)
+					.fillMaxHeight(),
+			) {
+				when (selectedCategory) {
+					SettingsCategory.DEVICE -> DeviceContent(
+						onReconnectClick = onReconnectClick,
+						onComputerPadClick = onComputerPadClick,
+					)
 
-				SettingsCategory.PLAY -> PlayContent(
-					onShowFirstPlayTipsAgain = onShowFirstPlayTipsAgain,
-					traceLogClassic = traceLogClassic,
-					onTraceLogClassicChange = {
-						prefManager.traceLogClassic = it
-						traceLogClassic = it
-					},
-					slideMode = slideMode,
-					onSlideModeChange = {
-						prefManager.slideMode = it
-						slideMode = it
-					},
-				)
+					SettingsCategory.PLAY -> PlayContent(
+						onShowFirstPlayTipsAgain = onShowFirstPlayTipsAgain,
+						traceLogClassic = traceLogClassic,
+						onTraceLogClassicChange = {
+							prefManager.traceLogClassic = it
+							traceLogClassic = it
+						},
+						slideMode = slideMode,
+						onSlideModeChange = {
+							prefManager.slideMode = it
+							slideMode = it
+						},
+					)
 
-				SettingsCategory.COMMUNITY -> CommunityContent(onItemClick = onCommunityItemClick)
+					SettingsCategory.COMMUNITY -> CommunityContent(onItemClick = onCommunityItemClick)
 
-				SettingsCategory.INFO -> InfoContent(
-					appVersionInfo = appVersionInfo,
-					onGithubClick = onGithubClick,
-					onOssLicenseClick = onOssLicenseClick,
-					onFcmTokenCopy = onFcmTokenCopy,
-					onLanguageClick = onLanguageClick,
-				)
+					SettingsCategory.INFO -> InfoContent(
+						appVersionInfo = appVersionInfo,
+						onGithubClick = onGithubClick,
+						onOssLicenseClick = onOssLicenseClick,
+						onFcmTokenCopy = onFcmTokenCopy,
+						onLanguageClick = onLanguageClick,
+					)
 
-				SettingsCategory.STORAGE -> StorageContent(
-					prefManager = prefManager,
-					workspaceManager = workspaceManager,
-					highlightBackup = highlightBackup,
-					onTransferClick = onTransferClick,
-					onBackupClick = onBackupClick,
-					onRestoreClick = onRestoreClick,
-				)
+					SettingsCategory.STORAGE -> StorageContent(
+						prefManager = prefManager,
+						workspaceManager = workspaceManager,
+						highlightBackup = highlightBackup,
+						onTransferClick = onTransferClick,
+						onBackupClick = onBackupClick,
+						onRestoreClick = onRestoreClick,
+					)
+				}
 			}
 		}
 	}
@@ -419,19 +428,23 @@ private fun SettingsScreen(
 
 // -- Left navigation --
 
+/** Below this width the categories show their icons only, named for screen readers. */
+private val COMPACT_SETTINGS_WIDTH = 480.dp
+
 @Composable
 private fun CategoryNav(
 	selectedCategory: SettingsCategory,
 	onCategorySelect: (SettingsCategory) -> Unit,
 	onBackClick: (() -> Unit)?,
 	onThemeClick: () -> Unit,
+	iconsOnly: Boolean,
 	modifier: Modifier = Modifier,
 ) {
 	Column(
 		modifier = modifier
 			.background(NavBg)
 			.resizeVerticalScroll()
-			.padding(vertical = 24.dp, horizontal = 12.dp),
+			.padding(vertical = 24.dp, horizontal = if (iconsOnly) 8.dp else 12.dp),
 	) {
 		if (onBackClick != null) Row(
 			verticalAlignment = Alignment.CenterVertically,
@@ -477,14 +490,17 @@ private fun CategoryNav(
 						if (item.category != null) onCategorySelect(item.category)
 						else onThemeClick()
 					}
-					.padding(horizontal = 12.dp, vertical = 14.dp),
+					.semantics { selected = isSelected }
+					.padding(horizontal = if (iconsOnly) 0.dp else 12.dp, vertical = 14.dp),
+				horizontalArrangement = if (iconsOnly) Arrangement.Center else Arrangement.Start,
 			) {
 				Icon(
 					painter = painterResource(item.iconResId),
-					contentDescription = null,
+					contentDescription = if (iconsOnly) stringResource(item.titleResId) else null,
 					tint = iconTint,
 					modifier = Modifier.size(22.dp),
 				)
+				if (iconsOnly) return@Row
 				Spacer(Modifier.width(12.dp))
 				Text(
 					text = stringResource(item.titleResId),

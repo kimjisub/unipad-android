@@ -44,6 +44,35 @@ class SettingsTest : BaseUITest() {
         const val MAX_SETTING_SCROLLS = 8
     }
 
+    /**
+     * In a window about as wide as half a phone in split screen, the categories shrink to named
+     * icons, so the storage rows keep a readable width instead of one letter per line.
+     */
+    @Test
+    fun narrowWindowLeavesTheSettingsContentReadable() {
+        val sizes = device.executeShellCommand("wm size").lines()
+        val override = sizes.firstOrNull { it.startsWith("Override size:") }?.substringAfter(":")?.trim()
+        val physical = sizes.first { it.startsWith("Physical size:") }.substringAfter(":").trim()
+        val short = physical.split("x").minOf { it.toInt() }
+        try {
+            device.executeShellCommand("wm size ${short}x${short * 10 / 9}")
+            launchToMainScreen()
+            device.findObject(By.desc(str(R.string.setting))).click()
+            assertTrue("The settings tab is not the chosen one", waitForTab("settings"))
+            val storage = device.wait(Until.findObject(By.pkg(PACKAGE_NAME).desc(str(R.string.settings_storage))), 5000L)
+            assertNotNull("The storage category has no name in a narrow window", storage)
+            storage!!.click()
+            val row = device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.workspace_app_storage))), 5000L)
+            assertNotNull("The storage rows did not appear", row)
+            takeScreenshot("settings_narrow_window")
+            // Its name fits on one or two lines; squeezed, it ran down the screen a letter at a time.
+            val twoLines = 60 * context.resources.displayMetrics.density
+            assertTrue("The storage row's name is ${row!!.visibleBounds.height()} px tall", row.visibleBounds.height() <= twoLines)
+        } finally {
+            device.executeShellCommand("wm size ${override ?: "reset"}")
+        }
+    }
+
     @Test
     fun testSettingsActivityNavigation() {
         launchToMainScreen()
