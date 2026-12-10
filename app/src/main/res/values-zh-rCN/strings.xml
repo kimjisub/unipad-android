@@ -177,7 +177,6 @@
 	<string name="settings_storage">存储</string>
 	<string name="settings_theme">主题</string>
 	<string name="settings_storage_download">下载存储</string>
-	<string name="settings_developer">开发者</string>
 	<string name="settings_app">应用</string>
 	<string name="settings_user">用户</string>
 	<string name="settings_device">设备</string>

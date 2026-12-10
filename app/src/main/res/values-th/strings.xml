@@ -177,7 +177,6 @@
 	<string name="settings_storage">พื้นที่จัดเก็บ</string>
 	<string name="settings_theme">ธีม</string>
 	<string name="settings_storage_download">พื้นที่จัดเก็บดาวน์โหลด</string>
-	<string name="settings_developer">นักพัฒนา</string>
 	<string name="settings_app">แอปพลิเคชัน</string>
 	<string name="settings_user">ผู้ใช้</string>
 	<string name="settings_device">อุปกรณ์</string>

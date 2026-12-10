@@ -328,6 +328,7 @@ private fun SettingsScreen(
 	appVersionInfo: String,
 	prefManager: PreferenceManager,
 	workspaceManager: WorkspaceManager,
+	modifier: Modifier = Modifier,
 	initialCategory: SettingsCategory = SettingsCategory.DEVICE,
 	requestKey: Int = 0,
 	highlightBackup: Boolean = false,
@@ -344,7 +345,6 @@ private fun SettingsScreen(
 	onBackupClick: () -> Unit = {},
 	onRestoreClick: () -> Unit = {},
 	onShowFirstPlayTipsAgain: () -> Unit = {},
-	modifier: Modifier = Modifier,
 ) {
 	// Kept while another tab is open, and asked for again when the library's restore button opens it.
 	var selectedCategory by rememberSaveable(requestKey) { mutableStateOf(initialCategory) }

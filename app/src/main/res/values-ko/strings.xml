@@ -183,7 +183,6 @@
 	<string name="settings_storage">저장소</string>
 	<string name="settings_theme">테마</string>
 	<string name="settings_storage_download">다운로드 위치</string>
-	<string name="settings_developer">개발자</string>
 	<string name="settings_app">애플리케이션</string>
 	<string name="settings_user">사용자</string>
 

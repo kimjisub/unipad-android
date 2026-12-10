@@ -180,7 +180,6 @@
 	<string name="settings_storage">Хранилище</string>
 	<string name="settings_theme">Тема</string>
 	<string name="settings_storage_download">Хранилище загрузок</string>
-	<string name="settings_developer">Разработчик</string>
 	<string name="settings_app">Приложение</string>
 	<string name="settings_user">Пользователь</string>
 	<string name="settings_device">Устройство</string>

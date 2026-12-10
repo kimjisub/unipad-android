@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import com.kimjisub.launchpad.unipack.runner.PackPreviewController
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -349,6 +350,44 @@ class MainActivityTest : BaseUITest() {
         // The name stays up for a moment only, so it is captured as soon as it appears.
         assertTrue("A long press did not show the control's name", device.wait(Until.hasObject(name), 3000L))
         takeScreenshot("preview_name_on_long_press")
+    }
+
+    /** A preview playing in the library ends when another tab opens, and stays ended on coming back. */
+    @Test
+    fun testPreviewStopsWhenAnotherTabOpens() {
+        launchToMainScreen()
+        selectTestPack()
+        val control = device.wait(Until.findObject(By.res("main_preview_button")), 5000L)
+        assertNotNull("The chosen row has no preview control", control)
+        if (previewState() != PackPreviewController.State.PLAYING) control!!.click()
+        assertTrue("The preview did not start", waitForPreview(PackPreviewController.State.PLAYING))
+
+        device.findObject(By.desc(str(R.string.store))).click()
+        assertTrue("Did not transition to the store tab", waitForStoreScreen())
+        assertTrue("The preview kept playing in the store tab", waitForPreview(PackPreviewController.State.STOPPED))
+
+        device.pressBack()
+        assertTrue("Could not return to the library", waitForTab("library"))
+        SystemClock.sleep(1000)
+        assertEquals("The preview started again on coming back", PackPreviewController.State.STOPPED, previewState())
+    }
+
+    private fun previewState(): PackPreviewController.State? {
+        var state: PackPreviewController.State? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            state = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<MainActivity>().singleOrNull()?.previewState
+        }
+        return state
+    }
+
+    private fun waitForPreview(state: PackPreviewController.State, timeoutMillis: Long = 10_000L): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMillis
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (previewState() == state) return true
+            SystemClock.sleep(100)
+        }
+        return false
     }
 
     /** Coming back from the store or settings tab reads the pack list once. */

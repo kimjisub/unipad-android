@@ -633,6 +633,7 @@ private val DisabledAlpha = 0.38f
 @Composable
 private fun TransferScreen(
 	state: TransferState,
+	modifier: Modifier = Modifier,
 	customTitle: String? = null,
 	pausedWhileAway: Boolean,
 	onItemToggle: (Int) -> Unit,
@@ -646,7 +647,6 @@ private fun TransferScreen(
 	onStartTransfer: () -> Unit,
 	onCancel: () -> Unit,
 	onDone: () -> Unit,
-	modifier: Modifier = Modifier,
 ) {
 	BackHandler(enabled = state is TransferState.Executing) { /* no-op during transfer */ }
 

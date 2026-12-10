@@ -214,7 +214,6 @@ class StoreViewModel(
 
 	override fun onCleared() {
 		if (opened) catalog.detach()
-		super.onCleared()
 	}
 
 	class Factory(

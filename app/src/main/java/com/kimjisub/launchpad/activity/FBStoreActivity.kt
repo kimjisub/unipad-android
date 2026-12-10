@@ -219,7 +219,7 @@ internal fun StoreContent(
 					)
 				}
 			},
-			list = { listModifier, reachesBottom ->
+			list = { listModifier, reachesBottom, _ ->
 				val bottom = if (reachesBottom) safeBottom.asPaddingValues().calculateBottomPadding() else 0.dp
 				when {
 					loaded -> StoreList(store, scrollTopKey, bottom, listModifier)

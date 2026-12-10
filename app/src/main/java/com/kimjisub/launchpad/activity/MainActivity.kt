@@ -231,6 +231,8 @@ class MainActivity : BaseActivity() {
 
 	// Pack preview: the chosen row plays the opening of its pack's auto play.
 	private var previewDisplay by mutableStateOf(PackPreviewController.Display(null, PackPreviewController.State.HIDDEN))
+	@get:VisibleForTesting
+	val previewState: PackPreviewController.State get() = previewDisplay.state
 	private val previewReader = Executors.newSingleThreadExecutor { Thread(it, "UniPadPreviewRead").apply { isDaemon = true } }
 	private var preview: PackPreviewController? = null
 	// Set while a Launchpad key moves the choice, so the preview waits for the choice to rest.
@@ -574,6 +576,8 @@ class MainActivity : BaseActivity() {
 			return
 		}
 		if (tab == MainTab.STORE) store.open()
+		// The preview belongs to the library's chosen row: another tab ends it, as dragging the list does.
+		if (tab != MainTab.LIBRARY) preview?.stop()
 		mainTab = tab
 		// The settings may have moved the pack folder, as they could when they were a screen of their own.
 		// Coming back to the library keeps the place in its list.
