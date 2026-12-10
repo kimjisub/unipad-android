@@ -283,6 +283,8 @@ private fun RailTab(
 	val interaction = remember { MutableInteractionSource() }
 	val pressed by interaction.collectIsPressedAsState()
 	val colors = MaterialTheme.colorScheme
+	// The red dot is not left to colour alone: a screen reader hears the failure with the tab's name.
+	val failed = if (badge is StoreRailState.Failed) stringResource(R.string.failed) else null
 	NamedOnLongPress(label) { showName ->
 		Box(
 			modifier = modifier
@@ -309,6 +311,7 @@ private fun RailTab(
 				.semantics {
 					contentDescription = label
 					this.selected = selected
+					if (failed != null) stateDescription = failed
 				}
 				.testTag("main_tab_${tab.name.lowercase()}"),
 			contentAlignment = Alignment.Center,
@@ -317,7 +320,8 @@ private fun RailTab(
 				val ring = Modifier.size(34.dp)
 				val fraction = badge.fraction
 				if (fraction == null) CircularProgressIndicator(ring, color = PadCyan, strokeWidth = 2.dp)
-				else CircularProgressIndicator({ fraction }, ring, color = PadCyan, strokeWidth = 2.dp, trackColor = Color.Transparent)
+				// The track shows a download has begun before any of it has arrived, as the store panel's ring does.
+				else CircularProgressIndicator({ fraction }, ring, color = PadCyan, strokeWidth = 2.dp, trackColor = colors.surfaceVariant)
 			}
 			Icon(
 				painterResource(icon),
