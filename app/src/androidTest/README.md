@@ -696,10 +696,12 @@ must preserve the original position. Pack lists compare their stable row identit
 partially visible first row. The library also checks that sorting clears the saved position.
 On a phone-sized landscape display the library window narrows past 560 dp, where the
 information panel goes under the list, and widens back: the list keeps its scroll position and
-first row, and an open search keeps its query, its focus and the keyboard.
+first row, and an open search keeps its query, its focus and the keyboard. A search keyboard put
+away with Back is watched through both changes and must not come back, while the panel stays in
+view and the field keeps its focus and query.
 The taller-window position and scroll range are printed
 so a run shows when the entire content fits. Captures are named
-`basefeatures-captures/resize-{library,settings,options,store}-*.png`.
+`basefeatures-captures/resize-{library,search,settings,options,store}-*.png`.
 
 The existing animated playback rotation checks also turn the device itself; large-screen
 Android can ignore an activity-only orientation request. Their expected rotation, playback
