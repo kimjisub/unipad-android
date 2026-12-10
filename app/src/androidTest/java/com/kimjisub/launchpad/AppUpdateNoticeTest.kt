@@ -23,6 +23,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.regex.Pattern
 
 /**
  * The pack list's new-version notice against Play's own fake update manager, through the real
@@ -56,6 +57,7 @@ class AppUpdateNoticeTest : BaseUITest() {
 		launchToMainScreen()
 		assertTrue("new-version card did not appear", waitForText(R.string.update_offer_title))
 		takeScreenshot("update_offer")
+		assertCardSaysOnly(R.string.update_offer_title, R.string.update_download, R.string.update_later)
 
 		click(R.string.update_download)
 		assertTrue("Play consent did not open", waitUntil { onMain { play.isConfirmationDialogVisible } })
@@ -77,6 +79,7 @@ class AppUpdateNoticeTest : BaseUITest() {
 		assertTrue("ready card did not appear", waitForText(R.string.update_ready_title))
 		takeScreenshot("update_ready")
 		assertFalse("finished download installed on its own", onMain { play.isInstallSplashScreenVisible })
+		assertCardSaysOnly(R.string.update_ready_title, R.string.update_install, R.string.update_later)
 
 		click(R.string.update_install)
 		assertTrue("install was not requested", waitUntil { onMain { play.isInstallSplashScreenVisible } })
@@ -190,7 +193,7 @@ class AppUpdateNoticeTest : BaseUITest() {
 			reachInstallFailure()
 
 			openStoreFromFailure()
-			assertTrue("no message that the store could not open", waitForText(R.string.update_store_unavailable))
+			assertTrue("no message that the store could not open", waitForText(R.string.update_store_open_failed))
 			takeScreenshot("update_store_unavailable")
 			click(R.string.update_close)
 			assertTrue("the pack is still listed", device.wait(Until.hasObject(By.res("main_pack_${TestUniPack.FOLDER_NAME}")), 5000L))
@@ -270,13 +273,13 @@ class AppUpdateNoticeTest : BaseUITest() {
 		click(R.string.update_install)
 		assertTrue(waitUntil { onMain { play.isInstallSplashScreenVisible } })
 		onMain { play.installFails() }
-		assertTrue("failure notice did not appear", waitForText(R.string.update_failed))
+		assertTrue("failure notice did not appear", waitForText(R.string.update_failed_title))
 		openNotice()
 	}
 
 	private fun openStoreFromFailure() {
 		click(R.string.update_check_in_store)
-		assertTrue("store notice did not appear", waitForText(R.string.update_store_notice))
+		assertTrue("store notice did not appear", waitForText(R.string.update_store_ask))
 		click(R.string.update_store_open)
 	}
 
@@ -315,6 +318,15 @@ class AppUpdateNoticeTest : BaseUITest() {
 			device.findObject(By.res("app_update_notice"))?.takeIf { it.isEnabled }
 		})
 		assertTrue("update dialog did not appear", device.wait(Until.hasObject(By.res("app_update_dialog")), 5000L))
+	}
+
+	/** The opened choices name the state in their title and leave the rest to the buttons. */
+	private fun assertCardSaysOnly(title: Int, vararg buttons: Int) {
+		if (!device.hasObject(By.res("app_update_card"))) openNotice()
+		val card = device.wait(Until.findObject(By.res("app_update_card")), 5000L)
+		assertNotNull("update choices did not appear", card)
+		val texts = card.findObjects(By.text(Pattern.compile("(?s).+"))).map { it.text }.toSet()
+		assertEquals((listOf(title) + buttons.toList()).map { str(it) }.toSet(), texts)
 	}
 
 	/** With large text the choices scroll inside the dialog. */

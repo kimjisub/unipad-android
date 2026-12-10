@@ -27,11 +27,11 @@ class AppUpdateLayoutTest : BaseUITest() {
             val check = device.wait(Until.findObject(By.text(str(R.string.update_check))), 5000L)
             assertNotNull(check)
             check.click()
-            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_check_failed))), 10000L))
+            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_check_failed_title))), 10000L))
             assertFalse(device.hasObject(By.text(str(R.string.update_none))))
             takeScreenshot("update_lookup_failed")
             source.error = null
-            device.findObject(By.text(str(R.string.update_check_again))).click()
+            device.findObject(By.res("app_update_dialog_confirm")).click()
             assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_none))), 10000L))
             device.pressBack()
             findTestPackRow()
@@ -43,11 +43,11 @@ class AppUpdateLayoutTest : BaseUITest() {
         try {
             MainActivity.appUpdateSourceForTest = { source }
             launchToMainScreen()
-            assertFalse(device.hasObject(By.text(str(R.string.update_unsupported))))
+            assertFalse(device.hasObject(By.text(str(R.string.update_in_app_unavailable))))
             val check = device.wait(Until.findObject(By.text(str(R.string.update_check))), 5000L)
             assertNotNull(check)
             check.click()
-            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_unsupported))), 10000L))
+            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_in_app_unavailable))), 10000L))
             assertNotNull(device.findObject(By.text(str(R.string.update_check_in_store))))
             takeScreenshot("update_play_unsupported")
             device.pressBack()
@@ -194,7 +194,7 @@ class AppUpdateLayoutTest : BaseUITest() {
             for ((status, title, suffix) in listOf(
                 Triple(UpdateStatus.Downloading(0.4f), R.string.update_downloading_title, "downloading"),
                 Triple(UpdateStatus.Downloaded, R.string.update_ready_title, "ready"),
-                Triple(UpdateStatus.Failed, R.string.update_failed, "failed"),
+                Triple(UpdateStatus.Failed, R.string.update_failed_title, "failed"),
             )) {
                 source.push(status)
                 assertTrue("state missing: $suffix", waitForState(title))

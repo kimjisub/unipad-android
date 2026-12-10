@@ -109,24 +109,21 @@
 	<!--Version-->
 	<string name="update_check">Проверить обновления</string>
 	<string name="update_offer_title">Доступна новая версия</string>
-	<string name="update_offer_body">Скачайте сейчас или позже. Выберите, когда установить, после окончания игры.</string>
 	<string name="update_download">Скачать новую версию</string>
 	<string name="update_later">Позже</string>
 	<string name="update_downloading_title">Загрузка новой версии</string>
 	<string name="update_ready_title">Новая версия готова</string>
-	<string name="update_ready_body">Установка перезапустит приложение. Вы вернётесь к списку паков.</string>
 	<string name="update_install">Установить и перезапустить</string>
 	<string name="update_none">Сейчас обновлений нет.</string>
-	<string name="update_check_failed">Не удалось проверить обновления. Проверьте подключение и повторите попытку.</string>
-	<string name="update_check_again">Проверить снова</string>
+	<string name="update_check_failed_title">Не удалось проверить обновления</string>
 	<string name="update_close">Закрыть</string>
-	<string name="update_failed">Не удалось завершить обновление. Повторите попытку позже.</string>
+	<string name="update_failed_title">Не удалось обновить</string>
 	<string name="update_retry">Повторить</string>
 	<string name="update_check_in_store">Проверить в магазине</string>
-	<string name="update_unsupported">На этом устройстве проверяйте обновления в магазине.</string>
-	<string name="update_store_notice">Проверка в Google Play. При обновлении UniPad может закрыться.</string>
+	<string name="update_in_app_unavailable">Обновление в приложении недоступно</string>
+	<string name="update_store_ask">Открыть Google Play?</string>
 	<string name="update_store_open">Открыть магазин</string>
-	<string name="update_store_unavailable">Не удалось открыть магазин. Проверьте позже.</string>
+	<string name="update_store_open_failed">Не удалось открыть магазин</string>
 
 	<string name="storagePermissionTitle">Чтобы сохранять паки, нужен доступ к хранилищу</string>
 	<string name="openSettings">Открыть настройки</string>

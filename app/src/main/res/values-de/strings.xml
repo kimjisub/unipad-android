@@ -107,24 +107,21 @@
 	<!--Version-->
 	<string name="update_check">Nach Updates suchen</string>
 	<string name="update_offer_title">Eine neue Version ist verfügbar</string>
-	<string name="update_offer_body">Jetzt oder später herunterladen. Wählen Sie nach dem Spielen, wann sie installiert wird.</string>
 	<string name="update_download">Neue Version laden</string>
 	<string name="update_later">Später</string>
 	<string name="update_downloading_title">Neue Version wird geladen</string>
 	<string name="update_ready_title">Die neue Version ist bereit</string>
-	<string name="update_ready_body">Die Installation startet die App neu. Sie kehren zur Pack-Liste zurück.</string>
 	<string name="update_install">Installieren und neu starten</string>
 	<string name="update_none">Derzeit ist kein Update verfügbar.</string>
-	<string name="update_check_failed">Updates konnten nicht geprüft werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
-	<string name="update_check_again">Erneut prüfen</string>
+	<string name="update_check_failed_title">Updates konnten nicht geprüft werden</string>
 	<string name="update_close">Schließen</string>
-	<string name="update_failed">Das Update wurde nicht abgeschlossen. Versuchen Sie es später erneut.</string>
+	<string name="update_failed_title">Update fehlgeschlagen</string>
 	<string name="update_retry">Erneut versuchen</string>
 	<string name="update_check_in_store">Im Store prüfen</string>
-	<string name="update_unsupported">Suchen Sie auf diesem Gerät bitte im Store nach Updates.</string>
-	<string name="update_store_notice">Prüfung in Google Play. Beim Aktualisieren kann UniPad geschlossen werden.</string>
+	<string name="update_in_app_unavailable">In-App-Update nicht verfügbar</string>
+	<string name="update_store_ask">Google Play öffnen?</string>
 	<string name="update_store_open">Store öffnen</string>
-	<string name="update_store_unavailable">Der Store konnte nicht geöffnet werden. Bitte prüfen Sie es später erneut.</string>
+	<string name="update_store_open_failed">Store konnte nicht geöffnet werden</string>
 
 	<string name="storagePermissionTitle">Zum Speichern von Packs wird Speicherzugriff benötigt</string>
 	<string name="openSettings">Einstellungen öffnen</string>

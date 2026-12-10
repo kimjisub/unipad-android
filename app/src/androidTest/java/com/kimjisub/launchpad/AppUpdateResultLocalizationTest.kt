@@ -68,22 +68,22 @@ class AppUpdateResultLocalizationTest : BaseUITest() {
 
                 source.error = IOException("offline")
                 openNotice()
-                assertTrue(waitForText(R.string.update_check_failed))
+                assertTrue(waitForText(R.string.update_check_failed_title))
                 compose.waitForIdle()
                 takeScreenshot("update_results_${language}_check_failed")
-                checkDialogText(R.string.update_check_failed, R.string.update_check_again, R.string.update_close)
+                checkDialogText(R.string.update_check_failed_title, R.string.update_retry, R.string.update_close)
                 source.error = null
                 device.findObject(By.res("app_update_dialog_confirm")).click()
                 assertTrue("retry did not show the successful empty result", waitForText(R.string.update_none))
                 closeDialog()
 
                 source.emit(UpdateStatus.Failed)
-                assertTrue(waitForText(R.string.update_failed))
+                assertTrue(waitForText(R.string.update_failed_title))
                 openNotice()
                 assertTrue(waitForText(R.string.update_retry))
                 compose.waitForIdle()
                 takeScreenshot("update_results_${language}_failed_card")
-                checkDialogText(R.string.update_failed, R.string.update_retry, R.string.update_check_in_store,
+                checkDialogText(R.string.update_failed_title, R.string.update_retry, R.string.update_check_in_store,
                     R.string.update_later, R.string.update_close)
                 closeDialog()
             }
