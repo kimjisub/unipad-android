@@ -1,0 +1,8 @@
+New: Section challenge. In packs with a verified section, play its target pads in order.
+• Use your phone as a computer MIDI pad over USB, from Settings (needs MIDI in USB settings).
+• Packs open without a full-screen wait; pads work as sounds load.
+• MP3 packs open faster on some phones.
+• Store downloads resume after a brief connection drop.
+• Pack moves resume when you return to the screen.
+• App text stops at 1.3x with larger system fonts.
+• AutoPlay, translation and screen reader updates.
