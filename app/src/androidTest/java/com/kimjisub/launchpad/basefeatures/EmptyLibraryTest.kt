@@ -1,5 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
+import com.kimjisub.launchpad.ActivityReadiness
+
 import android.os.Build
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.WindowInsets
@@ -42,7 +44,7 @@ class EmptyLibraryTest {
 
     @Before fun emptyNewInstall() {
         // A real phone can sleep while its test waits for the build turn.
-        screen.device.wakeUp()
+        ActivityReadiness.wakeForTest(screen.device)
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
         MainActivity.appUpdateSourceForTest = { com.kimjisub.launchpad.ControlledSource() }

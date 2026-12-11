@@ -183,6 +183,8 @@ class StoreGuideTest {
             screen.context.contentResolver.call(uri, "prepare", "input", Bundle().apply { putByteArray("archive", archive) })
             screen.context.contentResolver.call(uri, "release", null, null)
             screen.launch(MainActivity::class.java)
+            screen.click(By.res("empty_settings"))
+            screen.node(By.res("main_tab_store"))
             screen.clickDescription(R.string.store)
             screen.node(By.text(screen.text(R.string.update_retry)))
             screen.capture("store-retry-file-failed-list")
