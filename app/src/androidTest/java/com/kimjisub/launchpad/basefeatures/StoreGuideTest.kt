@@ -19,6 +19,7 @@ import androidx.test.uiautomator.Direction
 import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import com.kimjisub.launchpad.R
@@ -163,13 +164,12 @@ class StoreGuideTest {
     /** Back visits parent folders before cancelling a picker opened below the storage root. */
     @SdkSuppress(minSdkVersion = 26) // EXTRA_INITIAL_URI was added in API 26.
     @Test fun cancelFilePickerFromANestedFolderReturnsToMain() {
-        val folder = "unipad-picker-cancel-test"
+        val folder = "unipad-picker-cancel-${UUID.randomUUID()}"
         val path = "/sdcard/Documents/$folder"
-        assertEquals("The picker fixture already exists", "absent", screen.device.executeShellCommand(
-            "if [ -e $path ]; then echo present; else echo absent; fi",
-        ).trim())
         try {
             screen.device.executeShellCommand("mkdir -p $path/nested")
+            assertEquals("Could not create the picker fixture", "$path/nested",
+                screen.device.executeShellCommand("ls -d $path/nested").trim())
             screen.launch(MainActivity::class.java)
             val main = screen.resumed() as MainActivity
             screen.onMain {
