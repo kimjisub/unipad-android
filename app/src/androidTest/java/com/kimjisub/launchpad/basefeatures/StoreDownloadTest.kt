@@ -49,7 +49,10 @@ class StoreDownloadTest {
             screen.device.pressBack()
             screen.node(By.text(FeatureScreen.TITLE))
             screen.capture("store-pack-in-library")
-            assertFalse("Store listener was retained after leaving", network.catalog.attached)
+            // Tabs retain the catalogue so a download can continue outside the store.
+            assertTrue("The main screen lost its store listener", network.catalog.attached)
+            screen.close()
+            assertFalse("Store listener was retained after closing the main screen", network.catalog.attached)
         } finally {
             screen.close()
             unloadKoinModules(network.module)
