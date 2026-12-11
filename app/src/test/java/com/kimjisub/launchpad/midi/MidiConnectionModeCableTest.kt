@@ -14,6 +14,7 @@ import android.media.midi.MidiDeviceInfo
 import android.media.midi.MidiInputPort
 import android.media.midi.MidiManager
 import android.os.Bundle
+import android.os.SystemClock
 import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.midi.driver.LaunchpadMK3
@@ -21,6 +22,8 @@ import com.kimjisub.launchpad.midi.driver.LaunchpadMiniMK3
 import com.kimjisub.launchpad.midi.driver.LaunchpadX
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +63,10 @@ class MidiConnectionModeCableTest {
 
 	@Before
 	fun setUp() {
+		// The mockable Android jar returns zero by default. A real monotonic clock keeps a
+		// slow idle read from being classified as a disconnected USB endpoint.
+		mockkStatic(SystemClock::class)
+		every { SystemClock.elapsedRealtime() } answers { System.nanoTime() / 1_000_000L }
 		mainDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 		Dispatchers.setMain(mainDispatcher)
 		usbManager = mockk(relaxed = true)
@@ -78,10 +85,14 @@ class MidiConnectionModeCableTest {
 
 	@After
 	fun tearDown() {
-		for (pad in pads) pad.unplug()
-		for (pad in pads) verify(timeout = TIMEOUT_MS) { pad.connection.close() }
-		Dispatchers.resetMain()
-		mainDispatcher.close()
+		try {
+			for (pad in pads) pad.unplug()
+			for (pad in pads) verify(timeout = TIMEOUT_MS) { pad.connection.close() }
+		} finally {
+			Dispatchers.resetMain()
+			mainDispatcher.close()
+			unmockkStatic(SystemClock::class)
+		}
 	}
 
 	@Test fun proMk3_midiServiceUnavailable_sendsModeOnMidiCable() = assertUsbFallbackCable(PRO_MK3, expectedCable = 0)
