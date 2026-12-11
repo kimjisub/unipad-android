@@ -381,6 +381,29 @@ def install_failures(gradle_output):
             if INSTALL_FAILURE.search(line)]
 
 
+def xml_counters_match(modules):
+    """Do not excuse Gradle when XML metadata reports failures missing from its cases."""
+    seen = False
+    for module in modules:
+        for report in Path(module, RESULTS).rglob('TEST-*.xml'):
+            seen = True
+            try:
+                root = ET.parse(report).getroot()
+                suites = [root] if root.tag == 'testsuite' else root.findall('testsuite')
+                if not suites:
+                    return False
+                cases = list(root.iter('testcase'))
+                for counter, tag in (('tests', None), ('failures', 'failure'),
+                                     ('errors', 'error'), ('skipped', 'skipped')):
+                    declared = sum(int(suite.attrib[counter]) for suite in suites)
+                    actual = len(cases) if tag is None else sum(case.find(tag) is not None for case in cases)
+                    if declared != actual:
+                        return False
+            except (ET.ParseError, OSError, KeyError, ValueError):
+                return False
+    return seen
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--expected-only", action="store_true",
@@ -435,9 +458,13 @@ def main():
             gradle = ''
         unrelated = re.search(r'unknown platform error|platformexception|device.*disconnected|'
                               r'instrumentation.*failed|process crashed', gradle, re.IGNORECASE)
+        counters_match = xml_counters_match(args.modules)
+        if not counters_match:
+            reasons.append('JUnit XML totals are missing or do not match cases; '
+                           'Gradle failure cannot be explained by API assumptions')
         reporter_failure = ('FAILURE: Build failed with an exception.' in gradle
                             and 'There were failing tests.' in gradle and not unrelated
-                            and raw_failures == assumptions)
+                            and raw_failures == assumptions and counters_match)
     lines.append(f'gradle_assumption_reporter_failure={int(reporter_failure)}')
     lines.append("verdict=" + ("fail" if reasons else "pass"))
     lines += [f"reason={reason}" for reason in reasons]

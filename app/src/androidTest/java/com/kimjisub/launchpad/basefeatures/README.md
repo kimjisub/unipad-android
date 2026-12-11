@@ -80,6 +80,7 @@ The connected runner accepts Gradle's failed-test exit only when these assumptio
 every XML failure and all result, start and cleanup checks pass. It preserves
 `connected_gradle_exit_code=1` in `ui-status.txt`. Other Gradle errors and failed device
 restoration still fail the run.
+Missing or inconsistent XML totals also keep the run failed.
 
 | Test | Below API 33 | Reason |
 |---|---|---|

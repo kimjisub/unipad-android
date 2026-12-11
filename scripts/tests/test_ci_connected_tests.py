@@ -218,10 +218,11 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True)
         return root, result
 
-    def platform_locale_run(self, api=31, **options):
+    def platform_locale_run(self, api=31, xml_failures=1, **options):
         name = 'com.kimjisub.launchpad.basefeatures.AppearanceAndInsetsTest'
         method = 'languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin'
-        xml = (f'<testsuite><testcase classname="{name}" name="{method}"><failure>'
+        xml = (f'<testsuite tests="1" failures="{xml_failures}" errors="0" skipped="0">'
+               f'<testcase classname="{name}" name="{method}"><failure>'
                'org.junit.AssumptionViolatedException: Requires API 33: LocaleManager.applicationLocales\n'
                '\tat org.junit.Assume.assumeTrue(Assume.java:68)\n</failure></testcase></testsuite>')
         arguments = dict(gradle_exit=1,
@@ -230,7 +231,9 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                                        "> There were failing tests. See the report at: report.html\n",
                          sources={'app': {name: (1, '')}, 'design': {'DesignTest': (1, '')}},
                          results={'app': [(name, method, 'failure')], 'design': passed(1, 'DesignTest')},
-                         source_replacements={'app': {'test0': method}}, result_xml={'app': xml})
+                         source_replacements={'app': {'test0': method}},
+                         result_xml={'app': xml, 'design': '<testsuite tests="1" failures="0" errors="0" skipped="0">'
+                                     '<testcase classname="DesignTest" name="test0"/></testsuite>'})
         arguments.update(options)
         with patch.dict(os.environ, {'CONNECTED_TEST_DEVICE_API': str(api)}):
             return self.run_runner(**arguments)
@@ -251,6 +254,9 @@ class ConnectedTestRunnerTest(unittest.TestCase):
             self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
             self.assertIn('run_verdict=fail', result.stdout)
         _, result = self.platform_locale_run(api=37)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('run_verdict=fail', result.stdout)
+        _, result = self.platform_locale_run(xml_failures=2)
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn('run_verdict=fail', result.stdout)
 
