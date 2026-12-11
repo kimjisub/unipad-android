@@ -420,7 +420,8 @@ bounds to return before the next test starts.
 | Held pad while the play screen pauses, Slide Mode off and on (API 35 only) | Pass; no system cancel, the play screen released the pad |
 | Held pad while Home hides the play screen, Slide Mode off and on (API 35 only) | Pass; the system cancelled the touch |
 
-All three classes are in `BaseFeaturesSuite`. To run only one of them on the emulator:
+All three classes are in `BaseFeaturesSuite`. To run only one on the borrowed device
+(a phone for functional checks, a boundary-version emulator for compatibility):
 
 ```bash
 ANDROID_SERIAL="$ANDROID_SERIAL" ./gradlew :app:connectedDebugAndroidTest \
@@ -545,7 +546,9 @@ The empty-library guide scroll starts in the middle of its viewport so the
 system cannot consume it as a swipe-up navigation gesture after a navigation-mode change and rotation.
 Like the tablet checks, it waits until the rendered rows stop moving rather than trusting a missing
 Compose scroll event. It still checks the same buttons against the actual system insets. If a run is
-killed in between, put the emulator back before returning it:
+killed in between, restore the recorded settings before returning the device. The example
+below is for a compatibility emulator that originally used these defaults; on a phone,
+restore its saved values rather than resetting its display or navigation preferences:
 
 ```bash
 adb -s "$ANDROID_SERIAL" shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
@@ -639,6 +642,10 @@ library lists it, and its database record starts with no bookmark, no plays and 
 date. It refuses a debuggable build, and a pack already in the library or database, before
 changing anything on the device.
 
+This legacy helper requires a rooted device. Use an emulator run only for OS compatibility;
+it does not replace checking the candidate's Store actions on a borrowed phone. The helper
+has not been adapted to unrooted phones by the base-feature changes above.
+
 Each run adds one to the downloaded pack's public download count, so run it once per candidate,
 on a fresh installation (the library is not scrolled to find the new pack). Packs without a code,
 packs shown with the same title and producer as another, and packs the app would fetch through the
@@ -666,7 +673,7 @@ saved as `store-list-unsettled`.
 ```bash
 bundletool build-apks --mode=universal --bundle=app-release.aab --output=candidate.apks
 unzip -o candidate.apks universal.apk
-python3 devices.py up android --fresh                     # prints DEVICE
+python3 devices.py up-android 17 --purpose compatibility   # prints DEVICE
 GENERATION=$(python3 devices.py lease DEVICE | python3 -c 'import json,sys; print(json.load(sys.stdin)["generation"])')
 python3 devices.py ui DEVICE --generation "$GENERATION" -- install com.kimjisub.launchpad "$PWD/universal.apk"
 python3 scripts/release_store_check.py --serial DEVICE --generation "$GENERATION" \

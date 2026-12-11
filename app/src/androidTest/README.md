@@ -239,7 +239,7 @@ assumptions listed in its README remain separate skips and never count as passes
 
 Reports for each module: `<module>/build/reports/androidTests/connected/debug/index.html`.
 Raw results and logcats: `<module>/build/outputs/androidTest-results/connected/debug/`.
-Screenshots are kept in the shell-owned `/data/local/tmp/unipad_tests` on the emulator,
+Screenshots are kept in the shell-owned `/data/local/tmp/unipad_tests` on the borrowed device,
 which survives uninstalling both the target and test applications. `BaseUITest` uses the root;
 feature screens use `basefeatures-captures/`, readiness failures use
 `activity-readiness-captures/`, Store cancellation uses `store-cancel-captures/<prefix>/` and Store download progress uses
@@ -249,13 +249,13 @@ empty it stops) and copies it to `<results>/captures/` when it ends, pass or fai
 `<results>/captures-pull.txt` says what was copied. Each run replaces `<results>/captures/`, so give
 every batch of a split run its own `CI_RESULTS_DIR`. Without that script, clear the root
 before each run and pull it with `adb -s <serial> pull /data/local/tmp/unipad_tests` after
-the complete run and before stopping the emulator. The capture helper stages files in app-writable external storage, copies
+the complete run and before returning the device. The capture helper stages files in app-writable external storage, copies
 them as shell and removes the staging file; it checks that each preserved file is nonempty
 and has the same byte count as its source. Android 11 keeps the app's external folder closed
 to the shell, so the helper opens that folder for traversal and the staged file for reading
-before the copy. Keep the emulator offline so app startup cannot
-send test traffic;
-the catalogue fixture does not disable other application network clients.
+before the copy. The catalogue fixture does not disable other application network clients.
+If a check requires an offline device, save and restore its network settings and use a
+transport that survives disconnection. Keep the connection used by wireless ADB available.
 
 After Gradle has uninstalled the debug app, check these files from that run still exist:
 
@@ -686,6 +686,8 @@ Not an instrumented test: release builds are not debuggable, so `scripts/upgrade
 installs the published build and the candidate over each other on a rooted emulator and
 compares packs, database rows and settings before and after. See [its usage, scenarios and
 evidence](../../../scripts/UPGRADE_CHECK.md).
+Use that emulator helper for OS compatibility checks; verify upgrade behavior on a borrowed
+phone separately. The helper's root requirement does not make an emulator a phone functional gate.
 
 ### Release candidate without Firebase, and its bytecode and manifest
 
@@ -693,6 +695,8 @@ Also outside the instrumented suite, run on the release candidate:
 `scripts/firebase_off_check.py` disables Firebase's start-up provider on a rented, rooted
 emulator and walks the main screen, Store, Settings and a play screen without a crash, then
 checks Firebase starts once enabled again ([usage](../../../scripts/FIREBASE_OFF_CHECK.md)).
+That rooted emulator check is for OS compatibility; it does not replace functional checks
+on a borrowed phone.
 `scripts/check_release_bundle.py` compares the candidate with the published build without a
 device: diagnostic keys kept after R8, no system media player construction, and permission,
 feature, query and receiver changes in the merged manifest
@@ -763,8 +767,9 @@ signal and outgoing intents; `PackWebsiteDeviceTest` checks the same path for pa
 For an offline Chrome capture of the real theme button, pass the instrumentation argument
 `captureBrowserLinks=true`; without it the test intercepts the outgoing intent without opening
 an external app. The capture waits for Chrome's address bar, so dismiss Chrome's first-run and
-notice screens (for example "Enhanced ad privacy in Chrome") before the run. Save the emulator's network state, disable its Wi-Fi and mobile data before a
-normal-launch comparison, and restore that state after capturing both addresses.
+notice screens (for example "Enhanced ad privacy in Chrome") before the run. Save the borrowed
+device's network state before an offline normal-launch comparison and restore it after capturing
+both addresses. Use a transport that survives disconnection; do not drop wireless ADB.
 
 ### Store first-play guide
 
