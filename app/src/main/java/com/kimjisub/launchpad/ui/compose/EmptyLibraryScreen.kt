@@ -81,7 +81,7 @@ fun EmptyLibraryScreen(
 				Modifier.fillMaxWidth().heightIn(min = header).padding(horizontal = side),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				Image(painterResource(R.drawable.logo_unipad_text), stringResource(R.string.cd_logo), Modifier.width(if (tablet) 112.dp else 92.dp))
+				Image(painterResource(R.drawable.logo_unipad_text_dark), stringResource(R.string.cd_logo), Modifier.width(if (tablet) 112.dp else 92.dp))
 				Spacer(Modifier.weight(1f))
 				if (updateNotice != null) updateNotice()
 				else if (onCheckUpdate != null) TextButton(onClick = onCheckUpdate, enabled = !checkingUpdate) {

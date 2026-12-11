@@ -105,7 +105,15 @@ class LargeTextLayoutTest : BaseUITest() {
             checkDetailPanel(prefix)
             deselectTestPack(prefix)
             checkFooter(prefix)
-            openSettings()
+            try {
+                openSettings()
+            } catch (failure: AssertionError) {
+                val state = compose.onNode(hasTestTag("main_tab_settings")).fetchSemanticsNode().config
+                    .getOrNull(SemanticsProperties.Selected)
+                println("Settings selection after the native check failed: Compose=$state")
+                takeScreenshot("${prefix}_settings_native_failure")
+                throw failure
+            }
             takeScreenshot("${prefix}_settings")
             errors.checkSucceeds {
                 val theme = compose.onNode(hasText(str(R.string.settings_theme)))
