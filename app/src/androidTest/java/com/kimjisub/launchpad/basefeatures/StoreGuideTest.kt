@@ -204,7 +204,7 @@ class StoreGuideTest {
         assertTrue(guide.playTipDue)
         screen.capture("store-guide-library-during-download")
         network.downloadRelease!!.countDown()
-        screen.node(By.text(STORE_TITLE)).click()
+        screen.node(By.text(FeatureScreen.TITLE)).click()
         screen.clickDescription(R.string.unipack_play)
         screen.awaitActivity(PlayActivity::class.java)
         val tips = listOf(R.string.first_play_coach_title_ring, R.string.first_play_coach_title_any, R.string.first_play_coach_title_short)
