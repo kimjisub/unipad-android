@@ -33,9 +33,9 @@ class PracticeInputTest : PlaybackScreenTest() {
         val runner = screen.onMain { screen.vm().autoPlayRunner!! }
         // Hold only the consumer while the real screen queues a chain selection and a pad press.
         // This makes the input-before-next-loop ordering deterministic without replacing input.
-        val consumer = runner.javaClass.getDeclaredField("suspensionLock").apply {
+        val consumer = requireNotNull(runner.javaClass.getDeclaredField("suspensionLock").apply {
             isAccessible = true
-        }.get(runner)
+        }.get(runner))
         synchronized(consumer) {
             val other = chainButton(1)
             screen.device.click(other.x, other.y)
