@@ -4,9 +4,6 @@ import android.content.Context
 import com.kimjisub.launchpad.manager.PreferenceManager
 import kotlin.reflect.KMutableProperty1
 
-/** The settings file [PreferenceManager] keeps its values in. */
-private const val SETTINGS_FILE = "data"
-
 /**
  * Puts back an app setting a test changed, and has it on disk before returning.
  *
@@ -19,7 +16,7 @@ private const val SETTINGS_FILE = "data"
  */
 internal fun <T> PreferenceManager.restore(setting: KMutableProperty1<PreferenceManager, T>, value: T) {
     setting.set(this, value)
-    check(context.getSharedPreferences(SETTINGS_FILE, Context.MODE_PRIVATE).edit().commit()) {
+    check(context.getSharedPreferences(PreferenceManager.PREF_NAME, Context.MODE_PRIVATE).edit().commit()) {
         "Could not write the restored ${setting.name}=$value to the settings file"
     }
     val saved = setting.get(this)

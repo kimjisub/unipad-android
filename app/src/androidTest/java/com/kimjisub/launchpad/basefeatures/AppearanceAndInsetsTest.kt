@@ -118,7 +118,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                     for (orientation in listOf(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE)) {
                         screen.onMain { activity.requestedOrientation = orientation }
                         val expected = if (orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) android.view.Surface.ROTATION_90 else android.view.Surface.ROTATION_270
-                        if (rotateDisplay) screen.device.executeShellCommand("wm user-rotation lock $expected")
+                        if (rotateDisplay) DisplaySettings.keepUserRotation(screen.device, "lock $expected")
                         awaitSideBarAndCutout(expected)
                         screen.freshControls()
                         screen.instrumentation.waitForIdleSync()
@@ -248,7 +248,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                     for (orientation in listOf(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE, ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE)) {
                         val expected = if (orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) android.view.Surface.ROTATION_90 else android.view.Surface.ROTATION_270
                         screen.onMain { screen.resumed().requestedOrientation = orientation }
-                        if (rotateDisplay) screen.device.executeShellCommand("wm user-rotation lock $expected")
+                        if (rotateDisplay) DisplaySettings.keepUserRotation(screen.device, "lock $expected")
                         screen.await("Requested rotation did not reach window") {
                             screen.onMain { screen.resumed().display!!.rotation == expected }
                         }
@@ -509,7 +509,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             screen.freshControls()
             screen.onMain { screen.resumed().requestedOrientation = orientation }
             val expected = if (orientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) android.view.Surface.ROTATION_90 else android.view.Surface.ROTATION_270
-            if (rotateDisplay) screen.device.executeShellCommand("wm user-rotation lock $expected")
+            if (rotateDisplay) DisplaySettings.keepUserRotation(screen.device, "lock $expected")
             awaitSideBarAndCutout(expected)
             screen.instrumentation.waitForIdleSync()
             ready()
