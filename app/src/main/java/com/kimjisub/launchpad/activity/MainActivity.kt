@@ -935,7 +935,8 @@ class MainActivity : BaseActivity() {
 		val updateNotice: (@Composable () -> Unit)? = appUpdate?.let { prompter ->
 			{
 				AppUpdateBadge(updateState?.card?.takeIf { listIdle() }, enabled = updateSafe,
-					onClick = prompter::openNotice, checking = checkingUpdate)
+					onClick = prompter::openNotice, checking = checkingUpdate,
+					contentColor = if (listLoaded && unipackList.isEmpty()) Gray1 else MaterialTheme.colorScheme.primary)
 			}
 		}
 		val onCheckUpdateClick = appUpdate?.let { it::checkByHand }

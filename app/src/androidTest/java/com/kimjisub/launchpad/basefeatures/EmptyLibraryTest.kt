@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.text.TextLayoutResult
 import com.kimjisub.launchpad.ui.theme.Gray1
+import com.kimjisub.launchpad.ui.theme.Blue
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -122,7 +123,7 @@ class EmptyLibraryTest {
         screen.close()
         screen.install()
         screen.launch(MainActivity::class.java)
-        assertUpdateTextColor("app_update_notice", Color(0xFF4283E6))
+        assertUpdateTextColor("app_update_notice", Blue)
     }
 
     @Test fun fallbackUpdateCheckIsMutedAndKeepsItsAction() {

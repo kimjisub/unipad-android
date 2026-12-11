@@ -83,7 +83,7 @@ fun EmptyLibraryScreen(
 				Spacer(Modifier.weight(1f))
 				if (updateNotice != null) updateNotice()
 				else if (onCheckUpdate != null) TextButton(onClick = onCheckUpdate, enabled = !checkingUpdate) {
-					Text(stringResource(R.string.update_check), fontSize = 11.sp, color = PadCyan)
+					Text(stringResource(R.string.update_check), fontSize = 11.sp, color = Gray1)
 				}
 				IconButton(onClick = onSettings, modifier = Modifier.size(48.dp).focusRing().testTag("empty_settings")) {
 					Icon(painterResource(R.drawable.sym_settings), stringResource(R.string.setting), tint = Color.White, modifier = Modifier.size(24.dp))
