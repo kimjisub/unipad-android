@@ -29,7 +29,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -45,7 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimjisub.launchpad.R
@@ -110,10 +108,7 @@ fun EmptyLibraryScreen(
 						verticalArrangement = Arrangement.spacedBy(8.dp),
 					) {
 						if (showSteps) {
-							val density = LocalDensity.current
-							CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * scale)) {
-								FirstPlayStepRail(FirstPlayStep.GET, StepRailColors.OnDark, Modifier.testTag("empty_steps"))
-							}
+							FirstPlayStepRail(FirstPlayStep.GET, StepRailColors.OnDark, Modifier.testTag("empty_steps"), textScale = scale)
 						}
 						Text(
 							stringResource(R.string.empty_title), color = Color.White,

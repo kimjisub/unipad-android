@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -87,6 +89,7 @@ class EmptyLibraryTest {
             val before = compose.onNodeWithTag("main_tab_library").fetchSemanticsNode().boundsInRoot
             screen.capture("populated-library-read-pending")
             hold.countDown()
+            MainActivity.firstReadHoldForTest = null
             com.kimjisub.launchpad.ActivityReadiness.awaitMainLibraryRead(10000)
             compose.onNodeWithTag("empty_library").assertDoesNotExist()
             val after = compose.onNodeWithTag("main_tab_library").fetchSemanticsNode().boundsInRoot
@@ -140,12 +143,17 @@ class EmptyLibraryTest {
         val oldUri = prefs.backupSafUri
         prefs.backupSafUri = null
         try {
-            screen.launch(MainActivity::class.java)
+            val scenario = screen.launch(MainActivity::class.java)
             compose.onNodeWithTag("empty_settings").performClick()
             compose.onNode(hasText(screen.text(R.string.settings_storage)) and hasClickAction()).performClick()
             compose.onNode(hasText(screen.text(R.string.set_restore_title)) and hasClickAction()).performScrollTo().performClick()
             compose.onNodeWithText(screen.text(R.string.restore_continue)).assertIsDisplayed()
             screen.capture("empty-library-recovery-explanation")
+            scenario.recreate()
+            screen.awaitActivity(MainActivity::class.java)
+            compose.onNodeWithText(screen.text(R.string.restore_continue)).assertIsDisplayed()
+            compose.onNode(hasText(screen.text(R.string.set_restore_title)) and hasAnyAncestor(isDialog())).assertIsDisplayed()
+            screen.capture("empty-library-recovery-explanation-recreated")
             compose.onNodeWithText(screen.text(R.string.cancel)).performClick()
             assertEquals(null, prefs.backupSafUri)
             compose.onNodeWithText(screen.text(R.string.restore_continue)).assertDoesNotExist()

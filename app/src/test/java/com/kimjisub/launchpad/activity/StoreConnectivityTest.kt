@@ -44,7 +44,7 @@ class StoreConnectivityTest {
         every { stale.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } returns true
         every { connectivity.getNetworkCapabilities(any()) } returns stale
         var online = true
-        internetAvailabilityCallback(connectivity) { online = it }.onLost(mockk())
+        internetAvailabilityCallback { online = it }.onLost(mockk())
         assertFalse(online)
         verify(exactly = 0) { connectivity.activeNetwork; connectivity.getNetworkCapabilities(any()) }
     }
@@ -54,7 +54,7 @@ class StoreConnectivityTest {
         val delivered = mockk<NetworkCapabilities>()
         every { delivered.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } returns true
         var online = false
-        val callback = internetAvailabilityCallback(connectivity) { online = it }
+        val callback = internetAvailabilityCallback { online = it }
         callback.onCapabilitiesChanged(mockk(), delivered)
         assertTrue(online)
         every { delivered.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } returns false
@@ -65,7 +65,7 @@ class StoreConnectivityTest {
 
     @Test fun availableCallbackWaitsForTheDeliveredCapabilities() {
         every { connectivity.activeNetwork } throws AssertionError("No synchronous reads in a callback")
-        internetAvailabilityCallback(connectivity) { throw AssertionError("Capabilities not delivered yet") }.onAvailable(mockk<Network>())
+        internetAvailabilityCallback { throw AssertionError("Capabilities not delivered yet") }.onAvailable(mockk<Network>())
         verify(exactly = 0) { connectivity.activeNetwork; connectivity.getNetworkCapabilities(any()) }
     }
 }

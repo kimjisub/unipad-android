@@ -20,14 +20,14 @@ internal fun hasInternet(connectivity: ConnectivityManager?): Boolean = try {
 	true
 }
 
-/** Re-read on network changes as well as on the first composition of the empty library. */
+/** Use the initial snapshot, then the ordered notifications for the default network. */
 @Composable
 internal fun rememberInternetAvailable(): Boolean {
 	val context = LocalContext.current
 	val connectivity = remember(context) { context.getSystemService(ConnectivityManager::class.java) }
 	val available = remember(connectivity) { mutableStateOf(hasInternet(connectivity)) }
 	DisposableEffect(connectivity) {
-		val callback = internetAvailabilityCallback(connectivity) { available.value = it }
+		val callback = internetAvailabilityCallback { available.value = it }
 		val registered = try {
 			connectivity?.registerDefaultNetworkCallback(callback)
 			connectivity != null
@@ -40,10 +40,12 @@ internal fun rememberInternetAvailable(): Boolean {
 }
 
 internal fun internetAvailabilityCallback(
-    connectivity: ConnectivityManager?,
-    onChange: (Boolean) -> Unit,
+	onChange: (Boolean) -> Unit,
 ): ConnectivityManager.NetworkCallback = object : ConnectivityManager.NetworkCallback() {
-    override fun onAvailable(network: Network) { onChange(hasInternet(connectivity)) }
-    override fun onLost(network: Network) { onChange(hasInternet(connectivity)) }
-    override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) { onChange(hasInternet(connectivity)) }
+	// The capabilities callback supplies the new network state without a racing synchronous read.
+	override fun onAvailable(network: Network) = Unit
+	override fun onLost(network: Network) { onChange(false) }
+	override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+		onChange(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
+	}
 }

@@ -339,8 +339,8 @@ private fun SettingsScreen(
 	onRestoreClick: () -> Unit = {},
 	onShowFirstPlayTipsAgain: () -> Unit = {},
 ) {
-	// Kept while another tab is open, and asked for again when the library's restore button opens it.
-	var selectedCategory by rememberSaveable() { mutableStateOf(initialCategory) }
+	// Keep the category while another main tab is open.
+	var selectedCategory by rememberSaveable { mutableStateOf(initialCategory) }
 	var traceLogClassic by remember { mutableStateOf(prefManager.traceLogClassic) }
 	var slideMode by remember { mutableStateOf(prefManager.slideMode) }
 
@@ -998,7 +998,7 @@ private fun BackupSection(
 	val backupFolder = remember { BackupFolderAccess(context.contentResolver, prefManager) }
 	var backupUri by remember { mutableStateOf(backupFolder.usableUri) }
 	var unipackCount by remember { mutableIntStateOf(0) }
-	var showGuideDialog by remember { mutableStateOf(false) }
+	var showGuideDialog by rememberSaveable { mutableStateOf(false) }
 	var showRecoveryDialog by remember { mutableStateOf(false) }
 	var refreshKey by remember { mutableIntStateOf(0) }
 
@@ -1099,7 +1099,7 @@ private fun BackupSection(
 
 	if (showGuideDialog) AppAlertDialog(
 		onDismissRequest = { showGuideDialog = false },
-		title = { Text(stringResource(R.string.backup_grant_access)) },
+		title = { Text(stringResource(R.string.set_restore_title)) },
 		text = { Text(stringResource(R.string.set_restore_desc)) },
 		confirmButton = {
 			TextButton(onClick = {

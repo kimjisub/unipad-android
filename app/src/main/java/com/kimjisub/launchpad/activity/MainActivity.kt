@@ -862,7 +862,7 @@ class MainActivity : BaseActivity() {
 				.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))
 				.semantics { testTagsAsResourceId = true },
 		) {
-			if (!library || (listLoaded && unipackList.isNotEmpty())) MainRail(
+			if (!library || !listLoaded || unipackList.isNotEmpty()) MainRail(
 				selectedTab = mainTab,
 				onTabSelect = ::selectTab,
 				tools = if (library) MainRailTools(
