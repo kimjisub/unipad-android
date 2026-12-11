@@ -65,15 +65,16 @@ class StorePackPanelLayoutTest {
                 compose.onNode(hasText(text), useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
                 val layout = layouts.single()
+                if (code in listOf("ko", "fil")) {
+                    assertTrue(TestCaptures.screenshot(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()),
+                        "store-words/$code-${if (failed) "failed" else "guide"}.png"))
+                }
                 for (line in 0 until layout.lineCount - 1) {
                     val end = layout.getLineEnd(line)
                     assertTrue("$code: $text breaks inside a word at $end",
                         text[end - 1].isWhitespace() || text[end - 1] == '-')
                 }
-                if (code in listOf("ko", "fil")) {
-                    assertTrue(TestCaptures.screenshot(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()),
-                        "store-words/$code-${if (failed) "failed" else "guide"}.png"))
-                }
+
             }
         }
     }

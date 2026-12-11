@@ -254,7 +254,12 @@ class StoreGuideTest {
 
     private fun openStoreFromTheEmptyList() {
         if (!mainOpen) screen.launch(MainActivity::class.java).also { mainOpen = true }
-        screen.clickText(R.string.guide_download_new)
+        val getPack = By.text(screen.text(R.string.guide_download_new))
+        repeat(5) {
+            if (!screen.has(getPack)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
+                .maxByOrNull { it.visibleBounds.centerX() }?.scroll(Direction.DOWN, 0.8f)
+        }
+        screen.click(getPack)
         screen.node(By.text(STORE_TITLE))
     }
 
