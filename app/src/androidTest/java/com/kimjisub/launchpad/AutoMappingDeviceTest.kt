@@ -5,6 +5,7 @@ import android.content.pm.ActivityInfo
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.View
+import android.widget.TextView
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.SplashActivity
@@ -20,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.test.filters.SdkSuppress
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Condition
 import androidx.test.uiautomator.Direction
@@ -151,14 +153,49 @@ class AutoMappingDeviceTest : BaseUITest() {
         }
     }
 
+    /** The preceding notice must not discard the restore's starting position when it makes way for it. */
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun restoringWhileTheMappingNoticeShowsKeepsTheChallengeControlsClear() {
+        assertConsecutiveNoticesKeepRestoreClear(tapExposedTop = true)
+    }
+
+    /** Removing the challenge row must not reduce the lift below the height of the mapping notice. */
+    @Test
+    @SdkSuppress(minSdkVersion = 29)
+    fun mappingNoticeLeavesRestorePressableWhenTheChallengeRowDisappears() {
+        assertConsecutiveNoticesKeepRestoreClear(tapExposedTop = false)
+    }
+
+    private fun assertConsecutiveNoticesKeepRestoreClear(tapExposedTop: Boolean) {
+        val setting = "accessibility_non_interactive_ui_timeout_ms"
+        val previous = device.executeShellCommand("settings get secure $setting").trim()
+        try {
+            device.executeShellCommand("settings put secure $setting 20000")
+            withWindow("1080x1140", 420) {
+                mapAndRestoreUntilNoticeShows(listSection = true, overlapNotices = true, tapExposedTop = tapExposedTop)
+                val screen = FeatureScreen()
+                assertTrue("Restoring did not bring the challenge row back", waitUntil(5000L) {
+                    screen.onMain { screen.vm().challenge.offered != null }
+                })
+                assertRestorePressableAboveNotice("restore_notice_narrow_window_queued_$tapExposedTop", noticeTimeout = 25_000L)
+            }
+        } finally {
+            device.executeShellCommand(if (previous == "null") "settings delete secure $setting"
+                else "settings put secure $setting $previous")
+            useSections(ListedSections.all)
+        }
+    }
+
     /** Presses the Restore row while the restore notice shows over the menu's bottom, then lets the notice go. */
-    private fun assertRestorePressableAboveNotice(capture: String) {
+    private fun assertRestorePressableAboveNotice(capture: String, noticeTimeout: Long = 10_000L) {
         val notice = settledNotice()
         val menu = device.findObject(By.res("play_options")).visibleBounds
         // The rows move up after the notice is laid out, while it is still sliding in.
         val row = menuRow(restoreLabel)
         val rowClear = device.wait(Condition<UiDevice, Boolean> { !Rect.intersects(row.visibleBounds, notice) }, 1000L)
         val rowBounds = row.visibleBounds
+        println("Restore row $rowBounds, notice $notice")
         val noticeStillUp = device.hasObject(By.text(str(R.string.autoPlayRestored)))
         row.click()
         val confirmationOpened = device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L)
@@ -169,7 +206,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         assertTrue("Restore row did not open its confirmation while the notice showed", confirmationOpened)
         device.pressBack()
         assertTrue("Confirmation did not close", device.wait(Until.gone(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L))
-        assertTrue("Notice did not leave", device.wait(Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 10_000L))
+        assertTrue("Notice did not leave", device.wait(Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), noticeTimeout))
     }
 
     /** Where the notice frame rests once it has slid in. */
@@ -220,7 +257,11 @@ class AutoMappingDeviceTest : BaseUITest() {
     /** Where the Restore row and the menu's title were when Restore was pressed, before its notice showed. */
     private data class MenuBefore(val restore: Rect, val title: Rect?)
 
-    private fun mapAndRestoreUntilNoticeShows(listSection: Boolean = false): MenuBefore {
+    private fun mapAndRestoreUntilNoticeShows(
+        listSection: Boolean = false,
+        overlapNotices: Boolean = false,
+        tapExposedTop: Boolean = false,
+    ): MenuBefore {
         var pressedAt = Rect()
         var title: Rect? = null
         enterPack(if (listSection) ::listOriginalSection else ({}))
@@ -237,11 +278,36 @@ class AutoMappingDeviceTest : BaseUITest() {
             val screen = FeatureScreen()
             assertTrue("Mapping must take the challenge row away", waitUntil(10_000L) { screen.onMain { screen.vm().challenge.offered == null } })
         }
-        clickRow(restoreLabel) {
+        val rememberPosition: (UiObject2) -> Unit = {
             pressedAt = it.visibleBounds
             title = menuTitle()?.visibleBounds
         }
-        clickRow(str(R.string.autoPlayRestoreApply))
+        if (overlapNotices) {
+            assertNotNull("Mapping notice missing", device.wait(Until.findObject(By.text(str(R.string.autoMappingSaved))), 5000L))
+            val mappingNotice = settledNotice()
+            val row = menuRow(restoreLabel).also(rememberPosition).visibleBounds
+            // The old code also clips this row when mapping removes the challenge row. Use its visible top
+            // so this regression reaches the queued restore, without scrolling away that restore's overlap.
+            val tapY = if (tapExposedTop) minOf(row.centerY(), mappingNotice.top - 5) else row.centerY()
+            if (!tapExposedTop) assertTrue("Mapping notice $mappingNotice covers Restore $row", row.bottom <= mappingNotice.top)
+            assertTrue("No part of Restore can be pressed above $mappingNotice: $row", tapY >= row.top)
+            println("Mapping notice $mappingNotice, restore row $row, tapping ${row.centerX()},$tapY")
+            takeScreenshot("mapping_notice_before_queued_restore_$tapExposedTop")
+            device.click(row.centerX(), tapY)
+            assertTrue("Restore confirmation missing", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L))
+            // A dialog is a separate accessibility window. Read the underlying view rather than the active window's nodes.
+            var mappingStillUp = false
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+                val text = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
+                mappingStillUp = text?.isShown == true && text.text.toString() == str(R.string.autoMappingSaved)
+            }
+            assertTrue("Mapping notice left before restore was confirmed", mappingStillUp)
+            menuRow(str(R.string.autoPlayRestoreApply)).click()
+        } else {
+            clickRow(restoreLabel, rememberPosition)
+            clickRow(str(R.string.autoPlayRestoreApply))
+        }
         assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
         assertNotNull("Restore notice missing", device.wait(Until.findObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
         return MenuBefore(pressedAt, title)

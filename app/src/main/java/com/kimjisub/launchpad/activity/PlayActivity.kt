@@ -256,15 +256,15 @@ class PlayActivity : BaseActivity() {
 	// The open menu's width in pixels, safe-area padding included, so a notice can sit beside it.
 	private var optionPanelWidthPx = 0
 	/** Where the notice showing now sits in the window, so the open menu can keep its rows clear of it. */
-	private var noticeInWindow by mutableStateOf<IntRect?>(null)
-	private var noticeShown: View? = null
+	private data class NoticePosition(val view: View, val bounds: IntRect, val controlsTopAtChange: Int?)
+	private var noticeInWindow by mutableStateOf<NoticePosition?>(null)
 	/**
 	 * Where the menu's play controls start, and where they started when a mapping or restore was confirmed. Rows above
 	 * them come or go with it (the section challenge row goes with a mapping and comes back with a restore), most often
 	 * before its notice shows; a notice over the menu lifts the rows from where they were when it was confirmed.
 	 */
 	private var controlsTop by mutableIntStateOf(0)
-	private var controlsTopAtChange by mutableStateOf<Int?>(null)
+	private var controlsTopAtChange: Int? = null
 	/** The play indicator sits above the pads in its short form: the space beside them is too narrow. */
 	private var indicatorAbove by mutableStateOf(false)
 	/**
@@ -413,7 +413,13 @@ class PlayActivity : BaseActivity() {
 		}
 
 		override fun showToast(resId: Int) {
-			showNotice(getString(resId))
+			// Only this change's result takes its starting position. A preceding notice may still be leaving.
+			val from = when (resId) {
+				string.autoMappingSaved, string.autoMappingFailed, string.autoPlayRestored, string.autoPlayRestoreFailed ->
+					controlsTopAtChange.also { controlsTopAtChange = null }
+				else -> null
+			}
+			showNotice(getString(resId), from)
 		}
 
 		override fun finishWithNotice(resId: Int) {
@@ -518,6 +524,8 @@ class PlayActivity : BaseActivity() {
 								autoPlayChangeDialog = null
 								controlsTopAtChange = controlsTop
 								if (restore) vm.restoreAutoPlay() else vm.autoMapping()
+								// A refused change has no result notice to take the position.
+								if (!vm.autoMappingActive) controlsTopAtChange = null
 							}) { Text(stringResource(if (restore) string.autoPlayRestoreApply else string.autoMappingApply)) }
 						},
 						dismissButton = {
@@ -630,10 +638,10 @@ class PlayActivity : BaseActivity() {
 	 * it: a notice over the bottom rows took the tap meant for them (such as "Restore previous autoplay"
 	 * right after a restore) until it went away.
 	 */
-	private fun showNotice(text: CharSequence) {
+	private fun showNotice(text: CharSequence, controlsAtChange: Int? = null) {
 		val snackbar = Snackbar.make(findViewById(android.R.id.content), text, Snackbar.LENGTH_SHORT)
 		keepClearOfOptionPanel(snackbar.view)
-		trackNoticePosition(snackbar)
+		trackNoticePosition(snackbar, controlsAtChange)
 		snackbar.show()
 	}
 
@@ -641,23 +649,22 @@ class PlayActivity : BaseActivity() {
 	 * Where there is no room beside the menu (a small split screen), the notice still lies over the menu's bottom.
 	 * Its position lets the menu add that much room below its rows and lift them above it while it shows.
 	 */
-	private fun trackNoticePosition(snackbar: Snackbar) {
+	private fun trackNoticePosition(snackbar: Snackbar, controlsAtChange: Int?) {
 		val notice = snackbar.view
 		val measure = View.OnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
 			val parent = view.parent as? View ?: return@OnLayoutChangeListener
 			val at = IntArray(2).also(parent::getLocationInWindow)
-			noticeShown = view
-			noticeInWindow = IntRect(at[0] + left, at[1] + top, at[0] + right, at[1] + bottom)
+			noticeInWindow = NoticePosition(
+				view, IntRect(at[0] + left, at[1] + top, at[0] + right, at[1] + bottom), controlsAtChange,
+			)
 		}
 		notice.addOnLayoutChangeListener(measure)
 		snackbar.addCallback(object : BaseTransientBottomBar.BaseCallback<Snackbar>() {
 			override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
 				notice.removeOnLayoutChangeListener(measure)
 				// A newer notice may already have taken its place; only the one still showing clears the position.
-				if (noticeShown === notice) {
-					noticeShown = null
+				if (noticeInWindow?.view === notice) {
 					noticeInWindow = null
-					controlsTopAtChange = null
 				}
 			}
 		})
@@ -1474,7 +1481,7 @@ class PlayActivity : BaseActivity() {
 		// below them and move up by it, so the row just pressed, and every row after scrolling, stays above the notice.
 		// They move back by as much as they moved when it goes, so notice after notice leaves the menu where it was.
 		var viewport by remember { mutableStateOf(IntRect.Zero) }
-		val notice = noticeInWindow
+		val notice = noticeInWindow?.bounds
 		val underNotice = if (notice == null || notice.right <= viewport.left || notice.left >= viewport.right) 0
 		else (viewport.bottom - notice.top).coerceAtLeast(0)
 		val clearOfNotice by rememberUpdatedState(if (subPage) 0 else underNotice)
@@ -1484,6 +1491,7 @@ class PlayActivity : BaseActivity() {
 			var lifted = 0f
 			// Where the controls started for this lift: rows that came or went above them since move the rows that much more.
 			var controlsTopAtLift: Int? = null
+			var liftedFor: View? = null
 			suspend fun liftTo(target: Int) {
 				val change = target - lifted
 				if (change == 0f) return
@@ -1494,17 +1502,24 @@ class PlayActivity : BaseActivity() {
 					currentCoroutineContext().ensureActive()
 				}
 			}
-			snapshotFlow { clearOfNotice to controlsTop }.collect { (clear, top) ->
-				if (clear == 0) {
+			snapshotFlow { Triple(clearOfNotice, controlsTop, noticeInWindow) }.collect { (clear, top, position) ->
+				if (clear == 0 || position == null) {
 					// Moving back comes before the room goes, which would otherwise clamp the menu scrolled to its end.
 					liftTo(0)
 					lifted = 0f
 					controlsTopAtLift = null
+					liftedFor = null
 					roomUnderRows = 0
 					return@collect
 				}
-				val from = controlsTopAtLift ?: (controlsTopAtChange ?: top).also { controlsTopAtLift = it }
-				val target = (clear + top - from).coerceAtLeast(0)
+				// Consecutive notices can have identical bounds without an empty frame between them.
+				if (liftedFor !== position.view) {
+					liftedFor = position.view
+					controlsTopAtLift = null
+				}
+				val from = controlsTopAtLift ?: (position.controlsTopAtChange ?: top).also { controlsTopAtLift = it }
+				// Rows disappearing above the controls must not reduce the space needed to clear the notice itself.
+				val target = clear + (top - from).coerceAtLeast(0)
 				if (clear > roomUnderRows) {
 					roomUnderRows = clear
 					// The added room reaches the scroll range only once laid out.

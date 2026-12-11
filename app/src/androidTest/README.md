@@ -337,6 +337,12 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
   same with the test pack's auto play listed as a section (`SectionCatalog` replaced through Koin and
   put back afterwards): mapping takes the "Section challenge" row away and restoring brings it back
   above the controls, and the Restore row must still clear the bar.
+  On Android 10 and later, two scenarios extend the accessibility message timeout to 20 seconds
+  and confirm Restore while the mapping bar is still showing. One taps the exposed top of the row
+  to isolate the queued restore's position; the other requires the entire row to clear the mapping
+  bar and taps its centre. The restore bar must leave the returned challenge row's controls pressable
+  even as it replaces the preceding bar. The timeout setting, section catalogue and window size are
+  restored afterwards.
 - Settings, Theme and other Play controls use translated text/content descriptions. Old FAB and `fragment_panel` IDs are gone. Back in Play opens/closes the option
   panel; Quit returns to Main.
 - `StoreTest` uses `createEmptyComposeRule` with the activity's real semantics tree. Tags
