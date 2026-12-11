@@ -29,6 +29,24 @@ class PackServerTrustTest {
     }
 
     @Test
+    fun debugOverlayKeepsThePackServerTrustAnchor() {
+        val config = DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(File("src/debug/res/xml/network_security_config.xml"))
+        val base = config.getElementsByTagName("base-config").item(0) as Element
+        assertEquals(listOf("system"), sources(base))
+        val domains = config.getElementsByTagName("domain-config")
+        assertEquals(1, domains.length)
+        val pack = domains.item(0) as Element
+        assertEquals("false", pack.getAttribute("cleartextTrafficPermitted"))
+        val hosts = pack.getElementsByTagName("domain")
+        assertEquals(1, hosts.length)
+        val host = hosts.item(0) as Element
+        assertEquals("unipack.unipad.io", host.textContent.trim())
+        assertEquals("false", host.getAttribute("includeSubdomains"))
+        assertEquals(listOf("system", "@raw/isrg_root_x1"), sources(pack))
+    }
+
+    @Test
     fun bundledRootMatchesTheOfficialX1Certificate() {
         val certificate = File("src/main/res/raw/isrg_root_x1.crt").inputStream().use {
             CertificateFactory.getInstance("X.509").generateCertificate(it)
