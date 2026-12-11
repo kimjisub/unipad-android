@@ -57,6 +57,7 @@ class StoreViewModel(
 	private val downloadSource by lazy { StoreDownloadSource() }
 	val storeItems = mutableStateListOf<StoreItemState>()
 	private var downloadList: List<UniPackItem> = emptyList()
+	private var libraryReadRequest = 0
 	private var opened = false
 	private var timeout: Job? = null
 
@@ -127,12 +128,15 @@ class StoreViewModel(
 	/**
 	 * Reads which store packs are in the library and marks each entry downloaded or not. A pack
 	 * installed while the folders were being read is read again rather than marked from the old list.
+	 * Only the latest requested scan can update the entries and the cached library list.
 	 */
 	private fun readLibrary() {
+		val request = ++libraryReadRequest
 		val installs = installedCount
 		viewModelScope.launch(Dispatchers.IO) {
 			val list = ws.getUnipacks()
 			withContext(Dispatchers.Main) {
+				if (request != libraryReadRequest) return@withContext
 				if (installedCount != installs) return@withContext readLibrary()
 				downloadList = list
 				for (item in storeItems) {
@@ -151,6 +155,7 @@ class StoreViewModel(
 		if (!opened) return open()
 		timeout?.cancel()
 		catalogState = CatalogState.LOADING
+		readLibrary()
 		catalog.attach(catalogListener)
 		timeout = viewModelScope.launch {
 			delay(CATALOG_TIMEOUT_MS)

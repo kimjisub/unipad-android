@@ -195,6 +195,7 @@ class StoreGuideTest {
             screen.node(By.text(screen.text(R.string.importPlayNow)))
             assertEquals(FeatureScreen.TITLE, UniPackFolder(imported).load().title)
             screen.device.pressBack()
+            ActivityReadiness.awaitMainLibraryRead(10000)
             screen.node(By.text(screen.text(R.string.update_retry)))
             assertTrue("file import left the store tab", store.visible)
             screen.clickText(R.string.update_retry)
@@ -212,6 +213,10 @@ class StoreGuideTest {
             assertEquals(imported.path, (screen.resumed() as PlayActivity).intent.getStringExtra("path"))
             screen.await("the imported pack did not finish preparing", screen::ready)
             assertTrue("the imported pack has no playable sounds", UniPackFolder(imported).load().loadDetail().soundCount > 0)
+            screen.await("the imported sounds did not finish loading") { screen.onMain { screen.vm().soundLoadReport != null } }
+            assertTrue("the imported sounds failed to load", screen.onMain { screen.vm().soundLoadReport!!.failures.isEmpty() })
+            assertTrue("no imported sounds were loaded", screen.onMain { screen.vm().soundLoadReport!!.loadedFiles > 0 })
+            screen.tapPad(0)
             screen.capture("store-retry-file-play")
         } finally {
             screen.context.contentResolver.call(uri, "release", null, null)
