@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertNotNull
@@ -8,6 +9,33 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayLayoutChecksTest {
+    @Test
+    fun letterboxedWindowUsesItsDisplayOrigin() {
+        val decor = PlayLayoutRect(0, 0, 1600, 1000)
+        val metrics = PlayLayoutRect(0, 780, 1600, 1780)
+        assertEquals(metrics, playWindowOnScreen(decor, metrics))
+    }
+
+    @Test
+    fun systemInsetsDoNotEnlargeOrTranslateTheDecorWindow() {
+        val metrics = PlayLayoutRect(0, 0, 2280, 1080)
+        for (decor in listOf(
+            PlayLayoutRect(116, 0, 2136, 1080),
+            PlayLayoutRect(144, 0, 2144, 1080),
+        )) {
+            assertEquals(decor, playWindowOnScreen(decor, metrics))
+        }
+        val decor = PlayLayoutRect(0, 0, 1600, 1000)
+        assertEquals(decor, playWindowOnScreen(decor, PlayLayoutRect(0, 780, 1600, 1781)))
+    }
+
+    @Test
+    fun unchangedOrUnavailableMetricsKeepTheDecorWindow() {
+        val decor = PlayLayoutRect(0, 24, 1080, 2280)
+        assertEquals(decor, playWindowOnScreen(decor, decor))
+        assertEquals(decor, playWindowOnScreen(decor, null))
+    }
+
     @Test
     fun orientationOverrideRequiresSuccessOrTheExplicitUnsupportedResponse() {
         assertTrue(orientationOverrideSupported(""))
