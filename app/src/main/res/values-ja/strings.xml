@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">ja</string>
 	<string name="language">日本語</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -43,6 +42,7 @@
 	<string name="midi_connect_title">MIDIデバイスを接続</string>
 	<string name="import_unipack">UniPackをインポート</string>
 	<string name="store">ストア</string>
+	<string name="main_tab_library">ライブラリ</string>
 
 	<!--Setting-->
 	<string name="setting">設定</string>
@@ -58,7 +58,6 @@
 	<!--Community-->
 	<string name="community">コミュニティ</string>
 	<string name="officialHomepage">公式ウェブサイト</string>
-	<string name="officialHomepage_">UniPad公式ウェブサイト</string>
 	<string name="officialFacebook">公式Facebook</string>
 	<string name="officialFacebook_">テクニカルサポート</string>
 	<string name="facebookCommunity">Facebookコミュニティ</string>
@@ -66,7 +65,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">韓国語</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">開発者kimjisub宛KakaoTalk</string>
 	<string name="kakaotalk_">テクニカルサポート以外</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -170,10 +168,7 @@
 	<string name="theme_delete_confirm">\"%s\" を削除しますか？</string>
 	<string name="theme_add_title">テーマを追加</string>
 	<string name="theme_add_zip">ZIPファイルをインポート</string>
-	<string name="theme_add_zip_desc">デバイスから.zipテーマファイルをインポートします。</string>
 	<string name="theme_add_create">自分のテーマを作成</string>
-	<string name="theme_add_create_desc">カスタムテーマの作り方を学びましょう。</string>
-	<string name="theme_apk_deprecated">APK形式のテーマはサポートを終了しました。ZIPテーマをご利用ください。</string>
 	<string name="theme_type_builtin">内蔵</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -184,7 +179,6 @@
 	<string name="settings_storage">ストレージ</string>
 	<string name="settings_theme">テーマ</string>
 	<string name="settings_storage_download">ダウンロードストレージ</string>
-	<string name="settings_developer">開発者</string>
 	<string name="settings_app">アプリケーション</string>
 	<string name="settings_user">ユーザー</string>
 	<string name="settings_device">デバイス</string>
@@ -248,8 +242,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">アプリ専用ストレージ。権限不要。アプリのアンインストール時に削除。</string>
-	<string name="workspace_desc_documents_android10">共有ドキュメントフォルダ。Android 10でのみ利用可能。</string>
-	<string name="workspace_desc_external_sd">外部SDカードストレージ。デバイス間で持ち運び可能。</string>
 	<string name="workspace_backup_documents">Documents/UniPack（バックアップ）</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -276,7 +268,6 @@
 	<string name="transfer_result_failed">失敗</string>
 	<string name="transfer_done">完了</string>
 	<string name="transfer_no_items">UniPackが選択されていません</string>
-	<string name="transfer_select_source">転送元を選択してください</string>
 	<string name="transfer_format_label">フォーマット</string>
 	<string name="transfer_format_folder">フォルダ</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -293,31 +284,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">バックアップ</string>
-	<string name="backup_description">Documents/Unipadフォルダに接続</string>
 	<string name="backup_grant_access">バックアップフォルダを接続</string>
 	<string name="backup_revoke">バックアップフォルダの接続を解除</string>
 	<string name="backup_invalid_folder">Documents/Unipadフォルダを選択してください</string>
 	<string name="backup_permission_refused">このフォルダへのアクセスを保持できませんでした。Documents/Unipadフォルダをもう一度選択してください。</string>
 	<string name="picker_unavailable">この端末にはファイルやフォルダを選べるアプリがありません。</string>
 	<string name="backup_backup_button">バックアップ</string>
-	<string name="backup_backup_description">UniPacksをバックアップフォルダにコピー</string>
 	<string name="backup_restore_button">復元</string>
-	<string name="backup_restore_description">バックアップフォルダからUniPacksをコピー</string>
-	<string name="backup_guide_title">バックアップフォルダを接続</string>
-	<string name="backup_guide_description">UniPacksのバックアップまたは復元のためにDocuments/Unipadフォルダを接続してください。\nこのフォルダはアプリをアンインストールしても保持されます。</string>
-	<string name="backup_guide_step1">1. フォルダ選択画面が開きます</string>
-	<string name="backup_guide_step2">2. Documents/Unipadが存在する場合、それを選択してください</string>
-	<string name="backup_guide_step3">3. ない場合、Documentsに"Unipad"フォルダを作成して選択してください</string>
-	<string name="backup_guide_continue">続行</string>
 	<string name="backup_recovery_title">UniPacksが見つかりました</string>
-	<string name="backup_recovery_message">バックアップフォルダに%d個のUniPacksが見つかりました。\n復元しますか？</string>
 	<string name="backup_recovery_restore">復元</string>
 	<string name="backup_recovery_later">後で</string>
 	<string name="settings_play">演奏</string>
 	<string name="trace_log_classic">パッドに順番の数字を表示</string>
-	<string name="trace_log_classic_desc">演奏中に軌跡の記録をオンにすると、線と点の代わりに各パッドにタップした順番を数字で表示します</string>
 	<string name="slide_mode">パッドをなぞる</string>
-	<string name="slide_mode_desc">指をなぞって別のパッドに入るとそのパッドが鳴り、離れたパッドは止まります</string>
 	<string name="no_app_for_link">この端末にはこのリンクを開けるアプリがありません。</string>
 	<string name="trace_display_style">軌跡の表示方法</string>
 	<string name="trace_numbers">数字</string>
@@ -421,7 +400,6 @@
 	<string name="first_play_menu_help">演奏のヘルプ</string>
 	<string name="first_play_menu_help_desc">音が出ないとき</string>
 	<string name="first_play_set_title">初めての演奏ガイドをもう一度表示</string>
-	<string name="first_play_set_desc">ガイドをもう一度表示します：パックがないときは次にストアを開いたとき、そして次にパックを開いたとき</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">1区間チャレンジ</string>

@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">de</string>
 	<string name="language">Deutsch</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -43,6 +42,7 @@
 	<string name="midi_connect_title">MIDI-Gerät verbinden</string>
 	<string name="import_unipack">UniPack importieren</string>
 	<string name="store">Store</string>
+	<string name="main_tab_library">Bibliothek</string>
 
 	<!--Setting-->
 	<string name="setting">Einstellungen</string>
@@ -58,7 +58,6 @@
 	<!--Community-->
 	<string name="community">Community</string>
 	<string name="officialHomepage">Offizielle Webseite</string>
-	<string name="officialHomepage_">Offizielle UniPad Webseite</string>
 	<string name="officialFacebook">Offizielles Facebook</string>
 	<string name="officialFacebook_">Technischer Support</string>
 	<string name="facebookCommunity">Facebook Community</string>
@@ -66,7 +65,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Koreanisch</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk an Entw. kimjisub</string>
 	<string name="kakaotalk_">Außer technischem Support</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -171,10 +169,7 @@
 	<string name="theme_delete_confirm">\"%s\" löschen?</string>
 	<string name="theme_add_title">Design hinzufügen</string>
 	<string name="theme_add_zip">ZIP-Datei importieren</string>
-	<string name="theme_add_zip_desc">Eine .zip-Designdatei von Ihrem Gerät importieren.</string>
 	<string name="theme_add_create">Eigenes Design erstellen</string>
-	<string name="theme_add_create_desc">Erfahren Sie, wie Sie ein eigenes Design erstellen.</string>
-	<string name="theme_apk_deprecated">APK-basierte Designs werden nicht mehr unterstützt. Bitte verwenden Sie stattdessen ZIP-Designs.</string>
 	<string name="theme_type_builtin">Integriert</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -185,7 +180,6 @@
 	<string name="settings_storage">Speicher</string>
 	<string name="settings_theme">Design</string>
 	<string name="settings_storage_download">Download-Speicher</string>
-	<string name="settings_developer">Entwickler</string>
 	<string name="settings_app">Anwendung</string>
 	<string name="settings_user">Benutzer</string>
 	<string name="settings_device">Gerät</string>
@@ -249,8 +243,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">App-spezifischer Speicher. Keine Berechtigung nötig. Wird bei App-Deinstallation gelöscht.</string>
-	<string name="workspace_desc_documents_android10">Gemeinsamer Dokumente-Ordner. Nur unter Android 10 verfügbar.</string>
-	<string name="workspace_desc_external_sd">Externer SD-Karten-Speicher. Zwischen Geräten übertragbar.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Backup)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -277,7 +269,6 @@
 	<string name="transfer_result_failed">Fehlgeschlagen</string>
 	<string name="transfer_done">Fertig</string>
 	<string name="transfer_no_items">Keine UniPacks ausgewählt</string>
-	<string name="transfer_select_source">Quelle auswählen</string>
 	<string name="transfer_format_label">Format</string>
 	<string name="transfer_format_folder">Ordner</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -294,31 +285,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">Sicherung</string>
-	<string name="backup_description">Mit Documents/Unipad-Ordner verbinden</string>
 	<string name="backup_grant_access">Backup-Ordner verbinden</string>
 	<string name="backup_revoke">Backup-Ordner trennen</string>
 	<string name="backup_invalid_folder">Bitte wählen Sie den Documents/Unipad-Ordner</string>
 	<string name="backup_permission_refused">UniPad konnte den Zugriff auf diesen Ordner nicht behalten. Wählen Sie Documents/Unipad erneut.</string>
 	<string name="picker_unavailable">Auf diesem Gerät gibt es keine App, die Dateien oder Ordner auswählen kann.</string>
 	<string name="backup_backup_button">Sichern</string>
-	<string name="backup_backup_description">UniPacks in Backup-Ordner kopieren</string>
 	<string name="backup_restore_button">Wiederherstellen</string>
-	<string name="backup_restore_description">UniPacks aus Backup-Ordner kopieren</string>
-	<string name="backup_guide_title">Backup-Ordner verbinden</string>
-	<string name="backup_guide_description">Verbinden Sie den Documents/Unipad-Ordner, um Ihre UniPacks zu sichern oder wiederherzustellen.\nDieser Ordner bleibt auch bei App-Deinstallation erhalten.</string>
-	<string name="backup_guide_step1">1. Ein Ordnerauswahldialog wird geöffnet</string>
-	<string name="backup_guide_step2">2. Wenn Documents/Unipad existiert, wählen Sie ihn aus</string>
-	<string name="backup_guide_step3">3. Wenn nicht, erstellen Sie einen "Unipad"-Ordner in Documents und wählen Sie ihn aus</string>
-	<string name="backup_guide_continue">Weiter</string>
 	<string name="backup_recovery_title">UniPacks gefunden</string>
-	<string name="backup_recovery_message">%d UniPacks im Backup-Ordner gefunden.\nMöchten Sie sie wiederherstellen?</string>
 	<string name="backup_recovery_restore">Wiederherstellen</string>
 	<string name="backup_recovery_later">Später</string>
 	<string name="settings_play">Spielen</string>
 	<string name="trace_log_classic">Tipp-Reihenfolge als Zahlen auf Pads</string>
-	<string name="trace_log_classic_desc">Bei eingeschalteter Spuraufzeichnung wird die Reihenfolge der Berührungen als Zahlen auf den Pads statt als Linien und Punkte angezeigt</string>
 	<string name="slide_mode">Über Pads streichen</string>
-	<string name="slide_mode_desc">Wenn ein Finger auf ein Pad gezogen wird, klingt dieses Pad und das verlassene hört auf</string>
 	<string name="no_app_for_link">Auf diesem Gerät kann keine App diesen Link öffnen.</string>
 	<string name="trace_display_style">Spurdarstellung</string>
 	<string name="trace_numbers">Zahlen</string>
@@ -422,7 +401,6 @@
 	<string name="first_play_menu_help">Hilfe zum Spielen</string>
 	<string name="first_play_menu_help_desc">Wenn kein Ton zu hören ist</string>
 	<string name="first_play_set_title">Tipps zum ersten Spielen erneut zeigen</string>
-	<string name="first_play_set_desc">Zeigt die Tipps noch einmal: im Store, wenn Sie keine Packs haben, und wenn Sie das nächste Mal ein Pack öffnen</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Abschnitts-Challenge</string>

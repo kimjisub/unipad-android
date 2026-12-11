@@ -448,6 +448,9 @@ class PlayActivityTest : BaseUITest() {
             "Launchpad connection screen did not open",
             device.wait(Until.gone(By.text(str(R.string.settings_storage))), 5000L)
         )
+        // The connection opens inside the settings tab: the rail stays beside it with settings chosen.
+        assertTrue("The connection covered the rail", device.hasObject(By.res("main_rail")))
+        assertTrue("The settings tab is not the chosen one beside the connection", waitForTab("settings"))
         takeScreenshot("after_reconnect_click")
 
         device.pressBack()

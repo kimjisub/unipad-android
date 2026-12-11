@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">vi</string>
 	<string name="language">Tiếng Việt</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -43,6 +42,7 @@
 	<string name="midi_connect_title">Kết nối thiết bị MIDI</string>
 	<string name="import_unipack">Nhập UniPack</string>
 	<string name="store">Cửa hàng</string>
+	<string name="main_tab_library">Thư viện</string>
 
 	<!--Setting-->
 	<string name="setting">Cài đặt</string>
@@ -58,7 +58,6 @@
 	<!--Community-->
 	<string name="community">Cộng đồng</string>
 	<string name="officialHomepage">Trang chủ Chính thức</string>
-	<string name="officialHomepage_">Trang chủ Chính thức UniPad</string>
 	<string name="officialFacebook">Facebook Chính thức</string>
 	<string name="officialFacebook_">Hỗ trợ Kỹ thuật</string>
 	<string name="facebookCommunity">Cộng đồng Facebook</string>
@@ -66,7 +65,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Tiếng Hàn</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk tới Dev. kimjisub</string>
 	<string name="kakaotalk_">Ngoài Hỗ trợ Kỹ thuật</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -170,10 +168,7 @@
 	<string name="theme_delete_confirm">Xóa \"%s\"?</string>
 	<string name="theme_add_title">Thêm Giao Diện</string>
 	<string name="theme_add_zip">Nhập file ZIP</string>
-	<string name="theme_add_zip_desc">Nhập file giao diện .zip từ thiết bị của bạn.</string>
 	<string name="theme_add_create">Tạo giao diện riêng</string>
-	<string name="theme_add_create_desc">Tìm hiểu cách tạo giao diện tùy chỉnh.</string>
-	<string name="theme_apk_deprecated">Giao diện dạng APK không còn được hỗ trợ. Vui lòng sử dụng giao diện ZIP thay thế.</string>
 	<string name="theme_type_builtin">Tích hợp</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -184,7 +179,6 @@
 	<string name="settings_storage">Bộ nhớ</string>
 	<string name="settings_theme">Giao diện</string>
 	<string name="settings_storage_download">Bộ nhớ Tải xuống</string>
-	<string name="settings_developer">Nhà phát triển</string>
 	<string name="settings_app">Ứng dụng</string>
 	<string name="settings_user">Người dùng</string>
 	<string name="settings_device">Thiết bị</string>
@@ -248,8 +242,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Bộ nhớ riêng của ứng dụng. Không cần quyền. Xóa khi gỡ ứng dụng.</string>
-	<string name="workspace_desc_documents_android10">Thư mục Tài liệu chia sẻ. Chỉ có trên Android 10.</string>
-	<string name="workspace_desc_external_sd">Bộ nhớ thẻ SD ngoài. Có thể chuyển giữa các thiết bị.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Sao lưu)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -276,7 +268,6 @@
 	<string name="transfer_result_failed">Thất bại</string>
 	<string name="transfer_done">Hoàn tất</string>
 	<string name="transfer_no_items">Chưa chọn UniPack nào</string>
-	<string name="transfer_select_source">Chọn nguồn</string>
 	<string name="transfer_format_label">Định dạng</string>
 	<string name="transfer_format_folder">Thư mục</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -293,31 +284,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">Sao lưu</string>
-	<string name="backup_description">Kết nối với thư mục Documents/Unipad</string>
 	<string name="backup_grant_access">Kết nối thư mục sao lưu</string>
 	<string name="backup_revoke">Ngắt kết nối thư mục sao lưu</string>
 	<string name="backup_invalid_folder">Vui lòng chọn thư mục Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad không thể giữ quyền truy cập thư mục này. Hãy chọn lại Documents/Unipad.</string>
 	<string name="picker_unavailable">Không có ứng dụng nào trên thiết bị này có thể chọn tệp hoặc thư mục.</string>
 	<string name="backup_backup_button">Sao lưu</string>
-	<string name="backup_backup_description">Sao chép UniPacks vào thư mục sao lưu</string>
 	<string name="backup_restore_button">Khôi phục</string>
-	<string name="backup_restore_description">Sao chép UniPacks từ thư mục sao lưu</string>
-	<string name="backup_guide_title">Kết nối thư mục sao lưu</string>
-	<string name="backup_guide_description">Kết nối thư mục Documents/Unipad để sao lưu hoặc khôi phục UniPacks của bạn.\nThư mục này vẫn tồn tại ngay cả khi gỡ ứng dụng.</string>
-	<string name="backup_guide_step1">1. Trình chọn thư mục sẽ mở</string>
-	<string name="backup_guide_step2">2. Nếu Documents/Unipad tồn tại, hãy chọn nó</string>
-	<string name="backup_guide_step3">3. Nếu không, tạo thư mục "Unipad" trong Documents và chọn nó</string>
-	<string name="backup_guide_continue">Tiếp tục</string>
 	<string name="backup_recovery_title">Tìm thấy UniPacks</string>
-	<string name="backup_recovery_message">Tìm thấy %d UniPacks trong thư mục sao lưu.\nBạn có muốn khôi phục không?</string>
 	<string name="backup_recovery_restore">Khôi phục</string>
 	<string name="backup_recovery_later">Để sau</string>
 	<string name="settings_play">Chơi nhạc</string>
 	<string name="trace_log_classic">Hiện số thứ tự trên pad</string>
-	<string name="trace_log_classic_desc">Khi bật Ghi dấu vết lúc chơi, hiển thị thứ tự chạm bằng số trên từng pad thay vì đường kẻ và chấm</string>
 	<string name="slide_mode">Trượt qua các pad</string>
-	<string name="slide_mode_desc">Kéo ngón tay sang một pad sẽ phát pad đó và dừng pad vừa rời khỏi</string>
 	<string name="no_app_for_link">Không có ứng dụng nào trên thiết bị này mở được liên kết này.</string>
 	<string name="trace_display_style">Kiểu hiển thị dấu vết</string>
 	<string name="trace_numbers">Số</string>
@@ -421,7 +400,6 @@
 	<string name="first_play_menu_help">Trợ giúp khi chơi</string>
 	<string name="first_play_menu_help_desc">Khi không có âm thanh</string>
 	<string name="first_play_set_title">Hiện lại mẹo chơi lần đầu</string>
-	<string name="first_play_set_desc">Hiện lại các mẹo một lần nữa: trong Cửa hàng nếu bạn chưa có pack, và lần tới khi bạn mở một pack</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Thử thách một đoạn</string>

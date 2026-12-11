@@ -44,6 +44,8 @@ class WorkspaceManager(val context: Context) : KoinComponent {
 	data class Workspace(
 		val name: String,
 		val file: File,
+		/** The app's own folder, emptied when UniPad is uninstalled. */
+		val removedWithApp: Boolean = false,
 	)
 
 	// All available workspaces. Creates folders and .nomedia files: call off the main thread.
@@ -63,7 +65,8 @@ class WorkspaceManager(val context: Context) : KoinComponent {
 				uniPackWorkspaces.add(
 					Workspace(
 						context.getString(R.string.workspace_app_storage),
-						appWorkspace
+						appWorkspace,
+						removedWithApp = true,
 					)
 				)
 			}

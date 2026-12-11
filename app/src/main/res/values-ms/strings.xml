@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">ms</string>
 	<string name="language">Bahasa Melayu</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -43,6 +42,7 @@
 	<string name="midi_connect_title">Sambungkan peranti MIDI</string>
 	<string name="import_unipack">Import UniPack</string>
 	<string name="store">Kedai</string>
+	<string name="main_tab_library">Koleksi</string>
 
 	<!--Setting-->
 	<string name="setting">Tetapan</string>
@@ -58,7 +58,6 @@
 	<!--Community-->
 	<string name="community">Komuniti</string>
 	<string name="officialHomepage">Laman Web Rasmi</string>
-	<string name="officialHomepage_">Laman Web Rasmi UniPad</string>
 	<string name="officialFacebook">Facebook Rasmi</string>
 	<string name="officialFacebook_">Sokongan Teknikal</string>
 	<string name="facebookCommunity">Komuniti Facebook</string>
@@ -66,7 +65,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Korea</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk kepada Dev. kimjisub</string>
 	<string name="kakaotalk_">Selain Sokongan Teknikal</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -170,10 +168,7 @@
 	<string name="theme_delete_confirm">Padam \"%s\"?</string>
 	<string name="theme_add_title">Tambah Tema</string>
 	<string name="theme_add_zip">Import fail ZIP</string>
-	<string name="theme_add_zip_desc">Import fail tema .zip dari peranti anda.</string>
 	<string name="theme_add_create">Cipta tema sendiri</string>
-	<string name="theme_add_create_desc">Ketahui cara mencipta tema tersuai.</string>
-	<string name="theme_apk_deprecated">Tema berasaskan APK tidak lagi disokong. Sila gunakan tema ZIP sebagai ganti.</string>
 	<string name="theme_type_builtin">Terbina dalam</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -184,7 +179,6 @@
 	<string name="settings_storage">Storan</string>
 	<string name="settings_theme">Tema</string>
 	<string name="settings_storage_download">Storan Muat Turun</string>
-	<string name="settings_developer">Pembangun</string>
 	<string name="settings_app">Aplikasi</string>
 	<string name="settings_user">Pengguna</string>
 	<string name="settings_device">Peranti</string>
@@ -248,8 +242,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Storan khusus aplikasi. Tiada kebenaran diperlukan. Dipadam apabila aplikasi dinyahpasang.</string>
-	<string name="workspace_desc_documents_android10">Folder Dokumen dikongsi. Hanya tersedia pada Android 10.</string>
-	<string name="workspace_desc_external_sd">Storan kad SD luaran. Boleh dipindahkan antara peranti.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Sandaran)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -276,7 +268,6 @@
 	<string name="transfer_result_failed">Gagal</string>
 	<string name="transfer_done">Selesai</string>
 	<string name="transfer_no_items">Tiada UniPack dipilih</string>
-	<string name="transfer_select_source">Pilih sumber</string>
 	<string name="transfer_format_label">Format</string>
 	<string name="transfer_format_folder">Folder</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -293,31 +284,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">Sandaran</string>
-	<string name="backup_description">Sambung ke folder Documents/Unipad</string>
 	<string name="backup_grant_access">Sambung Folder Sandaran</string>
 	<string name="backup_revoke">Putuskan Folder Sandaran</string>
 	<string name="backup_invalid_folder">Sila pilih folder Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad tidak dapat mengekalkan akses ke folder ini. Pilih Documents/Unipad sekali lagi.</string>
 	<string name="picker_unavailable">Tiada apl pada peranti ini yang boleh memilih fail atau folder.</string>
 	<string name="backup_backup_button">Sandarkan</string>
-	<string name="backup_backup_description">Salin UniPacks ke folder sandaran</string>
 	<string name="backup_restore_button">Pulihkan</string>
-	<string name="backup_restore_description">Salin UniPacks dari folder sandaran</string>
-	<string name="backup_guide_title">Sambung Folder Sandaran</string>
-	<string name="backup_guide_description">Sambungkan folder Documents/Unipad untuk membuat sandaran atau memulihkan UniPacks anda.\nFolder ini kekal walaupun aplikasi dinyahpasang.</string>
-	<string name="backup_guide_step1">1. Pemilih folder akan dibuka</string>
-	<string name="backup_guide_step2">2. Jika Documents/Unipad wujud, pilih ia</string>
-	<string name="backup_guide_step3">3. Jika tiada, cipta folder "Unipad" dalam Documents dan pilih ia</string>
-	<string name="backup_guide_continue">Teruskan</string>
 	<string name="backup_recovery_title">UniPacks Ditemui</string>
-	<string name="backup_recovery_message">%d UniPacks ditemui dalam folder sandaran.\nAdakah anda ingin memulihkannya?</string>
 	<string name="backup_recovery_restore">Pulihkan</string>
 	<string name="backup_recovery_later">Kemudian</string>
 	<string name="settings_play">Permainan</string>
 	<string name="trace_log_classic">Tunjukkan nombor urutan pada pad</string>
-	<string name="trace_log_classic_desc">Apabila rakaman jejak dihidupkan semasa bermain, tunjukkan urutan ketikan sebagai nombor pada setiap pad, bukan garis dan titik</string>
 	<string name="slide_mode">Luncur pada pad</string>
-	<string name="slide_mode_desc">Menyeret jari ke sebuah pad akan membunyikannya dan menghentikan pad yang ditinggalkan</string>
 	<string name="no_app_for_link">Tiada aplikasi pada peranti ini yang boleh membuka pautan ini.</string>
 	<string name="trace_display_style">Gaya paparan jejak</string>
 	<string name="trace_numbers">Nombor</string>
@@ -421,7 +400,6 @@
 	<string name="first_play_menu_help">Bantuan bermain</string>
 	<string name="first_play_menu_help_desc">Jika tiada bunyi</string>
 	<string name="first_play_set_title">Tunjukkan semula tip main kali pertama</string>
-	<string name="first_play_set_desc">Menunjukkan tip sekali lagi: di Kedai jika anda tiada pack, dan kali seterusnya anda membuka pack</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Cabaran satu bahagian</string>
