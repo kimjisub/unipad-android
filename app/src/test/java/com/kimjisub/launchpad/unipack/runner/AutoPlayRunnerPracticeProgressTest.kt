@@ -144,6 +144,42 @@ class AutoPlayRunnerPracticeProgressTest {
         assertTrue(ended)
     }
 
+    @Test fun pressingTheSameCoordinateOnAnotherChainDoesNotCompleteTheStep() {
+        start(listOf(on(0), AutoPlay.Element.Delay(1000), on(1)), step = true)
+        assertEquals(setOf(0 to 0), hints)
+        chain.value = 1
+        runner.stepPadPressed(0, 0)
+        tick()
+        chain.value = 0
+        tick()
+        assertEquals("The first chain's unplayed pad must remain owed", setOf(0 to 0), hints)
+        assertFalse(ended)
+        runner.stepPadPressed(0, 0)
+        tick()
+        assertEquals(setOf(1 to 0), hints)
+    }
+
+    @Test fun aWrongChainPressRemainsWrongAfterReturningBeforeTheLoopRuns() {
+        start(listOf(on(0), AutoPlay.Element.Delay(1000), on(1)), step = true)
+        chain.value = 1
+        runner.stepPadPressed(0, 0)
+        chain.value = 0
+        tick()
+        assertEquals("Returning to the guided chain must not turn an earlier wrong press into a match",
+            setOf(0 to 0), hints)
+    }
+
+    @Test fun aCorrectPressStillCountsIfTheChainChangesBeforeTheLoopRuns() {
+        start(listOf(on(0), on(1), AutoPlay.Element.Delay(1000), on(2)), step = true)
+        runner.stepPadPressed(0, 0)
+        chain.value = 1
+        tick()
+        chain.value = 0
+        tick()
+        assertEquals("A correct press on the guided chain must not be lost during the page change",
+            setOf(1 to 0), hints)
+    }
+
     @Test fun aFinalTouchWaitsUntilItsPadIsPlayed() {
         start(listOf(on(0)), step = true)
         assertEquals(setOf(0 to 0), hints)

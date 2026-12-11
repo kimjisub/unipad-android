@@ -228,7 +228,8 @@ class AutoPlayRunner(
 
 	// Step mode state
 	private val stepPendingPads = mutableSetOf<Int>()
-	private val pressedKeysQueue = mutableListOf<Int>()
+	private data class StepPress(val key: Int, val chain: Int)
+	private val pressedKeysQueue = mutableListOf<StepPress>()
 	private val pressedKeysLock = Any()
 	private var stepScanned = false
 	private var stepStartProgress = 0
@@ -818,15 +819,15 @@ class AutoPlayRunner(
 	}
 
 	fun stepPadPressed(x: Int, y: Int) {
-		val key = guideKey(x, y)
+		val press = StepPress(guideKey(x, y), chain.value)
 		synchronized(pressedKeysLock) {
-			pressedKeysQueue.add(key)
+			pressedKeysQueue.add(press)
 		}
 		wake()
 	}
 
 	private fun drainPressedKeys() {
-		val keys: List<Int>
+		val keys: List<StepPress>
 		synchronized(pressedKeysLock) {
 			keys = pressedKeysQueue.toList()
 			pressedKeysQueue.clear()
@@ -834,8 +835,8 @@ class AutoPlayRunner(
 
 		val removedKeys = mutableListOf<Int>()
 		synchronized(stepPendingPads) {
-			for (key in keys) {
-				if (stepPendingPads.remove(key)) {
+			for ((key, pressedChain) in keys) {
+				if (pressedChain == stepChainValue && stepPendingPads.remove(key)) {
 					removedKeys.add(key)
 				}
 			}
