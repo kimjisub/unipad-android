@@ -14,6 +14,7 @@ import org.junit.Assert.fail
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasAnyAncestor
@@ -105,15 +106,13 @@ class LargeTextLayoutTest : BaseUITest() {
             checkDetailPanel(prefix)
             deselectTestPack(prefix)
             checkFooter(prefix)
-            try {
-                openSettings()
-            } catch (failure: AssertionError) {
-                val state = compose.onNode(hasTestTag("main_tab_settings")).fetchSemanticsNode().config
-                    .getOrNull(SemanticsProperties.Selected)
-                println("Settings selection after the native check failed: Compose=$state")
-                takeScreenshot("${prefix}_settings_native_failure")
-                throw failure
-            }
+            val settings = device.wait(Until.findObject(By.desc(str(R.string.setting))), 5000L)
+            assertNotNull("Could not find the Settings button", settings)
+            settings!!.click()
+            // Check the app's actual state: the native selected-property query can disagree
+            // with a Compose tab even while the Settings content is already visible.
+            compose.onNode(hasTestTag("main_tab_settings")).assertIsSelected()
+            compose.onNode(hasText(str(R.string.settings_storage))).assertIsDisplayed()
             takeScreenshot("${prefix}_settings")
             errors.checkSucceeds {
                 val theme = compose.onNode(hasText(str(R.string.settings_theme)))

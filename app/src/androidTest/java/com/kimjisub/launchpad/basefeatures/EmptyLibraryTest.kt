@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.Modifier
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -65,7 +66,6 @@ class EmptyLibraryTest {
         compose.onNodeWithTag("empty_steps").assertIsDisplayed()
         compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
         compose.onNodeWithText(screen.text(R.string.set_restore_title)).assertDoesNotExist()
-        compose.onNodeWithText(screen.text(R.string.set_restore_title)).assertDoesNotExist()
         val bounds = compose.onNodeWithTag("empty_get_pack").fetchSemanticsNode().boundsInRoot
         val density = screen.onMain { screen.resumed().resources.displayMetrics.density }
         assertTrue("Primary action is shorter than 48dp", bounds.height / density >= 48)
@@ -92,7 +92,7 @@ class EmptyLibraryTest {
         compose.onNodeWithTag("empty_steps").assertIsDisplayed()
         guide.edit().putBoolean("ended", true).commit()
         compose.onNodeWithTag("empty_settings").performClick()
-        screen.node(By.res("main_tab_settings").selected(true))
+        compose.onNodeWithTag("main_tab_settings").assertIsSelected()
         screen.device.pressBack()
         screen.node(By.res("empty_get_pack"))
         compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
