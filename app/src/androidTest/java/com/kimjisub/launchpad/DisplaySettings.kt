@@ -270,7 +270,8 @@ internal object DisplaySettings {
     /**
      * The wait of [setUserRotation], apart from the device so it can be checked against a clock of
      * its own. A read that differs from [rotation] within [ROTATION_READ_LAG_MS] of the last shell
-     * write (the time [write] returns) may still be the value from before it, so it is read again rather than written over; one that
+     * write (the time [write] returns) may still be the value from before it, so it is read again rather
+     * than written over; one that
      * still differs after that is Android replacing it, and is written again. Running out of time
      * names the last value read and the number of writes. Without an [applied] check, as for
      * [keepUserRotation], the window configuration is read only for that failure message. With a
@@ -315,8 +316,12 @@ internal object DisplaySettings {
                 }
                 continue
             }
-            if (applied != null) shown = windows()
-            if ((applied == null || applied(shown, userRotation)) && now() - writtenAt >= ROTATION_HOLD_MS) return
+            // Keep polling the preference during the hold. A slow window dump here could hide a
+            // replacement and make a value read before the hold count as kept after it.
+            if (now() - writtenAt >= ROTATION_HOLD_MS) {
+                if (applied != null) shown = windows()
+                if (applied == null || applied(shown, userRotation)) return
+            }
             sleep(100)
         } while (now() < deadline)
         if (applied == null) shown = windows()

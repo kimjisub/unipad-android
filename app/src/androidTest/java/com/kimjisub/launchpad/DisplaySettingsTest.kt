@@ -121,6 +121,14 @@ class DisplaySettingsTest {
         assertTrue("written again $gap ms after the first write", gap <= 350 + 120)
     }
 
+    /** A slow layout query must not hide a replacement while the rotation is still being held. */
+    @Test fun layoutIsReadOnlyAfterTheRotationHasBeenHeld() {
+        val display = FakeRotation(replacedAfter = 350, replacedWrites = 1, windowCallMs = 600)
+        display.await()
+        assertEquals("writes", 2, display.writes.size)
+        assertEquals("layout reads", 1, display.windowReads)
+    }
+
     @Test fun runningOutOfTimeNamesTheLastReadAndTheWrites() {
         val display = FakeRotation(lateBy = 145, settles = false)
         val failure = assertThrows(AssertionError::class.java) { display.await() }
@@ -151,6 +159,7 @@ class DisplaySettingsTest {
         val settles: Boolean = true,
         val checksLayout: Boolean = true,
         val homeReturnMs: Long = 0,
+        val windowCallMs: Long = CALL_MS,
     ) {
         var time = 0L
         val writes = mutableListOf<Long>()
@@ -166,7 +175,7 @@ class DisplaySettingsTest {
                 val replaced = replacedAfter != null && writes.size <= replacedWrites && since >= replacedAfter
                 if (since < lateBy || replaced) BEFORE else WRITTEN
             },
-            windows = { time += CALL_MS; windowReads++; "windows" },
+            windows = { time += windowCallMs; windowReads++; "windows" },
             applied = if (checksLayout) { _, userRotation -> settles && userRotation == WRITTEN } else null,
             now = { time },
             sleep = { time += it },
