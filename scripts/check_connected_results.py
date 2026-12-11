@@ -83,7 +83,27 @@ def judge_outcomes(label, cases, device_api, lines, reasons):
 
 
 SourceClass = namedtuple("SourceClass", "module path names unnamed suppressions")
-Case = namedtuple("Case", "classname name outcome")
+Case = namedtuple("Case", "classname name outcome xml_assumption_failure", defaults=[False])
+
+
+def platform_locale_assumption(element):
+    failures = element.findall('failure')
+    if len(failures) != 1 or element.find('error') is not None or element.find('skipped') is not None:
+        return False
+    trace = (failures[0].text or '').splitlines()
+    return bool(trace and trace[0] == 'org.junit.AssumptionViolatedException: ' + LOCALE_API_REASON
+                and all(not line.strip() or line.startswith('\tat ') for line in trace[1:]))
+
+
+def device_cases(cases, device_api):
+    """Preserve ordinary failures; only the exact older-API assumption becomes a skip."""
+    result = []
+    for case in cases:
+        policy = API_SKIPS.get(f'{case.classname}#{case.name}')
+        if case.xml_assumption_failure and policy and device_api is not None and device_api < policy[0]:
+            case = case._replace(outcome='skipped')
+        result.append(case)
+    return result
 
 
 def source_files(module):
@@ -124,7 +144,8 @@ def reported_cases(module):
             continue
         for element in elements:
             outcome = next((name for name in OUTCOMES if element.find(name) is not None), None)
-            cases.append(Case(element.get("classname"), element.get("name"), outcome))
+            cases.append(Case(element.get("classname"), element.get("name"), outcome,
+                              platform_locale_assumption(element)))
     return cases, unreadable
 
 
@@ -145,6 +166,7 @@ def duplicate_cases(cases):
 def judge_module(module, lines, reasons, device_api=None):
     expected = expected_tests(module)
     cases, unreadable = reported_cases(module)
+    cases = device_cases(cases, device_api)
     discovered = len(cases)
     lines += [f"{module}_expected={expected}", f"{module}_discovered={discovered}"]
     reasons += unreadable + duplicate_cases(cases)
@@ -243,6 +265,7 @@ def judge_selection(selectors, modules, lines, reasons, device_api=None):
     cases = []
     for module in modules:
         module_cases, unreadable = reported_cases(module)
+        module_cases = device_cases(module_cases, device_api)
         cases += module_cases
         reasons += unreadable
     reasons += duplicate_cases(cases)
@@ -392,8 +415,11 @@ def main():
     else:
         for module in args.modules:
             judge_module(module, lines, reasons, args.device_api)
-    cases = [case for module in args.modules for case in reported_cases(module)[0]]
+    cases = device_cases([case for module in args.modules for case in reported_cases(module)[0]], args.device_api)
     outcomes = count_outcomes(cases)
+    assumptions = sum(case.outcome == 'skipped' and case.xml_assumption_failure for case in cases)
+    raw_failures = sum(case.outcome == 'failure' or case.xml_assumption_failure for case in cases)
+    lines += [f'raw_xml_failures={raw_failures}', f'xml_assumption_failures={assumptions}']
     lines += [f"total_discovered={len(cases)}", f"total_executed={len(cases) - outcomes['skipped']}",
               f"total_passed={len(cases) - sum(outcomes.values())}"]
     lines += [f"total_{outcome}={count}" for outcome, count in outcomes.items()]
@@ -401,6 +427,18 @@ def main():
         judge_starts(args.test_starts, args.modules, lines, reasons)
     if args.gradle_output:
         reasons += install_failures(args.gradle_output)
+    reporter_failure = False
+    if assumptions and not reasons and args.gradle_output:
+        try:
+            gradle = Path(args.gradle_output).read_text(encoding='utf-8', errors='replace')
+        except OSError:
+            gradle = ''
+        unrelated = re.search(r'unknown platform error|platformexception|device.*disconnected|'
+                              r'instrumentation.*failed|process crashed', gradle, re.IGNORECASE)
+        reporter_failure = ('FAILURE: Build failed with an exception.' in gradle
+                            and 'There were failing tests.' in gradle and not unrelated
+                            and raw_failures == assumptions)
+    lines.append(f'gradle_assumption_reporter_failure={int(reporter_failure)}')
     lines.append("verdict=" + ("fail" if reasons else "pass"))
     lines += [f"reason={reason}" for reason in reasons]
     print("\n".join(lines))

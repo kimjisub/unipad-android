@@ -5,6 +5,7 @@ import androidx.core.graphics.drawable.toBitmap
 import android.os.LocaleList
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
@@ -32,9 +33,8 @@ import java.io.File
 import java.util.Locale
 import com.kimjisub.launchpad.activity.cappedFontScale
 
-@RunWith(PlatformLocaleRunner::class)
+@RunWith(AndroidJUnit4::class)
 class AppearanceAndInsetsTest : PlaybackScreenTest() {
-    @RequiresPlatformLocales
     @Test fun languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin() {
         assumeTrue("Requires API 33: LocaleManager.applicationLocales", android.os.Build.VERSION.SDK_INT >= 33)
         val prefs = PreferenceManager(screen.context)

@@ -72,10 +72,14 @@ result, duplicate result or failure still fails the run. Without a device API, a
 Run these cases on an API 33+ phone when one is available; an emulator compatibility check does
 not replace that phone check.
 
-`PlatformLocaleRunner` reports these cases as JUnit ignored tests before setup on older devices.
-This preserves `<skipped>` results under Orchestrator; its connected XML reporter writes an
-ordinary `AssumptionViolatedException` as a failure. The checker verifies each ignored event
-against a skipped XML result and reports ignored events separately from test starts.
+The connected XML reporter can write a JUnit assumption as a failure. The checker recognizes
+only the exact platform-locale assumption for the names and device APIs below. It reports the
+original XML failure count alongside the separate skip count. Any other exception, including
+an additional cleanup failure, remains a failure.
+The connected runner accepts Gradle's failed-test exit only when these assumptions explain
+every XML failure and all result, start and cleanup checks pass. It preserves
+`connected_gradle_exit_code=1` in `ui-status.txt`. Other Gradle errors and failed device
+restoration still fail the run.
 
 | Test | Below API 33 | Reason |
 |---|---|---|

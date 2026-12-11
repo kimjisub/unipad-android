@@ -1,5 +1,6 @@
 """Version-specific assumptions remain skips, never passes or missing tests."""
 import contextlib
+import html
 import importlib.util
 import io
 from pathlib import Path
@@ -12,17 +13,21 @@ checker = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(checker)
 CLASS = 'com.kimjisub.launchpad.basefeatures.AppearanceAndInsetsTest'
 METHOD = 'languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin'
+ASSUMPTION = 'org.junit.AssumptionViolatedException: Requires API 33: LocaleManager.applicationLocales\n\tat org.junit.Assume.assumeTrue(Assume.java:68)\n'
 
 
 class ApiSkipTest(unittest.TestCase):
-    def judge(self, api, outcome='skipped', name=METHOD, selected=True, missing=False, duplicate=False):
+    def judge(self, api, outcome='skipped', name=METHOD, selected=True, missing=False, duplicate=False,
+              detail='', extra_error=False):
         with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
             source = Path('app/src/androidTest/AppearanceAndInsetsTest.kt')
             source.parent.mkdir(parents=True)
             source.write_text(f'package {CLASS.rpartition(".")[0]}\nclass AppearanceAndInsetsTest {{\n@Test fun {METHOD}() {{}}\n}}')
             results = Path('app') / checker.RESULTS
             results.mkdir(parents=True)
-            child = f'<{outcome}/>' if outcome else ''
+            child = f'<{outcome}>{html.escape(detail)}</{outcome}>' if outcome else ''
+            if extra_error:
+                child += '<error>cleanup failed</error>'
             row = f'<testcase classname="{CLASS}" name="{name}">{child}</testcase>'
             (results / 'TEST-test.xml').write_text('<testsuite>' + ('' if missing else row * (2 if duplicate else 1)) + '</testsuite>')
             args = ['check_connected_results.py', '--device-api', str(api), 'app']
@@ -104,6 +109,22 @@ class ApiSkipTest(unittest.TestCase):
             with patch.object(checker, 'reported_cases', return_value=([case], [])):
                 checker.judge_starts(path, ['app'], lines, reasons)
             self.assertTrue(reasons)
+
+    def test_connected_xml_assumption_is_a_skip_only_for_the_named_older_api(self):
+        code, output = self.judge(31, outcome='failure', detail=ASSUMPTION)
+        self.assertEqual(0, code, output)
+        self.assertIn('total_passed=0', output)
+        self.assertIn('total_skipped=1', output)
+        self.assertIn('raw_xml_failures=1', output)
+        self.assertIn('xml_assumption_failures=1', output)
+        self.assertEqual(1, self.judge(37, outcome='failure', detail=ASSUMPTION)[0])
+
+    def test_xml_assumption_never_masks_another_failure(self):
+        for detail in ('', 'java.lang.AssertionError: ' + checker.LOCALE_API_REASON,
+                       ASSUMPTION + '\tSuppressed: java.lang.AssertionError: cleanup failed\n'):
+            self.assertEqual(1, self.judge(31, outcome='failure', detail=detail)[0])
+        self.assertEqual(1, self.judge(31, outcome='failure', detail=ASSUMPTION, extra_error=True)[0])
+        self.assertEqual(1, self.judge(31, outcome='failure', name='other', detail=ASSUMPTION)[0])
 
 
 if __name__ == '__main__':

@@ -96,7 +96,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                    kill_during_tests=False, term_during_tests=False, captures=None, left_on_device=None, pull_exit=0, clear_exit=0,
                    check_fails_after_tests=False, adb_notice=False, term_during_preparation=False,
                    install_exit=0, restore_fails=False, preparation_signal=signal.SIGTERM, tee_exit=0,
-                   term_during_restore=False):
+                   term_during_restore=False, source_replacements=None, result_xml=None):
         """Run the script with fake adb/Gradle; Gradle writes `results` ({module: cases}).
 
         `sources` maps a module to its ExampleTest count or to {class name: (count, header)}.
@@ -126,7 +126,10 @@ class ConnectedTestRunnerTest(unittest.TestCase):
             for class_name, (count, header) in classes.items():
                 path = root / module / source_path(class_name)
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(source(count, class_name, header))
+                text = source(count, class_name, header)
+                for before, after in (source_replacements or {}).get(module, {}).items():
+                    text = text.replace(before, after)
+                path.write_text(text)
         for module, cases in (stale or {}).items():
             path = root / module / RESULTS / "debug/TEST-old.xml"
             path.parent.mkdir(parents=True)
@@ -136,7 +139,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         for module, cases in results.items():
             path = root / "fake-results" / module / RESULTS / "debug/emulator-5678 - 15/TEST-new.xml"
             path.parent.mkdir(parents=True)
-            path.write_text(junit_xml(cases))
+            path.write_text((result_xml or {}).get(module, junit_xml(cases)))
         for name, content in (earlier or {}).items():
             path = root / ".ci-results" / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -214,6 +217,49 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                                            sig=signal.SIGTERM if term_during_tests else signal.SIGKILL)
         result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True)
         return root, result
+
+    def platform_locale_run(self, api=31, **options):
+        name = 'com.kimjisub.launchpad.basefeatures.AppearanceAndInsetsTest'
+        method = 'languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin'
+        xml = (f'<testsuite><testcase classname="{name}" name="{method}"><failure>'
+               'org.junit.AssumptionViolatedException: Requires API 33: LocaleManager.applicationLocales\n'
+               '\tat org.junit.Assume.assumeTrue(Assume.java:68)\n</failure></testcase></testsuite>')
+        arguments = dict(gradle_exit=1,
+                         gradle_output="FAILURE: Build failed with an exception.\n* What went wrong:\n"
+                                       "Execution failed for task ':app:connectedDebugAndroidTest'.\n"
+                                       "> There were failing tests. See the report at: report.html\n",
+                         sources={'app': {name: (1, '')}, 'design': {'DesignTest': (1, '')}},
+                         results={'app': [(name, method, 'failure')], 'design': passed(1, 'DesignTest')},
+                         source_replacements={'app': {'test0': method}}, result_xml={'app': xml})
+        arguments.update(options)
+        with patch.dict(os.environ, {'CONNECTED_TEST_DEVICE_API': str(api)}):
+            return self.run_runner(**arguments)
+
+    @run_alone
+    def test_platform_locale_reporter_failures_are_separate_skips(self):
+        _, result = self.platform_locale_run()
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        for line in ('total_passed=1', 'total_skipped=1', 'total_failure=0',
+                     'raw_xml_failures=1', 'connected_gradle_exit_code=1', 'run_verdict=pass',
+                     'gradle_assumption_reporter_failure=1', 'first_failure=none'):
+            self.assertIn(line, result.stdout)
+
+    @run_alone
+    def test_platform_locale_reporter_exception_keeps_other_gradle_errors(self):
+        for options in ({'gradle_exit': 2}, {'gradle_output': 'Unknown platform error: There were failing tests.'}):
+            _, result = self.platform_locale_run(**options)
+            self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertIn('run_verdict=fail', result.stdout)
+        _, result = self.platform_locale_run(api=37)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('run_verdict=fail', result.stdout)
+
+    @run_alone
+    def test_platform_locale_reporter_exception_keeps_cleanup_failure(self):
+        _, result = self.platform_locale_run(restore_fails=True)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('cleanup_failure=', result.stdout)
+        self.assertIn('run_verdict=fail', result.stdout)
 
     def assert_probe_packages_removed(self, root):
         calls = (root / "adb-calls.txt").read_text().splitlines()

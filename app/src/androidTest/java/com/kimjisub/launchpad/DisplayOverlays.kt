@@ -70,13 +70,14 @@ object DisplayOverlays {
         var failure: Throwable? = null
         try {
             awaitApplied("before switching to ${overlays.joinToString()}")
-            overlays.forEach {
-                val result = device.executeShellCommand("cmd overlay enable-exclusive --category $it")
-                check(result.isBlank()) { "Could not enable $it: $result" }
-            }
+            // One UI must select the mode before it receives the framework's matching resources.
             if (previousSamsungGestures != null) {
                 val gestures = if (GESTURAL_NAVIGATION in overlays) "1" else "0"
                 device.executeShellCommand("settings put global $SAMSUNG_GESTURES $gestures")
+            }
+            overlays.forEach {
+                val result = device.executeShellCommand("cmd overlay enable-exclusive --category $it")
+                check(result.isBlank()) { "Could not enable $it: $result" }
             }
             awaitApplied("after switching to ${overlays.joinToString()}")
             return block()
