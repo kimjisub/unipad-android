@@ -2,11 +2,18 @@ package com.kimjisub.launchpad.viewmodel
 
 import android.app.Application
 import androidx.lifecycle.ViewModelStore
+import com.kimjisub.launchpad.adapter.UniPackItem
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.fb.StoreVO
 import io.mockk.coEvery
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -15,6 +22,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
@@ -24,11 +33,11 @@ class StoreViewModelRetryTest {
     private val scheduler = TestCoroutineScheduler()
     private val owner = ViewModelStore()
     private val catalog = Feed()
+    private val workspace = mockk<WorkspaceManager>(relaxed = true)
     private lateinit var vm: StoreViewModel
 
     @Before fun setUp() {
         Dispatchers.setMain(StandardTestDispatcher(scheduler))
-        val workspace = mockk<WorkspaceManager>(relaxed = true)
         coEvery { workspace.getUnipacks() } returns emptyList()
         vm = StoreViewModel(mockk<Application>(relaxed = true), catalog, mockk(relaxed = true),
             workspace, mockk(relaxed = true), mockk(relaxed = true))
@@ -67,6 +76,92 @@ class StoreViewModelRetryTest {
         assertEquals(3, catalog.attached)
         assertEquals(0, catalog.detached)
     }
+
+    @Test fun retryReadsAnImportedPackBeforeTheCatalogArrives() {
+        val reads = controlledReads()
+        vm.open()
+        finishRead(nextRead(reads), emptyList())
+        catalog.listener.onFailed()
+        vm.retry()
+        val refresh = nextRead(reads)
+        finishRead(refresh, listOf(importedPack()))
+        catalog.listener.onAdded(StoreVO(code = "imported"), "imported")
+        assertTrue("retry did not refresh the imported pack", vm.storeItems.single().downloaded)
+    }
+
+    @Test fun retryMarksAnEntryThatArrivesBeforeTheLibraryRefresh() {
+        val reads = controlledReads()
+        vm.open()
+        finishRead(nextRead(reads), emptyList())
+        catalog.listener.onFailed()
+        vm.retry()
+        val refresh = nextRead(reads)
+        catalog.listener.onAdded(StoreVO(code = "imported"), "imported")
+        assertFalse(vm.storeItems.single().downloaded)
+        finishRead(refresh, listOf(importedPack()))
+        assertTrue("late library result did not mark the entry", vm.storeItems.single().downloaded)
+    }
+
+    @Test fun anOlderLibraryReadCannotUndoTheRetryRefresh() {
+        val reads = controlledReads()
+        vm.open()
+        val oldRead = nextRead(reads)
+        catalog.listener.onFailed()
+        vm.retry()
+        finishRead(nextRead(reads), listOf(importedPack()))
+        // The old scan finishes last, before even the catalogue arrives.
+        finishRead(oldRead, emptyList())
+        catalog.listener.onAdded(StoreVO(code = "imported"), "imported")
+        assertTrue("the old scan replaced the retry result", vm.storeItems.single().downloaded)
+    }
+
+    @Test fun retryPreservesDownloadProgressAndSelection() {
+        val reads = controlledReads()
+        vm.open()
+        finishRead(nextRead(reads), emptyList())
+        catalog.listener.onAdded(StoreVO(code = "imported"), "imported")
+        val item = vm.storeItems.single()
+        vm.toggle(item)
+        item.downloading = true
+        item.playText = "42%"
+        item.downloadFraction = 0.42f
+        vm.retry()
+        finishRead(nextRead(reads), listOf(importedPack()))
+        assertTrue(item.downloading)
+        assertFalse(item.downloaded)
+        assertTrue(item.isToggle)
+        assertEquals("42%", item.playText)
+        assertEquals(0.42f, item.downloadFraction)
+        assertEquals(1, vm.storeItems.size)
+        assertEquals(2, catalog.attached)
+        assertEquals(0, catalog.detached)
+    }
+
+    private data class Read(val result: CompletableDeferred<List<UniPackItem>>, val job: Job)
+
+    private fun controlledReads(): Channel<Read> = Channel<Read>(Channel.UNLIMITED).also { reads ->
+        coEvery { workspace.getUnipacks() } coAnswers {
+            val result = CompletableDeferred<List<UniPackItem>>()
+            reads.send(Read(result, currentCoroutineContext()[Job]!!))
+            result.await()
+        }
+    }
+
+    private fun nextRead(reads: Channel<Read>): Read = runBlocking {
+        withTimeout(5000) { reads.receive() }
+    }
+
+    private fun finishRead(read: Read, packs: List<UniPackItem>) {
+        read.result.complete(packs)
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (!read.job.isCompleted && System.nanoTime() < deadline) {
+            scheduler.runCurrent()
+            Thread.sleep(1)
+        }
+        assertTrue("library read did not finish", read.job.isCompleted)
+    }
+
+    private fun importedPack() = UniPackItem(mockk { io.mockk.every { id } returns "imported" }, mockk())
 
     private class Feed : StoreCatalog {
         var attached = 0

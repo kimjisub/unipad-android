@@ -772,6 +772,8 @@ normal-launch comparison, and restore that state after capturing both addresses.
 The guide runs in the main screen's Store tab. `basefeatures.StoreGuideTest` checks entry from
 an empty library, normal Store entry without a tip, hiding the tip, choosing a pack, relaunching,
 playing the downloaded pack with the first-pad tip, and opening the file picker after a list failure.
+It also imports a ZIP through a document provider while the failed Store tab stays selected, retries,
+and checks that the imported pack is marked downloaded and opens with its sounds loaded.
 `StorePackPanelLayoutTest` measures the guide title and list-failure line at 200% font size in the
 narrow panel, including every spaced language, and checks that Hide tip remains reachable.
 The step rail belongs only to the guide, and the store's pack information and round action button
