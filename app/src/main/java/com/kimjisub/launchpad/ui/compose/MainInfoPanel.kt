@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -61,6 +62,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -79,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.ui.theme.Orange
+import com.kimjisub.launchpad.ui.theme.PadCyan
 import com.kimjisub.launchpad.viewmodel.MainPackPanelViewModel
 import com.kimjisub.launchpad.viewmodel.MainTotalPanelViewModel
 import java.text.DateFormat
@@ -277,6 +280,141 @@ fun MainPackInfoPanel(
 				Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
 				Box(Modifier.align(Alignment.End)) { play() }
 			}
+		}
+	}
+}
+
+/**
+ * The store's panel before a pack is chosen: how many packs the store has and how many of them are
+ * already in the library. [packCount] is null while the catalogue is still being read.
+ */
+@Composable
+fun StoreSummaryPanel(packCount: Int?, downloadedCount: Int?, modifier: Modifier = Modifier) {
+	PanelSurface(modifier) {
+		BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+			Column(
+				Modifier
+					.verticalScroll(rememberScrollState())
+					.heightIn(min = maxHeight)
+					.fillMaxWidth(),
+				verticalArrangement = Arrangement.spacedBy(8.dp),
+			) {
+				Box(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+					Icon(painterResource(R.drawable.sym_shopping_basket), null, Modifier.size(44.dp), tint = PadCyan)
+				}
+				FactGrid(
+					listOf(
+						Fact(R.drawable.sym_library_music, packCount?.toString() ?: "-", stringResource(R.string.STP_count)),
+						Fact(R.drawable.sym_download, downloadedCount?.toString() ?: "-", stringResource(R.string.STP_downloadedCount)),
+					),
+					52.dp,
+				)
+			}
+		}
+	}
+}
+
+/** What the store panel's main button does for the chosen pack. */
+enum class StorePackAction { DOWNLOAD, DOWNLOADING, PLAY, RETRY }
+
+/**
+ * A store pack: its title, what it has and how often it was received, and at the bottom right one
+ * orange button that changes with the pack's state: download, a progress ring while it comes in,
+ * Play once it is in the library, download again after a failure. [status] is the word for the
+ * state ("42%", "Downloaded", "Failed").
+ */
+@Composable
+fun StorePackInfoPanel(
+	title: String,
+	producer: String,
+	hasLed: Boolean,
+	hasAutoPlay: Boolean,
+	downloadCount: String,
+	action: StorePackAction,
+	progress: Float?,
+	status: String,
+	onAction: () -> Unit,
+	onYoutubeClick: () -> Unit,
+	onLibraryClick: () -> Unit,
+	onImportClick: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	PanelSurface(modifier) {
+		Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+			Text(
+				text = title,
+				fontSize = 18.sp,
+				lineHeight = 23.sp,
+				fontWeight = FontWeight.Medium,
+				color = MaterialTheme.colorScheme.onSurface,
+				maxLines = 2,
+				overflow = TextOverflow.Ellipsis,
+			)
+			Text(
+				text = producer,
+				fontSize = 13.sp,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+			if (hasLed || hasAutoPlay) {
+				Spacer(Modifier.height(8.dp))
+				FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+					if (hasLed) FeatureName(R.drawable.sym_lightbulb, stringResource(R.string.led))
+					if (hasAutoPlay) FeatureName(R.drawable.sym_autoplay, stringResource(R.string.autoPlay))
+				}
+			}
+			Spacer(Modifier.height(12.dp))
+			FactGrid(listOf(Fact(R.drawable.sym_download, downloadCount, stringResource(R.string.SPP_downloadCount))), 52.dp)
+			if (status.isNotEmpty()) {
+				Spacer(Modifier.height(12.dp))
+				Text(
+					text = status,
+					fontSize = 14.sp,
+					color = if (action == StorePackAction.RETRY) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+					modifier = Modifier.testTag("store_status"),
+				)
+			}
+		}
+		Spacer(Modifier.height(8.dp))
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			PanelButton(R.drawable.ic_youtube_24dp, stringResource(R.string.cd_youtube), onClick = onYoutubeClick)
+			when (action) {
+				StorePackAction.PLAY -> PanelButton(R.drawable.sym_library_music, stringResource(R.string.main_tab_library), onClick = onLibraryClick)
+				StorePackAction.RETRY -> PanelButton(R.drawable.sym_folder_open, stringResource(R.string.import_unipack), onClick = onImportClick)
+				else -> {}
+			}
+			Spacer(Modifier.weight(1f))
+			StoreActionButton(action, progress, status, onAction)
+		}
+	}
+}
+
+@Composable
+private fun StoreActionButton(action: StorePackAction, progress: Float?, status: String, onClick: () -> Unit) {
+	val name = when (action) {
+		StorePackAction.PLAY -> stringResource(R.string.unipack_play)
+		StorePackAction.DOWNLOADING -> status
+		else -> stringResource(R.string.download)
+	}
+	Box(
+		Modifier
+			.size(MainPlaySize)
+			.focusRing(CircleShape)
+			.clip(CircleShape)
+			.then(if (action == StorePackAction.DOWNLOADING) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
+			.semantics { contentDescription = name }
+			.testTag("store_action"),
+		contentAlignment = Alignment.Center,
+	) {
+		when (action) {
+			StorePackAction.DOWNLOADING -> {
+				val ring = Modifier.size(MainPlaySize - 8.dp)
+				if (progress == null) CircularProgressIndicator(ring, color = PadCyan, strokeWidth = 4.dp)
+				else CircularProgressIndicator({ progress }, ring, color = PadCyan, strokeWidth = 4.dp, trackColor = MaterialTheme.colorScheme.surfaceVariant)
+			}
+			StorePackAction.PLAY -> PlayCircle(MainPlaySize, 36.dp)
+			else -> OrangeCircle(R.drawable.sym_download, MainPlaySize, 32.dp)
 		}
 	}
 }
@@ -490,6 +628,18 @@ private fun FactRows(facts: List<Fact>, perRow: Int, height: Dp, stretchLast: Bo
 	}
 }
 
+/** [FactRows] for a panel whose facts need no placing around a header: the store's. */
+@Composable
+private fun FactGrid(facts: List<Fact>, height: Dp, stretchLast: Boolean = false) {
+	val measurer = rememberTextMeasurer()
+	val style = LocalTextStyle.current.copy(fontSize = FactValueSize)
+	BoxWithConstraints(Modifier.fillMaxWidth()) {
+		val room = with(LocalDensity.current) { ((maxWidth - FactGap) / 2 - FactChrome).toPx() }
+		val perRow = if (facts.all { measurer.measure(it.value, style, softWrap = false, maxLines = 1).size.width <= room }) 2 else 1
+		FactRows(facts, perRow, height, stretchLast)
+	}
+}
+
 /** A fact's value size, and the width its tile takes besides the value: padding, icon and gap. */
 private val FactValueSize = 17.sp
 private val FactValueMinSize = 10.sp
@@ -554,7 +704,7 @@ private fun MoreMenu(modifier: Modifier, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun PanelSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun PanelSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
 	Column(
 		modifier = modifier
 			.fillMaxSize()

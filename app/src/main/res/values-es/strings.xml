@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">es</string>
 	<string name="language">Español</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -43,6 +42,7 @@
 	<string name="midi_connect_title">Conectar dispositivo MIDI</string>
 	<string name="import_unipack">Importar UniPack</string>
 	<string name="store">Tienda</string>
+	<string name="main_tab_library">Biblioteca</string>
 
 	<!--Setting-->
 	<string name="setting">Configuración</string>
@@ -58,7 +58,6 @@
 	<!--Community-->
 	<string name="community">Comunidad</string>
 	<string name="officialHomepage">Sitio Web Oficial</string>
-	<string name="officialHomepage_">Sitio Web Oficial de UniPad</string>
 	<string name="officialFacebook">Facebook Oficial</string>
 	<string name="officialFacebook_">Soporte Técnico</string>
 	<string name="facebookCommunity">Comunidad de Facebook</string>
@@ -66,7 +65,6 @@
 	<string name="naverCafe">Naver Café</string>
 	<string name="naverCafe_">Coreano</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk a Dev. kimjisub</string>
 	<string name="kakaotalk_">Excepto Soporte Técnico</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -171,10 +169,7 @@
 	<string name="theme_delete_confirm">¿Eliminar \"%s\"?</string>
 	<string name="theme_add_title">Agregar Tema</string>
 	<string name="theme_add_zip">Importar archivo ZIP</string>
-	<string name="theme_add_zip_desc">Importar un archivo de tema .zip desde tu dispositivo.</string>
 	<string name="theme_add_create">Crear tu propio tema</string>
-	<string name="theme_add_create_desc">Aprende cómo crear un tema personalizado.</string>
-	<string name="theme_apk_deprecated">Los temas APK ya no son compatibles. Usa temas ZIP en su lugar.</string>
 	<string name="theme_type_builtin">Integrado</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -185,7 +180,6 @@
 	<string name="settings_storage">Almacenamiento</string>
 	<string name="settings_theme">Tema</string>
 	<string name="settings_storage_download">Almacenamiento de Descargas</string>
-	<string name="settings_developer">Desarrollador</string>
 	<string name="settings_app">Aplicación</string>
 	<string name="settings_user">Usuario</string>
 	<string name="settings_device">Dispositivo</string>
@@ -249,8 +243,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Almacenamiento específico de la app. Sin permisos necesarios. Se elimina al desinstalar la app.</string>
-	<string name="workspace_desc_documents_android10">Carpeta de Documentos compartida. Solo disponible en Android 10.</string>
-	<string name="workspace_desc_external_sd">Almacenamiento en tarjeta SD externa. Portable entre dispositivos.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Respaldo)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -277,7 +269,6 @@
 	<string name="transfer_result_failed">Falló</string>
 	<string name="transfer_done">Listo</string>
 	<string name="transfer_no_items">No hay UniPacks seleccionados</string>
-	<string name="transfer_select_source">Selecciona un origen</string>
 	<string name="transfer_format_label">Formato</string>
 	<string name="transfer_format_folder">Carpeta</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -294,31 +285,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">Respaldo</string>
-	<string name="backup_description">Conectar con carpeta Documents/Unipad</string>
 	<string name="backup_grant_access">Conectar Carpeta de Respaldo</string>
 	<string name="backup_revoke">Desconectar Carpeta de Respaldo</string>
 	<string name="backup_invalid_folder">Por favor selecciona la carpeta Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad no pudo conservar el acceso a esta carpeta. Vuelve a elegir Documents/Unipad.</string>
 	<string name="picker_unavailable">Ninguna app de este dispositivo puede elegir archivos o carpetas.</string>
 	<string name="backup_backup_button">Respaldar</string>
-	<string name="backup_backup_description">Copiar UniPacks a carpeta de respaldo</string>
 	<string name="backup_restore_button">Restaurar</string>
-	<string name="backup_restore_description">Copiar UniPacks desde carpeta de respaldo</string>
-	<string name="backup_guide_title">Conectar carpeta de respaldo</string>
-	<string name="backup_guide_description">Conecta la carpeta Documents/Unipad para respaldar o restaurar tus UniPacks.\nEsta carpeta persiste incluso al desinstalar la app.</string>
-	<string name="backup_guide_step1">1. Se abrirá un selector de carpetas</string>
-	<string name="backup_guide_step2">2. Si Documents/Unipad existe, selecciónala</string>
-	<string name="backup_guide_step3">3. Si no, crea una carpeta "Unipad" en Documents y selecciónala</string>
-	<string name="backup_guide_continue">Continuar</string>
 	<string name="backup_recovery_title">UniPacks encontrados</string>
-	<string name="backup_recovery_message">Se encontraron %d UniPacks en la carpeta de respaldo.\n¿Deseas restaurarlos?</string>
 	<string name="backup_recovery_restore">Restaurar</string>
 	<string name="backup_recovery_later">Después</string>
 	<string name="settings_play">Interpretación</string>
 	<string name="trace_log_classic">Mostrar números de orden en los pads</string>
-	<string name="trace_log_classic_desc">Con el registro de trazos activado al tocar, muestra el orden de los toques como números en cada pad en lugar de líneas y puntos</string>
 	<string name="slide_mode">Deslizar por los pads</string>
-	<string name="slide_mode_desc">Al arrastrar el dedo hasta un pad, este suena y el pad que se abandona se detiene</string>
 	<string name="no_app_for_link">Ninguna app de este dispositivo puede abrir este enlace.</string>
 	<string name="trace_display_style">Estilo de los trazos</string>
 	<string name="trace_numbers">Números</string>
@@ -422,26 +401,6 @@
 	<string name="first_play_menu_help">Ayuda para tocar</string>
 	<string name="first_play_menu_help_desc">Si no hay sonido</string>
 	<string name="first_play_set_title">Volver a mostrar los consejos iniciales</string>
-	<string name="first_play_set_desc">Muestra los consejos una vez más: en la Tienda si no tienes packs, y la próxima vez que abras un pack</string>
-	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
-	<string name="first_play_step_get">Consigue un pack</string>
-	<string name="first_play_step_open">Abrir</string>
-	<string name="first_play_store_title">Elige una canción que te guste</string>
-	<string name="first_play_store_body">Toca una en la lista para descargarla aquí.</string>
-	<string name="first_play_store_net">Necesitas conexión a internet para descargar packs.</string>
-	<string name="first_play_store_hide">Ocultar consejo</string>
-	<string name="store_download_progress">Descargando %1$d%%</string>
-	<string name="store_download_progress_unknown">Descargando</string>
-	<string name="store_download_stay">Quédate en esta pantalla hasta que termine</string>
-	<string name="store_done_label">Descargado</string>
-	<string name="store_done_list">Ir a mis packs</string>
-	<string name="store_fail_title">No se pudo descargar</string>
-	<string name="store_fail_body">Revisa tu conexión e inténtalo de nuevo.</string>
-	<string name="store_fail_retry">Volver a descargar</string>
-	<string name="store_fail_file">Abrir un archivo</string>
-	<string name="store_listfail_title">No se pudo cargar la lista de packs</string>
-	<string name="store_listfail_body">Revisa tu conexión a internet e inténtalo de nuevo.</string>
-	<string name="store_listfail_retry">Reintentar</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Reto de una sección</string>
@@ -504,4 +463,13 @@
 	<string name="preview_name">Vista previa</string>
 	<string name="preview_playing">Reproduciendo</string>
 	<string name="preview_stopped">Detenido</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Consigue un pack</string>
+	<string name="first_play_step_open">Abrir</string>
+	<string name="first_play_store_title">Elige una canción que te guste</string>
+	<string name="first_play_store_body">Toca una en la lista para descargarla aquí.</string>
+	<string name="first_play_store_net">Necesitas conexión a internet para descargar packs.</string>
+	<string name="first_play_store_hide">Ocultar consejo</string>
+	<string name="store_listfail_title">No se pudo cargar la lista de packs</string>
 </resources>

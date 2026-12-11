@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -127,6 +128,10 @@ private val TITLE_GAP = 14.dp
 private val LINKS_GAP = 8.dp
 private val SHORT_LINK_GAP = 4.dp
 
+/** Tablets draw the tip a quarter larger, as the empty pack list does. */
+private const val TABLET_SCALE = 1.25f
+private const val TABLET_MIN_WIDTH_DP = 600
+
 /**
  * The tip's text in the space it is measured in, vertically wrapping its content. [outlined] picks
  * the wording for an outlined pad; without one the tip says to tap any pad. [onForm] hears which
@@ -140,7 +145,9 @@ fun FirstPlayTipText(
 	modifier: Modifier = Modifier,
 	onForm: (FirstPlayTipForm) -> Unit = {},
 ) {
-	ProvideTabletScale {
+	val base = LocalDensity.current
+	val scale = if (LocalConfiguration.current.smallestScreenWidthDp >= TABLET_MIN_WIDTH_DP) TABLET_SCALE else 1f
+	CompositionLocalProvider(LocalDensity provides Density(base.density * scale, base.fontScale)) {
 		BoxWithConstraints(modifier) {
 			val title = stringResource(if (outlined) R.string.first_play_coach_title_ring else R.string.first_play_coach_title_any)
 			val shortTitle = stringResource(R.string.first_play_coach_title_short)

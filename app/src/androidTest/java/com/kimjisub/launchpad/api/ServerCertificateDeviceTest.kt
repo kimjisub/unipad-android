@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -144,7 +145,7 @@ class ServerCertificateDeviceTest {
         compose.waitUntil(10000) {
             compose.onAllNodesWithTag("store_detail").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
-        compose.onNode(hasText(context.getString(R.string.download)) and hasAnyAncestor(hasTestTag("store_detail")))
+        compose.onNode(hasContentDescription(context.getString(R.string.download)) and hasAnyAncestor(hasTestTag("store_detail")))
             .assertIsDisplayed().performClick()
 
         // The list row, not the detail panel, reports the result of a download.

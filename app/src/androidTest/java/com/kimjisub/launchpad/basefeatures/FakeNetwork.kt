@@ -19,13 +19,20 @@ import java.util.concurrent.CopyOnWriteArrayList
 class FakeNetwork(zip: ByteArray) {
     val requests = CopyOnWriteArrayList<String>()
     val catalog = FakeCatalog()
+    var invalidDownload = false
+    var downloadRelease: java.util.concurrent.CountDownLatch? = null
+    val downloadStarted = java.util.concurrent.CountDownLatch(1)
     private val client = OkHttpClient.Builder().addInterceptor(Interceptor { chain ->
         val request = chain.request()
         val url = request.url.toString()
         requests += url
         val path = request.url.encodedPath
         val body = when (url) {
-            "https://fixture.invalid/store.zip" -> zip.toResponseBody("application/zip".toMediaType())
+            "https://fixture.invalid/store.zip" -> {
+                downloadStarted.countDown()
+                check(downloadRelease?.await(30, java.util.concurrent.TimeUnit.SECONDS) != false) { "Test download was never released" }
+                (if (invalidDownload) "not a pack".toByteArray() else zip).toResponseBody("application/zip".toMediaType())
+            }
             else -> throw AssertionError("Unexpected network request: $url ($path)")
         }
         Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("Fixture").body(body).build()

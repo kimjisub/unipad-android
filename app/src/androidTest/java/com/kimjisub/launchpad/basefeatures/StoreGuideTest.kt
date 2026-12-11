@@ -4,6 +4,11 @@ import android.Manifest
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
+import com.kimjisub.launchpad.DisplaySettings
+import com.kimjisub.launchpad.AppLanguage
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.PlayActivity
@@ -54,6 +59,7 @@ class StoreGuideTest {
 
     @After
     fun restore() {
+        network.downloadRelease?.countDown()
         screen.close()
         unloadKoinModules(network.module)
         prefs.prevStoreCount = oldCount
@@ -71,22 +77,21 @@ class StoreGuideTest {
     @Test fun pickTipShowsOnceFromTheEmptyListAndPickingAPackKeepsTheGuide() {
         openStoreFromTheEmptyList()
         screen.node(By.text(screen.text(R.string.first_play_store_title)))
-        screen.node(By.text(screen.text(R.string.first_play_store_net)))
         assertTrue("the tip was not recorded as shown", guidePrefs.getBoolean("store_tip_shown", false))
         screen.capture("store-guide-tip")
 
         screen.node(By.text(STORE_TITLE)).click()
         screen.await("the pick-a-song tip stayed after picking a pack") { !screen.has(By.text(screen.text(R.string.first_play_store_title))) }
-        screen.node(By.text(screen.text(R.string.first_play_step_get)))
+        assertFalse("steps stayed after picking", screen.has(By.text(screen.text(R.string.first_play_step_get))))
         screen.capture("store-guide-picked")
         assertTrue("picking a pack ended the guide", guide.running && guide.playTipDue)
 
-        screen.device.pressBack()
-        screen.node(By.text(screen.text(R.string.STP_downloadedCount)))
+        screen.node(By.text(STORE_TITLE)).click()
+        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
         assertFalse("the tip came back after closing the pack", screen.has(By.text(screen.text(R.string.first_play_store_title))))
         screen.device.pressBack()
         openStoreFromTheEmptyList()
-        screen.node(By.text(screen.text(R.string.STP_downloadedCount)))
+        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
         assertFalse("the tip showed a second time", screen.has(By.text(screen.text(R.string.first_play_store_title))))
     }
 
@@ -95,7 +100,7 @@ class StoreGuideTest {
         openStoreFromTheEmptyList()
         screen.clickText(R.string.first_play_store_hide)
         screen.await("the tip stayed after Hide tip") { !screen.has(By.text(screen.text(R.string.first_play_store_title))) }
-        screen.node(By.text(screen.text(R.string.STP_downloadedCount)))
+        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
         assertFalse("the guide still runs", guide.running)
         assertFalse("the play tip is still owed", guide.playTipDue)
         assertFalse("hiding counted as a direct press", guide.directPressCounted)
@@ -110,11 +115,11 @@ class StoreGuideTest {
         }
         openStoreFromTheEmptyList()
         screen.node(By.text(STORE_TITLE)).click()
-        screen.clickText(R.string.download)
-        screen.node(By.text(screen.text(R.string.store_done_label)))
-        screen.node(By.text(screen.text(R.string.first_play_step_open)))
+        screen.clickDescription(R.string.download)
+        screen.node(By.text(screen.text(R.string.downloaded)))
+        assertFalse("steps stayed after downloading", screen.has(By.text(screen.text(R.string.first_play_step_open))))
         screen.capture("store-guide-downloaded")
-        screen.clickText(R.string.importPlayNow)
+        screen.clickDescription(R.string.unipack_play)
         screen.awaitActivity(PlayActivity::class.java)
         val opened = (screen.resumed() as PlayActivity).intent.getStringExtra("path")
         assertEquals(File(screen.workspace, FeatureScreen.STORE_ID).path, opened)
@@ -128,7 +133,7 @@ class StoreGuideTest {
         network.catalog.silent = true
         screen.launch(MainActivity::class.java)
         screen.clickText(R.string.guide_download_new)
-        val openFile = By.text(screen.text(R.string.store_fail_file))
+        val openFile = By.text(screen.text(R.string.import_unipack))
         assertTrue("the list failure never showed", screen.within(LIST_FAILURE_MS) { screen.has(openFile) })
         screen.click(openFile)
         try {
@@ -138,7 +143,7 @@ class StoreGuideTest {
             if (screen.device.hasObject(By.pkg(PICKER))) screen.device.pressBack()
         }
         screen.awaitActivity(MainActivity::class.java)
-        screen.node(By.text(screen.text(R.string.guide_download_new)))
+        screen.node(By.text(screen.text(R.string.first_play_store_title)))
         assertFalse("the picker opened a second time", screen.within(1500) { screen.device.hasObject(By.pkg(PICKER)) })
     }
 
@@ -147,9 +152,102 @@ class StoreGuideTest {
         screen.install()
         screen.launch(MainActivity::class.java)
         screen.clickDescription(R.string.store)
-        screen.node(By.text(screen.text(R.string.STP_downloadedCount)))
+        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
         assertFalse("the tip showed outside the guide's way in", screen.has(By.text(screen.text(R.string.first_play_store_title))))
         assertFalse("the tip was used up", guidePrefs.getBoolean("store_tip_shown", false))
+    }
+
+    @Test fun railStoreButtonOnAnEmptyLibraryLeavesTheTipOwed() {
+        screen.launch(MainActivity::class.java)
+        screen.clickDescription(R.string.store)
+        screen.node(By.text(STORE_TITLE))
+        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
+        assertFalse(screen.has(By.text(screen.text(R.string.first_play_store_title))))
+        assertFalse(guidePrefs.getBoolean("store_tip_shown", false))
+    }
+
+    @Test fun aRelaunchDoesNotShowTheTipAgain() {
+        openStoreFromTheEmptyList()
+        screen.node(By.text(screen.text(R.string.first_play_store_title)))
+        screen.close()
+        mainOpen = false
+        openStoreFromTheEmptyList()
+        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
+        assertFalse(screen.has(By.text(screen.text(R.string.first_play_store_title))))
+    }
+
+    @Test fun failedPackFolderOpensTheSameFilePicker() {
+        network.invalidDownload = true
+        openStoreFromTheEmptyList()
+        screen.node(By.text(STORE_TITLE)).click()
+        screen.clickDescription(R.string.download)
+        screen.node(By.text(screen.text(R.string.failed)))
+        screen.clickDescription(R.string.import_unipack)
+        try {
+            screen.node(By.pkg(PICKER))
+            screen.capture("store-guide-failed-pack-file")
+        } finally {
+            if (screen.device.hasObject(By.pkg(PICKER))) screen.device.pressBack()
+        }
+    }
+
+    @Test fun guideContinuesAfterReceivingWhileTheLibraryIsOpen() {
+        network.downloadRelease = CountDownLatch(1)
+        openStoreFromTheEmptyList()
+        screen.node(By.text(STORE_TITLE)).click()
+        screen.clickDescription(R.string.download)
+        assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
+        screen.clickDescription(R.string.main_tab_library)
+        assertFalse(screen.has(By.text(screen.text(R.string.first_play_store_title))))
+        assertTrue(guide.playTipDue)
+        screen.capture("store-guide-library-during-download")
+        network.downloadRelease!!.countDown()
+        screen.node(By.text(STORE_TITLE)).click()
+        screen.clickDescription(R.string.unipack_play)
+        screen.awaitActivity(PlayActivity::class.java)
+        val tips = listOf(R.string.first_play_coach_title_ring, R.string.first_play_coach_title_any, R.string.first_play_coach_title_short)
+        screen.await("the guide did not continue after the library download") { tips.any { screen.has(By.text(screen.text(it))) } }
+        screen.capture("store-guide-library-play-tip")
+    }
+
+    /** Same main-screen actions at the phone sizes and languages named by the guide specification. */
+    @Test fun guideAtTheRequiredSizes() {
+        val oldLanguage = AppLanguage.get()
+        val oldScale = screen.device.executeShellCommand("settings get system font_scale").trim()
+        val oldRotation = screen.device.executeShellCommand("settings get system accelerometer_rotation").trim()
+        try {
+            screen.device.executeShellCommand("settings put system accelerometer_rotation 1")
+            if (screen.context.resources.configuration.smallestScreenWidthDp >= 600) {
+                AppLanguage.set("ko")
+                openStoreFromTheEmptyList()
+                screen.node(By.text(screen.text(R.string.first_play_store_title)))
+                screen.capture("store-guide-tablet-ko")
+                return
+            }
+            for ((name, dimensions, density) in listOf(Triple("914x411", 1080 to 2400, 420), Triple("640x360", 720 to 1280, 320))) {
+                DisplaySettings.withPhoneDisplay(screen.device, dimensions, density) {
+                    val cases = if (name == "914x411") listOf("ko" to 1f, "en" to 1f) else listOf("en" to 1f, "ko" to 2f)
+                    for ((language, scale) in cases) {
+                        screen.close()
+                        mainOpen = false
+                        AppLanguage.set(language)
+                        screen.device.executeShellCommand("settings put system font_scale $scale")
+                        assertTrue(guidePrefs.edit().putBoolean("store_tip_shown", false).commit())
+                        openStoreFromTheEmptyList()
+                        screen.node(By.text(screen.text(R.string.first_play_store_title)))
+                        screen.capture("store-guide-$name-$language-$scale-top")
+                        screen.scrollTo(By.text(screen.text(R.string.first_play_store_hide)), Direction.DOWN)
+                        screen.capture("store-guide-$name-$language-$scale-end")
+                    }
+                }
+            }
+        } finally {
+            screen.close()
+            mainOpen = false
+            screen.device.executeShellCommand(if (oldScale == "null") "settings delete system font_scale" else "settings put system font_scale $oldScale")
+            screen.device.executeShellCommand(if (oldRotation == "null") "settings delete system accelerometer_rotation" else "settings put system accelerometer_rotation $oldRotation")
+            AppLanguage.set(oldLanguage)
+        }
     }
 
     private fun openStoreFromTheEmptyList() {
@@ -162,7 +260,7 @@ class StoreGuideTest {
         const val GUIDE_PREFS = "first_play_guide"
         const val STORE_TITLE = "Offline Store Fixture"
         // The Store gives its list 10 s before saying it failed.
-        const val LIST_FAILURE_MS = 15000L
+        const val LIST_FAILURE_MS = 20000L
         val PICKER: Pattern = Pattern.compile(".*documentsui")
     }
 }

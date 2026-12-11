@@ -38,7 +38,7 @@ class StoreGuideVisitTest {
 
 		val next = StoreGuideVisit(guide, fromGuide = true)
 		assertFalse("the tip showed once already", next.tipVisible)
-		assertTrue("the guide still runs, so the steps stay", next.stepsVisible)
+		assertFalse("steps belong only to the tip", next.stepsVisible)
 	}
 
 	@Test fun anotherWayIntoTheStoreShowsNoTipAndLeavesItOwed() {
@@ -61,7 +61,7 @@ class StoreGuideVisitTest {
 		val visit = StoreGuideVisit(guide, fromGuide = true)
 		visit.onPackPicked()
 		assertFalse(visit.tipVisible)
-		assertTrue(visit.stepsVisible)
+		assertFalse("the chosen pack has no steps", visit.stepsVisible)
 		assertTrue(guide.running)
 		assertTrue(guide.playTipDue)
 	}

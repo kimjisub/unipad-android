@@ -11,12 +11,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performScrollTo
@@ -29,151 +29,86 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.kimjisub.launchpad.activity.ThemeActivity
-import com.kimjisub.launchpad.ui.compose.FirstPlayStep
-import com.kimjisub.launchpad.ui.compose.StorePackActions
-import com.kimjisub.launchpad.ui.compose.StorePackPanelContent
-import com.kimjisub.launchpad.ui.compose.StorePackStatus
+import com.kimjisub.launchpad.activity.StoreUnreachable
+import com.kimjisub.launchpad.ui.compose.StoreGuideTipContent
+import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import org.junit.After
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.Locale
 
-/** The Store's pack card at the size a 640x360 dp phone with a navigation bar at its side gives it, with the first-play steps on top. */
+/** The two texts this change adds, in the narrow store panel at 200% text size. */
 @RunWith(AndroidJUnit4::class)
 class StorePackPanelLayoutTest {
-    @get:Rule
-    val compose = createEmptyComposeRule()
-
+    @get:Rule val compose = createEmptyComposeRule()
     private val app = InstrumentationRegistry.getInstrumentation().targetContext
     private var host: ActivityScenario<ThemeActivity>? = null
     private var language by mutableStateOf("en")
-    private var status by mutableStateOf<StorePackStatus>(StorePackStatus.Failed)
-    private var fontScale by mutableStateOf(1f)
-    private var step by mutableStateOf(FirstPlayStep.GET)
+    private var failure by mutableStateOf(false)
 
-    @After fun close() {
-        host?.close()
-    }
+    @After fun close() { host?.close() }
 
-    /** Nothing has to be scrolled to: the reason and both actions show in full, and so does the last detail. */
-    @Test fun failedCardFitsWithoutScrolling() {
-        show()
-        for (code in listOf("en", "ko")) {
-            language = code
-            assertWhole(code, R.string.store_fail_title, R.string.store_fail_body, R.string.store_fail_retry, R.string.store_fail_file, R.string.SPP_downloadCount)
-            assertWhole(code, COUNT)
-        }
-    }
-
-    @Test fun downloadedCardFitsWithoutScrolling() {
-        status = StorePackStatus.Downloaded(canPlay = true)
-        step = FirstPlayStep.OPEN
-        show()
-        for (code in listOf("en", "ko")) {
-            language = code
-            assertWhole(code, R.string.store_done_label, R.string.importPlayNow, R.string.store_done_list, R.string.SPP_downloadCount)
-            assertWhole(code, COUNT)
-        }
-    }
-
-    /** A language with longer text may scroll the details, but never hides what happened or what to do next. */
-    @Test fun statusAndActionsShowInFullInEveryLanguage() {
-        show()
-        for (code in LANGUAGES) {
-            language = code
-            assertWhole(code, R.string.store_fail_title, R.string.store_fail_body, R.string.store_fail_retry, R.string.store_fail_file)
-        }
-    }
-
-    /** 200% text: what happened is on top even after scrolling down meanwhile, and it and "Play now" keep one line. */
-    @Test fun largeTextResultComesBackToTheTop() {
-        fontScale = 2f
-        step = FirstPlayStep.OPEN
-        for (code in listOf("en", "ko")) {
-            language = code
-            status = StorePackStatus.Downloading(percent = 42, fraction = 0.42f, received = "5.20", total = "12.46")
-            if (host == null) show()
-            compose.onNode(hasText(context().getString(R.string.store_download_stay), substring = true), useUnmergedTree = true).performScrollTo()
-            compose.waitForIdle()
-            assertWholeWords(code, context().getString(R.string.store_download_progress, 42))
-            status = StorePackStatus.Downloaded(canPlay = true)
-            assertWhole(code, R.string.store_done_label, R.string.importPlayNow)
-            for (id in listOf(R.string.store_done_label, R.string.importPlayNow)) assertOneLine(code, id)
-        }
-    }
-
-    /** 200% text: results, progress and the main action never break inside a word, in any language that puts spaces between words. */
     @Test fun largeTextKeepsWordsWhole() {
-        fontScale = 2f
         show()
         for (code in SPACED_LANGUAGES) {
             language = code
-            val texts = listOf(
-                StorePackStatus.Downloading(percent = 100, fraction = 1f, received = "12.46", total = "12.46") to
-                    listOf(context().getString(R.string.store_download_progress, 100)),
-                StorePackStatus.Downloaded(canPlay = true) to listOf(R.string.store_done_label, R.string.importPlayNow).map(context()::getString),
-                StorePackStatus.Failed to listOf(R.string.store_fail_title, R.string.store_fail_retry).map(context()::getString),
-            )
-            for ((state, labels) in texts) {
-                status = state
+            for ((failed, id) in listOf(false to R.string.first_play_store_title, true to R.string.store_listfail_title)) {
+                failure = failed
                 compose.waitForIdle()
-                if (code == "fil") {
-                    val name = when (state) {
-                        is StorePackStatus.Downloading -> "progress"
-                        is StorePackStatus.Downloaded -> "downloaded"
-                        else -> "failed"
-                    }
-                    assertTrue(TestCaptures.screenshot(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()), "store-words/fil-$name.png"))
+                val text = context().getString(id)
+                val layouts = mutableListOf<TextLayoutResult>()
+                compose.onNode(hasText(text), useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                val layout = layouts.single()
+                for (line in 0 until layout.lineCount - 1) {
+                    val end = layout.getLineEnd(line)
+                    assertTrue("$code: $text breaks inside a word at $end",
+                        text[end - 1].isWhitespace() || text[end - 1] == '-')
                 }
-                for (label in labels) assertWholeWords(code, label)
+                if (code in listOf("ko", "fil")) {
+                    assertTrue(TestCaptures.screenshot(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()),
+                        "store-words/$code-${if (failed) "failed" else "guide"}.png"))
+                }
             }
         }
     }
 
-    /** 200% text: the second action is at the end of the scroll and shows in full there. */
-    @Test fun largeTextSecondActionIsReachable() {
-        fontScale = 2f
+    @Test fun largeTextGuideCanReachHideAtTheEnd() {
         show()
         for (code in listOf("en", "ko")) {
             language = code
-            for ((state, second, primary) in listOf(
-                Triple(StorePackStatus.Failed, R.string.store_fail_file, R.string.store_fail_retry),
-                Triple(StorePackStatus.Downloaded(canPlay = true), R.string.store_done_list, R.string.importPlayNow),
-            )) {
-                status = state
-                compose.waitForIdle()
-                compose.onNode(hasText(context().getString(second))).performScrollTo()
-                assertWhole(code, second, primary)
-            }
+            compose.waitForIdle()
+            val hide = compose.onNode(hasText(context().getString(R.string.first_play_store_hide)))
+            hide.performScrollTo()
+            val node = hide.fetchSemanticsNode()
+            assertTrue("$code: Hide tip is clipped", node.boundsInRoot.height >= node.size.height - 1)
         }
     }
 
     private fun show() {
-        host = ActivityScenario.launch(ThemeActivity::class.java).onActivity { it.setContent { Card() } }
+        host = ActivityScenario.launch(ThemeActivity::class.java)
+        ActivityReadiness.await(app, UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()), 10000, ThemeActivity::class.java)
+        host!!.onActivity { it.setContent { Panel() } }
+        compose.waitUntil(10000) {
+            compose.onAllNodesWithTag("store_layout_fixture", useUnmergedTree = true)
+                .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+        }
     }
 
-    @Composable
-    private fun Card() {
+    @Composable private fun Panel() {
         val localized = context()
         CompositionLocalProvider(
             LocalContext provides localized,
             LocalConfiguration provides localized.resources.configuration,
-            LocalDensity provides Density(LocalDensity.current.density, fontScale = fontScale),
+            LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f),
         ) {
-            Box(Modifier.requiredSize(CARD_WIDTH, CARD_HEIGHT)) {
-                StorePackPanelContent(
-                    title = "Layout fixture",
-                    subtitle = "Device test",
-                    downloadCount = COUNT,
-                    isLED = true,
-                    isAutoPlay = true,
-                    status = status,
-                    guideStep = step,
-                    actions = StorePackActions({}, {}, {}, {}, {}),
-                )
+            UniPadTheme {
+                Box(Modifier.requiredSize(202.dp, 328.dp).testTag("store_layout_fixture")) {
+                    if (failure) StoreUnreachable({}, {}, Modifier)
+                    else StoreGuideTipContent(true, {}, offline = true)
+                }
             }
         }
     }
@@ -182,51 +117,7 @@ class StorePackPanelLayoutTest {
         Configuration(app.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)) },
     )
 
-    private fun assertWhole(code: String, vararg texts: Int) = assertWhole(code, *texts.map { context().getString(it) }.toTypedArray())
-
-    private fun assertWhole(code: String, vararg texts: String) {
-        compose.waitForIdle()
-        for (text in texts) {
-            val node = compose.onNode(hasText(text), useUnmergedTree = true)
-            assertTrue("$code: \"$text\" is cut off: ${node.shown()} of ${node.size()}", node.whole())
-        }
-    }
-
-    private fun assertOneLine(code: String, id: Int) {
-        val text = context().getString(id)
-        assertEquals("$code: lines of \"$text\"", 1, layout(text).lineCount)
-    }
-
-    /** Every line ends at a space or a hyphen, never inside a word. */
-    private fun assertWholeWords(code: String, text: String) {
-        val layout = layout(text)
-        for (line in 0 until layout.lineCount - 1) {
-            val end = layout.getLineEnd(line)
-            assertTrue("$code: \"$text\" breaks inside a word at $end", text[end - 1].isWhitespace() || text[end - 1] == '-')
-        }
-    }
-
-    private fun layout(text: String): TextLayoutResult {
-        val layouts = mutableListOf<TextLayoutResult>()
-        compose.onNode(hasText(text), useUnmergedTree = true).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        return layouts.single()
-    }
-
-    /** Bounds in the root are clipped to what shows, so a node shown in full keeps its own size. */
-    private fun SemanticsNodeInteraction.shown(): Rect = fetchSemanticsNode().boundsInRoot
-    private fun SemanticsNodeInteraction.size() = fetchSemanticsNode().size
-    private fun SemanticsNodeInteraction.whole() = shown().height >= size().height - 1f && shown().width >= size().width - 1f
-
     private companion object {
-        const val COUNT = "1,191,430"
-
-        // As measured on a 640x360 dp window with a navigation bar and a cutout at its side (2/5 of what they
-        // leave, less the panel's left margin), and 360 dp less its top and bottom margins.
-        val CARD_WIDTH = 202.dp
-        val CARD_HEIGHT = 328.dp
-        val LANGUAGES = listOf(
-            "en", "ko", "de", "es", "fil", "fr", "hi", "id", "it", "ja", "ms", "my", "pt-BR", "ru", "th", "tr", "vi", "zh-CN",
-        )
-        val SPACED_LANGUAGES = LANGUAGES - setOf("ja", "my", "th", "zh-CN")
+        val SPACED_LANGUAGES = listOf("en", "ko", "de", "es", "fil", "fr", "hi", "id", "it", "ms", "pt-BR", "ru", "tr", "vi")
     }
 }

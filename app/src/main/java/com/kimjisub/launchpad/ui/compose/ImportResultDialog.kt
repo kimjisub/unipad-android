@@ -286,7 +286,7 @@ private fun InfoChip(icon: Int, text: String, description: String = text) {
 
 /** Icons next to text grow with the user's font scale, like the text itself. */
 @Composable
-internal fun textSized(size: TextUnit) = with(LocalDensity.current) { size.toDp() }
+private fun textSized(size: TextUnit) = with(LocalDensity.current) { size.toDp() }
 
 @Composable
 private fun MessageBox(message: String) {

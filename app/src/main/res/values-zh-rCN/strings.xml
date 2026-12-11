@@ -2,7 +2,6 @@
 <resources>
 	<string name="languageCode">zh-cn</string>
 	<string name="language">简体中文</string>
-	<string name="translated_by">Translated by 203Null</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -44,6 +43,7 @@
 	<string name="midi_connect_title">连接 MIDI 设备</string>
 	<string name="import_unipack">导入 UniPack</string>
 	<string name="store">商店</string>
+	<string name="main_tab_library">资料库</string>
 
 	<!--Setting-->
 	<string name="setting">设置</string>
@@ -59,7 +59,6 @@
 	<!--Community-->
 	<string name="community">社区</string>
 	<string name="officialHomepage">官方网站</string>
-	<string name="officialHomepage_">UniPad 官方网站</string>
 	<string name="officialFacebook">官方 Facebook</string>
 	<string name="officialFacebook_">技术支持</string>
 	<string name="facebookCommunity">Facebook 社区</string>
@@ -67,7 +66,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">韩文</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">与开发者 kimjisub 的 KakaoTalk</string>
 	<string name="kakaotalk_">非技术支持</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -169,10 +167,7 @@
 	<string name="theme_delete_confirm">删除 \"%s\"？</string>
 	<string name="theme_add_title">添加主题</string>
 	<string name="theme_add_zip">导入 ZIP 文件</string>
-	<string name="theme_add_zip_desc">从设备导入 .zip 主题文件。</string>
 	<string name="theme_add_create">创建自己的主题</string>
-	<string name="theme_add_create_desc">了解如何创建自定义主题。</string>
-	<string name="theme_apk_deprecated">APK主题已停止支持，请改用ZIP主题。</string>
 	<string name="theme_type_builtin">内置</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -183,7 +178,6 @@
 	<string name="settings_storage">存储</string>
 	<string name="settings_theme">主题</string>
 	<string name="settings_storage_download">下载存储</string>
-	<string name="settings_developer">开发者</string>
 	<string name="settings_app">应用</string>
 	<string name="settings_user">用户</string>
 	<string name="settings_device">设备</string>
@@ -248,8 +242,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">应用专用存储。无需权限。卸载应用时删除。</string>
-	<string name="workspace_desc_documents_android10">共享文档文件夹。仅在 Android 10 上可用。</string>
-	<string name="workspace_desc_external_sd">外置 SD 卡存储。可在设备间转移。</string>
 	<string name="workspace_backup_documents">Documents/UniPack（备份）</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -276,7 +268,6 @@
 	<string name="transfer_result_failed">失败</string>
 	<string name="transfer_done">完成</string>
 	<string name="transfer_no_items">未选择 UniPacks</string>
-	<string name="transfer_select_source">请选择来源</string>
 	<string name="transfer_format_label">格式</string>
 	<string name="transfer_format_folder">文件夹</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -294,31 +285,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">备份</string>
-	<string name="backup_description">连接 Documents/Unipad 文件夹</string>
 	<string name="backup_grant_access">连接备份文件夹</string>
 	<string name="backup_revoke">断开备份文件夹</string>
 	<string name="backup_invalid_folder">请选择 Documents/Unipad 文件夹</string>
 	<string name="backup_permission_refused">UniPad 无法保留此文件夹的访问权限。请重新选择 Documents/Unipad。</string>
 	<string name="picker_unavailable">此设备上没有可以选择文件或文件夹的应用。</string>
 	<string name="backup_backup_button">备份</string>
-	<string name="backup_backup_description">将 UniPacks 复制到备份文件夹</string>
 	<string name="backup_restore_button">恢复</string>
-	<string name="backup_restore_description">从备份文件夹复制 UniPacks</string>
-	<string name="backup_guide_title">连接备份文件夹</string>
-	<string name="backup_guide_description">连接 Documents/Unipad 文件夹以备份或恢复您的 UniPacks。\n即使卸载应用，此文件夹仍会保留。</string>
-	<string name="backup_guide_step1">1. 将打开文件夹选择器</string>
-	<string name="backup_guide_step2">2. 如果 Documents/Unipad 存在，请选择它</string>
-	<string name="backup_guide_step3">3. 如果不存在，请在 Documents 中创建 "Unipad" 文件夹并选择</string>
-	<string name="backup_guide_continue">继续</string>
 	<string name="backup_recovery_title">发现 UniPacks</string>
-	<string name="backup_recovery_message">在备份文件夹中发现 %d 个 UniPacks。\n是否要恢复？</string>
 	<string name="backup_recovery_restore">恢复</string>
 	<string name="backup_recovery_later">稍后</string>
 	<string name="settings_play">演奏</string>
 	<string name="trace_log_classic">在打击垫上显示顺序数字</string>
-	<string name="trace_log_classic_desc">演奏时开启“记录轨迹”后，在每个打击垫上用数字显示点击顺序，而不是线条和圆点</string>
 	<string name="slide_mode">滑过打击垫</string>
-	<string name="slide_mode_desc">手指滑到某个打击垫时该垫发声，离开的垫则停止</string>
 	<string name="no_app_for_link">此设备上没有可以打开该链接的应用。</string>
 	<string name="trace_display_style">轨迹显示方式</string>
 	<string name="trace_numbers">数字</string>
@@ -422,26 +401,6 @@
 	<string name="first_play_menu_help">演奏帮助</string>
 	<string name="first_play_menu_help_desc">没有声音时</string>
 	<string name="first_play_set_title">重新显示首次演奏提示</string>
-	<string name="first_play_set_desc">再显示一次提示：没有包时在商店中显示，下次打开包时也会显示</string>
-	<!-- Store: the pick-a-song tip, the pack card's download states and the pack list failure -->
-	<string name="first_play_step_get">获取包</string>
-	<string name="first_play_step_open">打开</string>
-	<string name="first_play_store_title">选一首你喜欢的歌</string>
-	<string name="first_play_store_body">在列表中点按一首，即可在这里下载。</string>
-	<string name="first_play_store_net">需要连接互联网才能获取包。</string>
-	<string name="first_play_store_hide">隐藏提示</string>
-	<string name="store_download_progress">正在下载 %1$d%%</string>
-	<string name="store_download_progress_unknown">正在下载</string>
-	<string name="store_download_stay">下载完成前请停留在此界面</string>
-	<string name="store_done_label">已下载</string>
-	<string name="store_done_list">前往我的包</string>
-	<string name="store_fail_title">下载失败</string>
-	<string name="store_fail_body">请检查网络连接后重试。</string>
-	<string name="store_fail_retry">重新下载</string>
-	<string name="store_fail_file">从文件打开</string>
-	<string name="store_listfail_title">无法加载包列表</string>
-	<string name="store_listfail_body">请检查互联网连接后重试。</string>
-	<string name="store_listfail_retry">重试</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">单段挑战</string>
@@ -502,4 +461,13 @@
 	<string name="preview_name">试听</string>
 	<string name="preview_playing">正在播放</string>
 	<string name="preview_stopped">已停止</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">获取包</string>
+	<string name="first_play_step_open">打开</string>
+	<string name="first_play_store_title">选一首你喜欢的歌</string>
+	<string name="first_play_store_body">在列表中点按一首，即可在这里下载。</string>
+	<string name="first_play_store_net">需要连接互联网才能获取包。</string>
+	<string name="first_play_store_hide">隐藏提示</string>
+	<string name="store_listfail_title">无法加载包列表</string>
 </resources>

@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import com.kimjisub.launchpad.unipack.runner.PackPreviewController
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -327,10 +328,12 @@ class MainActivityTest : BaseUITest() {
 
         device.findObject(By.desc(str(R.string.store))).click()
         assertTrue("Did not transition to the store screen", waitForStoreScreen())
+        assertTrue("The store tab is not the chosen one", waitForTab("store"))
         takeScreenshot("store_activity")
 
+        // Back leads from the store tab to the library tab beside the same rail.
         device.pressBack()
-        assertTrue("Could not return to the main screen", waitForMainScreen())
+        assertTrue("Could not return to the library", waitForTab("library"))
         takeScreenshot("back_from_store")
     }
 
@@ -349,7 +352,45 @@ class MainActivityTest : BaseUITest() {
         takeScreenshot("preview_name_on_long_press")
     }
 
-    /** Coming back from Store or Settings reads the pack list once. */
+    /** A preview playing in the library ends when another tab opens, and stays ended on coming back. */
+    @Test
+    fun testPreviewStopsWhenAnotherTabOpens() {
+        launchToMainScreen()
+        selectTestPack()
+        val control = device.wait(Until.findObject(By.res("main_preview_button")), 5000L)
+        assertNotNull("The chosen row has no preview control", control)
+        if (previewState() != PackPreviewController.State.PLAYING) control!!.click()
+        assertTrue("The preview did not start", waitForPreview(PackPreviewController.State.PLAYING))
+
+        device.findObject(By.desc(str(R.string.store))).click()
+        assertTrue("Did not transition to the store tab", waitForStoreScreen())
+        assertTrue("The preview kept playing in the store tab", waitForPreview(PackPreviewController.State.STOPPED))
+
+        device.pressBack()
+        assertTrue("Could not return to the library", waitForTab("library"))
+        SystemClock.sleep(1000)
+        assertEquals("The preview started again on coming back", PackPreviewController.State.STOPPED, previewState())
+    }
+
+    private fun previewState(): PackPreviewController.State? {
+        var state: PackPreviewController.State? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            state = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .filterIsInstance<MainActivity>().singleOrNull()?.previewState
+        }
+        return state
+    }
+
+    private fun waitForPreview(state: PackPreviewController.State, timeoutMillis: Long = 10_000L): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + timeoutMillis
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (previewState() == state) return true
+            SystemClock.sleep(100)
+        }
+        return false
+    }
+
+    /** Coming back from the store or settings tab reads the pack list once. */
     @Test
     fun testReturningToMainReadsThePackListOnce() {
         launchToMainScreen()
@@ -358,13 +399,13 @@ class MainActivityTest : BaseUITest() {
         device.findObject(By.desc(str(R.string.store))).click()
         assertTrue("Did not transition to the store screen", waitForStoreScreen())
         device.pressBack()
-        assertTrue("Could not return to the main screen", waitForMainScreen())
+        assertTrue("Could not return to the library", waitForTab("library"))
         val afterStore = settledListRefreshes()
         assertEquals("returning from the store must re-read the list once", start + 1, afterStore)
 
         openSettings()
         device.pressBack()
-        assertTrue("Could not return to the main screen", waitForMainScreen())
+        assertTrue("Could not return to the library", waitForTab("library"))
         assertEquals("returning from settings must re-read the list once", afterStore + 1, settledListRefreshes())
     }
 
@@ -455,7 +496,8 @@ class MainActivityTest : BaseUITest() {
     }
 
     private fun requestRefresh(main: MainActivity) {
-        MainActivity::class.java.getDeclaredMethod("update").apply { isAccessible = true }.invoke(main)
+        MainActivity::class.java.getDeclaredMethod("update", Boolean::class.javaPrimitiveType)
+            .apply { isAccessible = true }.invoke(main, false)
     }
 
     /** Completed list reads of the resumed main screen, once no read is running or starts for a while. */
@@ -469,7 +511,7 @@ class MainActivityTest : BaseUITest() {
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
                 val main = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
                     .filterIsInstance<MainActivity>().singleOrNull() ?: return@runOnMainSync
-                count = (delegate(main, "scrollToTopTrigger") as MutableIntState).intValue
+                count = (delegate(main, "listReads") as MutableIntState).intValue
                 refreshing = (delegate(main, "listRefreshing") as MutableState<*>).value as Boolean
             }
             if (count != last || refreshing) {
