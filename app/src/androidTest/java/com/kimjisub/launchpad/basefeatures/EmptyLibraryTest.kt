@@ -3,6 +3,19 @@ package com.kimjisub.launchpad.basefeatures
 import com.kimjisub.launchpad.ActivityReadiness
 
 import android.os.Build
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import com.kimjisub.launchpad.TestCaptures
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.text.TextLayoutResult
+import com.kimjisub.launchpad.ui.theme.Gray1
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -92,6 +105,8 @@ class EmptyLibraryTest {
             MainActivity.firstReadHoldForTest = null
             com.kimjisub.launchpad.ActivityReadiness.awaitMainLibraryRead(10000)
             compose.onNodeWithTag("empty_library").assertDoesNotExist()
+            assertTrue("The library read did not finish", screen.onMain { (screen.resumed() as MainActivity).libraryRead })
+            compose.onNodeWithText(FeatureScreen.TITLE).assertIsDisplayed()
             val after = compose.onNodeWithTag("main_tab_library").fetchSemanticsNode().boundsInRoot
             assertEquals("The rail moved when the first read finished", before, after)
             screen.capture("populated-library-read-complete")
@@ -99,6 +114,41 @@ class EmptyLibraryTest {
             hold.countDown()
             MainActivity.firstReadHoldForTest = null
         }
+    }
+
+    @Test fun updateCheckIsMutedOnlyInTheEmptyLibrary() {
+        screen.launch(MainActivity::class.java)
+        assertUpdateTextColor("app_update_notice", Gray1)
+        screen.close()
+        screen.install()
+        screen.launch(MainActivity::class.java)
+        assertUpdateTextColor("app_update_notice", Color(0xFF4283E6))
+    }
+
+    @Test fun fallbackUpdateCheckIsMutedAndKeepsItsAction() {
+        var checks = 0
+        screen.launch(MainActivity::class.java)
+        screen.onMain {
+            (screen.resumed() as MainActivity).setContent {
+                com.kimjisub.launchpad.ui.theme.UniPadTheme {
+                    com.kimjisub.launchpad.ui.compose.EmptyLibraryScreen(
+                        showSteps = true, offline = false,
+                        onGetPack = {}, onOpenFile = {}, onGuide = {}, onSettings = {},
+                        updateNotice = null, onCheckUpdate = { checks++ }, checkingUpdate = false,
+                    )
+                }
+            }
+        }
+        assertUpdateTextColor("empty_library", Gray1)
+        compose.onNode(hasText(screen.text(R.string.update_check)) and hasClickAction()).performClick()
+        assertEquals(1, checks)
+    }
+
+    private fun assertUpdateTextColor(parent: String, expected: Color) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNode(hasText(screen.text(R.string.update_check)) and hasAnyAncestor(hasTestTag(parent)), useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertEquals("Update text color in $parent", expected, layouts.single().layoutInput.style.color)
     }
 
     @Test fun screenReaderFollowsHeaderStepsCopyAndActions() {
@@ -190,6 +240,83 @@ class EmptyLibraryTest {
         screen.capture("empty-library-offline")
     }
 
+    @Test fun captureGuardRejectsPortraitBlackAndMisplacedFrames() {
+        val primary = Rect(120, 400, 560, 504)
+        val frame = Bitmap.createBitmap(1280, 720, Bitmap.Config.ARGB_8888)
+        val portrait = Bitmap.createBitmap(720, 1280, Bitmap.Config.ARGB_8888)
+        try {
+            assertTrue("The old capture path accepts a non-empty bitmap", frame.width > 0)
+            org.junit.Assert.assertFalse(emptyLibraryFrameIsVisible(frame, 1280 to 720, primary))
+            Canvas(frame).apply {
+                drawColor(android.graphics.Color.rgb(22, 30, 43))
+                drawRect(primary, Paint().apply { color = android.graphics.Color.rgb(255, 143, 0) })
+                drawRect(200f, 440f, 480f, 460f, Paint().apply { color = android.graphics.Color.BLACK })
+            }
+            assertTrue(emptyLibraryFrameIsVisible(frame, 1280 to 720, primary))
+            Canvas(portrait).drawRect(primary, Paint().apply { color = android.graphics.Color.rgb(255, 143, 0) })
+            org.junit.Assert.assertFalse(emptyLibraryFrameIsVisible(portrait, 1280 to 720, primary))
+            org.junit.Assert.assertFalse(emptyLibraryFrameIsVisible(frame, 1280 to 720, Rect(700, 400, 1000, 504)))
+            org.junit.Assert.assertFalse(emptyLibraryFrameIsVisible(frame, 1280 to 720, Rect()))
+            org.junit.Assert.assertFalse(emptyLibraryFrameIsVisible(frame, 1280 to 720, Rect(1200, 400, 1400, 504)))
+        } finally { frame.recycle(); portrait.recycle() }
+    }
+
+    private fun captureLayout(name: String, size: Pair<Int, Int>, density: Int, language: String, systemScale: String) {
+        val expectedSize = maxOf(size.first, size.second) to minOf(size.first, size.second)
+        val expectedScale = minOf(systemScale.toFloat(), 1.3f)
+        val relative = "basefeatures-captures/$name.png"
+        // A failed new attempt must not leave a previous successful-looking file at this path.
+        screen.device.executeShellCommand("rm -f ${TestCaptures.DIRECTORY}/$relative")
+        var previous: Bitmap? = null
+        var rejected = 0
+        var state = "No frame read"
+        try {
+            screen.await({ "No verified empty-library frame: $state; rejected=$rejected" }) {
+                compose.waitForIdle()
+                val configurationReady = screen.onMain {
+                    val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                        .filterIsInstance<MainActivity>().singleOrNull() ?: return@onMain false
+                    val config = activity.resources.configuration
+                    state = "locale=${config.locales[0].language} orientation=${config.orientation} " +
+                        "density=${config.densityDpi} appFontScale=${config.fontScale} systemFontScale=$systemScale"
+                    config.locales[0].language == language && config.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+                        config.densityDpi == density && kotlin.math.abs(config.fontScale - expectedScale) < .01f &&
+                        activity.window.decorView.hasWindowFocus()
+                }
+                val systemFontScale = screen.device.executeShellCommand("settings get system font_scale").trim().toFloatOrNull()
+                if (!configurationReady || systemFontScale != systemScale.toFloat() ||
+                    screen.device.displayWidth != expectedSize.first || screen.device.displayHeight != expectedSize.second) return@await false
+                val button = screen.device.findObject(By.res("empty_get_pack")) ?: return@await false
+                val primary = try {
+                    val label = screen.text(R.string.empty_primary)
+                    if (button.text != label && button.findObject(By.text(label)) == null) return@await false
+                    button.visibleBounds
+                } catch (_: androidx.test.uiautomator.StaleObjectException) { return@await false }
+                TestCaptures.save(screen.device, relative) { file ->
+                    if (!screen.device.takeScreenshot(file)) return@save false
+                    val frame = BitmapFactory.decodeFile(file.path) ?: return@save false
+                    try {
+                        state += " rotation=${screen.device.displayRotation} frame=${frame.width}x${frame.height} primary=$primary"
+                        if (!emptyLibraryFrameIsVisible(frame, expectedSize, primary)) {
+                            if (rejected++ == 0) TestCaptures.save(screen.device, "basefeatures-captures/rejected-$name.png") {
+                                file.copyTo(it, overwrite = true); true
+                            }
+                            previous?.recycle(); previous = null
+                            return@save false
+                        }
+                        val action = Bitmap.createBitmap(frame, primary.left, primary.top, primary.width(), primary.height())
+                        val stable = previous?.sameAs(action) == true
+                        previous?.recycle(); previous = action
+                        stable
+                    } finally { frame.recycle() }
+                }
+            }
+            assertTrue(TestCaptures.save(screen.device, "basefeatures-captures/$name-frame.txt") {
+                it.writeText("$state rejectedFrames=$rejected stablePrimaryFrames=2\n"); true
+            })
+        } finally { previous?.recycle() }
+    }
+
     @Test fun phoneKoreanAndEnglishAtDefaultAndLargeText() = layouts(1080 to 2400, 420, "phone")
     @Test fun shortPhoneKoreanAndEnglishAtDefaultAndLargeText() = layouts(720 to 1280, 320, "short")
 
@@ -207,10 +334,10 @@ class EmptyLibraryTest {
                     compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
                     compose.onNodeWithText(screen.text(R.string.empty_title)).assertIsDisplayed()
                     if (scale == "2.0") compose.onNodeWithTag("empty_pads").assertDoesNotExist()
-                    screen.capture("empty-library-$name-$language-$scale-start")
+                    captureLayout("empty-library-$name-$language-$scale-start", size, density, language, scale)
                     compose.onNodeWithText(screen.text(R.string.empty_guide)).performScrollTo().assertIsDisplayed()
                     compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
-                    screen.capture("empty-library-$name-$language-$scale-end")
+                    captureLayout("empty-library-$name-$language-$scale-end", size, density, language, scale)
                     screen.close()
                 }
             }
