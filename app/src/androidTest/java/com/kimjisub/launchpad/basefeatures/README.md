@@ -139,6 +139,10 @@ Readiness failure screenshots, activity state and hierarchy are kept under the s
 
 ## Screen transition synchronization
 
+Below API 33, the main-search keyboard layout cases invoke the displayed button's
+accessibility action to avoid stale injected touch coordinates after navigation restoration.
+They still require the real keyboard and drag the content above it.
+
 `FeatureScreen` retains the 10-second node, scroll and state deadlines. On API 34+,
 queries clear `UiAutomation`'s accessibility cache before reading the current window;
 locale recreation, rotation and DocumentsUI replacement can otherwise leave a previous

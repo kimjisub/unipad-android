@@ -415,7 +415,13 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
      * Opens a search field with [open] (by default the main screen's) and waits for its keyboard to
      * finish opening; returns the keyboard's top on screen.
      */
-    private fun openSearchKeyboard(open: () -> Unit = { screen.clickDescription(R.string.transfer_search) }): Int {
+    private fun openSearchKeyboard(open: () -> Unit = {
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            // Navigation restoration can leave older windows with the previous touch transform.
+            // Invoke the displayed button's action; keyboard and scrolling checks remain unchanged.
+            screen.accessibilityClick(By.desc(screen.text(R.string.transfer_search)), "Main search click")
+        } else screen.clickDescription(R.string.transfer_search)
+    }): Int {
         open()
         return screen.awaitKeyboardTopOnScreen()
     }
