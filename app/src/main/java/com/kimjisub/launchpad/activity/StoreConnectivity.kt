@@ -27,11 +27,7 @@ internal fun rememberInternetAvailable(): Boolean {
 	val connectivity = remember(context) { context.getSystemService(ConnectivityManager::class.java) }
 	val available = remember(connectivity) { mutableStateOf(hasInternet(connectivity)) }
 	DisposableEffect(connectivity) {
-		val callback = object : ConnectivityManager.NetworkCallback() {
-			override fun onAvailable(network: Network) { available.value = hasInternet(connectivity) }
-			override fun onLost(network: Network) { available.value = hasInternet(connectivity) }
-			override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) { available.value = hasInternet(connectivity) }
-		}
+		val callback = internetAvailabilityCallback(connectivity) { available.value = it }
 		val registered = try {
 			connectivity?.registerDefaultNetworkCallback(callback)
 			connectivity != null
@@ -41,4 +37,13 @@ internal fun rememberInternetAvailable(): Boolean {
 		onDispose { if (registered) connectivity?.unregisterNetworkCallback(callback) }
 	}
 	return available.value
+}
+
+internal fun internetAvailabilityCallback(
+    connectivity: ConnectivityManager?,
+    onChange: (Boolean) -> Unit,
+): ConnectivityManager.NetworkCallback = object : ConnectivityManager.NetworkCallback() {
+    override fun onAvailable(network: Network) { onChange(hasInternet(connectivity)) }
+    override fun onLost(network: Network) { onChange(hasInternet(connectivity)) }
+    override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) { onChange(hasInternet(connectivity)) }
 }

@@ -76,6 +76,28 @@ class EmptyLibraryTest {
         screen.capture("empty-library-first-action")
     }
 
+    @Test fun populatedLibraryKeepsItsRailPositionDuringTheFirstRead() {
+        screen.install()
+        val hold = java.util.concurrent.CountDownLatch(1)
+        MainActivity.firstReadHoldForTest = hold
+        try {
+            screen.launch(MainActivity::class.java)
+            compose.onNodeWithTag("main_tab_library").assertIsDisplayed()
+            compose.onNodeWithTag("main_tab_settings").assertIsDisplayed()
+            val before = compose.onNodeWithTag("main_tab_library").fetchSemanticsNode().boundsInRoot
+            screen.capture("populated-library-read-pending")
+            hold.countDown()
+            com.kimjisub.launchpad.ActivityReadiness.awaitMainLibraryRead(10000)
+            compose.onNodeWithTag("empty_library").assertDoesNotExist()
+            val after = compose.onNodeWithTag("main_tab_library").fetchSemanticsNode().boundsInRoot
+            assertEquals("The rail moved when the first read finished", before, after)
+            screen.capture("populated-library-read-complete")
+        } finally {
+            hold.countDown()
+            MainActivity.firstReadHoldForTest = null
+        }
+    }
+
     @Test fun screenReaderFollowsHeaderStepsCopyAndActions() {
         screen.launch(MainActivity::class.java)
         val expected = listOf(R.string.cd_logo, R.string.update_check, R.string.setting,
