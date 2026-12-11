@@ -88,7 +88,7 @@ class VirtualMidiServiceTest : com.kimjisub.launchpad.basefeatures.PlaybackScree
 		try {
 			await("Service did not attach to the play controller") { main { connection.state is VirtualMidiConnection.State.Connected } }
 			call("clear")
-			// Both layouts address the top-left pad of the same real pack used by the screen tests.
+			// Both layouts address the top-left pad of the same on-disk fixture pack used by the screen tests.
 			send(status,note,127)
 			screen.await("Real service input did not request the pack sound") { audio.plays.size == 1 }
 			assertEquals(audio.loaded.getValue("silence.wav"),audio.plays.single())

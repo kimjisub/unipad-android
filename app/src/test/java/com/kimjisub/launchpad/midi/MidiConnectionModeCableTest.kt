@@ -14,6 +14,7 @@ import android.media.midi.MidiDeviceInfo
 import android.media.midi.MidiInputPort
 import android.media.midi.MidiManager
 import android.os.Bundle
+import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.midi.driver.LaunchpadMK3
 import com.kimjisub.launchpad.midi.driver.LaunchpadMiniMK3
@@ -137,6 +138,68 @@ class MidiConnectionModeCableTest {
 		for (value in values) MidiConnection.driver.sendPadLed(0, 0, value)
 		assertTrue("the continuous light burst drained", completed.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
 		assertEquals("no missing or reordered light/off values", values, received.toList())
+	}
+
+	@Test fun proMk3_usbFallback_placesAttachRedrawAfterBothModeMessages() {
+		val pad = FakePad(PRO_MK3)
+		val lightWritten = CountDownLatch(1)
+		var modesBeforeLight = -1
+		pad.beforeWrite = { bytes ->
+			if (bytes.chunked(4).any { it == listOf(9, 0x90, 81, 37) }) {
+				modesBeforeLight = pad.modeCables().size
+				lightWritten.countDown()
+			}
+		}
+		val previous = MidiConnection.controller
+		val controller = mockk<MidiController>(relaxed = true)
+		every { controller.onAttach() } answers { MidiConnection.driver.sendPadLed(0, 0, 37) }
+		MidiConnection.controller = controller
+		try {
+			attach(pad)
+			assertTrue("attach redraw reached the controller", lightWritten.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+			assertEquals("initialization precedes the attach redraw", 2, modesBeforeLight)
+		} finally {
+			MidiConnection.controller = previous
+		}
+	}
+
+	@Test fun proMk3_reconnect_discardsTheRemovedConnectionsQueuedLights() {
+		val old = attachThroughMidiService(FakePad(PRO_MK3))
+		verify(timeout = TIMEOUT_MS) { old.connection.claimInterface(any(), true) }
+		val modeStarted = CountDownLatch(1)
+		val releaseMode = CountDownLatch(1)
+		old.beforeWrite = { bytes ->
+			if (bytes.firstOrNull()?.and(0x0F) == 4) {
+				modeStarted.countDown()
+				check(releaseMode.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+			}
+		}
+		try {
+			MidiConnection.driver = LaunchpadMK3()
+			assertTrue("old mode write started", modeStarted.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+			val oldDriver = MidiConnection.driver
+			repeat(512) { oldDriver.sendPadLed(0, 0, 37) }
+			old.unplug()
+			verify(timeout = TIMEOUT_MS) { old.connection.close() }
+			val fresh = attachThroughMidiService(FakePad(PRO_MK3))
+			verify(timeout = TIMEOUT_MS) { fresh.connection.claimInterface(any(), true) }
+			val received = Collections.synchronizedList(mutableListOf<Int>())
+			val lightWritten = CountDownLatch(1)
+			fresh.beforeWrite = { bytes ->
+				for (packet in bytes.chunked(4)) {
+					if (packet.take(3) == listOf(9, 0x90, 81)) {
+						received.add(packet[3])
+						if (packet[3] == 69) lightWritten.countDown()
+					}
+				}
+			}
+			oldDriver.sendPadLed(0, 0, 37)
+			MidiConnection.driver.sendPadLed(0, 0, 69)
+			assertTrue("new connection resumed lights", lightWritten.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+			assertEquals("old queued or in-flight work never targets the new connection", listOf(69), received.toList())
+		} finally {
+			releaseMode.countDown()
+		}
 	}
 
 	private fun assertUsbFallbackCable(model: Model, expectedCable: Int) {

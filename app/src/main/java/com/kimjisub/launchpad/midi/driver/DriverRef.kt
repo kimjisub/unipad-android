@@ -115,7 +115,7 @@ abstract class DriverRef {
 
 	/**
 	 * Sends a SysEx through the same ordered queue as [sendSignal], so it keeps its place among LED
-	 * messages. [sendRawSignal] goes out on its own and suits only the init messages.
+	 * messages. [sendRawSignal] also queues mode-settling time and suits only init messages.
 	 */
 	internal fun sendSysExInOrder(bytes: ByteArray, cableNumber: Int = 0) {
 		onSendSignalListener?.onSendPackets(UsbMidiSysEx.encode(bytes, cableNumber))
