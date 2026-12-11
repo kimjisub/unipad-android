@@ -549,9 +549,16 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     /** Tablet metrics settle before switching navigation mode, and restore after its teardown. */
     private fun <T> onTabletWithButtonBar(block: () -> T): T {
         val (width, height) = DisplaySettings.read(screen.device).size
+        val density = minOf(width, height) * 160 / TABLET_SMALLEST_WIDTH_DP
+        // Older phones support size/density overrides, without the API 33 window-config wait.
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            return DisplaySettings.withPhoneDisplay(screen.device, width to height, density) {
+                DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, block = block)
+            }
+        }
         return DisplaySettings.with(
             screen.device,
-            density = minOf(width, height) * 160 / TABLET_SMALLEST_WIDTH_DP,
+            density = density,
             rotation = DisplaySettings.landscapeLock,
         ) {
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, block = block)

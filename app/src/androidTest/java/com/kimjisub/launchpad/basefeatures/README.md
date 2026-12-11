@@ -463,6 +463,12 @@ Android 13 could keep the gesture bar under a three-button overlay, or leave the
 width while the system window had already been narrowed. With three-button navigation chosen once
 by hand in the device's Settings app, rotating the same screens without switching overlays passed
 on Android 13 and 14, so this came from the test's own overlay switching, not from the app.
+On Samsung Android 12 phones, the navigation fixture also saves and restores
+`navigation_bar_gesture_while_hidden`: selecting an AOSP overlay alone changes bar resources
+without selecting Samsung's gesture mode. The same mode and rendered-inset checks still apply.
+Tablet-density checks below API 33 use the existing size-and-density helper; API 33+ keeps its
+window-configuration wait.
+
 `DisplayOverlays` therefore waits, after enabling and after restoring a navigation overlay, until
 the reported navigation mode and the bar's thickness match what the enabled overlays define. It
 reads those with `cmd overlay lookup` and `dumpsys window displays`. Android 10 has no `lookup`,

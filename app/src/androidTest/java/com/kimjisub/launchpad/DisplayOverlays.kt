@@ -34,6 +34,7 @@ import kotlin.math.roundToInt
  */
 object DisplayOverlays {
     private const val NAVIGATION = "com.android.internal.systemui.navbar."
+    private const val SAMSUNG_GESTURES = "navigation_bar_gesture_while_hidden"
     private const val CUTOUT = "com.android.internal.display.cutout.emulation."
     const val THREE_BUTTON_NAVIGATION = NAVIGATION + "threebutton"
     const val GESTURAL_NAVIGATION = NAVIGATION + "gestural"
@@ -52,6 +53,12 @@ object DisplayOverlays {
 
     fun <T> with(device: UiDevice, vararg overlays: String, block: () -> T): T {
         val previous = overlays.map(::categoryOf).associateWith { enabledIn(device, it) }
+        // Samsung's Android 12 SystemUI also uses this preference to choose navigation mode.
+        // Changing only the framework overlay changes its dimensions but leaves button mode on.
+        val previousSamsungGestures = if (Build.VERSION.SDK_INT in 31..32 &&
+            Build.MANUFACTURER.equals("samsung", ignoreCase = true) && NAVIGATION in previous
+        ) device.executeShellCommand("settings get global $SAMSUNG_GESTURES").trim()
+            .takeIf { it == "0" || it == "1" } else null
         val waits = NAVIGATION in previous && CAN_LOOK_UP_OVERLAYS
         val awaitApplied = { step: String ->
             if (waits) {
@@ -66,12 +73,19 @@ object DisplayOverlays {
                 val result = device.executeShellCommand("cmd overlay enable-exclusive --category $it")
                 check(result.isBlank()) { "Could not enable $it: $result" }
             }
+            if (previousSamsungGestures != null) {
+                val gestures = if (GESTURAL_NAVIGATION in overlays) "1" else "0"
+                device.executeShellCommand("settings put global $SAMSUNG_GESTURES $gestures")
+            }
             awaitApplied("after switching to ${overlays.joinToString()}")
             return block()
         } catch (t: Throwable) {
             failure = t
             throw t
         } finally {
+            if (previousSamsungGestures != null) {
+                device.executeShellCommand("settings put global $SAMSUNG_GESTURES $previousSamsungGestures")
+            }
             previous.forEach { (category, overlay) ->
                 if (overlay != null) device.executeShellCommand("cmd overlay enable-exclusive --category $overlay")
                 else enabledIn(device, category)?.let { device.executeShellCommand("cmd overlay disable $it") }
