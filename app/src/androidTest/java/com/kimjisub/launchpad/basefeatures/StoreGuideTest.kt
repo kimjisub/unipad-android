@@ -1,5 +1,13 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.net.Uri
+import android.os.Bundle
+import androidx.lifecycle.ViewModelProvider
+import com.kimjisub.launchpad.network.StoreCatalog
+import com.kimjisub.launchpad.network.fb.StoreVO
+import com.kimjisub.launchpad.viewmodel.StoreViewModel
+import com.kimjisub.launchpad.unipack.UniPackFolder
+import org.koin.dsl.module
 import android.Manifest
 import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -147,6 +155,75 @@ class StoreGuideTest {
         screen.awaitActivity(MainActivity::class.java)
         screen.node(By.text(screen.text(R.string.first_play_store_title)))
         assertFalse("the picker opened a second time", screen.within(1500) { screen.device.hasObject(By.pkg(PICKER)) })
+    }
+
+    /** A picker result may finish while the failed Store tab stays selected. Retry rereads it. */
+    @Test fun retryRecognizesAFileImportedWhileTheStoreTabStaysOpen() {
+        val code = "font-scale-import"
+        val imported = File(screen.workspace, code)
+        assertFalse("test import folder already exists", imported.exists())
+        var attaches = 0
+        val feed = module {
+            single<StoreCatalog> { object : StoreCatalog {
+                override fun attach(listener: StoreCatalog.Listener) {
+                    attaches++
+                    if (attaches == 1) listener.onFailed()
+                    else listener.onAdded(StoreVO(code = code, title = STORE_TITLE), code)
+                }
+                override fun detach() {}
+            } }
+        }
+        val uri = Uri.parse("content://com.kimjisub.launchpad.dev.test.fontimport/pack")
+        // Use the real document provider and the same callback as a completed file picker.
+        screen.install()
+        val archive = screen.zip()
+        screen.cleanPacks()
+        loadKoinModules(feed)
+        try {
+            screen.context.contentResolver.call(uri, "prepare", "input", Bundle().apply { putByteArray("archive", archive) })
+            screen.context.contentResolver.call(uri, "release", null, null)
+            screen.launch(MainActivity::class.java)
+            screen.clickDescription(R.string.store)
+            screen.node(By.text(screen.text(R.string.update_retry)))
+            screen.capture("store-retry-file-failed-list")
+            val main = screen.resumed() as MainActivity
+            val store = screen.onMain { ViewModelProvider(main)[StoreViewModel::class.java] }
+            screen.onMain {
+                MainActivity::class.java.getDeclaredMethod("importUniPack", Uri::class.java)
+                    .apply { isAccessible = true }.invoke(main, uri)
+            }
+            screen.node(By.text(screen.text(R.string.importPlayNow)))
+            assertEquals(FeatureScreen.TITLE, UniPackFolder(imported).load().title)
+            screen.device.pressBack()
+            ActivityReadiness.awaitMainLibraryRead(10000)
+            screen.node(By.text(screen.text(R.string.update_retry)))
+            assertTrue("file import left the store tab", store.visible)
+            screen.clickText(R.string.update_retry)
+            screen.node(By.text(STORE_TITLE)).click()
+            try {
+                screen.node(By.text(screen.text(R.string.downloaded)))
+            } finally {
+                screen.capture("store-retry-file-result")
+            }
+            assertEquals("retry replaced the store's view model", store,
+                screen.onMain { ViewModelProvider(main)[StoreViewModel::class.java] })
+            assertEquals(2, attaches)
+            screen.clickDescription(R.string.unipack_play)
+            screen.awaitActivity(PlayActivity::class.java)
+            assertEquals(imported.path, (screen.resumed() as PlayActivity).intent.getStringExtra("path"))
+            screen.await("the imported pack did not finish preparing", screen::ready)
+            assertTrue("the imported pack has no playable sounds", UniPackFolder(imported).load().loadDetail().soundCount > 0)
+            screen.await("the imported sounds did not finish loading") { screen.onMain { screen.vm().soundLoadReport != null } }
+            assertTrue("the imported sounds failed to load", screen.onMain { screen.vm().soundLoadReport!!.failures.isEmpty() })
+            assertTrue("no imported sounds were loaded", screen.onMain { screen.vm().soundLoadReport!!.loadedFiles > 0 })
+            screen.tapPad(0)
+            screen.capture("store-retry-file-play")
+        } finally {
+            screen.context.contentResolver.call(uri, "release", null, null)
+            screen.close()
+            unloadKoinModules(feed)
+            imported.deleteRecursively()
+        }
     }
 
     /** With packs, the list's own Store button is not the guide's way in, so no tip (also after a file import). */
