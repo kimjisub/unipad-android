@@ -8,6 +8,8 @@ import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.ScreenReader
 import com.kimjisub.launchpad.activity.PlayActivity
+import com.kimjisub.launchpad.manager.FirstPlayGuide
+import com.kimjisub.launchpad.manager.PreferenceFirstPlayGuideStore
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import org.junit.Assert.assertEquals
@@ -39,17 +41,30 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
 
     private fun top(res: String): Int = screen.node(By.res(res)).visibleBounds.top
 
+    @Test fun thisReleaseOffersNoFirstPlayEntryPoints() {
+        // A person who asked for the tips in an earlier build must not see them in this release.
+        FirstPlayGuide(PreferenceFirstPlayGuideStore(screen.context)).showAgain()
+        openWithAFailedSound()
+        screen.capture("play-first-pad-tip")
+        assertFalse("This release must not offer the first-pad tip", screen.onMain { screen.vm().firstPlayTip.visible })
+
+        screen.click(By.desc(screen.plural(R.plurals.cd_menu_sounds_failed, 1)))
+        screen.node(By.res("play_options"))
+        screen.capture("menu-without-first-play-help")
+        assertFalse("This release must not offer the playing-help row", screen.has(By.res("play_help")))
+    }
+
     @Test fun aMenuPageStartsAtItsTitleAndBackReturnsToTheSamePlace() {
         openWithAFailedSound()
         screen.click(By.desc(screen.plural(R.plurals.cd_menu_sounds_failed, 1)))
         val panel = screen.node(By.res("play_options")).visibleBounds
         // A slow drag, so it stops where the finger stops, short enough to keep the failure row on screen.
         val drag = (40 * screen.context.resources.displayMetrics.density).toInt()
-        val before = top("play_help")
+        val before = top("menu_sound_failures")
         screen.device.swipe(panel.centerX(), panel.centerY() + drag / 2, panel.centerX(), panel.centerY() - drag / 2, 40)
-        screen.await("The menu did not scroll") { top("play_help") < before }
+        screen.await("The menu did not scroll") { top("menu_sound_failures") < before }
         SystemClock.sleep(300)
-        val scrolled = top("play_help")
+        val scrolled = top("menu_sound_failures")
         assertTrue("The drag scrolled the failure row away", screen.has(By.res("menu_sound_failures")))
         screen.capture("menu-scrolled")
 
@@ -61,7 +76,7 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         screen.clickDescription(R.string.menu_back)
         screen.node(By.res("menu_sound_failures"))
         SystemClock.sleep(300)
-        assertEquals("Back must return to where the menu was left", scrolled, top("play_help"))
+        assertEquals("Back must return to where the menu was left", scrolled, top("menu_sound_failures"))
         screen.capture("menu-back-same-place")
 
         // The confirmation page is a page too.

@@ -391,7 +391,7 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `SettingsTest.narrowWindowLeavesTheSettingsContentReadable` | With the display set to about half a phone's width (as in split screen) and restored after, the settings categories become named icons, the storage rows keep their names on one line with the app storage mark at least 10 dp wide beside the count, and the theme list keeps the default theme's name at least 60 dp wide. |
 | `SettingsTest.testSettingsModification` | Tap-order setting changes its switch and preference; category navigation works. |
 | `SettingsTest.testSettingsPersistence` | Changed slide setting survives cleared-task relaunch. |
-| `SettingsTest.showFirstPlayTipsAgainOpensNothingAndChangesNoOtherSetting` | Settings › Play's first row turns both first-play tips back on without opening anything or changing another setting. |
+| `SettingsTest.settingsOffersNoRowForFirstPlayTips` | This release offers no first-play tips, so the Settings tab has no row that turns them back on. The Play category still has its tap order and slide settings. |
 | `SettingsTest.testInfoRowsFollowDeviceLanguage` | Language/push identifier hints use translated resources. |
 | `SettingsTest.testLanguageRowOpensSystemAppLanguageScreen` | On API 33+ the language row opens the system's language screen for UniPad, which lists Korean and stays open; Back returns to Settings. Below 33 tapping it leaves Settings open. |
 | `SettingsTest.testLinksWithoutHandlingAppKeepSettingsOpen` | Missing URL/mail handlers leave Settings open with an error. |
