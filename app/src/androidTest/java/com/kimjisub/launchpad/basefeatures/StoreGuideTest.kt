@@ -154,7 +154,7 @@ class StoreGuideTest {
             screen.node(By.pkg(PICKER))
             screen.capture("store-guide-open-file")
         } finally {
-            if (screen.device.hasObject(By.pkg(PICKER))) screen.device.pressBack()
+            closeFilePicker()
         }
         screen.awaitActivity(MainActivity::class.java)
         screen.node(By.text(screen.text(R.string.first_play_store_title)))
@@ -183,7 +183,7 @@ class StoreGuideTest {
             screen.node(By.text("nested").hasAncestor(By.res(Pattern.compile(".*:id/toolbar"))))
             screen.capture("store-guide-nested-picker")
             try {
-                if (screen.device.hasObject(By.pkg(PICKER))) screen.device.pressBack()
+                closeFilePicker()
                 screen.awaitActivity(MainActivity::class.java)
                 screen.capture("store-guide-nested-picker-cancelled")
             } finally {
@@ -303,7 +303,7 @@ class StoreGuideTest {
             screen.node(By.pkg(PICKER))
             screen.capture("store-guide-failed-pack-file")
         } finally {
-            if (screen.device.hasObject(By.pkg(PICKER))) screen.device.pressBack()
+            closeFilePicker()
         }
     }
 
@@ -364,6 +364,16 @@ class StoreGuideTest {
             screen.device.executeShellCommand(if (oldRotation == "null") "settings delete system accelerometer_rotation" else "settings put system accelerometer_rotation $oldRotation")
             AppLanguage.set(oldLanguage)
         }
+    }
+
+    /** Back first visits parent folders; stop cancelling as soon as the picker is gone. */
+    private fun closeFilePicker() {
+        repeat(8) {
+            if (!screen.device.hasObject(By.pkg(PICKER))) return
+            screen.device.pressBack()
+            screen.device.waitForIdle(500)
+        }
+        assertFalse("The file picker remained open after 8 Back presses", screen.device.hasObject(By.pkg(PICKER)))
     }
 
     private fun openStoreFromTheEmptyList() {
