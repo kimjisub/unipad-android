@@ -122,11 +122,16 @@ class DisplaySettingsTest {
     }
 
     /** A slow layout query must not hide a replacement while the rotation is still being held. */
-    @Test fun layoutIsReadOnlyAfterTheRotationHasBeenHeld() {
+    @Test fun aSlowLayoutReadDoesNotHideAReplacementDuringTheHold() {
         val display = FakeRotation(replacedAfter = 350, replacedWrites = 1, windowCallMs = 600)
         display.await()
         assertEquals("writes", 2, display.writes.size)
-        assertEquals("layout reads", 1, display.windowReads)
+    }
+
+    @Test fun aRotationReplacedDuringALayoutReadIsReadAgainBeforeAcceptingIt() {
+        val display = FakeRotation(replacedAfter = 600, replacedWrites = 1, windowCallMs = 600)
+        display.await()
+        assertEquals("writes", 2, display.writes.size)
     }
 
     @Test fun runningOutOfTimeNamesTheLastReadAndTheWrites() {

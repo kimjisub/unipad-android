@@ -328,12 +328,17 @@ internal object DisplaySettings {
                 }
                 continue
             }
-            // Keep polling the preference during the hold. A slow window dump here could hide a
-            // replacement and make a value read before the hold count as kept after it.
-            if (now() - writtenAt >= ROTATION_HOLD_MS) {
-                if (applied != null) shown = windows()
-                if (applied == null || applied(shown, userRotation)) return
+            if (applied != null) {
+                // Keep the layout polling used by display setup, including during the hold.
+                // A slow dump can outlive the value read above, so read the preference again
+                // before accepting that layout or counting the rotation as kept.
+                shown = windows()
+                userRotation = read()
+                if (userRotation != rotation) continue
             }
+            if ((applied == null || applied(shown, userRotation)) &&
+                now() - writtenAt >= ROTATION_HOLD_MS
+            ) return
             sleep(100)
         } while (now() < deadline)
         if (applied == null) shown = windows()
