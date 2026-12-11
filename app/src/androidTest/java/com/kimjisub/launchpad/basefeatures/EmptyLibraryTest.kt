@@ -2,6 +2,12 @@ package com.kimjisub.launchpad.basefeatures
 
 import android.os.Build
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.Modifier
+import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -133,6 +139,7 @@ class EmptyLibraryTest {
                         showSteps = true, offline = true,
                         onGetPack = {}, onOpenFile = {}, onGuide = {}, onSettings = {},
                         updateNotice = null, onCheckUpdate = null, checkingUpdate = false,
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Horizontal)),
                     )
                 }
             }
