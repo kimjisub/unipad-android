@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">my</string>
 	<string name="language">မြန်မာ</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -11,7 +10,6 @@
 	<string name="warning">သတိပေးချက်</string>
 	<string name="error">အမှား</string>
 	<string name="errOccur">အမှားတစ်ခုဖြစ်ပွားခဲ့သည်။</string>
-	<string name="wait_a_sec">ခဏစောင့်ပါ…</string>
 	<string name="importing">ထည့်သွင်းနေသည်</string>
 	<string name="loading">ဖွင့်နေသည်</string>
 	<string name="loading_phase_info">အချက်အလက် ဖတ်နေသည်…</string>
@@ -44,6 +42,7 @@
 	<string name="midi_connect_title">MIDI စက် ချိတ်ဆက်ရန်</string>
 	<string name="import_unipack">UniPack ထည့်သွင်း</string>
 	<string name="store">စတိုး</string>
+	<string name="main_tab_library">စုစည်းမှု</string>
 
 	<!--Setting-->
 	<string name="setting">ဆက်တင်</string>
@@ -59,7 +58,6 @@
 	<!--Community-->
 	<string name="community">အသိုင်းအဝိုင်း</string>
 	<string name="officialHomepage">တရားဝင်ဝက်ဘ်ဆိုက်</string>
-	<string name="officialHomepage_">UniPad တရားဝင်ဝက်ဘ်ဆိုက်</string>
 	<string name="officialFacebook">တရားဝင် Facebook</string>
 	<string name="officialFacebook_">နည်းပညာပံ့ပိုးမှု</string>
 	<string name="facebookCommunity">Facebook အသိုင်းအဝိုင်း</string>
@@ -67,7 +65,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">ကိုရီးယား</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">Dev. kimjisub ထံ KakaoTalk</string>
 	<string name="kakaotalk_">နည်းပညာပံ့ပိုးမှုမှလွဲ၍</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -99,27 +96,24 @@
 	<!--Version-->
 	<string name="update_check">အပ်ဒိတ် စစ်ရန်</string>
 	<string name="update_offer_title">ဗားရှင်းအသစ် ရနိုင်ပါပြီ</string>
-	<string name="update_offer_body">ယခု သို့မဟုတ် နောက်မှ ရယူနိုင်ပါသည်။ တီးခတ်ပြီးမှ ထည့်သွင်းမည့်အချိန်ကို ရွေးပါ။</string>
 	<string name="update_download">ဗားရှင်းအသစ် ရယူရန်</string>
 	<string name="update_later">နောက်မှ</string>
 	<string name="update_downloading_title">ဗားရှင်းအသစ်ကို ရယူနေသည်</string>
 	<string name="update_ready_title">ဗားရှင်းအသစ် အသင့်ဖြစ်ပါပြီ</string>
-	<string name="update_ready_body">ထည့်သွင်းလျှင် အက်ပ် ပြန်စတင်ပါမည်။ pack စာရင်းသို့ ပြန်ရောက်ပါမည်။</string>
 	<string name="update_install">ထည့်သွင်းပြီး ပြန်စတင်ရန်</string>
 	<string name="update_none">ယခု ရနိုင်သော အပ်ဒိတ် မရှိပါ။</string>
-	<string name="update_check_failed">အပ်ဒိတ်ကို စစ်ဆေး၍ မရပါ။ ချိတ်ဆက်မှုကို စစ်ဆေးပြီး ထပ်စမ်းကြည့်ပါ။</string>
-	<string name="update_check_again">ထပ်စစ်ရန်</string>
+	<string name="update_check_failed_title">အပ်ဒိတ်ကို စစ်ဆေး၍ မရပါ</string>
 	<string name="update_close">ပိတ်ရန်</string>
-	<string name="update_failed">အပ်ဒိတ် မပြီးပါ။ နောက်မှ ထပ်စမ်းပါ။</string>
+	<string name="update_failed_title">အပ်ဒိတ် မအောင်မြင်ပါ</string>
 	<string name="update_retry">ထပ်စမ်းရန်</string>
 	<string name="update_check_in_store">စတိုးတွင် စစ်ရန်</string>
-	<string name="update_unsupported">ဤစက်တွင် အပ်ဒိတ်ကို စတိုးတွင် စစ်ဆေးပါ။</string>
-	<string name="update_store_notice">Google Play တွင် စစ်ဆေးနေသည်။ အက်ပ်ကို အပ်ဒိတ်လုပ်လျှင် UniPad ပိတ်သွားနိုင်သည်။</string>
+	<string name="update_in_app_unavailable">အက်ပ်အတွင်း အပ်ဒိတ်လုပ်၍ မရပါ</string>
+	<string name="update_store_ask">Google Play ကို ဖွင့်မလား</string>
 	<string name="update_store_open">စတိုး ဖွင့်ရန်</string>
-	<string name="update_store_unavailable">စတိုးကို ဖွင့်၍ မရပါ။ နောက်မှ ထပ်စစ်ပါ။</string>
+	<string name="update_store_open_failed">စတိုးကို ဖွင့်၍ မရပါ</string>
 
-	<string name="permissionRequire">ပရောဂျက်ဖိုင်များသိမ်းဆည်းရန် ပြင်ပသိုလှောင်ခန်းခွင့်ပြုချက်လိုအပ်သည်။\nခွင့်ပြုချက်ပေးပါ။</string>
-	<string name="permissionDenied">အက်ပ်သည် ပြင်ပသိုလှောင်ခန်းအသုံးပြုခွင့်လိုအပ်သည်။\n[ဆက်တင်] > [ခွင့်ပြုချက်] တွင် ဖွင့်ပေးပါ</string>
+	<string name="storagePermissionTitle">ပက်များ သိမ်းရန် သိုလှောင်ခန်း ခွင့်ပြုချက် လိုအပ်သည်</string>
+	<string name="openSettings">ဆက်တင်များ ဖွင့်ရန်</string>
 	<string name="guide_download_new">pack အသစ်များ ဒေါင်းလုဒ်လုပ်ရန်</string>
 	<string name="guide_import_external">ဒေါင်းလုဒ်လုပ်ထားသော pack များ တင်သွင်းရန်</string>
 	<string name="guide_restore_packs">ပျောက်ဆုံးနေသော pack များ ပြန်လည်ရယူရန်</string>
@@ -129,10 +123,17 @@
 	<string name="guide_empty_step_pads">Launchpad မရှိဘူးလား? မျက်နှာပြင်ပေါ်ရှိ pad များကို နှိပ်ရုံပါပဲ။</string>
 	<string name="guide_empty_link">စတင်အသုံးပြုနည်း လမ်းညွှန်</string>
 	<string name="unipack_play">ဖွင့်ရန်</string>
-	<string name="doYouWantToDeleteUniPack">ဤပရောဂျက်ကို ဖျက်လိုပါသလား?</string>
+	<string name="deletePackTitle">\"%1$s\" ကို ဖျက်မည်</string>
+	<string name="deleteFailed">ဖျက်၍ မရပါ</string>
 	<string name="importComplete">Pack ကို တင်သွင်းပြီးပါပြီ!</string>
 	<string name="importPlayNow">ယခု ဖွင့်ရန်</string>
 	<string name="importFailed">တင်သွင်းခြင်း မအောင်မြင်ပါ</string>
+	<string name="import_not_zip">zip ဖိုင် မဟုတ်ပါ</string>
+	<string name="import_not_unipack">UniPack မဟုတ်ပါ</string>
+	<string name="import_cannot_open">ဤဖိုင်ကို ဖွင့်၍မရပါ</string>
+	<string name="import_pick_another">အခြားဖိုင် ရွေးရန်</string>
+	<string name="import_pack_structure">Pack ဖွဲ့စည်းပုံ</string>
+	<string name="close">ပိတ်ရန်</string>
 	<string name="copied">ကလစ်ဘုတ်သို့ ကူးယူပြီး။</string>
 	<string name="skinMemoryErr">Skin အသုံးပြုခြင်း မအောင်မြင်ပါ။\nအက်ပ် ပြန်စတင်ပါ။</string>
 	<string name="skinErr">Skin အသုံးပြုခြင်း မအောင်မြင်ပါ။\nSkin ပြန်လည်သတ်မှတ်ပါ။</string>
@@ -150,7 +151,6 @@
 
 	<!--Theme-->
 	<string name="theme">အပြင်အဆင်</string>
-	<string name="requireRestart">အက်ပ် ပြန်စတင်ရန် လိုအပ်သည်။</string>
 	<string name="doYouWantToRestartApp">အက်ပ် ပြန်စတင်လိုပါသလား?</string>
 
 	<string name="theme_import_success">အပြင်အဆင် အောင်မြင်စွာ ထည့်သွင်းပြီး။</string>
@@ -160,10 +160,7 @@
 	<string name="theme_delete_confirm">\"%s\" ဖျက်မည်လား?</string>
 	<string name="theme_add_title">အပြင်အဆင် ထည့်ရန်</string>
 	<string name="theme_add_zip">ZIP ဖိုင် တင်သွင်းရန်</string>
-	<string name="theme_add_zip_desc">သင့်စက်မှ .zip အပြင်အဆင် ဖိုင်ကို တင်သွင်းပါ။</string>
 	<string name="theme_add_create">ကိုယ်ပိုင် အပြင်အဆင် ဖန်တီးရန်</string>
-	<string name="theme_add_create_desc">စိတ်ကြိုက် အပြင်အဆင် ဖန်တီးနည်းကို လေ့လာပါ။</string>
-	<string name="theme_apk_deprecated">APK အခြေပြု အပြင်အဆင်များကို ထပ်မံပံ့ပိုးမည်မဟုတ်ပါ။ ကျေးဇူးပြု၍ ZIP အပြင်အဆင်ကို အသုံးပြုပါ။</string>
 	<string name="theme_type_builtin">တပ်ဆင်ပြီး</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -174,7 +171,6 @@
 	<string name="settings_storage">သိုလှောင်ခန်း</string>
 	<string name="settings_theme">အပြင်အဆင်</string>
 	<string name="settings_storage_download">ဒေါင်းလုဒ်သိုလှောင်ခန်း</string>
-	<string name="settings_developer">ဆော့ဖ်ဝဲရေးသားသူ</string>
 	<string name="settings_app">အပလီကေးရှင်း</string>
 	<string name="settings_user">အသုံးပြုသူ</string>
 	<string name="settings_device">စက်ပစ္စည်း</string>
@@ -238,8 +234,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">အက်ပ်သီးသန့် သိုလှောင်ခန်း။ ခွင့်ပြုချက် မလိုအပ်။ အက်ပ်ဖျက်လျှင် ပါသွားမည်။</string>
-	<string name="workspace_desc_documents_android10">မျှဝေ စာရွက်စာတမ်းများ ဖိုဒါ။ Android 10 တွင်သာ ရရှိနိုင်။</string>
-	<string name="workspace_desc_external_sd">ပြင်ပ SD ကတ် သိုလှောင်ခန်း။ စက်ပစ္စည်းများကြား သယ်ယူနိုင်။</string>
 	<string name="workspace_backup_documents">Documents/UniPack (အရန်သိမ်း)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -266,7 +260,6 @@
 	<string name="transfer_result_failed">မအောင်မြင်ပါ</string>
 	<string name="transfer_done">ပြီးဆုံး</string>
 	<string name="transfer_no_items">UniPack မရွေးရသေးပါ</string>
-	<string name="transfer_select_source">ရင်းမြစ် ရွေးပါ</string>
 	<string name="transfer_format_label">ဖော်မက်</string>
 	<string name="transfer_format_folder">ဖိုင်တွဲ</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -283,31 +276,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">အရန်သိမ်း</string>
-	<string name="backup_description">Documents/Unipad ဖိုင်တွဲသို့ ချိတ်ဆက်</string>
 	<string name="backup_grant_access">အရန်ဖိုင်တွဲ ချိတ်ဆက်</string>
 	<string name="backup_revoke">အရန်ဖိုင်တွဲ ချိတ်ဆက်မှု ဖြုတ်</string>
 	<string name="backup_invalid_folder">Documents/Unipad ဖိုင်တွဲကို ရွေးပါ</string>
 	<string name="backup_permission_refused">UniPad သည် ဤဖိုင်တွဲကို ဆက်လက်အသုံးပြုခွင့် မရနိုင်ပါ။ Documents/Unipad ကို ထပ်မံရွေးပါ။</string>
 	<string name="picker_unavailable">ဤစက်ပေါ်တွင် ဖိုင် သို့မဟုတ် ဖိုင်တွဲများကို ရွေးနိုင်သော အက်ပ် မရှိပါ။</string>
 	<string name="backup_backup_button">အရန်သိမ်း</string>
-	<string name="backup_backup_description">UniPacks ကို အရန်ဖိုင်တွဲသို့ ကူးယူ</string>
 	<string name="backup_restore_button">ပြန်လည်ရယူ</string>
-	<string name="backup_restore_description">အရန်ဖိုင်တွဲမှ UniPacks ကူးယူ</string>
-	<string name="backup_guide_title">အရန်ဖိုင်တွဲ ချိတ်ဆက်ရန်</string>
-	<string name="backup_guide_description">သင့် UniPacks များကို အရန်သိမ်းရန် သို့မဟုတ် ပြန်လည်ရယူရန် Documents/Unipad ဖိုင်တွဲကို ချိတ်ဆက်ပါ။\nဤဖိုင်တွဲသည် အက်ပ်ကို ဖယ်ရှားလျှင်ပင် ကျန်ရှိနေမည်ဖြစ်သည်။</string>
-	<string name="backup_guide_step1">1. ဖိုင်တွဲ ရွေးချယ်သူ ပွင့်လာမည်</string>
-	<string name="backup_guide_step2">2. Documents/Unipad ရှိပါက ၎င်းကို ရွေးပါ</string>
-	<string name="backup_guide_step3">3. မရှိပါက Documents တွင် "Unipad" ဖိုင်တွဲ ဖန်တီးပြီး ရွေးပါ</string>
-	<string name="backup_guide_continue">ဆက်လုပ်ရန်</string>
 	<string name="backup_recovery_title">UniPacks တွေ့ရှိပါသည်</string>
-	<string name="backup_recovery_message">အရန်ဖိုင်တွဲတွင် UniPacks %d ခု တွေ့ရှိပါသည်။\n၎င်းတို့ကို ပြန်လည်ရယူလိုပါသလား?</string>
 	<string name="backup_recovery_restore">ပြန်လည်ရယူရန်</string>
 	<string name="backup_recovery_later">နောက်မှ</string>
 	<string name="settings_play">တီးခတ်ခြင်း</string>
 	<string name="trace_log_classic">ပက်ပေါ်တွင် အစဉ်နံပါတ် ပြပါ</string>
-	<string name="trace_log_classic_desc">တီးခတ်စဉ် ခြေရာ မှတ်တမ်းတင်ခြင်းကို ဖွင့်ထားလျှင် ထိထားသည့် အစဉ်ကို မျဉ်းနှင့် အစက်များအစား ပက်တစ်ခုစီပေါ်တွင် ဂဏန်းဖြင့် ပြပါ</string>
 	<string name="slide_mode">ပက်များပေါ် ပွတ်ဆွဲခြင်း</string>
-	<string name="slide_mode_desc">လက်ချောင်းကို ပက်တစ်ခုပေါ် ဆွဲတင်လျှင် ထိုပက် မြည်ပြီး ထွက်ခွာလာသော ပက် ရပ်သွားပါသည်</string>
 	<string name="no_app_for_link">ဤစက်ပစ္စည်းတွင် ဤလင့်ခ်ကို ဖွင့်နိုင်သော အက်ပ် မရှိပါ။</string>
 	<string name="trace_display_style">ခြေရာ ပြသမှုပုံစံ</string>
 	<string name="trace_numbers">နံပါတ်များ</string>
@@ -411,7 +392,6 @@
 	<string name="first_play_menu_help">တီးခတ်ခြင်း အကူအညီ</string>
 	<string name="first_play_menu_help_desc">အသံမထွက်သည့်အခါ</string>
 	<string name="first_play_set_title">ပထမဆုံး တီးခတ်ခြင်း လမ်းညွှန်ကို ထပ်ပြရန်</string>
-	<string name="first_play_set_desc">လမ်းညွှန်ကို နောက်တစ်ကြိမ် ပြပါမည်- pack မရှိလျှင် နောက်တစ်ကြိမ် စတိုး ဝင်သည့်အခါ နှင့် နောက်တစ်ကြိမ် pack ဖွင့်သည့်အခါ</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">အပိုင်းတစ်ပိုင်း စိန်ခေါ်မှု</string>

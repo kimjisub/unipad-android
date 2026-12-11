@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -50,11 +51,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -68,12 +74,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.ui.theme.Orange
+import com.kimjisub.launchpad.ui.theme.PadCyan
 import com.kimjisub.launchpad.viewmodel.MainPackPanelViewModel
 import com.kimjisub.launchpad.viewmodel.MainTotalPanelViewModel
 import java.text.DateFormat
@@ -82,6 +90,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * The information panel beside the pack list. Before a pack is chosen it describes the library
@@ -99,47 +108,47 @@ fun MainLibraryPanel(
 ) {
 	val openCount by vm.openCount.observeAsState(0L)
 	PanelSurface(modifier) {
-		BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-			// Short windows and large text scroll rather than squeeze the facts.
-			Column(
-				Modifier
-					.verticalScroll(rememberScrollState())
-					.heightIn(min = maxHeight)
-					.fillMaxWidth(),
-				verticalArrangement = Arrangement.spacedBy(8.dp),
-			) {
-				// Top-aligned, so the update notice below can change its height without moving anything.
-				Column(
-					Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp),
-					horizontalAlignment = Alignment.CenterHorizontally,
-				) {
-					Image(
-						painter = painterResource(R.drawable.logo_unipad_text_dark),
-						contentDescription = stringResource(R.string.cd_logo),
-						modifier = Modifier.width(172.dp).height(44.dp),
-						contentScale = ContentScale.Fit,
-					)
-					Spacer(Modifier.height(8.dp))
-					Text(
-						vm.version,
-						fontSize = 13.sp,
-						color = if (vm.premium) Orange else MaterialTheme.colorScheme.onSurfaceVariant,
-					)
-				}
-				FactGrid(
-					listOf(
-						Fact(R.drawable.sym_library_music, vm.unipackCount?.toString() ?: "-", stringResource(R.string.MTP_count)),
-						Fact(
-							R.drawable.sym_hard_drive,
-							vm.unipackCapacity?.let { "$it ${stringResource(R.string.mb)}" } ?: "-",
-							stringResource(R.string.MTP_size),
-						),
-						Fact(R.drawable.sym_play_arrow, openCount.toString(), stringResource(R.string.MPT_playCount)),
+		// Short windows and large text scroll rather than squeeze the facts.
+		PeekingScroll(Modifier.weight(1f).fillMaxWidth()) { viewport ->
+			FactsUnderHeader(
+				viewport = viewport,
+				facts = listOf(
+					Fact(R.drawable.sym_library_music, vm.unipackCount?.toString() ?: "-", stringResource(R.string.MTP_count)),
+					Fact(
+						R.drawable.sym_hard_drive,
+						vm.unipackCapacity?.let { "$it ${stringResource(R.string.mb)}" } ?: "-",
+						stringResource(R.string.MTP_size),
 					),
-					52.dp,
-					stretchLast = true,
-				)
-			}
+					Fact(R.drawable.sym_play_arrow, openCount.toString(), stringResource(R.string.MPT_playCount)),
+				),
+				tile = 52.dp,
+				// The space under the version is the facts' own, so a short area can close it up
+				// rather than end on an empty band.
+				space = 16.dp,
+				stretchLast = true,
+				header = {
+					// Top-aligned, so the update notice below can change its height without moving the logo;
+					// only the facts fit themselves to the room it leaves.
+					Column(
+						Modifier.fillMaxWidth().padding(top = 16.dp),
+						horizontalAlignment = Alignment.CenterHorizontally,
+					) {
+						Image(
+							painter = painterResource(R.drawable.logo_unipad_text_dark),
+							contentDescription = stringResource(R.string.cd_logo),
+							modifier = Modifier.width(172.dp).height(44.dp),
+							contentScale = ContentScale.Fit,
+						)
+						Spacer(Modifier.height(8.dp))
+						Text(
+							vm.version,
+							fontSize = 13.sp,
+							lineHeight = 16.sp,
+							color = if (vm.premium) Orange else MaterialTheme.colorScheme.onSurfaceVariant,
+						)
+					}
+				},
+			)
 		}
 		// Settings moved to the rail, so the update notice has the panel's whole width to itself.
 		UpdateControl(updateNotice, onCheckUpdateClick, checkingUpdate, endSpace = 0.dp)
@@ -174,53 +183,61 @@ fun MainPackInfoPanel(
 		ent?.let { add(Fact(R.drawable.sym_download, dayAgo(it.createdAt), stringResource(R.string.MPP_downloadedDate))) }
 	}
 	PanelSurface(modifier) {
-		BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-			// Short windows and large text scroll the facts rather than push Play off the panel.
-			val tileHeight = factTileHeight(maxHeight, (facts.size + 1) / 2)
-			Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-				Row(verticalAlignment = Alignment.Top) {
-					Column(Modifier.weight(1f)) {
-						Text(
-							text = unipack.displayTitle,
-							fontSize = 18.sp,
-							lineHeight = 23.sp,
-							fontWeight = FontWeight.Medium,
-							color = MaterialTheme.colorScheme.onSurface,
-							maxLines = 2,
-							overflow = TextOverflow.Ellipsis,
-						)
-						Text(
-							text = unipack.producerName,
-							fontSize = 13.sp,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis,
-						)
+		// Short windows and large text scroll the facts rather than push Play off the panel.
+		PeekingScroll(Modifier.weight(1f).fillMaxWidth()) { viewport ->
+			FactsUnderHeader(
+				viewport = viewport,
+				facts = facts,
+				tile = FactMaxHeight,
+				space = 12.dp,
+				header = {
+					Column {
+						Row(verticalAlignment = Alignment.Top) {
+							Column(Modifier.weight(1f)) {
+								Text(
+									text = unipack.displayTitle,
+									fontSize = 18.sp,
+									lineHeight = 23.sp,
+									fontWeight = FontWeight.Medium,
+									color = MaterialTheme.colorScheme.onSurface,
+									maxLines = 2,
+									overflow = TextOverflow.Ellipsis,
+								)
+								Text(
+									text = unipack.producerName,
+									fontSize = 13.sp,
+									lineHeight = 16.sp,
+									color = MaterialTheme.colorScheme.onSurfaceVariant,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+								)
+							}
+							// The 48dp button hangs into the panel's padding, so its dots line up with the title.
+							MoreMenu(Modifier.offset(x = 12.dp, y = (-10).dp), onDelete = { vm.delete() })
+						}
+						if (unipack.keyLedExist || unipack.autoPlayExist) {
+							Spacer(Modifier.height(8.dp))
+							// A narrow panel puts the second name under the first rather than cutting it.
+							FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+								if (unipack.keyLedExist) FeatureName(R.drawable.sym_lightbulb, stringResource(R.string.led))
+								if (unipack.autoPlayExist) FeatureName(R.drawable.sym_autoplay, stringResource(R.string.autoPlay))
+							}
+						}
 					}
-					// The 48dp button hangs into the panel's padding, so its dots line up with the title.
-					MoreMenu(Modifier.offset(x = 12.dp, y = (-10).dp), onDelete = { vm.delete() })
-				}
-				if (unipack.keyLedExist || unipack.autoPlayExist) {
-					Spacer(Modifier.height(8.dp))
-					// A narrow panel puts the second name under the first rather than cutting it.
-					FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-						if (unipack.keyLedExist) FeatureName(R.drawable.sym_lightbulb, stringResource(R.string.led))
-						if (unipack.autoPlayExist) FeatureName(R.drawable.sym_autoplay, stringResource(R.string.autoPlay))
-					}
-				}
-				Spacer(Modifier.height(12.dp))
-				FactGrid(facts, tileHeight)
-				Spacer(Modifier.height(8.dp))
-				// Where the pack is kept, for finding it in a file manager.
-				Text(
-					text = unipack.getPathString(),
-					fontSize = 11.sp,
-					maxLines = 1,
-					overflow = TextOverflow.Clip,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					modifier = Modifier.fillMaxWidth().basicMarquee(),
-				)
-			}
+				},
+				tail = {
+					// Where the pack is kept, for finding it in a file manager.
+					Text(
+						text = unipack.getPathString(),
+						fontSize = 11.sp,
+						lineHeight = 14.sp,
+						maxLines = 1,
+						overflow = TextOverflow.Clip,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						modifier = Modifier.padding(top = FactGap).fillMaxWidth().basicMarquee(),
+					)
+				},
+			)
 		}
 		Spacer(Modifier.height(8.dp))
 		val buttons: @Composable () -> Unit = {
@@ -268,6 +285,141 @@ fun MainPackInfoPanel(
 }
 
 /**
+ * The store's panel before a pack is chosen: how many packs the store has and how many of them are
+ * already in the library. [packCount] is null while the catalogue is still being read.
+ */
+@Composable
+fun StoreSummaryPanel(packCount: Int?, downloadedCount: Int?, modifier: Modifier = Modifier) {
+	PanelSurface(modifier) {
+		BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+			Column(
+				Modifier
+					.verticalScroll(rememberScrollState())
+					.heightIn(min = maxHeight)
+					.fillMaxWidth(),
+				verticalArrangement = Arrangement.spacedBy(8.dp),
+			) {
+				Box(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+					Icon(painterResource(R.drawable.sym_shopping_basket), null, Modifier.size(44.dp), tint = PadCyan)
+				}
+				FactGrid(
+					listOf(
+						Fact(R.drawable.sym_library_music, packCount?.toString() ?: "-", stringResource(R.string.STP_count)),
+						Fact(R.drawable.sym_download, downloadedCount?.toString() ?: "-", stringResource(R.string.STP_downloadedCount)),
+					),
+					52.dp,
+				)
+			}
+		}
+	}
+}
+
+/** What the store panel's main button does for the chosen pack. */
+enum class StorePackAction { DOWNLOAD, DOWNLOADING, PLAY, RETRY }
+
+/**
+ * A store pack: its title, what it has and how often it was received, and at the bottom right one
+ * orange button that changes with the pack's state: download, a progress ring while it comes in,
+ * Play once it is in the library, download again after a failure. [status] is the word for the
+ * state ("42%", "Downloaded", "Failed").
+ */
+@Composable
+fun StorePackInfoPanel(
+	title: String,
+	producer: String,
+	hasLed: Boolean,
+	hasAutoPlay: Boolean,
+	downloadCount: String,
+	action: StorePackAction,
+	progress: Float?,
+	status: String,
+	onAction: () -> Unit,
+	onYoutubeClick: () -> Unit,
+	onLibraryClick: () -> Unit,
+	onImportClick: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	PanelSurface(modifier) {
+		Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+			Text(
+				text = title,
+				fontSize = 18.sp,
+				lineHeight = 23.sp,
+				fontWeight = FontWeight.Medium,
+				color = MaterialTheme.colorScheme.onSurface,
+				maxLines = 2,
+				overflow = TextOverflow.Ellipsis,
+			)
+			Text(
+				text = producer,
+				fontSize = 13.sp,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+			if (hasLed || hasAutoPlay) {
+				Spacer(Modifier.height(8.dp))
+				FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+					if (hasLed) FeatureName(R.drawable.sym_lightbulb, stringResource(R.string.led))
+					if (hasAutoPlay) FeatureName(R.drawable.sym_autoplay, stringResource(R.string.autoPlay))
+				}
+			}
+			Spacer(Modifier.height(12.dp))
+			FactGrid(listOf(Fact(R.drawable.sym_download, downloadCount, stringResource(R.string.SPP_downloadCount))), 52.dp)
+			if (status.isNotEmpty()) {
+				Spacer(Modifier.height(12.dp))
+				Text(
+					text = status,
+					fontSize = 14.sp,
+					color = if (action == StorePackAction.RETRY) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+					modifier = Modifier.testTag("store_status"),
+				)
+			}
+		}
+		Spacer(Modifier.height(8.dp))
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			PanelButton(R.drawable.ic_youtube_24dp, stringResource(R.string.cd_youtube), onClick = onYoutubeClick)
+			when (action) {
+				StorePackAction.PLAY -> PanelButton(R.drawable.sym_library_music, stringResource(R.string.main_tab_library), onClick = onLibraryClick)
+				StorePackAction.RETRY -> PanelButton(R.drawable.sym_folder_open, stringResource(R.string.import_unipack), onClick = onImportClick)
+				else -> {}
+			}
+			Spacer(Modifier.weight(1f))
+			StoreActionButton(action, progress, status, onAction)
+		}
+	}
+}
+
+@Composable
+private fun StoreActionButton(action: StorePackAction, progress: Float?, status: String, onClick: () -> Unit) {
+	val name = when (action) {
+		StorePackAction.PLAY -> stringResource(R.string.unipack_play)
+		StorePackAction.DOWNLOADING -> status
+		else -> stringResource(R.string.download)
+	}
+	Box(
+		Modifier
+			.size(MainPlaySize)
+			.focusRing(CircleShape)
+			.clip(CircleShape)
+			.then(if (action == StorePackAction.DOWNLOADING) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
+			.semantics { contentDescription = name }
+			.testTag("store_action"),
+		contentAlignment = Alignment.Center,
+	) {
+		when (action) {
+			StorePackAction.DOWNLOADING -> {
+				val ring = Modifier.size(MainPlaySize - 8.dp)
+				if (progress == null) CircularProgressIndicator(ring, color = PadCyan, strokeWidth = 4.dp)
+				else CircularProgressIndicator({ progress }, ring, color = PadCyan, strokeWidth = 4.dp, trackColor = MaterialTheme.colorScheme.surfaceVariant)
+			}
+			StorePackAction.PLAY -> PlayCircle(MainPlaySize, 36.dp)
+			else -> OrangeCircle(R.drawable.sym_download, MainPlaySize, 32.dp)
+		}
+	}
+}
+
+/**
  * The width the panel's buttons and Play take side by side: each button with the gap after it, the
  * gap after the flexible space between them, and Play.
  */
@@ -276,18 +428,140 @@ internal fun mainPlayRowWidth(buttonCount: Int): Dp = (MainTouchSize + 8.dp) * b
 /** The Play button's size: the largest control on the main screen. */
 internal val MainPlaySize = 64.dp
 
+/** The smallest and largest a fact tile gets, the gap between tiles, and how far a cut tile shows. */
+internal val FactMinHeight = 44.dp
+internal val FactMaxHeight = 64.dp
+internal val FactGap = 8.dp
+private val FactSpaceRange = 4..16
+private val FactPeek = 16.dp
+private val FactCutMin = 8.dp
+
+/** How tall the facts are and how far below the header they start. */
+internal data class FactPlacement(val tile: Dp, val space: Dp)
+
 /**
- * How tall each fact is: the rows share what the panel leaves after the title (about [HeaderGuess]),
- * between a compact and a roomy height. When that is not enough the facts scroll.
+ * Where the facts go in a scrolling area [viewport] tall, under a [header] and above a [tail]. Facts
+ * that fit stay [tile] tall, or shrink as far as [FactMinHeight] to fit whole. When they cannot fit,
+ * the tiles' height and the space above them are chosen so the area's bottom edge cuts through a
+ * tile: its top shows at least [FactPeek] and at least [FactCutMin] of it is hidden. A bottom edge
+ * on a gap or just past a tile would look like the end of the panel, so nobody would scroll on.
+ * The space above the tiles stays in [FactSpaceRange] when that is enough, and only then narrows
+ * towards nothing. A header that leaves less than [FactPeek] under it gets the tiles right below it,
+ * so the edge still cuts the first tile, however little of it shows; a header taller than the area
+ * leaves no tile to show, and the edge cuts the header.
  */
-internal fun factTileHeight(panelHeight: Dp, rows: Int): Dp {
-	if (rows <= 0) return FactMinHeight
-	val gap = 8.dp
-	return ((panelHeight - HeaderGuess - gap * rows) / rows).coerceIn(FactMinHeight, 64.dp)
+internal fun factPlacement(viewport: Dp, header: Dp, rows: Int, tail: Dp, tile: Dp, space: Dp): FactPlacement {
+	if (rows <= 0) return FactPlacement(tile, space)
+	fun fitTile(s: Dp) = (viewport - header - s - FactGap * (rows - 1) - tail) / rows
+	val fit = fitTile(space)
+	if (fit >= tile) return FactPlacement(tile, space)
+	if (fit >= FactMinHeight) return FactPlacement(fit, space)
+	if (header > viewport) return FactPlacement(FactMinHeight, space)
+	val wanted = space.value.toInt()
+	fun cheapest(spaces: IntRange): FactPlacement? {
+		var best: FactPlacement? = null
+		var bestCost = Int.MAX_VALUE
+		for (s in spaces) {
+			for (t in FactMinHeight.value.toInt()..FactMaxHeight.value.toInt()) {
+				val shows = fitTile(s.dp) >= t.dp || cutsThroughTile(viewport - header - s.dp, rows, t.dp)
+				// The tiles stay compact, and the space above them moves less than they do.
+				val cost = (t - FactMinHeight.value.toInt()) + 2 * abs(s - wanted)
+				if (shows && cost < bestCost) {
+					best = FactPlacement(t.dp, s.dp)
+					bestCost = cost
+				}
+			}
+		}
+		return best
+	}
+	return cheapest(FactSpaceRange)
+		?: cheapest(0 until FactSpaceRange.first)
+		?: FactPlacement(FactMinHeight, 0.dp)
 }
 
-private val FactMinHeight = 44.dp
-private val HeaderGuess = 96.dp
+/** Whether an edge [edge] below the first tile's top cuts a tile, showing its top and hiding its rest. */
+private fun cutsThroughTile(edge: Dp, rows: Int, tile: Dp): Boolean = (0 until rows).any { row ->
+	val top = (tile + FactGap) * row
+	edge >= top + FactPeek && edge <= top + tile - FactCutMin
+}
+
+/**
+ * A scrolling area whose bottom fades into the panel while more lies below it, so a short panel does
+ * not look finished. [content] gets the area's height.
+ */
+@Composable
+private fun PeekingScroll(modifier: Modifier, content: @Composable (viewport: Dp) -> Unit) {
+	val scroll = rememberScrollState()
+	val surface = MaterialTheme.colorScheme.surface
+	BoxWithConstraints(
+		modifier.drawWithContent {
+			drawContent()
+			val fade = FadeLength.toPx()
+			// Fades in over the last stretch of scrolling, so it does not jump away at the end.
+			val strength = ((scroll.maxValue - scroll.value) / fade).coerceIn(0f, 1f)
+			if (strength > 0f) {
+				drawRect(
+					Brush.verticalGradient(
+						listOf(Color.Transparent, surface.copy(alpha = strength)),
+						startY = size.height - fade,
+						endY = size.height,
+					),
+					topLeft = Offset(0f, size.height - fade),
+					size = Size(size.width, fade),
+				)
+			}
+		},
+	) {
+		val viewport = maxHeight
+		Column(Modifier.fillMaxWidth().verticalScroll(scroll)) { content(viewport) }
+	}
+}
+
+private val FadeLength = 20.dp
+
+/**
+ * A [header], the [facts] under it and an optional [tail], laid out by [factPlacement] once the
+ * header's and tail's real heights are known.
+ */
+@Composable
+private fun FactsUnderHeader(
+	viewport: Dp,
+	facts: List<Fact>,
+	tile: Dp,
+	space: Dp,
+	header: @Composable () -> Unit,
+	stretchLast: Boolean = false,
+	tail: (@Composable () -> Unit)? = null,
+) {
+	val measurer = rememberTextMeasurer()
+	val style = LocalTextStyle.current.copy(fontSize = FactValueSize)
+	SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+		val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = Constraints.Infinity)
+		val headerPlaced = subcompose("header", header).map { it.measure(loose) }
+		val tailPlaced = tail?.let { t -> subcompose("tail", t).map { it.measure(loose) } }.orEmpty()
+		val room = ((constraints.maxWidth.toDp() - FactGap) / 2 - FactChrome).toPx()
+		val perRow = if (facts.all { measurer.measure(it.value, style, softWrap = false, maxLines = 1).size.width <= room }) 2 else 1
+		val placement = factPlacement(
+			viewport = viewport,
+			header = headerPlaced.sumOf { it.height }.toDp(),
+			rows = (facts.size + perRow - 1) / perRow,
+			tail = tailPlaced.sumOf { it.height }.toDp(),
+			tile = tile,
+			space = space,
+		)
+		val grid = subcompose("facts") { FactRows(facts, perRow, placement.tile, stretchLast) }
+			.map { it.measure(loose.copy(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth)) }
+		val spacePx = placement.space.roundToPx()
+		val height = headerPlaced.sumOf { it.height } + spacePx + grid.sumOf { it.height } + tailPlaced.sumOf { it.height }
+		layout(constraints.maxWidth, height) {
+			var y = 0
+			headerPlaced.forEach { it.place(0, y); y += it.height }
+			y += spacePx
+			grid.forEach { it.place(0, y); y += it.height }
+			tailPlaced.forEach { it.place(0, y); y += it.height }
+		}
+	}
+}
 
 /** "12.93 MB" → "12.9 MB", "128.41 MB" → "128 MB": three digits, so a narrow tile does not cut it. */
 internal fun shortSize(size: String): String {
@@ -334,31 +608,35 @@ private fun FeatureName(@DrawableRes icon: Int, name: String) {
 	Row(verticalAlignment = Alignment.CenterVertically) {
 		Icon(painterResource(icon), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
 		Spacer(Modifier.width(6.dp))
-		Text(name, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+		Text(name, fontSize = 13.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
 	}
 }
 
 /**
- * Facts two to a row, each [height] tall, or one to a row when any value would not fit half the width
- * (large text, a narrow window), so a value is never cut. With [stretchLast] an odd last fact takes
- * the whole row.
+ * Facts [perRow] to a row (two, or one when any value would not fit half the width, so a value is
+ * never cut), each [height] tall. With [stretchLast] an odd last fact takes the whole row.
  */
 @Composable
+private fun FactRows(facts: List<Fact>, perRow: Int, height: Dp, stretchLast: Boolean) {
+	Column(verticalArrangement = Arrangement.spacedBy(FactGap)) {
+		facts.chunked(perRow).forEach { row ->
+			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FactGap)) {
+				row.forEach { FactTile(it, height, Modifier.weight(1f)) }
+				if (row.size < perRow && !stretchLast) Spacer(Modifier.weight(1f))
+			}
+		}
+	}
+}
+
+/** [FactRows] for a panel whose facts need no placing around a header: the store's. */
+@Composable
 private fun FactGrid(facts: List<Fact>, height: Dp, stretchLast: Boolean = false) {
-	val gap = 8.dp
 	val measurer = rememberTextMeasurer()
 	val style = LocalTextStyle.current.copy(fontSize = FactValueSize)
 	BoxWithConstraints(Modifier.fillMaxWidth()) {
-		val room = with(LocalDensity.current) { ((maxWidth - gap) / 2 - FactChrome).toPx() }
+		val room = with(LocalDensity.current) { ((maxWidth - FactGap) / 2 - FactChrome).toPx() }
 		val perRow = if (facts.all { measurer.measure(it.value, style, softWrap = false, maxLines = 1).size.width <= room }) 2 else 1
-		Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-			facts.chunked(perRow).forEach { row ->
-				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-					row.forEach { FactTile(it, height, Modifier.weight(1f)) }
-					if (row.size < perRow && !stretchLast) Spacer(Modifier.weight(1f))
-				}
-			}
-		}
+		FactRows(facts, perRow, height, stretchLast)
 	}
 }
 

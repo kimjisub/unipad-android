@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">in</string>
 	<string name="language">Indonesia</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -11,7 +10,6 @@
 	<string name="warning">Peringatan</string>
 	<string name="error">KESALAHAN</string>
 	<string name="errOccur">Terjadi kesalahan.</string>
-	<string name="wait_a_sec">Tunggu sebentar…</string>
 	<string name="importing">Mengimpor</string>
 	<string name="loading">Memuat</string>
 	<string name="loading_phase_info">Membaca info…</string>
@@ -44,6 +42,7 @@
 	<string name="midi_connect_title">Hubungkan perangkat MIDI</string>
 	<string name="import_unipack">Impor UniPack</string>
 	<string name="store">Toko</string>
+	<string name="main_tab_library">Koleksi</string>
 
 	<!--Setting-->
 	<string name="setting">Pengaturan</string>
@@ -59,7 +58,6 @@
 	<!--Community-->
 	<string name="community">Komunitas</string>
 	<string name="officialHomepage">Situs Resmi</string>
-	<string name="officialHomepage_">Situs Resmi UniPad</string>
 	<string name="officialFacebook">Facebook Resmi</string>
 	<string name="officialFacebook_">Dukungan Teknis</string>
 	<string name="facebookCommunity">Komunitas Facebook</string>
@@ -67,7 +65,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Korea</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk ke Dev. kimjisub</string>
 	<string name="kakaotalk_">Selain Dukungan Teknis</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -106,28 +103,25 @@
 
 	<!--Version-->
 	<string name="update_offer_title">Versi baru tersedia</string>
-	<string name="update_offer_body">Unduh sekarang atau nanti. Pilih waktu pemasangan setelah Anda selesai bermain.</string>
 	<string name="update_download">Unduh versi baru</string>
 	<string name="update_later">Nanti</string>
 	<string name="update_downloading_title">Mengunduh versi baru</string>
 	<string name="update_ready_title">Versi baru siap dipasang</string>
-	<string name="update_ready_body">Pemasangan akan memulai ulang aplikasi. Anda akan kembali ke daftar paket.</string>
 	<string name="update_install">Pasang dan mulai ulang</string>
 	<string name="update_none">Tidak ada pembaruan yang tersedia saat ini.</string>
 	<string name="update_close">Tutup</string>
-	<string name="update_failed">Pembaruan tidak dapat diselesaikan. Anda dapat mencoba lagi nanti.</string>
+	<string name="update_failed_title">Gagal memperbarui</string>
 	<string name="update_retry">Coba lagi</string>
-	<string name="update_unsupported">Di perangkat ini, periksa pembaruan di toko.</string>
-	<string name="update_store_notice">Memeriksa di Google Play. Memperbarui aplikasi dapat menutup UniPad.</string>
+	<string name="update_in_app_unavailable">Pembaruan dalam aplikasi tidak tersedia</string>
+	<string name="update_store_ask">Buka Google Play?</string>
 	<string name="update_store_open">Buka toko</string>
-	<string name="update_store_unavailable">Tidak dapat membuka toko. Silakan periksa lagi nanti.</string>
+	<string name="update_store_open_failed">Tidak dapat membuka toko</string>
 	<string name="update_check">Periksa pembaruan</string>
-	<string name="update_check_failed">Tidak dapat memeriksa pembaruan. Periksa koneksi Anda lalu coba lagi.</string>
-	<string name="update_check_again">Periksa lagi</string>
+	<string name="update_check_failed_title">Tidak dapat memeriksa pembaruan</string>
 	<string name="update_check_in_store">Periksa di toko</string>
 
-	<string name="permissionRequire">Akses penyimpanan eksternal diperlukan untuk menyimpan file proyek.\nDapatkan izin untuk hak ini.</string>
-	<string name="permissionDenied">Aplikasi memerlukan akses ke penyimpanan eksternal.\nSilakan aktifkan izin di [Pengaturan] > [Izin]</string>
+	<string name="storagePermissionTitle">Akses penyimpanan diperlukan untuk menyimpan pack</string>
+	<string name="openSettings">Buka setelan</string>
 	<string name="guide_download_new">Unduh pack baru</string>
 	<string name="guide_import_external">Impor pack yang diunduh</string>
 	<string name="guide_restore_packs">Pulihkan pack yang hilang</string>
@@ -137,10 +131,17 @@
 	<string name="guide_empty_step_pads">Tidak punya Launchpad? Cukup ketuk pad di layar.</string>
 	<string name="guide_empty_link">Panduan memulai</string>
 	<string name="unipack_play">Main</string>
-	<string name="doYouWantToDeleteUniPack">Apakah Anda ingin menghapus proyek ini?</string>
+	<string name="deletePackTitle">Hapus \"%1$s\"</string>
+	<string name="deleteFailed">Tidak dapat menghapus</string>
 	<string name="importComplete">Pack berhasil diimpor!</string>
 	<string name="importPlayNow">Main sekarang</string>
 	<string name="importFailed">Gagal mengimpor</string>
+	<string name="import_not_zip">Bukan file zip</string>
+	<string name="import_not_unipack">Bukan UniPack</string>
+	<string name="import_cannot_open">File ini tidak dapat dibuka</string>
+	<string name="import_pick_another">Pilih file lain</string>
+	<string name="import_pack_structure">Struktur pack</string>
+	<string name="close">Tutup</string>
 	<string name="copied">Disalin ke clipboard.</string>
 	<string name="skinMemoryErr">Gagal menerapkan skin.\nMulai ulang aplikasi.</string>
 	<string name="skinErr">Gagal menerapkan skin.\nReset skin.</string>
@@ -158,7 +159,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Memerlukan restart aplikasi.</string>
 	<string name="doYouWantToRestartApp">Apakah Anda ingin memulai ulang aplikasi?</string>
 
 	<string name="theme_import_success">Tema berhasil diimpor.</string>
@@ -168,10 +168,7 @@
 	<string name="theme_delete_confirm">Hapus \"%s\"?</string>
 	<string name="theme_add_title">Tambah Tema</string>
 	<string name="theme_add_zip">Impor file ZIP</string>
-	<string name="theme_add_zip_desc">Impor file tema .zip dari perangkat Anda.</string>
 	<string name="theme_add_create">Buat tema sendiri</string>
-	<string name="theme_add_create_desc">Pelajari cara membuat tema kustom.</string>
-	<string name="theme_apk_deprecated">Tema berbasis APK tidak lagi didukung. Silakan gunakan tema ZIP sebagai gantinya.</string>
 	<string name="theme_type_builtin">Bawaan</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -182,7 +179,6 @@
 	<string name="settings_storage">Penyimpanan</string>
 	<string name="settings_theme">Tema</string>
 	<string name="settings_storage_download">Penyimpanan Unduhan</string>
-	<string name="settings_developer">Pengembang</string>
 	<string name="settings_app">Aplikasi</string>
 	<string name="settings_user">Pengguna</string>
 	<string name="settings_device">Perangkat</string>
@@ -246,8 +242,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Penyimpanan khusus aplikasi. Tidak perlu izin. Dihapus saat aplikasi dihapus.</string>
-	<string name="workspace_desc_documents_android10">Folder Dokumen bersama. Hanya tersedia di Android 10.</string>
-	<string name="workspace_desc_external_sd">Penyimpanan kartu SD eksternal. Dapat dipindahkan antar perangkat.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Cadangan)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -274,7 +268,6 @@
 	<string name="transfer_result_failed">Gagal</string>
 	<string name="transfer_done">Selesai</string>
 	<string name="transfer_no_items">Tidak ada UniPack yang dipilih</string>
-	<string name="transfer_select_source">Pilih sumber</string>
 	<string name="transfer_format_label">Format</string>
 	<string name="transfer_format_folder">Folder</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -291,31 +284,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">Cadangan</string>
-	<string name="backup_description">Hubungkan ke folder Documents/Unipad</string>
 	<string name="backup_grant_access">Hubungkan Folder Cadangan</string>
 	<string name="backup_revoke">Putuskan Folder Cadangan</string>
 	<string name="backup_invalid_folder">Silakan pilih folder Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad tidak dapat mempertahankan akses ke folder ini. Pilih Documents/Unipad lagi.</string>
 	<string name="picker_unavailable">Tidak ada aplikasi di perangkat ini yang dapat memilih file atau folder.</string>
 	<string name="backup_backup_button">Cadangkan</string>
-	<string name="backup_backup_description">Salin UniPacks ke folder cadangan</string>
 	<string name="backup_restore_button">Pulihkan</string>
-	<string name="backup_restore_description">Salin UniPacks dari folder cadangan</string>
-	<string name="backup_guide_title">Hubungkan Folder Cadangan</string>
-	<string name="backup_guide_description">Hubungkan folder Documents/Unipad untuk mencadangkan atau memulihkan UniPacks Anda.\nFolder ini tetap ada meskipun aplikasi dihapus.</string>
-	<string name="backup_guide_step1">1. Pemilih folder akan terbuka</string>
-	<string name="backup_guide_step2">2. Jika Documents/Unipad ada, pilih folder tersebut</string>
-	<string name="backup_guide_step3">3. Jika tidak, buat folder "Unipad" di Documents dan pilih</string>
-	<string name="backup_guide_continue">Lanjutkan</string>
 	<string name="backup_recovery_title">UniPacks Ditemukan</string>
-	<string name="backup_recovery_message">%d UniPacks ditemukan di folder cadangan.\nApakah Anda ingin memulihkannya?</string>
 	<string name="backup_recovery_restore">Pulihkan</string>
 	<string name="backup_recovery_later">Nanti</string>
 	<string name="settings_play">Permainan</string>
 	<string name="trace_log_classic">Tampilkan nomor urutan di pad</string>
-	<string name="trace_log_classic_desc">Saat perekaman jejak aktif ketika bermain, tampilkan urutan ketukan sebagai angka di setiap pad, bukan garis dan titik</string>
 	<string name="slide_mode">Geser antar pad</string>
-	<string name="slide_mode_desc">Menggeser jari ke sebuah pad akan membunyikannya dan menghentikan pad yang ditinggalkan</string>
 	<string name="no_app_for_link">Tidak ada aplikasi di perangkat ini yang dapat membuka tautan ini.</string>
 	<string name="trace_display_style">Gaya tampilan jejak</string>
 	<string name="trace_numbers">Angka</string>
@@ -419,7 +400,6 @@
 	<string name="first_play_menu_help">Bantuan bermain</string>
 	<string name="first_play_menu_help_desc">Jika tidak ada suara</string>
 	<string name="first_play_set_title">Tampilkan lagi tips bermain pertama</string>
-	<string name="first_play_set_desc">Menampilkan tips sekali lagi: di Toko jika Anda belum punya pack, dan saat berikutnya Anda membuka pack</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Tantangan satu bagian</string>

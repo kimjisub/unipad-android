@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">ru</string>
 	<string name="language">Русский</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -11,7 +10,6 @@
 	<string name="warning">Предупреждение</string>
 	<string name="error">ОШИБКА</string>
 	<string name="errOccur">Произошла ошибка.</string>
-	<string name="wait_a_sec">Подождите немного…</string>
 	<string name="importing">Импорт</string>
 	<string name="loading">Загрузка</string>
 	<string name="loading_phase_info">Чтение информации…</string>
@@ -44,6 +42,7 @@
 	<string name="midi_connect_title">Подключить MIDI-устройство</string>
 	<string name="import_unipack">Импорт UniPack</string>
 	<string name="store">Магазин</string>
+	<string name="main_tab_library">Библиотека</string>
 
 	<!--Setting-->
 	<string name="setting">Настройки</string>
@@ -59,7 +58,6 @@
 	<!--Community-->
 	<string name="community">Сообщество</string>
 	<string name="officialHomepage">Официальный сайт</string>
-	<string name="officialHomepage_">Официальный сайт UniPad</string>
 	<string name="officialFacebook">Официальный Facebook</string>
 	<string name="officialFacebook_">Техническая поддержка</string>
 	<string name="facebookCommunity">Сообщество Facebook</string>
@@ -67,7 +65,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Корейский</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk разработчику kimjisub</string>
 	<string name="kakaotalk_">Кроме технической поддержки</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -110,27 +107,24 @@
 	<!--Version-->
 	<string name="update_check">Проверить обновления</string>
 	<string name="update_offer_title">Доступна новая версия</string>
-	<string name="update_offer_body">Скачайте сейчас или позже. Выберите, когда установить, после окончания игры.</string>
 	<string name="update_download">Скачать новую версию</string>
 	<string name="update_later">Позже</string>
 	<string name="update_downloading_title">Загрузка новой версии</string>
 	<string name="update_ready_title">Новая версия готова</string>
-	<string name="update_ready_body">Установка перезапустит приложение. Вы вернётесь к списку паков.</string>
 	<string name="update_install">Установить и перезапустить</string>
 	<string name="update_none">Сейчас обновлений нет.</string>
-	<string name="update_check_failed">Не удалось проверить обновления. Проверьте подключение и повторите попытку.</string>
-	<string name="update_check_again">Проверить снова</string>
+	<string name="update_check_failed_title">Не удалось проверить обновления</string>
 	<string name="update_close">Закрыть</string>
-	<string name="update_failed">Не удалось завершить обновление. Повторите попытку позже.</string>
+	<string name="update_failed_title">Не удалось обновить</string>
 	<string name="update_retry">Повторить</string>
 	<string name="update_check_in_store">Проверить в магазине</string>
-	<string name="update_unsupported">На этом устройстве проверяйте обновления в магазине.</string>
-	<string name="update_store_notice">Проверка в Google Play. При обновлении UniPad может закрыться.</string>
+	<string name="update_in_app_unavailable">Обновление в приложении недоступно</string>
+	<string name="update_store_ask">Открыть Google Play?</string>
 	<string name="update_store_open">Открыть магазин</string>
-	<string name="update_store_unavailable">Не удалось открыть магазин. Проверьте позже.</string>
+	<string name="update_store_open_failed">Не удалось открыть магазин</string>
 
-	<string name="permissionRequire">Для сохранения файлов проекта необходим доступ к внешнему хранилищу.\nПредоставьте разрешение.</string>
-	<string name="permissionDenied">Приложению необходим доступ к внешнему хранилищу.\nВключите разрешения в [Настройки] > [Разрешения]</string>
+	<string name="storagePermissionTitle">Чтобы сохранять паки, нужен доступ к хранилищу</string>
+	<string name="openSettings">Открыть настройки</string>
 	<string name="guide_download_new">Скачать новые паки</string>
 	<string name="guide_import_external">Импортировать скачанные паки</string>
 	<string name="guide_restore_packs">Восстановить потерянные паки</string>
@@ -140,10 +134,17 @@
 	<string name="guide_empty_step_pads">Нет Launchpad? Просто нажимайте пэды на экране.</string>
 	<string name="guide_empty_link">Руководство для начала</string>
 	<string name="unipack_play">Играть</string>
-	<string name="doYouWantToDeleteUniPack">Вы хотите удалить этот проект?</string>
+	<string name="deletePackTitle">Удалить «%1$s»</string>
+	<string name="deleteFailed">Не удалось удалить</string>
 	<string name="importComplete">Пак импортирован!</string>
 	<string name="importPlayNow">Играть</string>
 	<string name="importFailed">Ошибка импорта</string>
+	<string name="import_not_zip">Это не ZIP-файл</string>
+	<string name="import_not_unipack">Это не UniPack</string>
+	<string name="import_cannot_open">Не удаётся открыть файл</string>
+	<string name="import_pick_another">Выбрать другой файл</string>
+	<string name="import_pack_structure">Структура пака</string>
+	<string name="close">Закрыть</string>
 	<string name="copied">Скопировано в буфер обмена.</string>
 	<string name="skinMemoryErr">Не удалось применить скин.\nПерезапустите приложение.</string>
 	<string name="skinErr">Не удалось применить скин.\nСбросить скин.</string>
@@ -161,7 +162,6 @@
 
 	<!--Theme-->
 	<string name="theme">Тема</string>
-	<string name="requireRestart">Требуется перезапуск приложения.</string>
 	<string name="doYouWantToRestartApp">Хотите перезапустить приложение?</string>
 
 	<string name="theme_import_success">Тема успешно импортирована.</string>
@@ -171,10 +171,7 @@
 	<string name="theme_delete_confirm">Удалить \"%s\"?</string>
 	<string name="theme_add_title">Добавить тему</string>
 	<string name="theme_add_zip">Импортировать ZIP-файл</string>
-	<string name="theme_add_zip_desc">Импортировать .zip файл темы с вашего устройства.</string>
 	<string name="theme_add_create">Создать свою тему</string>
-	<string name="theme_add_create_desc">Узнайте, как создать пользовательскую тему.</string>
-	<string name="theme_apk_deprecated">Темы на основе APK больше не поддерживаются. Пожалуйста, используйте ZIP-темы.</string>
 	<string name="theme_type_builtin">Встроенная</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -185,7 +182,6 @@
 	<string name="settings_storage">Хранилище</string>
 	<string name="settings_theme">Тема</string>
 	<string name="settings_storage_download">Хранилище загрузок</string>
-	<string name="settings_developer">Разработчик</string>
 	<string name="settings_app">Приложение</string>
 	<string name="settings_user">Пользователь</string>
 	<string name="settings_device">Устройство</string>
@@ -249,8 +245,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Хранилище приложения. Разрешение не требуется. Удаляется при удалении приложения.</string>
-	<string name="workspace_desc_documents_android10">Общая папка Документы. Доступна только на Android 10.</string>
-	<string name="workspace_desc_external_sd">Хранилище внешней SD-карты. Переносимое между устройствами.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Резервная копия)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -277,7 +271,6 @@
 	<string name="transfer_result_failed">Ошибка</string>
 	<string name="transfer_done">Готово</string>
 	<string name="transfer_no_items">UniPacks не выбраны</string>
-	<string name="transfer_select_source">Выберите источник</string>
 	<string name="transfer_format_label">Формат</string>
 	<string name="transfer_format_folder">Папка</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -294,31 +287,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">Резервное копирование</string>
-	<string name="backup_description">Подключить папку Documents/Unipad</string>
 	<string name="backup_grant_access">Подключить папку резервного копирования</string>
 	<string name="backup_revoke">Отключить папку резервного копирования</string>
 	<string name="backup_invalid_folder">Выберите папку Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad не удалось сохранить доступ к этой папке. Выберите Documents/Unipad ещё раз.</string>
 	<string name="picker_unavailable">На этом устройстве нет приложения для выбора файлов или папок.</string>
 	<string name="backup_backup_button">Резервное копирование</string>
-	<string name="backup_backup_description">Копировать UniPacks в папку резервного копирования</string>
 	<string name="backup_restore_button">Восстановить</string>
-	<string name="backup_restore_description">Копировать UniPacks из папки резервного копирования</string>
-	<string name="backup_guide_title">Подключить папку резервного копирования</string>
-	<string name="backup_guide_description">Подключите папку Documents/Unipad для резервного копирования или восстановления ваших UniPacks.\nЭта папка сохраняется даже при удалении приложения.</string>
-	<string name="backup_guide_step1">1. Откроется выбор папки</string>
-	<string name="backup_guide_step2">2. Если Documents/Unipad существует, выберите её</string>
-	<string name="backup_guide_step3">3. Если нет, создайте папку "Unipad" в Documents и выберите её</string>
-	<string name="backup_guide_continue">Продолжить</string>
 	<string name="backup_recovery_title">UniPacks найдены</string>
-	<string name="backup_recovery_message">Найдено %d UniPacks в папке резервного копирования.\nХотите восстановить их?</string>
 	<string name="backup_recovery_restore">Восстановить</string>
 	<string name="backup_recovery_later">Позже</string>
 	<string name="settings_play">Игра</string>
 	<string name="trace_log_classic">Номера порядка нажатий на пэдах</string>
-	<string name="trace_log_classic_desc">Когда во время игры включена запись следов, порядок нажатий отображается на пэдах цифрами, а не линиями и точками</string>
 	<string name="slide_mode">Скольжение по пэдам</string>
-	<string name="slide_mode_desc">Если провести пальцем на другой пэд, он зазвучит, а покинутый остановится</string>
 	<string name="no_app_for_link">На этом устройстве нет приложения, способного открыть эту ссылку.</string>
 	<string name="trace_display_style">Вид следов</string>
 	<string name="trace_numbers">Числа</string>
@@ -422,7 +403,6 @@
 	<string name="first_play_menu_help">Помощь в игре</string>
 	<string name="first_play_menu_help_desc">Если нет звука</string>
 	<string name="first_play_set_title">Снова показать подсказки для первой игры</string>
-	<string name="first_play_set_desc">Покажет подсказки ещё раз: в Магазине, если у вас нет паков, и в следующий раз, когда вы откроете пак</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Испытание: один фрагмент</string>

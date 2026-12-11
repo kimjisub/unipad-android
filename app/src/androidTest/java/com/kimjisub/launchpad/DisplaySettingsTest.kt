@@ -311,6 +311,55 @@ class DisplaySettingsTest {
         assertEquals(original.rotation, DisplaySettings.read(device).rotation)
     }
 
+    /**
+     * A lock the fixed-orientation home screen would turn the display away from stays behind the
+     * blank test screen: bringing that home screen back turned the display to its natural rotation,
+     * and the Android 17 navigation bar then re-locked the rotation to 0 after each of three writes.
+     * The home screen comes back with the restored rotation.
+     */
+    @Test fun rotationLockTheHomeScreenWouldUndoStaysBehindTheBlankScreen() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        if (!DisplaySettings.keepsRotationLock) return rotationLockIsRefusedBeforeAndroid15(device)
+        val original = DisplaySettings.read(device)
+        try {
+            DisplaySettings.writeUserRotation(device, "lock 0")
+            showHome(device)
+            DisplaySettings.with(device, rotation = 1) {
+                val until = SystemClock.elapsedRealtime() + SYSTEM_UI_RELOCK_MS
+                do {
+                    val activities = device.executeShellCommand("dumpsys activity activities")
+                    assertTrue("blank screen in front: ${activities.lineSequence().firstOrNull { "mFocusedApp=" in it }}",
+                        DisplaySettings.neutralInFront(activities))
+                    assertEquals("user rotation behind the blank screen",
+                        "lock 1", device.executeShellCommand("wm user-rotation").trim())
+                    SystemClock.sleep(50)
+                } while (SystemClock.elapsedRealtime() < until)
+            }
+            val home = checkNotNull(SystemWindowState.homeActivity(device))
+            assertTrue("home screen back after restoring lock 0",
+                SystemWindowState.home(home, device.executeShellCommand("dumpsys activity activities"), "").inFront)
+            assertEquals("lock 0", DisplaySettings.read(device).rotation)
+        } finally {
+            DisplaySettings.writeUserRotation(device, original.rotation)
+        }
+        assertEquals(original.rotation, DisplaySettings.read(device).rotation)
+    }
+
+    @Test fun blankScreenAndHomeRotationsReadFromTheDump() {
+        for (record in listOf(
+            "  mFocusedApp=ActivityRecord{457465 u0 com.kimjisub.launchpad.dev.test/com.kimjisub.launchpad.RotationNeutralActivity t3}",
+            "  mFocusedApp=ActivityRecord{457465 u0 com.kimjisub.launchpad.dev.test/com.kimjisub.launchpad.RotationNeutralActivity} t3}",
+        )) assertTrue(record, DisplaySettings.neutralInFront("ACTIVITY MANAGER\n$record\n"))
+        for (record in listOf(
+            "  mFocusedApp=ActivityRecord{457465 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t3}",
+            "  mFocusedApp=ActivityRecord{457465 u0 com.example/.RotationNeutralActivityTwo t3}",
+            "",
+        )) assertFalse(record, DisplaySettings.neutralInFront("ACTIVITY MANAGER\n$record\n"))
+        assertTrue(DisplaySettings.homeScreenShows("free"))
+        assertTrue(DisplaySettings.homeScreenShows("lock 0"))
+        for (lock in 1..3) assertFalse(DisplaySettings.homeScreenShows("lock $lock"))
+    }
+
     private fun showHome(device: UiDevice) {
         val home = checkNotNull(SystemWindowState.homeActivity(device)) { "No home screen resolves" }
         device.pressHome()

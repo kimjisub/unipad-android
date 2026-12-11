@@ -28,6 +28,7 @@ import com.kimjisub.launchpad.midi.MidiTransportGate
 import com.kimjisub.launchpad.midi.PeripheralDevice
 import com.kimjisub.launchpad.midi.PeripheralMidiAccess
 import com.kimjisub.launchpad.midi.UsbPeripheralConnection
+import com.kimjisub.launchpad.tool.ImportFailure
 import com.kimjisub.launchpad.ui.compose.ImportResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
@@ -127,14 +128,17 @@ class FontScaleWorkStateTest {
                     }
                     "error" -> {
                         assertTrue("Expected error, got $result", result is ImportResult.Error)
+                        assertEquals(ImportFailure.NOT_ZIP, (result as ImportResult.Error).failure)
                         awaitText(context.getString(R.string.importFailed), "import_${hold}_${outcome}")
+                        awaitText(context.getString(R.string.import_not_zip), "import_${hold}_${outcome}")
                     }
                 }
                 SystemClock.sleep(1000)
                 assertSame("Result was replaced by font scale recreation", original, screen(scenario))
                 assertEquals(result, onMain { state<ImportResult?>(original, "importResult").value })
                 capture("import_${hold}_${outcome}_result")
-                compose.onNodeWithText(context.getString(android.R.string.ok)).performClick()
+                val close = if (outcome == "error") R.string.close else android.R.string.ok
+                compose.onNodeWithText(context.getString(close)).performClick()
                 await("Cap did not apply after closing result") { screen(scenario) !== original }
                 val recreated = screen(scenario)
                 assertEquals(1.3f, onMain { recreated.resources.configuration.fontScale }, 0.01f)
@@ -169,16 +173,16 @@ class FontScaleWorkStateTest {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 val original = screen(scenario)
                 onMain { state<UniPackItem?>(original, "deleteTargetItem").value = UniPackItem(pack, MutableLiveData()) }
-                compose.onNodeWithText(context.getString(R.string.accept)).performClick()
+                compose.onNodeWithText(context.getString(R.string.delete)).performClick()
                 assertTrue("Deletion did not start", started.await(5, TimeUnit.SECONDS))
                 scale(2f)
                 assertSame("Running delete was recreated", original, screen(scenario))
                 release.countDown()
-                awaitText(context.getString(R.string.errOccur), "delete_failure")
+                awaitText(context.getString(R.string.deleteFailed), "delete_failure")
                 SystemClock.sleep(1000)
                 capture("delete_failure_result")
                 assertSame("Delete failure was replaced", original, screen(scenario))
-                compose.onNodeWithText(context.getString(android.R.string.ok)).performClick()
+                compose.onNodeWithText(context.getString(R.string.update_close)).performClick()
                 await("Cap did not apply after closing delete failure") { screen(scenario) !== original }
             }
         } finally { release.countDown() }
@@ -255,13 +259,13 @@ class FontScaleWorkStateTest {
             compose.onNodeWithText(names[1]).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.workspace_internal_storage)).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.transfer_mode_move)).performScrollTo().performClick()
-            val choices = onMain { state<Any>(original, "screenState").value }
+            val choices = onMain { transferState(original) }
             capture("transfer_preparation_before")
             for (size in listOf(2f, 1f, 2f)) {
                 awayAndBack(scenario, size)
                 SystemClock.sleep(1000)
                 assertSame("Transfer preparation recreated at $size", original, screen(scenario))
-                assertEquals("Transfer choices reset at $size", choices, onMain { state<Any>(original, "screenState").value })
+                assertEquals("Transfer choices reset at $size", choices, onMain { transferState(original) })
             }
             capture("transfer_preparation_after")
             compose.onNodeWithText(context.getString(R.string.transfer_start)).performClick()
@@ -291,7 +295,7 @@ class FontScaleWorkStateTest {
             compose.onNodeWithText(names[1]).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.transfer_mode_move)).performScrollTo().performClick()
             compose.onNodeWithText(context.getString(R.string.transfer_format_zip)).performScrollTo().performClick()
-            val choices = onMain { state<Any>(original, "screenState").value }
+            val choices = onMain { transferState(original) }
             assertEquals("ZIP", field(choices, "format").toString())
             assertEquals("MOVE", field(choices, "mode").toString())
             assertEquals("backup", field(choices, "selectedTargetId"))
@@ -300,7 +304,7 @@ class FontScaleWorkStateTest {
                 awayAndBack(scenario, size)
                 SystemClock.sleep(1000)
                 assertSame("ZIP preparation recreated at $size", original, screen(scenario))
-                assertEquals(choices, onMain { state<Any>(original, "screenState").value })
+                assertEquals(choices, onMain { transferState(original) })
             }
             capture("transfer_zip_after")
         }
@@ -356,6 +360,8 @@ class FontScaleWorkStateTest {
         scenario.onActivity { activity = it }
         return requireNotNull(activity)
     }
+    /** The transfer screen's step and choices, held by its session. */
+    private fun transferState(activity: Any): Any = state<Any>(field(activity, "session")!!, "state").value
     private fun field(target: Any, name: String): Any? = target.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(target)
     @Suppress("UNCHECKED_CAST")
     private fun <T> state(target: Any, name: String) = field(target, "$name\$delegate") as MutableState<T>

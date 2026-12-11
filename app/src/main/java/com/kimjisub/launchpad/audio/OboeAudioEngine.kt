@@ -92,12 +92,13 @@ object OboeAudioEngine {
 
 	/**
 	 * Debug builds only: hands every later decode a decoder made by [createCodec] (null restores the
-	 * platform's), so device tests can reproduce a decoder the media service breaks.
+	 * platform's), so device tests can reproduce a decoder the media service breaks. 16-bit PCM WAVE
+	 * files then go through that decoder too instead of being read directly.
 	 */
 	@VisibleForTesting
 	internal fun createDecodersWith(createCodec: ((String) -> MediaCodec)?) {
 		check(BuildConfig.DEBUG) { "Decoder replacement is for debug builds" }
-		fileDecoder = if (createCodec == null) AudioFileDecoder() else AudioFileDecoder(createCodec = createCodec)
+		fileDecoder = if (createCodec == null) AudioFileDecoder() else AudioFileDecoder(createCodec = createCodec, readsWaveDirectly = false)
 	}
 
 }

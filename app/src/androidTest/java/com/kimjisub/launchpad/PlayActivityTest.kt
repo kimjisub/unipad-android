@@ -430,12 +430,7 @@ class PlayActivityTest : BaseUITest() {
         assertTrue("File picker did not open", pickerOpened)
         takeScreenshot("after_load_unipack_click")
 
-        // Close the file picker without choosing a file
-        repeat(3) {
-            if (waitForMainScreen(1500L)) return@repeat
-            device.pressBack()
-        }
-        assertTrue("App is not in a normal state after Load UniPack test", waitForMainScreen())
+        assertTrue("App is not in a normal state after Load UniPack test", closeFilePickerToMain())
         takeScreenshot("load_unipack_test_end")
     }
 
@@ -453,6 +448,9 @@ class PlayActivityTest : BaseUITest() {
             "Launchpad connection screen did not open",
             device.wait(Until.gone(By.text(str(R.string.settings_storage))), 5000L)
         )
+        // The connection opens inside the settings tab: the rail stays beside it with settings chosen.
+        assertTrue("The connection covered the rail", device.hasObject(By.res("main_rail")))
+        assertTrue("The settings tab is not the chosen one beside the connection", waitForTab("settings"))
         takeScreenshot("after_reconnect_click")
 
         device.pressBack()

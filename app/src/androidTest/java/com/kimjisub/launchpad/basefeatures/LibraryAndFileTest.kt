@@ -12,6 +12,7 @@ import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.ActivityReadiness
+import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.LegacyStorage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.manager.WorkspaceManager
@@ -194,8 +195,8 @@ class LibraryAndFileTest {
         screen.node(By.text(FeatureScreen.TITLE)).click()
         screen.clickDescription(R.string.cd_more)
         screen.clickText(R.string.cd_delete)
-        screen.node(By.text(screen.text(R.string.doYouWantToDeleteUniPack)))
-        screen.clickText(R.string.accept)
+        screen.node(By.text(deleteTitle()))
+        screen.clickText(R.string.delete)
         val dao = AppDatabase.getInstance(screen.context).unipackDAO()
         screen.await("Deleted pack still exists") { !screen.pack().exists() && !dao.exists(FeatureScreen.PACK_ID) }
         assertFalse(screen.device.hasObject(By.text(FeatureScreen.TITLE)))
@@ -212,10 +213,10 @@ class LibraryAndFileTest {
         screen.node(By.text(FeatureScreen.TITLE)).click()
         screen.clickDescription(R.string.cd_more)
         screen.clickText(R.string.cd_delete)
-        val question = By.text(screen.text(R.string.doYouWantToDeleteUniPack))
+        val question = By.text(deleteTitle())
         screen.node(question)
         val mouse = Mouse(screen)
-        val accept = screen.node(By.text(screen.text(R.string.accept))).visibleCenter
+        val accept = screen.node(By.text(screen.text(R.string.delete))).visibleCenter
         mouse.click(accept, MotionEvent.BUTTON_SECONDARY)
         mouse.click(accept, MotionEvent.BUTTON_TERTIARY)
         screen.device.waitForIdle()
@@ -226,6 +227,7 @@ class LibraryAndFileTest {
         screen.await("A left click did not close the dialog") { !screen.device.hasObject(question) }
         assertTrue("Right or middle click deleted the pack", screen.pack().exists())
     }
+    private fun deleteTitle() = AppLanguage.localized(screen.context).getString(R.string.deletePackTitle, FeatureScreen.TITLE)
     private fun history(id: String): Pair<Long, Boolean>? =
         AppDatabase.getInstance(screen.context).openHelper.readableDatabase
             .query("SELECT openCount, bookmark FROM Unipack WHERE id=?", arrayOf(id)).use {

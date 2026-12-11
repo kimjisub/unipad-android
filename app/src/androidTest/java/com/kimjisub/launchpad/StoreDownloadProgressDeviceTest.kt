@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -217,7 +218,7 @@ class StoreDownloadProgressDeviceTest {
     }
 
     private fun startDownload() {
-        compose.onNode(hasText(context.getString(R.string.download)) and hasAnyAncestor(hasTestTag("store_detail")))
+        compose.onNode(hasContentDescription(context.getString(R.string.download)) and hasAnyAncestor(hasTestTag("store_detail")))
             .assertIsDisplayed().performClick()
     }
 
@@ -231,10 +232,12 @@ class StoreDownloadProgressDeviceTest {
         compose.runOnUiThread {
             fun walk(node: SemanticsNode): Sequence<SemanticsNode> = sequenceOf(node) + node.children.asSequence().flatMap(::walk)
             val nodes = walk(root).toList()
-            fun tagged(tag: String) = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }?.config
+            fun tagged(tag: String) = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
+            // The panel's status line, and the ring drawn in its main button while the pack comes in.
             result = Snapshot(
-                status = tagged("store_download_status")?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text },
-                bar = tagged("store_download_progress")?.getOrNull(SemanticsProperties.ProgressBarRangeInfo),
+                status = tagged("store_status")?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text },
+                bar = tagged("store_action")?.let(::walk)
+                    ?.firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) },
             )
         }
         return result

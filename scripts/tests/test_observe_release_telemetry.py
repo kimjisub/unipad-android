@@ -9,7 +9,9 @@ import unittest
 from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import observe_release_telemetry as observe
+from fake_app_labels import APP_LABEL, AppDataLabels
 
 
 class ParsingTest(unittest.TestCase):
@@ -157,7 +159,10 @@ class ScreenTest(unittest.TestCase):
 class PreparationTest(unittest.TestCase):
     def test_fixture_uses_sounds_directory_and_preserves_app_owner(self):
         adb = Mock()
+        labels = AppDataLabels(observe.PACKAGE)
         def shell(*args, **kwargs):
+            if (answer := labels.shell(args)) is not None:
+                return answer
             if args[0] == 'dumpsys':
                 return 'versionCode=120\n versionName=4.2.1\n flags=[ HAS_CODE ]'
             if args[0] == 'pm':
@@ -180,13 +185,14 @@ class PreparationTest(unittest.TestCase):
         self.assertTrue(any(args[2] == f'{base}/{observe.PACK}/sounds/pcm.wav' for args in pushes))
         self.assertTrue(any(args[2] == f'{base}/{observe.PACK}/keySound' for args in pushes))
         self.assertIn(unittest.mock.call('chown', '-R', '10207:10207', base), adb.shell.call_args_list)
-        self.assertIn(unittest.mock.call('restorecon', '-RF', base), adb.shell.call_args_list)
+        self.assertIn(unittest.mock.call('chcon', '-R', APP_LABEL, base), adb.shell.call_args_list)
 
     def test_first_install_repairs_files_directory_before_the_app_runs(self):
         adb = Mock()
         files = f'/data/user/0/{observe.PACKAGE}/files'
         pack = f'{files}/UniPack'
         state = {}
+        labels = AppDataLabels(observe.PACKAGE)
         def shell(*args, **kwargs):
             if args[0] == 'dumpsys':
                 return 'versionCode=120\n versionName=4.2.1\n flags=[ HAS_CODE ]'
@@ -203,8 +209,8 @@ class PreparationTest(unittest.TestCase):
                 # owner, mode and label, even when the leaf is later repaired.
                 for path in (files, pack):
                     state.setdefault(path, dict(owner='0:0', mode='777', labelled=False))
-            if args[0] in ('chown', 'chmod', 'restorecon'):
-                recursive = '-R' in args or '-RF' in args
+            if args[0] in ('chown', 'chmod', 'chcon'):
+                recursive = '-R' in args
                 for path, values in state.items():
                     if path == args[-1] or (recursive and path.startswith(args[-1] + '/')):
                         if args[0] == 'chown':
@@ -215,7 +221,8 @@ class PreparationTest(unittest.TestCase):
                             values['labelled'] = True
             if args[:2] == ('ls', '-ldZ'):
                 return 'app-owned private directories with app security categories'
-            return ''
+            answer = labels.shell(args)
+            return '' if answer is None else answer
         adb.shell.side_effect = shell
         with tempfile.TemporaryDirectory() as directory:
             apk = Path(directory) / 'candidate.apk'
@@ -231,7 +238,10 @@ class PreparationTest(unittest.TestCase):
 
     def prepare_with_installer(self, installer, of_record):
         adb = Mock()
+        labels = AppDataLabels(observe.PACKAGE)
         def shell(*args, **kwargs):
+            if (answer := labels.shell(args)) is not None:
+                return answer
             if args[0] == 'dumpsys':
                 return f'versionCode=121\n versionName=4.2.2\n installerPackageName={of_record}\n flags=[ HAS_CODE ]'
             if args[0] == 'pm':

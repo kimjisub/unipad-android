@@ -248,6 +248,7 @@ abstract class BaseUITest {
         val settingsButton = device.wait(Until.findObject(By.desc(str(R.string.setting))), 5000L)
         assertNotNull("Could not find the Settings button", settingsButton)
         settingsButton!!.click()
+        assertTrue("The settings tab is not the chosen one", waitForTab("settings"))
         assertTrue(
             "Did not transition to the settings screen",
             device.wait(Until.hasObject(By.text(str(R.string.settings_storage))), 5000L)
@@ -300,9 +301,28 @@ abstract class BaseUITest {
         )
     }
 
-    /** FBStoreActivity is shown when its total panel's pack count label appears. */
+    /**
+     * Leave the system file picker without choosing a file and wait for Main. The picker reopens
+     * in the last folder used on the device (for example Documents/Unipad after the backup tests),
+     * and each Back first goes up one folder, so one Back is not enough. Back is pressed again only
+     * while the picker is still in front: once UniPad is in front no further Back is sent, which
+     * could otherwise leave Main.
+     */
+    protected fun closeFilePickerToMain(): Boolean {
+        repeat(6) {
+            if (device.currentPackageName == PACKAGE_NAME || waitForMainScreen(1500L)) return waitForMainScreen()
+            device.pressBack()
+        }
+        return waitForMainScreen()
+    }
+
+    /** The main screen shows the tab [name] ("library", "store" or "settings") as the chosen one on its rail. */
+    protected fun waitForTab(name: String, timeoutMs: Long = 5000L): Boolean =
+        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).res("main_tab_$name").selected(true)), timeoutMs)
+
+    /** The store is shown when its summary panel (store pack count, packs received) appears. */
     protected fun waitForStoreScreen(timeoutMs: Long = 10000L): Boolean =
-        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).text(str(R.string.STP_count))), timeoutMs)
+        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).res("store_summary")), timeoutMs)
 
     /**
      * The exact tagged list row of [TestUniPack], scrolled into view. A title also appears in the

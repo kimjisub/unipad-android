@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">fr</string>
 	<string name="language">Français</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -11,7 +10,6 @@
 	<string name="warning">Avertissement</string>
 	<string name="error">ERREUR</string>
 	<string name="errOccur">Une erreur s\'est produite.</string>
-	<string name="wait_a_sec">Veuillez patienter…</string>
 	<string name="importing">Importation</string>
 	<string name="loading">Chargement</string>
 	<string name="loading_phase_info">Lecture des informations…</string>
@@ -44,6 +42,7 @@
 	<string name="midi_connect_title">Connecter un appareil MIDI</string>
 	<string name="import_unipack">Importer UniPack</string>
 	<string name="store">Boutique</string>
+	<string name="main_tab_library">Bibliothèque</string>
 
 	<!--Setting-->
 	<string name="setting">Paramètres</string>
@@ -59,7 +58,6 @@
 	<!--Community-->
 	<string name="community">Communauté</string>
 	<string name="officialHomepage">Site Web Officiel</string>
-	<string name="officialHomepage_">Site Web Officiel UniPad</string>
 	<string name="officialFacebook">Facebook Officiel</string>
 	<string name="officialFacebook_">Support Technique</string>
 	<string name="facebookCommunity">Communauté Facebook</string>
@@ -67,7 +65,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Coréen</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk au Dév. kimjisub</string>
 	<string name="kakaotalk_">Autre que le Support Technique</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -109,27 +106,24 @@
 	<!--Version-->
 	<string name="update_check">Rechercher des mises à jour</string>
 	<string name="update_offer_title">Une nouvelle version est disponible</string>
-	<string name="update_offer_body">Téléchargez-la maintenant ou plus tard. Choisissez quand l\'installer après avoir fini de jouer.</string>
 	<string name="update_download">Obtenir la nouvelle version</string>
 	<string name="update_later">Plus tard</string>
 	<string name="update_downloading_title">Téléchargement de la nouvelle version</string>
 	<string name="update_ready_title">La nouvelle version est prête</string>
-	<string name="update_ready_body">L\'installation redémarre l\'application. Vous reviendrez à la liste des packs.</string>
 	<string name="update_install">Installer et redémarrer</string>
 	<string name="update_none">Aucune mise à jour disponible pour le moment.</string>
-	<string name="update_check_failed">Impossible de rechercher des mises à jour. Vérifiez votre connexion et réessayez.</string>
-	<string name="update_check_again">Vérifier à nouveau</string>
+	<string name="update_check_failed_title">Impossible de rechercher des mises à jour</string>
 	<string name="update_close">Fermer</string>
-	<string name="update_failed">La mise à jour n\'a pas pu aboutir. Vous pourrez réessayer plus tard.</string>
+	<string name="update_failed_title">Échec de la mise à jour</string>
 	<string name="update_retry">Réessayer</string>
 	<string name="update_check_in_store">Vérifier dans la boutique</string>
-	<string name="update_unsupported">Sur cet appareil, veuillez rechercher les mises à jour dans la boutique.</string>
-	<string name="update_store_notice">Vérification sur Google Play. La mise à jour de l\'application peut fermer UniPad.</string>
+	<string name="update_in_app_unavailable">Mise à jour dans l\'application indisponible</string>
+	<string name="update_store_ask">Ouvrir Google Play ?</string>
 	<string name="update_store_open">Ouvrir la boutique</string>
-	<string name="update_store_unavailable">Impossible d\'ouvrir la boutique. Veuillez vérifier plus tard.</string>
+	<string name="update_store_open_failed">Impossible d\'ouvrir la boutique</string>
 
-	<string name="permissionRequire">L\'accès au stockage externe est nécessaire pour sauvegarder les fichiers du projet.\nAccordez cette autorisation.</string>
-	<string name="permissionDenied">L\'application nécessite l\'accès au stockage externe.\nVeuillez activer les autorisations dans [Paramètres] > [Autorisations]</string>
+	<string name="storagePermissionTitle">L’accès au stockage est nécessaire pour enregistrer les packs</string>
+	<string name="openSettings">Ouvrir les paramètres</string>
 	<string name="guide_download_new">Télécharger de nouveaux packs</string>
 	<string name="guide_import_external">Importer les packs téléchargés</string>
 	<string name="guide_restore_packs">Récupérer les packs manquants</string>
@@ -139,10 +133,17 @@
 	<string name="guide_empty_step_pads">Pas de Launchpad ? Touchez simplement les pads à l\'écran.</string>
 	<string name="guide_empty_link">Guide de démarrage</string>
 	<string name="unipack_play">Jouer</string>
-	<string name="doYouWantToDeleteUniPack">Voulez-vous supprimer ce projet ?</string>
+	<string name="deletePackTitle">Supprimer « %1$s »</string>
+	<string name="deleteFailed">Impossible de supprimer</string>
 	<string name="importComplete">Pack importé !</string>
 	<string name="importPlayNow">Jouer maintenant</string>
 	<string name="importFailed">Échec de l\'importation</string>
+	<string name="import_not_zip">Pas un fichier ZIP</string>
+	<string name="import_not_unipack">Pas un UniPack</string>
+	<string name="import_cannot_open">Impossible d\'ouvrir ce fichier</string>
+	<string name="import_pick_another">Choisir un autre fichier</string>
+	<string name="import_pack_structure">Structure d\'un pack</string>
+	<string name="close">Fermer</string>
 	<string name="copied">Copié dans le presse-papiers.</string>
 	<string name="skinMemoryErr">Impossible d\'appliquer le skin.\nRedémarrer l\'application.</string>
 	<string name="skinErr">Impossible d\'appliquer le skin.\nRéinitialiser le skin.</string>
@@ -160,7 +161,6 @@
 
 	<!--Theme-->
 	<string name="theme">Thème</string>
-	<string name="requireRestart">Redémarrage de l\'application nécessaire.</string>
 	<string name="doYouWantToRestartApp">Voulez-vous redémarrer l\'application ?</string>
 
 	<string name="theme_import_success">Thème importé avec succès.</string>
@@ -170,10 +170,7 @@
 	<string name="theme_delete_confirm">Supprimer \"%s\" ?</string>
 	<string name="theme_add_title">Ajouter un thème</string>
 	<string name="theme_add_zip">Importer un fichier ZIP</string>
-	<string name="theme_add_zip_desc">Importer un fichier de thème .zip depuis votre appareil.</string>
 	<string name="theme_add_create">Créer votre propre thème</string>
-	<string name="theme_add_create_desc">Apprenez à créer un thème personnalisé.</string>
-	<string name="theme_apk_deprecated">Les thèmes APK ne sont plus pris en charge. Veuillez utiliser des thèmes ZIP à la place.</string>
 	<string name="theme_type_builtin">Intégré</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -184,7 +181,6 @@
 	<string name="settings_storage">Stockage</string>
 	<string name="settings_theme">Thème</string>
 	<string name="settings_storage_download">Stockage des téléchargements</string>
-	<string name="settings_developer">Développeur</string>
 	<string name="settings_app">Application</string>
 	<string name="settings_user">Utilisateur</string>
 	<string name="settings_device">Appareil</string>
@@ -248,8 +244,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Stockage spécifique à l\'application. Aucune autorisation requise. Supprimé lors de la désinstallation.</string>
-	<string name="workspace_desc_documents_android10">Dossier Documents partagé. Disponible uniquement sur Android 10.</string>
-	<string name="workspace_desc_external_sd">Stockage sur carte SD externe. Transférable entre appareils.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Sauvegarde)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -276,7 +270,6 @@
 	<string name="transfer_result_failed">Échec</string>
 	<string name="transfer_done">Terminé</string>
 	<string name="transfer_no_items">Aucun UniPack sélectionné</string>
-	<string name="transfer_select_source">Sélectionnez une source</string>
 	<string name="transfer_format_label">Format</string>
 	<string name="transfer_format_folder">Dossier</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -293,31 +286,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">Sauvegarde</string>
-	<string name="backup_description">Connecter au dossier Documents/Unipad</string>
 	<string name="backup_grant_access">Connecter le dossier de sauvegarde</string>
 	<string name="backup_revoke">Déconnecter le dossier de sauvegarde</string>
 	<string name="backup_invalid_folder">Veuillez sélectionner le dossier Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad n\'a pas pu garder l\'accès à ce dossier. Choisissez à nouveau Documents/Unipad.</string>
 	<string name="picker_unavailable">Aucune application de cet appareil ne peut choisir des fichiers ou des dossiers.</string>
 	<string name="backup_backup_button">Sauvegarder</string>
-	<string name="backup_backup_description">Copier les UniPacks vers le dossier de sauvegarde</string>
 	<string name="backup_restore_button">Restaurer</string>
-	<string name="backup_restore_description">Copier les UniPacks depuis le dossier de sauvegarde</string>
-	<string name="backup_guide_title">Connecter le dossier de sauvegarde</string>
-	<string name="backup_guide_description">Connectez le dossier Documents/Unipad pour sauvegarder ou restaurer vos UniPacks.\nCe dossier persiste même après la désinstallation.</string>
-	<string name="backup_guide_step1">1. Un sélecteur de dossier s\'ouvrira</string>
-	<string name="backup_guide_step2">2. Si Documents/Unipad existe, sélectionnez-le</string>
-	<string name="backup_guide_step3">3. Sinon, créez un dossier "Unipad" dans Documents et sélectionnez-le</string>
-	<string name="backup_guide_continue">Continuer</string>
 	<string name="backup_recovery_title">UniPacks trouvés</string>
-	<string name="backup_recovery_message">%d UniPacks trouvés dans le dossier de sauvegarde.\nVoulez-vous les restaurer ?</string>
 	<string name="backup_recovery_restore">Restaurer</string>
 	<string name="backup_recovery_later">Plus tard</string>
 	<string name="settings_play">Jeu</string>
 	<string name="trace_log_classic">Numéros d\'ordre sur les pads</string>
-	<string name="trace_log_classic_desc">Lorsque l\'enregistrement des traces est activé pendant le jeu, l\'ordre des appuis s\'affiche sous forme de chiffres sur chaque pad plutôt que de lignes et de points</string>
 	<string name="slide_mode">Glisser sur les pads</string>
-	<string name="slide_mode_desc">Faire glisser un doigt sur un pad le déclenche et arrête celui que l\'on quitte</string>
 	<string name="no_app_for_link">Aucune application de cet appareil ne peut ouvrir ce lien.</string>
 	<string name="trace_display_style">Affichage des traces</string>
 	<string name="trace_numbers">Nombres</string>
@@ -421,7 +402,6 @@
 	<string name="first_play_menu_help">Aide pour jouer</string>
 	<string name="first_play_menu_help_desc">En l\'absence de son</string>
 	<string name="first_play_set_title">Revoir les conseils de première utilisation</string>
-	<string name="first_play_set_desc">Affiche les conseils une fois de plus : dans la Boutique si vous n\'avez aucun pack, et la prochaine fois que vous ouvrez un pack</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">Défi d\'une section</string>

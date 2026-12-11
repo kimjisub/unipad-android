@@ -6,7 +6,7 @@ without a device:
 ```sh
 python3 scripts/check_release_bundle.py \
   --previous app-release-<published>.aab --candidate app-release-<candidate>.aab \
-  --out "$EVIDENCE_DIRECTORY/static"
+  [--feature-on COMPUTER_PAD_ENTRY] --out "$EVIDENCE_DIRECTORY/static"
 ```
 
 Both builds may be bundles, universal `.apks` sets or APKs. A bundle is turned into a
@@ -19,9 +19,28 @@ What fails the check:
 
 - **Diagnostic keys**: each system exit key the app writes to crash reports
   (`exit_foreground_screen`, `exit_foreground_pack_open`, `exit_foreground_ms`,
-  `exit_process_ms`, `exit_last_screen`, from `SystemExitReporter`) must still be loaded
-  by a `const-string` in the candidate's bytecode. R8 removing or renaming one would
-  drop that field from every report.
+  `exit_process_ms`, `exit_last_screen`, and since 4.4.0 `exit_background_binders`,
+  `exit_background_process_ms`, `exit_transfer_done`, `exit_transfer_total`,
+  `exit_start_reason`, `exit_start_state`, `exit_start_component`, `exit_start_age_ms`,
+  from `SystemExitReporter`) must still be loaded by a `const-string` in the candidate's
+  bytecode. R8 removing or renaming one would drop that field from every report.
+- **Download count requests**: the names of the two store download count functions,
+  `issueDownloadReceipt` and `completeDownload` (`DownloadAccountingHttp`), must each be
+  loaded in exactly one method, and the request map built in that method must hold only
+  `code`, and only `code` and `receipt`, respectively. A key is read as the string passed
+  first to a two-`Object` call (`kotlin.Pair`'s constructor behind `mapOf(a to b)`,
+  `Collections.singletonMap`, `Map.put`). An added key such as an install or device id
+  fails; so does R8 removing a name or inlining it into a second method, which then needs
+  a look by hand.
+- **Feature flags the release notes name**: release builds drop `BuildConfig`, so the
+  value of each user-visible flag is read from the code it leaves behind
+  (`FEATURE_FLAGS`): `COMPUTER_PAD_ENTRY` is on when the bytecode loads
+  `ComputerPadActivity` with `const-class` (the Settings entry; 4.4.0 (124), built with
+  the flag off, has none). Every value is written in the summary; pass
+  `--feature-on NAME` for each feature the release notes announce and `--feature-off NAME`
+  for one they must not, and a different value fails. A new boolean `buildConfigField`
+  in the release build fails the unit tests until it is named in `FEATURE_FLAGS` or
+  `NOT_FEATURES`.
 - **Forbidden calls**: no reference to `Landroid/media/MediaPlayer;.<init>` or
   `Landroid/media/MediaPlayer;.create:` in the candidate. The system media player crashed
   in vendor implementations; 4.2.2 constructs it once, 4.3.0 neither constructs nor
@@ -46,9 +65,11 @@ Exit status: `0` every check passed, `1` a check failed, `2` the check could not
 missing file or tool, an unreadable build); `setup-error.txt` then holds the reason.
 
 `--out` must be a new or empty folder. It receives `summary.txt` (the counts per build,
-permissions, manifest changes and the verdict, also printed), `report.json` (everything
+feature flag values, the keys of each download count request, permissions, manifest
+changes and the verdict, also printed), `report.json` (everything
 read from both builds and the verdict), `manifest-previous.xml`, `manifest-candidate.xml`
-and `manifest.diff`. Comparing 4.2.2 with 4.3.0 took about 35 seconds.
+and `manifest.diff`. Comparing 4.2.2 with 4.3.0 took about 35 seconds, 4.3.0 with 4.4.0
+(124) about a minute on a busy Mac.
 
 To check the verdicts without builds:
 

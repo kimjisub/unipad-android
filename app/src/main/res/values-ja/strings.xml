@@ -1,7 +1,6 @@
 <resources>
 	<string name="languageCode">ja</string>
 	<string name="language">日本語</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
@@ -11,7 +10,6 @@
 	<string name="warning">警告</string>
 	<string name="error">エラー</string>
 	<string name="errOccur">エラーが発生しました。</string>
-	<string name="wait_a_sec">少々お待ちください…</string>
 	<string name="importing">インポート中</string>
 	<string name="loading">読み込み中</string>
 	<string name="loading_phase_info">情報を読み込み中…</string>
@@ -44,6 +42,7 @@
 	<string name="midi_connect_title">MIDIデバイスを接続</string>
 	<string name="import_unipack">UniPackをインポート</string>
 	<string name="store">ストア</string>
+	<string name="main_tab_library">ライブラリ</string>
 
 	<!--Setting-->
 	<string name="setting">設定</string>
@@ -59,7 +58,6 @@
 	<!--Community-->
 	<string name="community">コミュニティ</string>
 	<string name="officialHomepage">公式ウェブサイト</string>
-	<string name="officialHomepage_">UniPad公式ウェブサイト</string>
 	<string name="officialFacebook">公式Facebook</string>
 	<string name="officialFacebook_">テクニカルサポート</string>
 	<string name="facebookCommunity">Facebookコミュニティ</string>
@@ -67,7 +65,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">韓国語</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">開発者kimjisub宛KakaoTalk</string>
 	<string name="kakaotalk_">テクニカルサポート以外</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -107,27 +104,24 @@
 	<!--Version-->
 	<string name="update_check">アップデートを確認</string>
 	<string name="update_offer_title">新しいバージョンがあります</string>
-	<string name="update_offer_body">今すぐでも後でも入手できます。インストールするタイミングは演奏を終えてから選べます。</string>
 	<string name="update_download">新しいバージョンを入手</string>
 	<string name="update_later">後で</string>
 	<string name="update_downloading_title">新しいバージョンを入手しています</string>
 	<string name="update_ready_title">新しいバージョンの準備ができました</string>
-	<string name="update_ready_body">インストールするとアプリが再起動し、パックの一覧に戻ります。</string>
 	<string name="update_install">インストールして再起動</string>
 	<string name="update_none">現在利用できるアップデートはありません。</string>
-	<string name="update_check_failed">アップデートを確認できませんでした。接続を確認してもう一度お試しください。</string>
-	<string name="update_check_again">もう一度確認</string>
+	<string name="update_check_failed_title">アップデートを確認できませんでした</string>
 	<string name="update_close">閉じる</string>
-	<string name="update_failed">アップデートを完了できませんでした。後でもう一度お試しください。</string>
+	<string name="update_failed_title">アップデートできませんでした</string>
 	<string name="update_retry">もう一度試す</string>
 	<string name="update_check_in_store">ストアで確認</string>
-	<string name="update_unsupported">この端末では、ストアでアップデートを確認してください。</string>
-	<string name="update_store_notice">Google Play で確認します。アプリを更新すると UniPad が終了することがあります。</string>
+	<string name="update_in_app_unavailable">アプリ内でアップデートできません</string>
+	<string name="update_store_ask">Google Play を開きますか？</string>
 	<string name="update_store_open">ストアを開く</string>
-	<string name="update_store_unavailable">ストアを開けませんでした。後でもう一度確認してください。</string>
+	<string name="update_store_open_failed">ストアを開けませんでした</string>
 
-	<string name="permissionRequire">プロジェクトファイルの保存に外部ストレージへのアクセスが必要です。\nこの権限を許可してください。</string>
-	<string name="permissionDenied">アプリは外部ストレージへのアクセスが必要です。\n[設定] > [権限]で権限をオンにしてください</string>
+	<string name="storagePermissionTitle">パックを保存するにはストレージへのアクセスが必要です</string>
+	<string name="openSettings">設定を開く</string>
 	<string name="guide_download_new">新しいパックをダウンロード</string>
 	<string name="guide_import_external">ダウンロードしたパックをインポート</string>
 	<string name="guide_restore_packs">消えたパックを復元</string>
@@ -137,10 +131,17 @@
 	<string name="guide_empty_step_pads">Launchpad がなくても、画面のパッドをタップして演奏できます。</string>
 	<string name="guide_empty_link">はじめかたガイド</string>
 	<string name="unipack_play">演奏</string>
-	<string name="doYouWantToDeleteUniPack">このプロジェクトを削除しますか？</string>
+	<string name="deletePackTitle">「%1$s」を削除</string>
+	<string name="deleteFailed">削除できませんでした</string>
 	<string name="importComplete">パックをインポートしました！</string>
 	<string name="importPlayNow">今すぐ演奏</string>
 	<string name="importFailed">インポートに失敗しました</string>
+	<string name="import_not_zip">ZIPファイルではありません</string>
+	<string name="import_not_unipack">UniPackではありません</string>
+	<string name="import_cannot_open">このファイルを開けません</string>
+	<string name="import_pick_another">別のファイルを選ぶ</string>
+	<string name="import_pack_structure">パックの構成</string>
+	<string name="close">閉じる</string>
 	<string name="copied">クリップボードにコピーしました。</string>
 	<string name="skinMemoryErr">スキンの適用に失敗しました。\nアプリを再起動します。</string>
 	<string name="skinErr">スキンの適用に失敗しました。\nスキンをリセットします。</string>
@@ -158,7 +159,6 @@
 
 	<!--Theme-->
 	<string name="theme">テーマ</string>
-	<string name="requireRestart">アプリの再起動が必要です。</string>
 	<string name="doYouWantToRestartApp">アプリを再起動しますか？</string>
 
 	<string name="theme_import_success">テーマのインポートに成功しました。</string>
@@ -168,10 +168,7 @@
 	<string name="theme_delete_confirm">\"%s\" を削除しますか？</string>
 	<string name="theme_add_title">テーマを追加</string>
 	<string name="theme_add_zip">ZIPファイルをインポート</string>
-	<string name="theme_add_zip_desc">デバイスから.zipテーマファイルをインポートします。</string>
 	<string name="theme_add_create">自分のテーマを作成</string>
-	<string name="theme_add_create_desc">カスタムテーマの作り方を学びましょう。</string>
-	<string name="theme_apk_deprecated">APK形式のテーマはサポートを終了しました。ZIPテーマをご利用ください。</string>
 	<string name="theme_type_builtin">内蔵</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -182,7 +179,6 @@
 	<string name="settings_storage">ストレージ</string>
 	<string name="settings_theme">テーマ</string>
 	<string name="settings_storage_download">ダウンロードストレージ</string>
-	<string name="settings_developer">開発者</string>
 	<string name="settings_app">アプリケーション</string>
 	<string name="settings_user">ユーザー</string>
 	<string name="settings_device">デバイス</string>
@@ -246,8 +242,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">アプリ専用ストレージ。権限不要。アプリのアンインストール時に削除。</string>
-	<string name="workspace_desc_documents_android10">共有ドキュメントフォルダ。Android 10でのみ利用可能。</string>
-	<string name="workspace_desc_external_sd">外部SDカードストレージ。デバイス間で持ち運び可能。</string>
 	<string name="workspace_backup_documents">Documents/UniPack（バックアップ）</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -274,7 +268,6 @@
 	<string name="transfer_result_failed">失敗</string>
 	<string name="transfer_done">完了</string>
 	<string name="transfer_no_items">UniPackが選択されていません</string>
-	<string name="transfer_select_source">転送元を選択してください</string>
 	<string name="transfer_format_label">フォーマット</string>
 	<string name="transfer_format_folder">フォルダ</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -291,31 +284,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">バックアップ</string>
-	<string name="backup_description">Documents/Unipadフォルダに接続</string>
 	<string name="backup_grant_access">バックアップフォルダを接続</string>
 	<string name="backup_revoke">バックアップフォルダの接続を解除</string>
 	<string name="backup_invalid_folder">Documents/Unipadフォルダを選択してください</string>
 	<string name="backup_permission_refused">このフォルダへのアクセスを保持できませんでした。Documents/Unipadフォルダをもう一度選択してください。</string>
 	<string name="picker_unavailable">この端末にはファイルやフォルダを選べるアプリがありません。</string>
 	<string name="backup_backup_button">バックアップ</string>
-	<string name="backup_backup_description">UniPacksをバックアップフォルダにコピー</string>
 	<string name="backup_restore_button">復元</string>
-	<string name="backup_restore_description">バックアップフォルダからUniPacksをコピー</string>
-	<string name="backup_guide_title">バックアップフォルダを接続</string>
-	<string name="backup_guide_description">UniPacksのバックアップまたは復元のためにDocuments/Unipadフォルダを接続してください。\nこのフォルダはアプリをアンインストールしても保持されます。</string>
-	<string name="backup_guide_step1">1. フォルダ選択画面が開きます</string>
-	<string name="backup_guide_step2">2. Documents/Unipadが存在する場合、それを選択してください</string>
-	<string name="backup_guide_step3">3. ない場合、Documentsに"Unipad"フォルダを作成して選択してください</string>
-	<string name="backup_guide_continue">続行</string>
 	<string name="backup_recovery_title">UniPacksが見つかりました</string>
-	<string name="backup_recovery_message">バックアップフォルダに%d個のUniPacksが見つかりました。\n復元しますか？</string>
 	<string name="backup_recovery_restore">復元</string>
 	<string name="backup_recovery_later">後で</string>
 	<string name="settings_play">演奏</string>
 	<string name="trace_log_classic">パッドに順番の数字を表示</string>
-	<string name="trace_log_classic_desc">演奏中に軌跡の記録をオンにすると、線と点の代わりに各パッドにタップした順番を数字で表示します</string>
 	<string name="slide_mode">パッドをなぞる</string>
-	<string name="slide_mode_desc">指をなぞって別のパッドに入るとそのパッドが鳴り、離れたパッドは止まります</string>
 	<string name="no_app_for_link">この端末にはこのリンクを開けるアプリがありません。</string>
 	<string name="trace_display_style">軌跡の表示方法</string>
 	<string name="trace_numbers">数字</string>
@@ -419,7 +400,6 @@
 	<string name="first_play_menu_help">演奏のヘルプ</string>
 	<string name="first_play_menu_help_desc">音が出ないとき</string>
 	<string name="first_play_set_title">初めての演奏ガイドをもう一度表示</string>
-	<string name="first_play_set_desc">ガイドをもう一度表示します：パックがないときは次にストアを開いたとき、そして次にパックを開いたとき</string>
 
 	<!-- Section challenge -->
 	<string name="challenge_menu">1区間チャレンジ</string>

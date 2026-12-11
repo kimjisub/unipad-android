@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad.activity
 
+import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -7,6 +8,8 @@ import android.os.Environment
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -69,6 +72,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.diagnostics.TransferProgressRecorder
@@ -82,10 +88,14 @@ import com.kimjisub.launchpad.tool.tryLaunch
 import com.kimjisub.launchpad.ui.compose.SearchField
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import com.kimjisub.launchpad.ui.compose.configureSearchWindowInsets
+import com.kimjisub.launchpad.ui.theme.BrandOrange
 import com.kimjisub.launchpad.ui.theme.Green
+import com.kimjisub.launchpad.ui.theme.OnBrandOrange
 import com.kimjisub.launchpad.ui.theme.Orange
+import com.kimjisub.launchpad.ui.theme.PadCyan
 import com.kimjisub.launchpad.ui.theme.Red
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -105,137 +115,140 @@ class TransferActivity : FontCappedActivity() {
 
 	private val workspaceManager: WorkspaceManager by inject()
 	private val prefManager: PreferenceManager by inject()
-	private val backupFolder by lazy { BackupFolderAccess(contentResolver, prefManager) }
-
-	private var screenState by mutableStateOf<TransferState>(TransferState.Loading)
-	private var customTitle by mutableStateOf<String?>(null)
-	private var pausedWhileAway by mutableStateOf(false)
-
-	// A transfer left running behind another app was killed for its CPU use, so it waits for this screen.
-	private val screenHold = ScreenHold()
-
-	private val safPickerLauncher = registerForActivityResult(
-		ActivityResultContracts.OpenDocumentTree()
-	) { uri ->
-		if (uri != null) {
-			when (backupFolder.connect(uri, DocumentFile.fromTreeUri(this, uri)?.name)) {
-				// Re-scan to pick up the new SAF uri
-				BackupFolderAccess.ConnectResult.CONNECTED -> loadConfiguration()
-				BackupFolderAccess.ConnectResult.WRONG_FOLDER -> toast(R.string.backup_invalid_folder)
-				BackupFolderAccess.ConnectResult.PERMISSION_REFUSED -> toast(R.string.backup_permission_refused)
-			}
-		}
-	}
 
 	// Loading, the user's preparation choices, the running transfer and its result all belong to
 	// this screen. Keep them until it closes; the next screen applies the cap.
 	override fun fontScaleRecreateBlocked() = true
 
+	private lateinit var session: TransferSession
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		configureSearchWindowInsets(window)
 
+		val request = TransferRequest(
+			sourceType = intent.getStringExtra(EXTRA_SOURCE_TYPE),
+			sourcePath = intent.getStringExtra(EXTRA_SOURCE_PATH),
+			targetType = intent.getStringExtra(EXTRA_TARGET_TYPE),
+			targetPath = intent.getStringExtra(EXTRA_TARGET_PATH),
+			move = intent.getStringExtra(EXTRA_MODE) == "move",
+			title = intent.getStringExtra(EXTRA_TITLE),
+		)
+		session = TransferSession(this, workspaceManager, prefManager, request, lifecycleScope)
 		setContent {
-			val executing = screenState is TransferState.Executing
-			DisposableEffect(executing) {
-				// A transfer pauses while the screen is off, so the screen stays on while one runs.
-				if (executing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-				onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-			}
 			UniPadTheme {
-				TransferScreen(
-					state = screenState,
-					customTitle = customTitle,
-					pausedWhileAway = pausedWhileAway,
-					onItemToggle = { index ->
-						val current = screenState as? TransferState.Configuration ?: return@TransferScreen
-						current.items[index] = current.items[index].copy(selected = !current.items[index].selected)
-					},
-					onSelectAll = { selectAll ->
-						val current = screenState as? TransferState.Configuration ?: return@TransferScreen
-						current.items.forEachIndexed { i, item ->
-							current.items[i] = item.copy(selected = selectAll)
-						}
-					},
-					onSelectFiltered = { filteredIndices, selectAll ->
-						val current = screenState as? TransferState.Configuration ?: return@TransferScreen
-						filteredIndices.forEach { i ->
-							current.items[i] = current.items[i].copy(selected = selectAll)
-						}
-					},
-					onTargetSelect = { targetId ->
-						val current = screenState as? TransferState.Configuration ?: return@TransferScreen
-						screenState = current.copy(
-							selectedTargetId = targetId,
-							showFormatSelector = targetId == "backup",
-						)
-					},
-					onModeSelect = { mode ->
-						val current = screenState as? TransferState.Configuration ?: return@TransferScreen
-						screenState = current.copy(mode = mode)
-					},
-					onFormatSelect = { format ->
-						val current = screenState as? TransferState.Configuration ?: return@TransferScreen
-						screenState = current.copy(format = format)
-					},
-					onSourceSelect = { sourceId ->
-						val current = screenState as? TransferState.Configuration ?: return@TransferScreen
-						if (current.sourceSelectable) {
-							selectSource(sourceId)
-						}
-					},
-					onGrantBackupAccess = { launchSafPicker() },
-					onStartTransfer = { startTransfer() },
-					onCancel = { finish() },
-					onDone = { finish() },
-				)
+				TransferContent(session = session, onClose = { finish() })
 			}
 		}
+	}
+}
 
-		loadConfiguration()
+/** What a transfer screen opens on: the source, the target and the mode it starts from. */
+internal data class TransferRequest(
+	val sourceType: String? = null,
+	val sourcePath: String? = null,
+	val targetType: String? = null,
+	val targetPath: String? = null,
+	val move: Boolean = false,
+	val title: String? = null,
+) {
+	companion object {
+		fun moveFrom(sourcePath: String) = TransferRequest(sourceType = "workspace", sourcePath = sourcePath)
+		fun backup(title: String) = TransferRequest(targetType = "backup", title = title)
+		fun restore(title: String) = TransferRequest(sourceType = "backup", title = title)
+	}
+}
+
+/**
+ * Moving, backing up or restoring packs, from choosing them to the result. It lives as long as the
+ * screen showing it: a transfer runs in [scope] and is cancelled with it, and it pauses at its next
+ * safe point while that screen is hidden ([hold]), since Android kills a hidden app that keeps a CPU
+ * busy.
+ */
+internal class TransferSession(
+	private val context: Context,
+	private val workspaceManager: WorkspaceManager,
+	prefManager: PreferenceManager,
+	val request: TransferRequest,
+	private val scope: CoroutineScope,
+) {
+	private val backupFolder = BackupFolderAccess(context.contentResolver, prefManager)
+	private val screenHold = ScreenHold()
+
+	var state by mutableStateOf<TransferState>(TransferState.Loading)
+		private set
+	var pausedWhileAway by mutableStateOf(false)
+		private set
+
+	val executing get() = state is TransferState.Executing
+
+	init {
+		load()
 	}
 
-	override fun onStart() {
-		super.onStart()
-		screenHold.release()
-	}
-
-	override fun onStop() {
-		super.onStop()
+	fun hold() {
 		screenHold.hold()
-		val executing = screenState as? TransferState.Executing ?: return
+		val executing = state as? TransferState.Executing ?: return
 		pausedWhileAway = true
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			// The pack in progress is not done yet.
-			TransferProgressRecorder(applicationContext).left((executing.current - 1).coerceAtLeast(0), executing.total)
+			TransferProgressRecorder(context.applicationContext).left((executing.current - 1).coerceAtLeast(0), executing.total)
 		}
 	}
 
-	override fun onDestroy() {
-		// The transfer is cancelled with this screen; a worker held at a checkpoint must wake to stop.
-		screenHold.release()
-		super.onDestroy()
+	/** Also called when the screen goes away for good: a worker held at a checkpoint must wake to stop. */
+	fun release() = screenHold.release()
+
+	/** The folder the backup picker returned. */
+	fun connectBackupFolder(uri: Uri) {
+		when (backupFolder.connect(uri, DocumentFile.fromTreeUri(context, uri)?.name)) {
+			// Re-scan to pick up the new SAF uri
+			BackupFolderAccess.ConnectResult.CONNECTED -> load()
+			BackupFolderAccess.ConnectResult.WRONG_FOLDER -> toast(R.string.backup_invalid_folder)
+			BackupFolderAccess.ConnectResult.PERMISSION_REFUSED -> toast(R.string.backup_permission_refused)
+		}
 	}
 
-	private fun launchSafPicker() {
-		if (!safPickerLauncher.tryLaunch(BackupFolderAccess.pickerStartUri())) toast(R.string.picker_unavailable)
+	fun toast(@StringRes message: Int) = Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+
+	private fun configuration() = state as? TransferState.Configuration
+
+	fun toggleItem(index: Int) {
+		val current = configuration() ?: return
+		current.items[index] = current.items[index].copy(selected = !current.items[index].selected)
 	}
 
-	private fun toast(@StringRes message: Int) = Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+	fun selectAll(selectAll: Boolean) {
+		val current = configuration() ?: return
+		current.items.forEachIndexed { i, item -> current.items[i] = item.copy(selected = selectAll) }
+	}
 
-	private fun loadConfiguration() {
-		screenState = TransferState.Loading
-		customTitle = intent.getStringExtra(EXTRA_TITLE)
-		lifecycleScope.launch {
-			val sourceType = intent.getStringExtra(EXTRA_SOURCE_TYPE)
-			val sourcePath = intent.getStringExtra(EXTRA_SOURCE_PATH)
-			val targetType = intent.getStringExtra(EXTRA_TARGET_TYPE)
-			val targetPath = intent.getStringExtra(EXTRA_TARGET_PATH)
-			val modeStr = intent.getStringExtra(EXTRA_MODE)
-			val mode = when (modeStr) {
-				"move" -> TransferMode.MOVE
-				else -> TransferMode.COPY
-			}
+	fun selectFiltered(filteredIndices: List<Int>, selectAll: Boolean) {
+		val current = configuration() ?: return
+		filteredIndices.forEach { i -> current.items[i] = current.items[i].copy(selected = selectAll) }
+	}
+
+	fun selectTarget(targetId: String) {
+		val current = configuration() ?: return
+		state = current.copy(selectedTargetId = targetId, showFormatSelector = targetId == "backup")
+	}
+
+	fun selectMode(mode: TransferMode) {
+		state = configuration()?.copy(mode = mode) ?: return
+	}
+
+	fun selectFormat(format: TransferFormat) {
+		state = configuration()?.copy(format = format) ?: return
+	}
+
+	private fun load() {
+		state = TransferState.Loading
+		scope.launch {
+			val sourceType = request.sourceType
+			val sourcePath = request.sourcePath
+			val targetType = request.targetType
+			val targetPath = request.targetPath
+			val mode = if (request.move) TransferMode.MOVE else TransferMode.COPY
 
 			val workspaces = loadWorkspaces()
 			val backupSafUri = backupFolder.usableUri
@@ -251,7 +264,7 @@ class TransferActivity : FontCappedActivity() {
 						targetPath != null -> targets.firstOrNull { it.file?.path == targetPath }?.id
 						else -> null
 					}
-					screenState = TransferState.Configuration(
+					state = TransferState.Configuration(
 						sourceName = ws?.name ?: File(sourcePath).name,
 						sourceId = "ws:$sourcePath",
 						sourceSelectable = false,
@@ -266,7 +279,7 @@ class TransferActivity : FontCappedActivity() {
 				sourceType == "backup" -> {
 					if (backupSafUri != null) {
 						val items = withContext(Dispatchers.IO) { scanBackupItems(backupSafUri) }
-						screenState = TransferState.Configuration(
+						state = TransferState.Configuration(
 							sourceName = "Documents/Unipad",
 							sourceId = "backup",
 							sourceSelectable = false,
@@ -277,7 +290,7 @@ class TransferActivity : FontCappedActivity() {
 						)
 					} else {
 						// Need SAF permission first
-						screenState = TransferState.Configuration(
+						state = TransferState.Configuration(
 							sourceName = "Documents/Unipad",
 							sourceId = "backup",
 							sourceSelectable = false,
@@ -294,7 +307,7 @@ class TransferActivity : FontCappedActivity() {
 					// Source not specified, let user pick from workspaces
 					// Target is fixed to backup folder
 					val backupTarget = targets.firstOrNull { it.id == "backup" }
-					screenState = TransferState.Configuration(
+					state = TransferState.Configuration(
 						sourceName = "",
 						sourceId = null,
 						sourceSelectable = true,
@@ -305,13 +318,13 @@ class TransferActivity : FontCappedActivity() {
 						format = TransferFormat.ZIP,
 						showFormatSelector = true,
 						sourceOptions = targets.filter { it.id != "backup" && it.file != null },
-						fixedTargetName = backupTarget?.name ?: getString(R.string.workspace_backup_documents),
+						fixedTargetName = backupTarget?.name ?: context.getString(R.string.workspace_backup_documents),
 					)
 				}
 
 				else -> {
 					// Generic: let user pick source workspace
-					screenState = TransferState.Configuration(
+					state = TransferState.Configuration(
 						sourceName = "",
 						sourceId = null,
 						sourceSelectable = true,
@@ -326,9 +339,10 @@ class TransferActivity : FontCappedActivity() {
 		}
 	}
 
-	private fun selectSource(sourceId: String) {
-		lifecycleScope.launch {
-			val current = screenState as? TransferState.Configuration ?: return@launch
+	fun selectSource(sourceId: String) {
+		if (configuration()?.sourceSelectable != true) return
+		scope.launch {
+			val current = configuration() ?: return@launch
 			val sourceTarget = (current.sourceOptions ?: emptyList()).firstOrNull { it.id == sourceId }
 				?: return@launch
 
@@ -344,7 +358,7 @@ class TransferActivity : FontCappedActivity() {
 			} else {
 				buildAllTargets(loadWorkspaces()).filter { it.id != sourceId }
 			}
-			screenState = current.copy(
+			state = current.copy(
 				sourceName = sourceTarget.name,
 				sourceId = sourceId,
 				items = mutableStateListOf(*items.toTypedArray()),
@@ -367,7 +381,6 @@ class TransferActivity : FontCappedActivity() {
 				TransferTarget(
 					id = "ws:${ws.file.path}",
 					name = ws.name,
-					description = getWorkspaceDescription(ws),
 					file = ws.file,
 				)
 			)
@@ -376,8 +389,7 @@ class TransferActivity : FontCappedActivity() {
 			targets.add(
 				TransferTarget(
 					id = "backup",
-					name = getString(R.string.workspace_backup_documents),
-					description = getString(R.string.backup_backup_description),
+					name = context.getString(R.string.workspace_backup_documents),
 					safUri = backupSafUri,
 				)
 			)
@@ -385,8 +397,7 @@ class TransferActivity : FontCappedActivity() {
 			targets.add(
 				TransferTarget(
 					id = "backup",
-					name = getString(R.string.workspace_backup_documents),
-					description = getString(R.string.backup_backup_description),
+					name = context.getString(R.string.workspace_backup_documents),
 					needsSaf = true,
 				)
 			)
@@ -400,7 +411,7 @@ class TransferActivity : FontCappedActivity() {
 	}
 
 	private fun scanBackupItems(safUri: String): List<TransferItem> {
-		val treeDoc = DocumentFile.fromTreeUri(this, safUri.toUri()) ?: return emptyList()
+		val treeDoc = DocumentFile.fromTreeUri(context, safUri.toUri()) ?: return emptyList()
 		return SafMigrationHelper.backupPacks(treeDoc).mapNotNull { doc ->
 			val name = doc.name ?: return@mapNotNull null
 			if (doc.isDirectory) TransferItem(name = name, documentFile = doc)
@@ -408,19 +419,19 @@ class TransferActivity : FontCappedActivity() {
 		}
 	}
 
-	private fun startTransfer() {
-		val config = screenState as? TransferState.Configuration ?: return
+	fun startTransfer() {
+		val config = configuration() ?: return
 		val selectedItems = config.items.filter { it.selected }
 		if (selectedItems.isEmpty()) return
 		val targetId = config.selectedTargetId ?: return
 		val target = config.targets.firstOrNull { it.id == targetId } ?: return
 		val deleteSource = config.mode == TransferMode.MOVE
 
-		screenState = TransferState.Executing(0, selectedItems.size, "")
+		state = TransferState.Executing(0, selectedItems.size, "")
 		pausedWhileAway = false
 
-		lifecycleScope.launch {
-			val helper = SafMigrationHelper(this@TransferActivity, screenHold::awaitRelease)
+		scope.launch {
+			val helper = SafMigrationHelper(context, screenHold::awaitRelease)
 			val result: SafMigrationHelper.TransferResult
 
 			val sourceFiles = selectedItems.mapNotNull { it.file }
@@ -429,15 +440,15 @@ class TransferActivity : FontCappedActivity() {
 				// File → File
 				sourceFiles.isNotEmpty() && target.file != null -> {
 					helper.transferFileToFile(sourceFiles, target.file, deleteSource) { cur, total, name ->
-						screenState = TransferState.Executing(cur, total, name)
+						state = TransferState.Executing(cur, total, name)
 					}
 				}
 				// File → SAF (ZIP format)
 				sourceFiles.isNotEmpty() && target.safUri != null && config.format == TransferFormat.ZIP -> {
-					val treeDoc = DocumentFile.fromTreeUri(this@TransferActivity, target.safUri.toUri())
+					val treeDoc = DocumentFile.fromTreeUri(context, target.safUri.toUri())
 					if (treeDoc != null) {
 						helper.transferFileToSafZip(sourceFiles, treeDoc, deleteSource) { cur, total, name ->
-							screenState = TransferState.Executing(cur, total, name)
+							state = TransferState.Executing(cur, total, name)
 						}
 					} else {
 						SafMigrationHelper.TransferResult(selectedItems.size, 0, 0, selectedItems.size, listOf("Cannot access backup folder"))
@@ -445,10 +456,10 @@ class TransferActivity : FontCappedActivity() {
 				}
 				// File → SAF (folder format)
 				sourceFiles.isNotEmpty() && target.safUri != null -> {
-					val treeDoc = DocumentFile.fromTreeUri(this@TransferActivity, target.safUri.toUri())
+					val treeDoc = DocumentFile.fromTreeUri(context, target.safUri.toUri())
 					if (treeDoc != null) {
 						helper.transferFileToSaf(sourceFiles, treeDoc, deleteSource) { cur, total, name ->
-							screenState = TransferState.Executing(cur, total, name)
+							state = TransferState.Executing(cur, total, name)
 						}
 					} else {
 						SafMigrationHelper.TransferResult(selectedItems.size, 0, 0, selectedItems.size, listOf("Cannot access backup folder"))
@@ -471,7 +482,7 @@ class TransferActivity : FontCappedActivity() {
 							target.file,
 							deleteSource,
 						) { cur, total, name ->
-							screenState = TransferState.Executing(cur, selectedItems.size, name)
+							state = TransferState.Executing(cur, selectedItems.size, name)
 						}
 						totalTransferred += folderResult.transferred
 						totalSkipped += folderResult.skipped
@@ -486,7 +497,7 @@ class TransferActivity : FontCappedActivity() {
 							target.file,
 							deleteSource,
 						) { cur, total, name ->
-							screenState = TransferState.Executing(progressOffset + cur, selectedItems.size, name)
+							state = TransferState.Executing(progressOffset + cur, selectedItems.size, name)
 						}
 						totalTransferred += zipResult.transferred
 						totalSkipped += zipResult.skipped
@@ -501,29 +512,69 @@ class TransferActivity : FontCappedActivity() {
 				else -> SafMigrationHelper.TransferResult(selectedItems.size, 0, 0, selectedItems.size, listOf("Invalid source/target combination"))
 			}
 
-			screenState = TransferState.Complete(result)
+			state = TransferState.Complete(result)
 		}.invokeOnCompletion {
-			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) TransferProgressRecorder(applicationContext).finished()
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) TransferProgressRecorder(context.applicationContext).finished()
 		}
 	}
 
-	private fun getWorkspaceDescription(workspace: WorkspaceManager.Workspace): String {
-		val name = workspace.name
-		return when {
-			name == getString(R.string.workspace_app_storage) ->
-				getString(R.string.workspace_desc_app_storage)
-			name == getString(R.string.workspace_documents_android10) ->
-				getString(R.string.workspace_desc_documents_android10)
-			name.contains("SD") ->
-				getString(R.string.workspace_desc_external_sd)
-			else -> ""
+}
+
+/**
+ * The transfer screen for [session]: [onClose] leaves it from its back arrow and once done. While a
+ * transfer runs, Back does nothing and the screen stays on, since a transfer pauses while it is off.
+ */
+@Composable
+internal fun TransferContent(session: TransferSession, onClose: () -> Unit, modifier: Modifier = Modifier) {
+	val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+		if (uri != null) session.connectBackupFolder(uri)
+	}
+	val lifecycleOwner = LocalLifecycleOwner.current
+	DisposableEffect(session, lifecycleOwner) {
+		val observer = LifecycleEventObserver { _, event ->
+			when (event) {
+				Lifecycle.Event.ON_START -> session.release()
+				Lifecycle.Event.ON_STOP -> session.hold()
+				else -> Unit
+			}
+		}
+		lifecycleOwner.lifecycle.addObserver(observer)
+		onDispose {
+			lifecycleOwner.lifecycle.removeObserver(observer)
+			session.release()
 		}
 	}
+	val executing = session.executing
+	val window = LocalActivity.current?.window
+	DisposableEffect(executing, window) {
+		// A transfer pauses while the screen is off, so the screen stays on while one runs.
+		if (executing) window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+		onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+	}
+	TransferScreen(
+		state = session.state,
+		customTitle = session.request.title,
+		pausedWhileAway = session.pausedWhileAway,
+		onItemToggle = session::toggleItem,
+		onSelectAll = session::selectAll,
+		onSelectFiltered = session::selectFiltered,
+		onTargetSelect = session::selectTarget,
+		onModeSelect = session::selectMode,
+		onFormatSelect = session::selectFormat,
+		onSourceSelect = session::selectSource,
+		onGrantBackupAccess = {
+			if (!picker.tryLaunch(BackupFolderAccess.pickerStartUri())) session.toast(R.string.picker_unavailable)
+		},
+		onStartTransfer = session::startTransfer,
+		onCancel = onClose,
+		onDone = onClose,
+		modifier = modifier,
+	)
 }
 
 // -- Data --
 
-private data class TransferItem(
+internal data class TransferItem(
 	val name: String,
 	val file: File? = null,
 	val documentFile: DocumentFile? = null,
@@ -531,21 +582,20 @@ private data class TransferItem(
 	val isZip: Boolean = false,
 )
 
-private data class TransferTarget(
+internal data class TransferTarget(
 	val id: String,
 	val name: String,
-	val description: String = "",
 	val file: File? = null,
 	val safUri: String? = null,
 	val needsSaf: Boolean = false,
 )
 
-private enum class TransferMode { COPY, MOVE }
-private enum class TransferFormat { FOLDER, ZIP }
+internal enum class TransferMode { COPY, MOVE }
+internal enum class TransferFormat { FOLDER, ZIP }
 
 // -- State --
 
-private sealed class TransferState {
+internal sealed class TransferState {
 	data object Loading : TransferState()
 	data class Configuration(
 		val sourceName: String,
@@ -572,7 +622,9 @@ private val ContentBg = Color(0xFF161E2B)
 private val CardBg = Color(0xFF1E2736)
 private val TextPrimary = Color(0xFFE8ECF2)
 private val TextSecondary = Color(0xFF8A96A8)
-private val Accent = Color(0xFF4283E6)
+// Selection (checked packs, the chosen target and mode) and progress are the main screen's cyan; the
+// one action to take is its orange button.
+private val Accent = PadCyan
 private val DividerColor = Color(0xFF2A3648)
 private val DisabledAlpha = 0.38f
 
@@ -581,6 +633,7 @@ private val DisabledAlpha = 0.38f
 @Composable
 private fun TransferScreen(
 	state: TransferState,
+	modifier: Modifier = Modifier,
 	customTitle: String? = null,
 	pausedWhileAway: Boolean,
 	onItemToggle: (Int) -> Unit,
@@ -598,7 +651,7 @@ private fun TransferScreen(
 	BackHandler(enabled = state is TransferState.Executing) { /* no-op during transfer */ }
 
 	Column(
-		modifier = Modifier
+		modifier = modifier
 			.fillMaxSize()
 			.background(ContentBg)
 			.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Horizontal)),
@@ -669,7 +722,7 @@ private fun TopBar(
 		) {
 			Icon(
 				imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-				contentDescription = null,
+				contentDescription = stringResource(R.string.menu_back),
 				tint = TextPrimary,
 			)
 		}
@@ -685,8 +738,10 @@ private fun TopBar(
 				onClick = onStartTransfer,
 				enabled = startEnabled,
 				colors = ButtonDefaults.buttonColors(
-					containerColor = Accent,
-					disabledContainerColor = Accent.copy(alpha = DisabledAlpha),
+					containerColor = BrandOrange,
+					contentColor = OnBrandOrange,
+					disabledContainerColor = BrandOrange.copy(alpha = DisabledAlpha),
+					disabledContentColor = OnBrandOrange.copy(alpha = DisabledAlpha),
 				),
 			) {
 				Text(stringResource(R.string.transfer_start))
@@ -737,7 +792,7 @@ private fun ConfigurationContent(
 		) {
 			if (state.sourceSelectable && state.sourceId == null) {
 				// Source selection mode
-				SectionLabel(stringResource(R.string.transfer_select_source))
+				SectionLabel(stringResource(R.string.transfer_source))
 				LazyColumn(modifier = Modifier.weight(1f), contentPadding = listBottom) {
 					itemsIndexed(state.sourceOptions ?: emptyList()) { _, source ->
 						TransferCard(
@@ -757,14 +812,6 @@ private fun ConfigurationContent(
 										fontSize = 14.sp,
 										fontWeight = FontWeight.SemiBold,
 									)
-									if (source.description.isNotEmpty()) {
-										Text(
-											text = source.description,
-											color = TextSecondary,
-											fontSize = 11.sp,
-											modifier = Modifier.padding(top = 2.dp),
-										)
-									}
 								}
 							}
 						}
@@ -781,7 +828,7 @@ private fun ConfigurationContent(
 				Spacer(Modifier.height(8.dp))
 				Button(
 					onClick = onGrantBackupAccess,
-					colors = ButtonDefaults.buttonColors(containerColor = Accent),
+					colors = mainActionColors(),
 				) {
 					Text(stringResource(R.string.migration_grant_access))
 				}
@@ -871,7 +918,7 @@ private fun ConfigurationContent(
 										fontSize = 10.sp,
 										fontWeight = FontWeight.Bold,
 										modifier = Modifier
-											.background(Accent, RoundedCornerShape(4.dp))
+											.background(DividerColor, RoundedCornerShape(4.dp))
 											.padding(horizontal = 5.dp, vertical = 1.dp),
 									)
 								} else {
@@ -938,17 +985,10 @@ private fun ConfigurationContent(
 								Spacer(Modifier.height(8.dp))
 								Button(
 									onClick = onGrantBackupAccess,
-									colors = ButtonDefaults.buttonColors(containerColor = Accent),
+									colors = mainActionColors(),
 								) {
 									Text(stringResource(R.string.migration_grant_access))
 								}
-							} else if (backupTarget.description.isNotEmpty()) {
-								Text(
-									text = backupTarget.description,
-									color = TextSecondary,
-									fontSize = 11.sp,
-									modifier = Modifier.padding(top = 2.dp),
-								)
 							}
 						}
 					}
@@ -990,14 +1030,6 @@ private fun ConfigurationContent(
 									fontSize = 14.sp,
 									fontWeight = FontWeight.SemiBold,
 								)
-								if (target.description.isNotEmpty()) {
-									Text(
-										text = target.description,
-										color = if (enabled) TextSecondary else TextSecondary.copy(alpha = DisabledAlpha),
-										fontSize = 11.sp,
-										modifier = Modifier.padding(top = 2.dp),
-									)
-								}
 								if (target.needsSaf) {
 									Spacer(Modifier.height(4.dp))
 									Text(
@@ -1008,7 +1040,7 @@ private fun ConfigurationContent(
 									Spacer(Modifier.height(8.dp))
 									Button(
 										onClick = onGrantBackupAccess,
-										colors = ButtonDefaults.buttonColors(containerColor = Accent),
+										colors = mainActionColors(),
 									) {
 										Text(stringResource(R.string.migration_grant_access))
 									}
@@ -1074,9 +1106,9 @@ private fun ModeButton(
 	selected: Boolean,
 	onClick: () -> Unit,
 ) {
-	val bg = if (selected) Accent else Color.Transparent
+	val bg = if (selected) Accent.copy(alpha = 0.16f) else Color.Transparent
 	val border = if (selected) Accent else TextSecondary.copy(alpha = 0.5f)
-	val textColor = if (selected) Color.White else TextSecondary
+	val textColor = if (selected) Accent else TextSecondary
 
 	Text(
 		text = text,
@@ -1205,7 +1237,7 @@ private fun CompleteContent(
 		) {
 			Button(
 				onClick = onDone,
-				colors = ButtonDefaults.buttonColors(containerColor = Accent),
+				colors = mainActionColors(),
 			) {
 				Text(stringResource(R.string.transfer_done))
 			}
@@ -1249,7 +1281,7 @@ private fun SectionLabel(text: String) {
 		text = text,
 		fontSize = 12.sp,
 		fontWeight = FontWeight.SemiBold,
-		color = Accent,
+		color = TextSecondary,
 		letterSpacing = 0.5.sp,
 		modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
 	)
