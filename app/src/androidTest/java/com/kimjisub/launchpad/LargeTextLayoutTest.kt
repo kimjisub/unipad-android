@@ -109,8 +109,9 @@ class LargeTextLayoutTest : BaseUITest() {
             val settings = device.wait(Until.findObject(By.desc(str(R.string.setting))), 5000L)
             assertNotNull("Could not find the Settings button", settings)
             settings!!.click()
-            // Check the app's actual state: the native selected-property query can disagree
-            // with a Compose tab even while the Settings content is already visible.
+            // Advance Compose's test clock through the tab transition before native queries.
+            compose.waitForIdle()
+            assertTrue("The settings tab is not the chosen one", waitForTab("settings"))
             compose.onNode(hasTestTag("main_tab_settings")).assertIsSelected()
             compose.onNode(hasText(str(R.string.settings_storage))).assertIsDisplayed()
             takeScreenshot("${prefix}_settings")
@@ -120,6 +121,9 @@ class LargeTextLayoutTest : BaseUITest() {
                 theme.assertIsDisplayed()
                 takeScreenshot("${prefix}_settings_scrolled")
                 theme.performClick()
+                // UiAutomator's wait does not advance Compose's animation clock.
+                compose.waitForIdle()
+                takeScreenshot("${prefix}_theme_attempt")
                 assertTrue("Theme screen did not open", device.wait(Until.hasObject(By.desc(str(R.string.theme_add_title))), 5000L))
                 takeScreenshot("${prefix}_theme")
                 null

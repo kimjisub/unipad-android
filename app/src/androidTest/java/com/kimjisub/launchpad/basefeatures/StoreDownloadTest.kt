@@ -32,7 +32,7 @@ class StoreDownloadTest {
         loadKoinModules(network.module)
         try {
             screen.launch(MainActivity::class.java)
-            screen.clickText(R.string.empty_primary)
+            screen.node(By.res("empty_get_pack")).click()
             screen.node(By.text("Offline Store Fixture")).click()
             screen.clickDescription(R.string.download)
             if (android.os.Build.VERSION.SDK_INT >= 33 && !notificationsAllowed(screen)) allowNotifications(screen)
