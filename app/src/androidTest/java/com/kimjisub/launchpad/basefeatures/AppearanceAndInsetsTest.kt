@@ -338,7 +338,8 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun emptyLibraryGuideStaysClearOfGestureNavigation() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
+        // WindowManager.maximumWindowMetrics and the navigation overlay lookup require API 30.
+        if (android.os.Build.VERSION.SDK_INT < 30) throw AssertionError("Gesture navigation window checks require API 30+")
         // At the largest font size the guide no longer fits a landscape phone and scrolls; its end must
         // then stop above the gesture handle.
         val fontScale = screen.device.executeShellCommand("settings get system font_scale").trim()
