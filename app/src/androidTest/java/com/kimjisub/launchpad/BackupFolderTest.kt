@@ -18,6 +18,7 @@ import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.TransferActivity
 import com.kimjisub.launchpad.activity.cappedFontScale
 import com.kimjisub.launchpad.manager.FileManager
+import com.kimjisub.launchpad.manager.PackFileNames
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.tool.SafMigrationHelper
@@ -516,6 +517,15 @@ class BackupFolderTest : BaseUITest() {
                 for ((path, text) in ORIGINAL_NAMES_PACK) File(installed, path).apply { parentFile!!.mkdirs(); writeText(text) }
                 assertEquals("Internal storage keeps every original name apart", ORIGINAL_NAMES_PACK.keys,
                     installed.walkTopDown().filter { it.isFile }.map { it.relativeTo(installed).path }.toSet())
+                val original = UniPackFolder(installed).load().loadDetail()
+                assertNull(original.errorDetail)
+                val expectedLedVelocities = original.ledAnimationTable!![0][0][0]!!.map {
+                    (it.ledEvents.first() as LedAnimation.LedEvent.On).velocity
+                }
+                assertEquals("The source must contain each animation once", listOf(5, 6), expectedLedVelocities.sorted())
+                println("Original names before api=${Build.VERSION.SDK_INT} zip=$zip led=$expectedLedVelocities " +
+                    "keyLED=${PackFileNames.children(File(installed, "keyLED")).map { it.name }} " +
+                    "mapping=${PackFileNames.names(File(installed, "keyLED"))}")
                 val exported = runBlocking {
                     if (zip) helper.transferFileToSafZip(listOf(installed), folder, true) { _, _, _ -> }
                     else helper.transferFileToSaf(listOf(installed), folder, true) { _, _, _ -> }
@@ -526,6 +536,29 @@ class BackupFolderTest : BaseUITest() {
                 assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), exported)
                 assertFalse("The move kept its source", installed.exists())
 
+                if (zip) {
+                    val archive = File(internal, "backup.zip")
+                    context.contentResolver.openInputStream(backup.uri)!!.use { input ->
+                        archive.outputStream().use { input.copyTo(it) }
+                    }
+                    try {
+                        ZipFile(archive).use { zipped ->
+                            val ledEntries = zipped.fileHeaders.filter { it.fileName.startsWith("$name/keyLED/") }
+                            println("Original names backup zip=true keyLED=${ledEntries.map { it.fileName }}")
+                            val mapping = ledEntries.singleOrNull { it.fileName.endsWith("/${PackFileNames.MANIFEST}") }
+                            println("Original names backup zip=true mapping=" +
+                                (mapping?.let { zipped.getInputStream(it).bufferedReader().use { reader -> reader.readText() } }
+                                    ?: "none (original entry names)"))
+                        }
+                    } finally {
+                        archive.delete()
+                    }
+                } else {
+                    val ledFolder = requireNotNull(backup.findFile("keyLED"))
+                    println("Original names backup zip=false keyLED=${ledFolder.listFiles().map { it.name }} " +
+                        "mapping=${readText(requireNotNull(ledFolder.findFile(PackFileNames.MANIFEST)))}")
+                }
+
                 val workspace = File(internal, "restored-$name").apply { check(mkdir()) }
                 val restored = runBlocking {
                     if (zip) helper.transferSafZipToFile(listOf(backup), workspace, true) { _, _, _ -> }
@@ -533,25 +566,14 @@ class BackupFolderTest : BaseUITest() {
                 }
                 assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), restored)
                 val pack = File(workspace, name).also { FileManager.removeDoubleFolder(it.path) }
-                assertOriginalNamesPack(pack)
+                println("Original names restored api=${Build.VERSION.SDK_INT} zip=$zip result=$restored " +
+                    "keyLED=${PackFileNames.children(File(pack, "keyLED")).map { it.name }} " +
+                    "mapping=${PackFileNames.names(File(pack, "keyLED"))}")
+                assertOriginalNamesPack(pack, expectedLedVelocities)
             }
         } finally {
             FileManager.deleteDirectory(internal)
         }
-    }
-
-    private fun assertOriginalNamesPack(root: File) {
-        val pack = UniPackFolder(root)
-        pack.load().loadDetail()
-        assertNull(pack.errorDetail)
-        assertEquals(listOf("lower", "upper", "composed", "decomposed"), (0..3).map {
-            pack.soundTable!![0][0][it]!!.first().file.readText()
-        })
-        assertEquals(listOf(5, 6), pack.ledAnimationTable!![0][0][0]!!.map {
-            (it.ledEvents.first() as LedAnimation.LedEvent.On).velocity
-        })
-        assertEquals("delay 10\n", pack.autoPlayFile!!.readText())
-        assertEquals(1, root.walkTopDown().count { it.isFile && it.readText() == "delay 20\n" })
     }
 
     private fun readText(document: DocumentFile): String =
