@@ -333,9 +333,13 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         val fontScale = screen.device.executeShellCommand("settings get system font_scale").trim()
         try {
             screen.device.executeShellCommand("settings put system font_scale $LARGEST_FONT_SCALE")
+            screen.cleanPacks()
+            val legacyWindow = android.os.Build.VERSION.SDK_INT < 33
+            // Older One UI may hide the bar while the previous Settings window is being rebuilt.
+            // Keep the window under test in front during both the navigation change and restore.
+            if (legacyWindow) screen.launch(MainActivity::class.java)
             DisplayOverlays.with(screen.device, DisplayOverlays.GESTURAL_NAVIGATION) {
-                screen.cleanPacks()
-                screen.launch(MainActivity::class.java)
+                if (!legacyWindow) screen.launch(MainActivity::class.java)
                 val guide = By.text(screen.text(R.string.guide_empty_title))
                 screen.node(guide)
                 screen.await("Gesture navigation did not reach the window") {
