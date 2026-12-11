@@ -177,7 +177,7 @@ object MidiConnection {
 
 		// Notes, complete mode changes and settling share this session's USB writer.
 		val sendChannel = Channel<UsbWrite>(Channel.UNLIMITED)
-		var sendJob: Job? = null
+		@Volatile var sendJob: Job? = null
 		@Volatile var receiveJob: Job? = null
 		@Volatile var isRun = false
 
@@ -331,14 +331,23 @@ object MidiConnection {
 
 	// One queue element per transfer-sized piece, so a SysEx of up to 16 packets stays whole.
 	private fun enqueuePackets(session: DeviceSession, packets: ByteArray) {
+		if (session.sendJob?.isActive != true) return
 		for (start in packets.indices step USB_BATCH_SIZE)
 			session.sendChannel.trySend(UsbWrite.Packets(packets.copyOfRange(start, minOf(start + USB_BATCH_SIZE, packets.size))))
 	}
 
 	private fun enqueueSignal(session: DeviceSession, cmd: Byte, sig: Byte, note: Byte, velocity: Byte) {
+		// A newly published session can receive a multiplex redraw before USB is claimed.
+		// Ignore that early redraw; onConnected draws again after init is queued and the
+		// writer starts. The writer itself keeps those lights behind mode settling.
+		if (session.sendJob?.isActive != true) return
 		// The original model shares S's MIDI messages, but has no USB-MIDI packet header.
 		val bytes = if (session.rawMidi) byteArrayOf(sig, note, velocity) else byteArrayOf(cmd, sig, note, velocity)
 		session.sendChannel.trySend(UsbWrite.Packets(bytes))
+	}
+
+	private fun enqueueMode(session: DeviceSession, messages: List<ByteArray>, cableNumber: Int) {
+		session.sendChannel.trySend(UsbWrite.Mode(messages.map { it.copyOf() }, cableNumber))
 	}
 
 	// Builds a send listener scoped to a single session - it only ever delivers that
@@ -357,7 +366,7 @@ object MidiConnection {
 
 			override fun onSendRaw(messages: List<ByteArray>, cableNumber: Int) {
 				if (originSession.usbDeviceConnection != null) {
-					originSession.sendChannel.trySend(UsbWrite.Mode(messages.map { it.copyOf() }, cableNumber))
+					enqueueMode(originSession, messages, cableNumber)
 				}
 			}
 
@@ -618,9 +627,7 @@ object MidiConnection {
 			override fun onSendRaw(messages: List<ByteArray>, cableNumber: Int) {
 				val ownerSession = sessions.values.firstOrNull { it.driver === _driver }
 				if (ownerSession?.usbDeviceConnection != null) {
-					ioScope.launch {
-						sendRawBuffer(ownerSession, messages, cableNumber)
-					}
+					enqueueMode(ownerSession, messages, cableNumber)
 				}
 			}
 
