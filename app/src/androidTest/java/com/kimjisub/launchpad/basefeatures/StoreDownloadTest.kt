@@ -32,7 +32,10 @@ class StoreDownloadTest {
         loadKoinModules(network.module)
         try {
             screen.launch(MainActivity::class.java)
-            screen.node(By.res("empty_get_pack")).click()
+            // The launcher can still be rotating when Main's first empty layout appears.
+            // Wait for native controls to match the actual layout before injecting a touch.
+            screen.controlsWhereLaidOut()
+            screen.click(By.res("empty_get_pack"))
             screen.node(By.text("Offline Store Fixture")).click()
             screen.clickDescription(R.string.download)
             if (android.os.Build.VERSION.SDK_INT >= 33 && !notificationsAllowed(screen)) allowNotifications(screen)
