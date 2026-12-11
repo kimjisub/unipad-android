@@ -142,7 +142,7 @@ class StoreGuideTest {
             screen.node(By.pkg(PICKER))
             screen.capture("store-guide-open-file")
         } finally {
-            if (screen.device.hasObject(By.pkg(PICKER))) screen.device.pressBack()
+            screen.dismissDocumentPicker()
         }
         screen.awaitActivity(MainActivity::class.java)
         screen.node(By.text(screen.text(R.string.first_play_store_title)))
@@ -190,7 +190,7 @@ class StoreGuideTest {
             screen.node(By.pkg(PICKER))
             screen.capture("store-guide-failed-pack-file")
         } finally {
-            if (screen.device.hasObject(By.pkg(PICKER))) screen.device.pressBack()
+            screen.dismissDocumentPicker()
         }
     }
 
@@ -255,7 +255,8 @@ class StoreGuideTest {
 
     private fun openStoreFromTheEmptyList() {
         if (!mainOpen) screen.launch(MainActivity::class.java).also { mainOpen = true }
-        val getPack = By.text(screen.text(R.string.empty_primary))
+        // The English progress label is also "Get a pack"; only this tagged node is the action.
+        val getPack = By.res("empty_get_pack")
         repeat(5) {
             if (!screen.has(getPack)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
                 .maxByOrNull { it.visibleBounds.centerX() }?.scroll(Direction.DOWN, 0.8f)

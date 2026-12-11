@@ -15,6 +15,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.uiautomator.By
@@ -90,7 +92,9 @@ class EmptyLibraryTest {
         compose.onNodeWithTag("empty_steps").assertIsDisplayed()
         guide.edit().putBoolean("ended", true).commit()
         compose.onNodeWithTag("empty_settings").performClick()
+        screen.node(By.res("main_tab_settings").selected(true))
         screen.device.pressBack()
+        screen.node(By.res("empty_get_pack"))
         compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
         compose.onNodeWithTag("empty_steps").assertDoesNotExist()
         screen.capture("empty-library-guide-ended")
@@ -120,12 +124,14 @@ class EmptyLibraryTest {
             assertEquals(null, prefs.backupSafUri)
             compose.onNodeWithText(screen.text(R.string.restore_continue)).assertDoesNotExist()
             compose.onNode(hasText(screen.text(R.string.set_restore_title)) and hasClickAction()).performClick()
-            compose.onNodeWithText(screen.text(R.string.restore_continue)).performClick()
-            screen.await("System folder picker did not open") { screen.device.currentPackageName != screen.context.packageName }
-            screen.device.pressBack()
+            // Address the dialog action itself, without coordinates from its entrance animation.
+            compose.onNodeWithText(screen.text(R.string.restore_continue)).performSemanticsAction(SemanticsActions.OnClick)
+            screen.node(By.pkg(java.util.regex.Pattern.compile(".*documentsui")))
+            screen.dismissDocumentPicker()
             screen.node(By.text(screen.text(R.string.set_restore_title)))
             assertEquals(null, prefs.backupSafUri)
             screen.device.pressBack()
+            screen.node(By.res("empty_get_pack"))
             compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
         } finally { prefs.backupSafUri = oldUri }
     }
