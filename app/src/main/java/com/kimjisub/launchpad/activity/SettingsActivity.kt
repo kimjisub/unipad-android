@@ -6,9 +6,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -21,8 +24,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -31,18 +37,19 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Icon
@@ -55,32 +62,42 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.kimjisub.launchpad.BuildConfig
 import com.kimjisub.launchpad.ui.compose.resizeVerticalScroll
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
+import com.kimjisub.launchpad.ui.compose.subScreenTransition
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -97,6 +114,7 @@ import com.kimjisub.launchpad.tool.SafMigrationHelper
 import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.tool.splitties.openAppLanguageSettings
 import com.kimjisub.launchpad.tool.tryLaunch
+import com.kimjisub.launchpad.ui.theme.PadCyan
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import org.koin.android.ext.android.inject
 import splitties.activities.start
@@ -116,7 +134,6 @@ class SettingsActivity : FontCappedActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 
-		val appVersionInfo = getAppVersionInfo()
 		val initialCategory = when (intent.getStringExtra(EXTRA_INITIAL_CATEGORY)) {
 			CATEGORY_STORAGE -> SettingsCategory.STORAGE
 			else -> SettingsCategory.INFO
@@ -125,94 +142,166 @@ class SettingsActivity : FontCappedActivity() {
 
 		setContent {
 			UniPadTheme {
-				SettingsScreen(
-					appVersionInfo = appVersionInfo,
+				SettingsContent(
+					activity = this,
 					prefManager = prefManager,
 					workspaceManager = workspaceManager,
-					initialCategory = initialCategory,
+					firstPlayGuide = firstPlayGuide,
+					openStorage = initialCategory == SettingsCategory.STORAGE,
 					highlightBackup = highlightBackup,
 					onBackClick = { finish() },
-					onThemeClick = { start<ThemeActivity>() },
-					onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
-					onGithubClick = { browse("https://github.com/kimjisub/unipad-android") },
-					onOssLicenseClick = { start<OssLicensesMenuActivity>() },
-					onLanguageClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-						{ openAppLanguageSettings() }
-					} else null,
-					onFcmTokenCopy = { copyFcmToken() },
-					onCommunityItemClick = { action, url ->
-						browse(url, action)
-					},
-					onReconnectClick = { start<MidiSelectActivity>() },
-					onComputerPadClick = if (BuildConfig.COMPUTER_PAD_ENTRY) {
-						{ start<ComputerPadActivity>() }
-					} else null,
-					onTransferClick = { sourcePath ->
-						startActivity(Intent(this@SettingsActivity, TransferActivity::class.java).apply {
-							putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "workspace")
-							putExtra(TransferActivity.EXTRA_SOURCE_PATH, sourcePath)
-						})
-					},
-					onBackupClick = {
-						startActivity(Intent(this@SettingsActivity, TransferActivity::class.java).apply {
-							putExtra(TransferActivity.EXTRA_TARGET_TYPE, "backup")
-							putExtra(TransferActivity.EXTRA_MODE, "copy")
-							putExtra(TransferActivity.EXTRA_TITLE, getString(R.string.backup_title))
-						})
-					},
-					onRestoreClick = {
-						startActivity(Intent(this@SettingsActivity, TransferActivity::class.java).apply {
-							putExtra(TransferActivity.EXTRA_SOURCE_TYPE, "backup")
-							putExtra(TransferActivity.EXTRA_MODE, "copy")
-							putExtra(TransferActivity.EXTRA_TITLE, getString(R.string.restore_title))
-						})
-					},
 				)
 			}
 		}
 	}
+}
 
-	private fun getAppVersionInfo(): String {
-		val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
-		} else {
-			@Suppress("DEPRECATION")
-			packageManager.getPackageInfo(packageName, 0)
-		}
-		val appName = getString(R.string.app_name)
-		val versionName = packageInfo.versionName
-		val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
-		return "$appName $versionName ($versionCode)"
-	}
-
-	private fun copyFcmToken() {
-		try {
-			// Token registration is deprecated in firebase-messaging 25.1 in favour of installation-ID
-			// registration, which turns tokens off for every install; that move is a separate change.
-			@Suppress("DEPRECATION")
-			val token = FirebaseMessaging.getInstance().token
-			token.addOnCompleteListener { task ->
-				// task.result throws when the token fetch failed (Crashlytics 2f4ba056:
-				// IOException TOO_MANY_REGISTRATIONS on 4.1.4), so check first.
-				if (task.isSuccessful) {
-					putClipboard(task.result)
-					Snackbar.make(findViewById(android.R.id.content), R.string.copied, Snackbar.LENGTH_SHORT).show()
-				} else {
-					val e = task.exception
-					Log.err("FCM token fetch failed", e ?: IllegalStateException("no exception"))
-					Snackbar.make(findViewById(android.R.id.content), e?.message ?: "FCM token unavailable", Snackbar.LENGTH_SHORT).show()
+/**
+ * The settings: the categories and the chosen one's content. [onBackClick] puts a back arrow and the
+ * title above the categories; the main screen's settings tab has neither, since the tab bar beside it
+ * names it and leads away. A new [requestKey] opens the category asked for again.
+ */
+@Composable
+internal fun SettingsContent(
+	activity: ComponentActivity,
+	prefManager: PreferenceManager,
+	workspaceManager: WorkspaceManager,
+	firstPlayGuide: FirstPlayGuide,
+	openStorage: Boolean,
+	highlightBackup: Boolean,
+	onBackClick: (() -> Unit)?,
+	modifier: Modifier = Modifier,
+	requestKey: Int = 0,
+	topKey: Int = 0,
+	onBackupHighlightShown: () -> Unit = {},
+	onThemeImportCount: (Int) -> Unit = {},
+	onTransferScreen: (running: Boolean?) -> Unit = {},
+) {
+	val appVersionInfo = remember { activity.appVersionInfo() }
+	// Themes, the Launchpad connection and moving, backing up or restoring packs open in place of the
+	// categories and close back to them, the rail staying where it is. Asked for again by the library's
+	// restore button, or by choosing the settings tab again.
+	var subScreen by rememberSaveable(requestKey, topKey) { mutableStateOf<SettingsSubScreen?>(null) }
+	// The storage location a move starts from.
+	var moveSource by rememberSaveable(requestKey, topKey) { mutableStateOf<String?>(null) }
+	BackHandler(enabled = subScreen != null) { subScreen = null }
+	val density = LocalDensity.current
+	// The categories keep the one chosen while a screen inside them is open.
+	val categoriesState = rememberSaveableStateHolder()
+	AnimatedContent(
+		targetState = subScreen,
+		transitionSpec = { subScreenTransition(goingIn = targetState != null, density = density) },
+		label = "settingsSubScreen",
+		modifier = modifier,
+	) { open ->
+		when (open) {
+			SettingsSubScreen.THEME -> ThemeContent(
+				activity = activity,
+				prefManager = prefManager,
+				onBackClick = { subScreen = null },
+				onImportCount = onThemeImportCount,
+			)
+			SettingsSubScreen.MIDI -> MidiConnectContent(onClose = { subScreen = null })
+			SettingsSubScreen.MOVE, SettingsSubScreen.BACKUP, SettingsSubScreen.RESTORE -> {
+				val request = when (open) {
+					SettingsSubScreen.BACKUP -> TransferRequest.backup(stringResource(R.string.backup_title))
+					SettingsSubScreen.RESTORE -> TransferRequest.restore(stringResource(R.string.restore_title))
+					else -> TransferRequest.moveFrom(moveSource.orEmpty())
 				}
+				// The transfer is cancelled if the screen goes, as it was with a screen of its own; while it
+				// runs, Back and the rail are held so it cannot be left.
+				val scope = rememberCoroutineScope()
+				val session = remember(request) { TransferSession(activity, workspaceManager, prefManager, request, scope) }
+				val running = session.executing
+				DisposableEffect(running) {
+					onTransferScreen(running)
+					onDispose { onTransferScreen(null) }
+				}
+				TransferContent(session = session, onClose = { subScreen = null })
 			}
-		} catch (e: IllegalStateException) {
-			Log.err("FCM token copy failed", e)
-			Snackbar.make(findViewById(android.R.id.content), e.toString(), Snackbar.LENGTH_SHORT).show()
+			null -> categoriesState.SaveableStateProvider("categories") {
+				SettingsScreen(
+					appVersionInfo = appVersionInfo,
+					prefManager = prefManager,
+					workspaceManager = workspaceManager,
+					initialCategory = if (openStorage) SettingsCategory.STORAGE else SettingsCategory.DEVICE,
+					requestKey = requestKey,
+					highlightBackup = highlightBackup,
+					onBackupHighlightShown = onBackupHighlightShown,
+					onBackClick = onBackClick,
+					onThemeClick = { subScreen = SettingsSubScreen.THEME },
+					onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
+					onGithubClick = { activity.browse("https://github.com/kimjisub/unipad-android") },
+					onOssLicenseClick = { activity.start<OssLicensesMenuActivity>() },
+					onLanguageClick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+						{ activity.openAppLanguageSettings() }
+					} else null,
+					// A developer's tool: UniPad sends no push, so players have nothing to copy it for.
+					onFcmTokenCopy = if (BuildConfig.DEBUG) {
+						{ activity.copyFcmToken() }
+					} else null,
+					onCommunityItemClick = { action, url ->
+						activity.browse(url, action)
+					},
+					onReconnectClick = { subScreen = SettingsSubScreen.MIDI },
+					onComputerPadClick = if (BuildConfig.COMPUTER_PAD_ENTRY) {
+						{ activity.start<ComputerPadActivity>() }
+					} else null,
+					onTransferClick = { sourcePath ->
+						moveSource = sourcePath
+						subScreen = SettingsSubScreen.MOVE
+					},
+					onBackupClick = { subScreen = SettingsSubScreen.BACKUP },
+					onRestoreClick = { subScreen = SettingsSubScreen.RESTORE },
+				)
+			}
 		}
+	}
+}
+
+private fun ComponentActivity.appVersionInfo(): String {
+	val packageInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+		packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
+	} else {
+		@Suppress("DEPRECATION")
+		packageManager.getPackageInfo(packageName, 0)
+	}
+	val appName = getString(R.string.app_name)
+	val versionName = packageInfo.versionName
+	val versionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
+	return "$appName $versionName ($versionCode)"
+}
+
+private fun ComponentActivity.copyFcmToken() {
+	try {
+		// Token registration is deprecated in firebase-messaging 25.1 in favour of installation-ID
+		// registration, which turns tokens off for every install; that move is a separate change.
+		@Suppress("DEPRECATION")
+		val token = FirebaseMessaging.getInstance().token
+		token.addOnCompleteListener { task ->
+			// task.result throws when the token fetch failed (Crashlytics 2f4ba056:
+			// IOException TOO_MANY_REGISTRATIONS on 4.1.4), so check first.
+			if (task.isSuccessful) {
+				putClipboard(task.result)
+				Snackbar.make(findViewById(android.R.id.content), R.string.copied, Snackbar.LENGTH_SHORT).show()
+			} else {
+				val e = task.exception
+				Log.err("FCM token fetch failed", e ?: IllegalStateException("no exception"))
+				Snackbar.make(findViewById(android.R.id.content), e?.message ?: "FCM token unavailable", Snackbar.LENGTH_SHORT).show()
+			}
+		}
+	} catch (e: IllegalStateException) {
+		Log.err("FCM token copy failed", e)
+		Snackbar.make(findViewById(android.R.id.content), e.toString(), Snackbar.LENGTH_SHORT).show()
 	}
 }
 
 // -- Data --
 
-private enum class SettingsCategory { INFO, STORAGE }
+/** A screen that opens inside the settings, in place of the categories. */
+private enum class SettingsSubScreen { THEME, MIDI, MOVE, BACKUP, RESTORE }
+
+private enum class SettingsCategory { DEVICE, PLAY, STORAGE, COMMUNITY, INFO }
 
 private data class CategoryItemData(
 	val category: SettingsCategory?,
@@ -221,9 +310,12 @@ private data class CategoryItemData(
 )
 
 private val categoryItems = listOf(
-	CategoryItemData(SettingsCategory.INFO, R.string.settings_info, R.drawable.ic_info),
+	CategoryItemData(SettingsCategory.DEVICE, R.string.settings_device, R.drawable.ic_pad_24dp),
+	CategoryItemData(SettingsCategory.PLAY, R.string.settings_play, R.drawable.sym_play_arrow),
 	CategoryItemData(SettingsCategory.STORAGE, R.string.settings_storage, R.drawable.ic_storage),
 	CategoryItemData(null, R.string.settings_theme, R.drawable.ic_palette),
+	CategoryItemData(SettingsCategory.COMMUNITY, R.string.community, R.drawable.sym_group),
+	CategoryItemData(SettingsCategory.INFO, R.string.settings_info, R.drawable.ic_info),
 )
 
 // -- Colors --
@@ -234,7 +326,8 @@ private val ContentBg = Color(0xFF161E2B)
 private val CardBg = Color(0xFF1E2736)
 private val TextPrimary = Color(0xFFE8ECF2)
 private val TextSecondary = Color(0xFF8A96A8)
-private val Accent = Color(0xFF4283E6)
+// Selected and switched-on marks use the main screen's cyan, as on the rail.
+private val Accent = PadCyan
 private val Danger = Color(0xFFFF6B4E)
 private val DividerColor = Color(0xFF2A3648)
 
@@ -245,13 +338,16 @@ private fun SettingsScreen(
 	appVersionInfo: String,
 	prefManager: PreferenceManager,
 	workspaceManager: WorkspaceManager,
-	initialCategory: SettingsCategory = SettingsCategory.INFO,
+	modifier: Modifier = Modifier,
+	initialCategory: SettingsCategory = SettingsCategory.DEVICE,
+	requestKey: Int = 0,
 	highlightBackup: Boolean = false,
-	onBackClick: () -> Unit,
+	onBackupHighlightShown: () -> Unit = {},
+	onBackClick: (() -> Unit)?,
 	onThemeClick: () -> Unit,
 	onGithubClick: () -> Unit,
 	onOssLicenseClick: () -> Unit,
-	onFcmTokenCopy: () -> Unit,
+	onFcmTokenCopy: (() -> Unit)?,
 	onCommunityItemClick: (action: String, url: String) -> Unit,
 	onLanguageClick: (() -> Unit)? = null,
 	onReconnectClick: () -> Unit = {},
@@ -261,93 +357,134 @@ private fun SettingsScreen(
 	onRestoreClick: () -> Unit = {},
 	onShowFirstPlayTipsAgain: () -> Unit = {},
 ) {
-	var selectedCategory by remember { mutableStateOf(initialCategory) }
+	// Kept while another tab is open, and asked for again when the library's restore button opens it.
+	var selectedCategory by rememberSaveable(requestKey) { mutableStateOf(initialCategory) }
 	var traceLogClassic by remember { mutableStateOf(prefManager.traceLogClassic) }
 	var slideMode by remember { mutableStateOf(prefManager.slideMode) }
 
-	Row(
-		modifier = Modifier
+	BoxWithConstraints(
+		modifier = modifier
 			.fillMaxSize()
 			.background(ContentBg)
 			.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Horizontal)),
 	) {
-		// Left navigation rail
-		CategoryNav(
-			selectedCategory = selectedCategory,
-			onCategorySelect = { selectedCategory = it },
-			onBackClick = onBackClick,
-			onThemeClick = onThemeClick,
-			modifier = Modifier
-				.width(220.dp)
-				.fillMaxHeight(),
-		)
-
-		// Right content area
-		Box(
-			modifier = Modifier
-				.weight(1f)
-				.fillMaxHeight(),
+		// In a narrow window (split screen) the named list would leave the content a sliver.
+		val compactNav = maxWidth < COMPACT_SETTINGS_WIDTH
+		CompositionLocalProvider(
+			LocalSettingsPadding provides if (compactNav) 12.dp else 24.dp,
+			LocalCompactSettings provides compactNav,
 		) {
-			when (selectedCategory) {
-				SettingsCategory.INFO -> InfoContent(
-					appVersionInfo = appVersionInfo,
-					onGithubClick = onGithubClick,
-					onOssLicenseClick = onOssLicenseClick,
-					onFcmTokenCopy = onFcmTokenCopy,
-					onCommunityItemClick = onCommunityItemClick,
-					onLanguageClick = onLanguageClick,
-					onReconnectClick = onReconnectClick,
-					onComputerPadClick = onComputerPadClick,
-					onShowFirstPlayTipsAgain = onShowFirstPlayTipsAgain,
-					traceLogClassic = traceLogClassic,
-					onTraceLogClassicChange = {
-						prefManager.traceLogClassic = it
-						traceLogClassic = it
-					},
-					slideMode = slideMode,
-					onSlideModeChange = {
-						prefManager.slideMode = it
-						slideMode = it
-					},
+			Row(modifier = Modifier.fillMaxSize()) {
+				// Left navigation rail
+				CategoryNav(
+					selectedCategory = selectedCategory,
+					onCategorySelect = { selectedCategory = it },
+					onBackClick = onBackClick,
+					onThemeClick = onThemeClick,
+					iconsOnly = compactNav,
+					modifier = Modifier
+						.width(if (compactNav) 72.dp else 220.dp)
+						.fillMaxHeight(),
 				)
 
-				SettingsCategory.STORAGE -> StorageContent(
-					prefManager = prefManager,
-					workspaceManager = workspaceManager,
-					highlightBackup = highlightBackup,
-					onTransferClick = onTransferClick,
-					onBackupClick = onBackupClick,
-					onRestoreClick = onRestoreClick,
-				)
+				// Right content area
+				Box(
+					modifier = Modifier
+						.weight(1f)
+						.fillMaxHeight(),
+				) {
+					when (selectedCategory) {
+						SettingsCategory.DEVICE -> DeviceContent(
+							onReconnectClick = onReconnectClick,
+							onComputerPadClick = onComputerPadClick,
+						)
+
+						SettingsCategory.PLAY -> PlayContent(
+							onShowFirstPlayTipsAgain = onShowFirstPlayTipsAgain,
+							traceLogClassic = traceLogClassic,
+							onTraceLogClassicChange = {
+								prefManager.traceLogClassic = it
+								traceLogClassic = it
+							},
+							slideMode = slideMode,
+							onSlideModeChange = {
+								prefManager.slideMode = it
+								slideMode = it
+							},
+						)
+
+						SettingsCategory.COMMUNITY -> CommunityContent(onItemClick = onCommunityItemClick)
+
+						SettingsCategory.INFO -> InfoContent(
+							appVersionInfo = appVersionInfo,
+							onGithubClick = onGithubClick,
+							onOssLicenseClick = onOssLicenseClick,
+							onFcmTokenCopy = onFcmTokenCopy,
+							onLanguageClick = onLanguageClick,
+						)
+
+						SettingsCategory.STORAGE -> StorageContent(
+							prefManager = prefManager,
+							workspaceManager = workspaceManager,
+							highlightBackup = highlightBackup,
+							onBackupHighlightShown = onBackupHighlightShown,
+							onTransferClick = onTransferClick,
+							onBackupClick = onBackupClick,
+							onRestoreClick = onRestoreClick,
+						)
+					}
+				}
 			}
 		}
 	}
 }
 
+/** A storage place's Transfer button, its touch area at least 48 dp. */
+@Composable
+private fun TransferButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+	TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) {
+		Text(
+			text = stringResource(R.string.transfer_button),
+			color = Accent,
+			fontSize = 12.sp,
+		)
+	}
+}
+
 // -- Left navigation --
+
+/** Below this width the categories show their icons only, named for screen readers. */
+private val COMPACT_SETTINGS_WIDTH = 480.dp
+
+/** Space around a category's content: halved in a narrow window, where every dp goes to the rows. */
+private val LocalSettingsPadding = compositionLocalOf { 24.dp }
+
+/** Whether the settings sit in a narrow window, where a row's text takes the row's whole width. */
+private val LocalCompactSettings = compositionLocalOf { false }
 
 @Composable
 private fun CategoryNav(
 	selectedCategory: SettingsCategory,
 	onCategorySelect: (SettingsCategory) -> Unit,
-	onBackClick: () -> Unit,
+	onBackClick: (() -> Unit)?,
 	onThemeClick: () -> Unit,
+	iconsOnly: Boolean,
 	modifier: Modifier = Modifier,
 ) {
 	Column(
 		modifier = modifier
 			.background(NavBg)
 			.resizeVerticalScroll()
-			.padding(vertical = 24.dp, horizontal = 12.dp),
+			.padding(vertical = 24.dp, horizontal = if (iconsOnly) 8.dp else 12.dp),
 	) {
-		Row(
+		if (onBackClick != null) Row(
 			verticalAlignment = Alignment.CenterVertically,
 			modifier = Modifier.padding(bottom = 24.dp),
 		) {
 			IconButton(onClick = onBackClick) {
 				Icon(
 					imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-					contentDescription = null,
+					contentDescription = stringResource(R.string.menu_back),
 					tint = TextPrimary,
 				)
 			}
@@ -384,14 +521,17 @@ private fun CategoryNav(
 						if (item.category != null) onCategorySelect(item.category)
 						else onThemeClick()
 					}
-					.padding(horizontal = 12.dp, vertical = 14.dp),
+					.semantics { selected = isSelected }
+					.padding(horizontal = if (iconsOnly) 0.dp else 12.dp, vertical = 14.dp),
+				horizontalArrangement = if (iconsOnly) Arrangement.Center else Arrangement.Start,
 			) {
 				Icon(
 					painter = painterResource(item.iconResId),
-					contentDescription = null,
+					contentDescription = if (iconsOnly) stringResource(item.titleResId) else null,
 					tint = iconTint,
 					modifier = Modifier.size(22.dp),
 				)
+				if (iconsOnly) return@Row
 				Spacer(Modifier.width(12.dp))
 				Text(
 					text = stringResource(item.titleResId),
@@ -496,135 +636,123 @@ private fun SectionLabel(text: String) {
 		text = text,
 		fontSize = 12.sp,
 		fontWeight = FontWeight.SemiBold,
-		color = Accent,
+		color = TextSecondary,
 		letterSpacing = 0.5.sp,
 		modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
 	)
 }
 
-// -- Info content --
+// -- Category contents --
 
+/** One category's content: its cards in a column that scrolls when they do not fit. */
 @Composable
-private fun InfoContent(
-	appVersionInfo: String,
-	onGithubClick: () -> Unit,
-	onOssLicenseClick: () -> Unit,
-	onFcmTokenCopy: () -> Unit,
-	onCommunityItemClick: (action: String, url: String) -> Unit,
-	onLanguageClick: (() -> Unit)? = null,
-	onReconnectClick: () -> Unit = {},
-	onComputerPadClick: (() -> Unit)? = null,
-	onShowFirstPlayTipsAgain: () -> Unit = {},
-	traceLogClassic: Boolean = true,
-	onTraceLogClassicChange: (Boolean) -> Unit = {},
-	slideMode: Boolean = false,
-	onSlideModeChange: (Boolean) -> Unit = {},
-) {
-	var showCommunityDialog by remember { mutableStateOf(false) }
-
+private fun CategoryColumn(content: @Composable ColumnScope.() -> Unit) {
 	Column(
 		modifier = Modifier
 			.fillMaxSize()
 			.resizeVerticalScroll()
 			.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Bottom))
-			.padding(24.dp),
-	) {
-		// -- Device section --
-		SectionLabel(stringResource(R.string.settings_device))
+			.padding(LocalSettingsPadding.current),
+		content = content,
+	)
+}
 
-		SettingsCard {
+@Composable
+private fun DeviceContent(
+	onReconnectClick: () -> Unit,
+	onComputerPadClick: (() -> Unit)?,
+) = CategoryColumn {
+	SettingsCard {
+		SettingsRow(
+			title = stringResource(R.string.midi_connect_title),
+			onClick = onReconnectClick,
+		)
+		if (onComputerPadClick != null) {
+			CardDivider()
 			SettingsRow(
-				title = stringResource(R.string.midi_connect_title),
-				onClick = onReconnectClick,
+				title = stringResource(R.string.computer_pad_title),
+				subtitle = stringResource(R.string.computer_pad_entry_desc),
+				onClick = onComputerPadClick,
 			)
-			if (onComputerPadClick != null) {
-				CardDivider()
-				SettingsRow(
-					title = stringResource(R.string.computer_pad_title),
-					subtitle = stringResource(R.string.computer_pad_entry_desc),
-					onClick = onComputerPadClick,
+		}
+	}
+}
+
+@Composable
+private fun PlayContent(
+	onShowFirstPlayTipsAgain: () -> Unit,
+	traceLogClassic: Boolean,
+	onTraceLogClassicChange: (Boolean) -> Unit,
+	slideMode: Boolean,
+	onSlideModeChange: (Boolean) -> Unit,
+) = CategoryColumn {
+	SettingsCard {
+		// Turns both first-play tips back on for their next chance; opens nothing now.
+		SettingsRow(
+			title = stringResource(R.string.first_play_set_title),
+			onClick = onShowFirstPlayTipsAgain,
+		)
+		CardDivider()
+		SettingsRow(
+			title = stringResource(R.string.trace_log_classic),
+			onClick = { onTraceLogClassicChange(!traceLogClassic) },
+			trailing = {
+				Switch(
+					checked = traceLogClassic,
+					onCheckedChange = onTraceLogClassicChange,
+					colors = SwitchDefaults.colors(checkedTrackColor = Accent),
 				)
-			}
-		}
+			},
+		)
+		CardDivider()
+		SettingsRow(
+			title = stringResource(R.string.slide_mode),
+			onClick = { onSlideModeChange(!slideMode) },
+			trailing = {
+				Switch(
+					checked = slideMode,
+					onCheckedChange = onSlideModeChange,
+					colors = SwitchDefaults.colors(checkedTrackColor = Accent),
+				)
+			},
+		)
+	}
+}
 
-		Spacer(Modifier.height(24.dp))
+/** The app itself: version, language, and what developers look for. */
+@Composable
+private fun InfoContent(
+	appVersionInfo: String,
+	onGithubClick: () -> Unit,
+	onOssLicenseClick: () -> Unit,
+	onFcmTokenCopy: (() -> Unit)?,
+	onLanguageClick: (() -> Unit)?,
+) = CategoryColumn {
+	SettingsCard {
+		SettingsRow(
+			title = appVersionInfo,
+			subtitle = stringResource(R.string.copyright),
+		)
+		CardDivider()
+		SettingsRow(
+			title = stringResource(R.string.language),
+			onClick = onLanguageClick,
+		)
+	}
 
-		// -- Play section --
-		SectionLabel(stringResource(R.string.settings_play))
+	Spacer(Modifier.height(24.dp))
 
-		SettingsCard {
-			// Turns both first-play tips back on for their next chance; opens nothing now.
-			SettingsRow(
-				title = stringResource(R.string.first_play_set_title),
-				subtitle = stringResource(R.string.first_play_set_desc),
-				onClick = onShowFirstPlayTipsAgain,
-			)
-			CardDivider()
-			SettingsRow(
-				title = stringResource(R.string.trace_log_classic),
-				subtitle = stringResource(R.string.trace_log_classic_desc),
-				onClick = { onTraceLogClassicChange(!traceLogClassic) },
-				trailing = {
-					Switch(
-						checked = traceLogClassic,
-						onCheckedChange = onTraceLogClassicChange,
-						colors = SwitchDefaults.colors(checkedTrackColor = Accent),
-					)
-				},
-			)
-			CardDivider()
-			SettingsRow(
-				title = stringResource(R.string.slide_mode),
-				subtitle = stringResource(R.string.slide_mode_desc),
-				onClick = { onSlideModeChange(!slideMode) },
-				trailing = {
-					Switch(
-						checked = slideMode,
-						onCheckedChange = onSlideModeChange,
-						colors = SwitchDefaults.colors(checkedTrackColor = Accent),
-					)
-				},
-			)
-		}
-
-		Spacer(Modifier.height(24.dp))
-
-		// -- App section --
-		SectionLabel(stringResource(R.string.settings_info))
-
-		SettingsCard {
-			SettingsRow(
-				title = appVersionInfo,
-				subtitle = stringResource(R.string.copyright),
-			)
-			CardDivider()
-			SettingsRow(
-				title = stringResource(R.string.language),
-				subtitle = stringResource(R.string.translated_by),
-				onClick = onLanguageClick,
-			)
-			CardDivider()
-			SettingsRow(
-				title = stringResource(R.string.community),
-				onClick = { showCommunityDialog = true },
-			)
-		}
-
-		Spacer(Modifier.height(24.dp))
-
-		// -- Developer section --
-		SectionLabel(stringResource(R.string.settings_developer))
-
-		SettingsCard {
-			SettingsRow(
-				title = stringResource(R.string.github),
-				onClick = onGithubClick,
-			)
-			CardDivider()
-			SettingsRow(
-				title = stringResource(R.string.openSourceLicense),
-				onClick = onOssLicenseClick,
-			)
+	SettingsCard {
+		SettingsRow(
+			title = stringResource(R.string.github),
+			onClick = onGithubClick,
+		)
+		CardDivider()
+		SettingsRow(
+			title = stringResource(R.string.openSourceLicense),
+			onClick = onOssLicenseClick,
+		)
+		if (onFcmTokenCopy != null) {
 			CardDivider()
 			SettingsRow(
 				title = stringResource(R.string.FCMToken),
@@ -633,23 +761,14 @@ private fun InfoContent(
 			)
 		}
 	}
-
-	if (showCommunityDialog) {
-		CommunityDialog(
-			onDismiss = { showCommunityDialog = false },
-			onItemClick = { action, url ->
-				showCommunityDialog = false
-				onCommunityItemClick(action, url)
-			},
-		)
-	}
 }
 
-// -- Community dialog --
+// -- Community --
 
 private data class CommunityItemData(
 	val titleResId: Int,
-	val subtitleResId: Int,
+	/** What tells two places apart (language, kind of help); none where it would repeat the name. */
+	val subtitleResId: Int?,
 	val iconResId: Int,
 	val url: String,
 	val action: String,
@@ -657,7 +776,7 @@ private data class CommunityItemData(
 
 private val communityItems = listOf(
 	CommunityItemData(
-		R.string.officialHomepage, R.string.officialHomepage_,
+		R.string.officialHomepage, null,
 		R.drawable.community_web, "https://unipad.io", Intent.ACTION_VIEW
 	),
 	CommunityItemData(
@@ -674,7 +793,7 @@ private val communityItems = listOf(
 		R.drawable.community_cafe, "https://cafe.naver.com/unipad", Intent.ACTION_VIEW
 	),
 	CommunityItemData(
-		R.string.discord, R.string.discord_,
+		R.string.discord, null,
 		R.drawable.community_discord, "https://discord.gg/ESDgyNs", Intent.ACTION_VIEW
 	),
 	CommunityItemData(
@@ -688,67 +807,47 @@ private val communityItems = listOf(
 	),
 )
 
+/** The places to meet other players, listed in the category itself rather than in a dialog. */
 @Composable
-private fun CommunityDialog(
-	onDismiss: () -> Unit,
+private fun CommunityContent(
 	onItemClick: (action: String, url: String) -> Unit,
-) {
-	AppAlertDialog(
-		onDismissRequest = onDismiss,
-		containerColor = CardBg,
-		titleContentColor = TextPrimary,
-		title = {
-			Text(
-				text = stringResource(R.string.community),
-				fontWeight = FontWeight.Bold,
-			)
-		},
-		text = {
-			Column(
-				modifier = Modifier.verticalScroll(rememberScrollState()),
+) = CategoryColumn {
+	SettingsCard {
+		communityItems.forEachIndexed { index, item ->
+			if (index > 0) CardDivider()
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				modifier = Modifier
+					.fillMaxWidth()
+					.heightIn(min = 48.dp)
+					.clickable { onItemClick(item.action, item.url) }
+					.padding(horizontal = 16.dp, vertical = 10.dp),
 			) {
-				communityItems.forEach { item ->
-					Row(
-						verticalAlignment = Alignment.CenterVertically,
-						modifier = Modifier
-							.fillMaxWidth()
-							.clip(RoundedCornerShape(8.dp))
-							.clickable { onItemClick(item.action, item.url) }
-							.padding(vertical = 10.dp, horizontal = 4.dp),
-					) {
-						Image(
-							painter = painterResource(item.iconResId),
-							contentDescription = null,
-							modifier = Modifier
-								.size(36.dp)
-								.clip(CircleShape),
+				Image(
+					painter = painterResource(item.iconResId),
+					contentDescription = null,
+					modifier = Modifier
+						.size(36.dp)
+						.clip(CircleShape),
+				)
+				Spacer(Modifier.width(12.dp))
+				Column {
+					Text(
+						text = stringResource(item.titleResId),
+						fontSize = 15.sp,
+						color = TextPrimary,
+					)
+					if (item.subtitleResId != null) {
+						Text(
+							text = stringResource(item.subtitleResId),
+							fontSize = 12.sp,
+							color = TextSecondary,
 						)
-						Spacer(Modifier.width(12.dp))
-						Column {
-							Text(
-								text = stringResource(item.titleResId),
-								fontSize = 14.sp,
-								color = TextPrimary,
-							)
-							Text(
-								text = stringResource(item.subtitleResId),
-								fontSize = 12.sp,
-								color = TextSecondary,
-							)
-						}
 					}
 				}
 			}
-		},
-		confirmButton = {
-			TextButton(onClick = onDismiss) {
-				Text(
-					text = stringResource(android.R.string.ok),
-					color = Accent,
-				)
-			}
-		},
-	)
+		}
+	}
 }
 
 // -- Storage content --
@@ -759,6 +858,7 @@ private fun StorageContent(
 	prefManager: PreferenceManager,
 	workspaceManager: WorkspaceManager,
 	highlightBackup: Boolean = false,
+	onBackupHighlightShown: () -> Unit = {},
 	onTransferClick: (sourcePath: String) -> Unit = {},
 	onBackupClick: () -> Unit = {},
 	onRestoreClick: () -> Unit = {},
@@ -794,15 +894,16 @@ private fun StorageContent(
 				.fillMaxSize()
 				.resizeVerticalScroll()
 				.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Bottom))
-				.padding(24.dp),
+				.padding(LocalSettingsPadding.current),
 		) {
 			// -- Workspaces: radio (download target) --
 			SectionLabel(stringResource(R.string.settings_storage))
 
+			val compact = LocalCompactSettings.current
 			SettingsCard {
 				workspaces.forEachIndexed { index, workspace ->
 					val isDownloadTarget = workspace.file.path == downloadPath
-					val description = getWorkspaceDescription(workspace)
+					val isAppStorage = workspace.removedWithApp
 					val unipackCount = unipackCounts[workspace.file.path] ?: 0
 
 					if (index > 0) CardDivider()
@@ -830,30 +931,38 @@ private fun StorageContent(
 								fontSize = 14.sp,
 								color = TextPrimary,
 							)
-							if (description.isNotEmpty()) {
+							Row(
+								verticalAlignment = Alignment.CenterVertically,
+								modifier = Modifier.padding(top = 2.dp),
+							) {
+								// The count gives way first, so the mark beside it always keeps its room.
 								Text(
-									text = description,
+									text = stringResource(R.string.workspace_unipack_count, unipackCount),
 									fontSize = 12.sp,
 									color = TextSecondary,
-									modifier = Modifier.padding(top = 2.dp),
+									modifier = Modifier.weight(1f, fill = false),
 								)
+								// Packs here go when UniPad is uninstalled: one mark on that place
+								// alone, its meaning read out by screen readers.
+								if (isAppStorage) {
+									Spacer(Modifier.width(6.dp))
+									Icon(
+										imageVector = Icons.Outlined.WarningAmber,
+										contentDescription = stringResource(R.string.workspace_desc_app_storage),
+										tint = TextSecondary,
+										modifier = Modifier.size(14.dp),
+									)
+								}
 							}
-							Text(
-								text = stringResource(R.string.workspace_unipack_count, unipackCount),
-								fontSize = 12.sp,
-								color = TextSecondary,
-								modifier = Modifier.padding(top = 2.dp),
-							)
+							// In a narrow window Transfer goes under the count, lined up with the
+							// text, and the name and count take the row's width.
+							if (compact) {
+								TransferButton(Modifier.offset(x = (-12).dp)) { onTransferClick(workspace.file.path) }
+							}
 						}
-						Spacer(Modifier.width(8.dp))
-						TextButton(
-							onClick = { onTransferClick(workspace.file.path) },
-						) {
-							Text(
-								text = stringResource(R.string.transfer_button),
-								color = Accent,
-								fontSize = 12.sp,
-							)
+						if (!compact) {
+							Spacer(Modifier.width(8.dp))
+							TransferButton { onTransferClick(workspace.file.path) }
 						}
 						Spacer(Modifier.width(4.dp))
 						RadioButton(
@@ -878,6 +987,7 @@ private fun StorageContent(
 					prefManager = prefManager,
 					snackbarHostState = snackbarHostState,
 					highlightBackup = highlightBackup,
+					onBackupHighlightShown = onBackupHighlightShown,
 					onBackupClick = onBackupClick,
 					onRestoreClick = onRestoreClick,
 				)
@@ -900,6 +1010,7 @@ private fun BackupSection(
 	prefManager: PreferenceManager,
 	snackbarHostState: SnackbarHostState,
 	highlightBackup: Boolean = false,
+	onBackupHighlightShown: () -> Unit = {},
 	onBackupClick: () -> Unit = {},
 	onRestoreClick: () -> Unit = {},
 ) {
@@ -914,7 +1025,11 @@ private fun BackupSection(
 	var backupUri by remember { mutableStateOf(backupFolder.usableUri) }
 	var unipackCount by remember { mutableIntStateOf(0) }
 	var isHighlighted by remember { mutableStateOf(highlightBackup) }
-	var showGuideDialog by remember { mutableStateOf(false) }
+	// The highlight answers one request: shown, it is handed back, so opening the storage again
+	// later does not light it once more.
+	LaunchedEffect(Unit) {
+		if (highlightBackup) onBackupHighlightShown()
+	}
 	var showRecoveryDialog by remember { mutableStateOf(false) }
 	var refreshKey by remember { mutableIntStateOf(0) }
 
@@ -961,8 +1076,11 @@ private fun BackupSection(
 	}
 
 	fun launchPicker() {
-		if (!launcher.tryLaunch(BackupFolderAccess.pickerStartUri())) {
-			scope.launch { snackbarHostState.showSnackbar(pickerUnavailableMessage) }
+		scope.launch {
+			withContext(Dispatchers.IO) { BackupFolderAccess.prepareFolder() }
+			if (!launcher.tryLaunch(BackupFolderAccess.pickerStartUri())) {
+				snackbarHostState.showSnackbar(pickerUnavailableMessage)
+			}
 		}
 	}
 
@@ -984,11 +1102,13 @@ private fun BackupSection(
 	}
 
 	val highlightModifier = if (isHighlighted) {
-		Modifier.border(
-			width = 2.dp,
-			color = Accent.copy(alpha = highlightAlpha),
-			shape = RoundedCornerShape(12.dp),
-		)
+		Modifier
+			.border(
+				width = 2.dp,
+				color = Accent.copy(alpha = highlightAlpha),
+				shape = RoundedCornerShape(12.dp),
+			)
+			.testTag("settings_backup_highlighted")
 	} else {
 		Modifier
 	}
@@ -998,19 +1118,17 @@ private fun BackupSection(
 	SettingsCard(modifier = highlightModifier) {
 		if (backupUri != null) {
 			SettingsRow(
-				title = "Documents/Unipad",
+				title = BACKUP_FOLDER_LABEL,
 				subtitle = stringResource(R.string.workspace_unipack_count, unipackCount),
 			)
 			CardDivider()
 			SettingsRow(
 				title = stringResource(R.string.backup_backup_button),
-				subtitle = stringResource(R.string.backup_backup_description),
 				onClick = onBackupClick,
 			)
 			CardDivider()
 			SettingsRow(
 				title = stringResource(R.string.backup_restore_button),
-				subtitle = stringResource(R.string.backup_restore_description),
 				onClick = {
 					isHighlighted = false
 					onRestoreClick()
@@ -1030,28 +1148,14 @@ private fun BackupSection(
 		} else {
 			SettingsRow(
 				title = stringResource(R.string.backup_grant_access),
-				subtitle = stringResource(R.string.backup_description),
+				// The folder to choose in the picker: it must be named Unipad (BackupFolderAccess).
+				subtitle = BACKUP_FOLDER_LABEL,
 				onClick = {
 					isHighlighted = false
-					if (highlightBackup) {
-						showGuideDialog = true
-					} else {
-						launchPicker()
-					}
+					launchPicker()
 				},
 			)
 		}
-	}
-
-	// Guide dialog — shown before SAF picker when coming from restore flow
-	if (showGuideDialog) {
-		BackupGuideDialog(
-			onDismiss = { showGuideDialog = false },
-			onContinue = {
-				showGuideDialog = false
-				launchPicker()
-			},
-		)
 	}
 
 	// Recovery dialog — shown after successful SAF connection with packs found
@@ -1072,67 +1176,6 @@ private fun BackupSection(
 }
 
 @Composable
-private fun BackupGuideDialog(
-	onDismiss: () -> Unit,
-	onContinue: () -> Unit,
-) {
-	AppAlertDialog(
-		onDismissRequest = onDismiss,
-		containerColor = CardBg,
-		titleContentColor = TextPrimary,
-		title = {
-			Text(
-				text = stringResource(R.string.backup_guide_title),
-				fontWeight = FontWeight.Bold,
-			)
-		},
-		text = {
-			Column {
-				Text(
-					text = stringResource(R.string.backup_guide_description),
-					fontSize = 14.sp,
-					color = TextSecondary,
-				)
-				Spacer(Modifier.height(16.dp))
-				Text(
-					text = stringResource(R.string.backup_guide_step1),
-					fontSize = 13.sp,
-					color = TextPrimary,
-				)
-				Spacer(Modifier.height(6.dp))
-				Text(
-					text = stringResource(R.string.backup_guide_step2),
-					fontSize = 13.sp,
-					color = TextPrimary,
-				)
-				Spacer(Modifier.height(6.dp))
-				Text(
-					text = stringResource(R.string.backup_guide_step3),
-					fontSize = 13.sp,
-					color = TextPrimary,
-				)
-			}
-		},
-		confirmButton = {
-			TextButton(onClick = onContinue) {
-				Text(
-					text = stringResource(R.string.backup_guide_continue),
-					color = Accent,
-				)
-			}
-		},
-		dismissButton = {
-			TextButton(onClick = onDismiss) {
-				Text(
-					text = stringResource(R.string.cancel),
-					color = TextSecondary,
-				)
-			}
-		},
-	)
-}
-
-@Composable
 private fun RecoveryDialog(
 	unipackCount: Int,
 	onRestore: () -> Unit,
@@ -1150,7 +1193,7 @@ private fun RecoveryDialog(
 		},
 		text = {
 			Text(
-				text = stringResource(R.string.backup_recovery_message, unipackCount),
+				text = stringResource(R.string.workspace_unipack_count, unipackCount),
 				fontSize = 14.sp,
 				color = TextSecondary,
 			)
@@ -1174,18 +1217,8 @@ private fun RecoveryDialog(
 	)
 }
 
-@Composable
-private fun getWorkspaceDescription(workspace: WorkspaceManager.Workspace): String {
-	val name = workspace.name
-	val appStorage = stringResource(R.string.workspace_app_storage)
-	val docsAndroid10 = stringResource(R.string.workspace_documents_android10)
-	return when {
-		name == appStorage -> stringResource(R.string.workspace_desc_app_storage)
-		name == docsAndroid10 -> stringResource(R.string.workspace_desc_documents_android10)
-		name.contains("SD") -> stringResource(R.string.workspace_desc_external_sd)
-		else -> ""
-	}
-}
+/** The backup folder as players find it in the system folder picker. */
+private const val BACKUP_FOLDER_LABEL = "Documents/${BackupFolderAccess.FOLDER_NAME}"
 
 /** The packs the backup folder at [uri] holds, counted as the restore list shows them. */
 private fun countBackupPacks(context: Context, uri: Uri): Int =

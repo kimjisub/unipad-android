@@ -42,6 +42,13 @@ class ThemeTest : BaseUITest() {
                 "Theme screen did not open",
                 device.wait(Until.hasObject(By.desc(str(R.string.theme_add_title))), 5000L)
             )
+            // Themes open inside the settings tab: the rail stays beside them with settings chosen.
+            assertTrue("The themes covered the rail", device.hasObject(By.res("main_rail")))
+            assertTrue("The settings tab is not the chosen one beside the themes", waitForTab("settings"))
+            assertTrue(
+                "The themes' back arrow has no name",
+                device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).desc(str(R.string.menu_back))), 3000L)
+            )
             takeScreenshot("theme_activity_opened")
 
             val rows = themeRows()
@@ -55,6 +62,13 @@ class ThemeTest : BaseUITest() {
             }
             takeScreenshot("theme_item_selected")
             if (candidate != null) {
+                // Apply is the one main action under the list, not a button inside the chosen row.
+                val applyBounds = device.findObject(By.text(str(R.string.apply))).visibleBounds
+                val rowBottom = themeRows().maxOf { it.visibleBounds.bottom }
+                assertTrue(
+                    "Apply is not under the theme list (Apply top ${applyBounds.top}, last row bottom $rowBottom)",
+                    applyBounds.top >= rowBottom,
+                )
                 // Theme previews recompose while Apply is visible. Refetch a replaced node,
                 // and keep the original stored-theme assertion and its existing deadline.
                 assertTrue("Applying a theme did not store it", waitUntil {

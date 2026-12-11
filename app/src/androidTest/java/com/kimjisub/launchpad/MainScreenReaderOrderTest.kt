@@ -46,7 +46,7 @@ class MainScreenReaderOrderTest : BaseUITest() {
             for ((status, name) in listOf(
                 UpdateStatus.Downloading(0.4f) to "${str(R.string.update_downloading_title)}, 40%",
                 UpdateStatus.Downloaded to str(R.string.update_ready_title),
-                UpdateStatus.Failed to str(R.string.update_failed),
+                UpdateStatus.Failed to str(R.string.update_failed_title),
             )) {
                 source.push(status)
                 awaitOrder(status.toString(), name)
@@ -86,14 +86,15 @@ class MainScreenReaderOrderTest : BaseUITest() {
 
     private fun q(id: Int) = Regex.escape(str(id))
 
-    /** The rail top to bottom. */
+    /** The rail top to bottom: the library and store tabs, the library's tools, the settings tab. */
     private fun rail(): List<Expected> {
         val sorts = listOf(R.string.sort_title, R.string.sort_producer, R.string.sort_download_date).joinToString("|", transform = ::q)
         val orders = listOf(R.string.sort_ascending, R.string.sort_descending).joinToString("|", transform = ::q)
         return listOf(
+            exactly(str(R.string.main_tab_library)),
+            exactly(str(R.string.store)),
             exactly(str(R.string.transfer_search)),
             pattern(Regex("${q(R.string.sort_order)}, ($sorts), ($orders)")),
-            exactly(str(R.string.store)),
             exactly(str(R.string.import_unipack)),
             exactly(str(R.string.setting)),
         )

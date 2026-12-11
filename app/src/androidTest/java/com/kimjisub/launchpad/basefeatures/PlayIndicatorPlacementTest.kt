@@ -5,7 +5,9 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.view.Surface
+import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.design.view.ChainView
@@ -57,16 +59,35 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
         }
     }
 
+    /** Set while the display size is changed on Android 13 or 14, where the rotation is left free. */
+    private var resizedWithoutLock = false
+
     /**
-     * Runs [block] with the display at [size], landscape, and restores both after. From Android 13 the
-     * suite's display settings lock the rotation and put the lock back. Before, a size change can re-lock
-     * the rotation to the portrait one (see [DisplaySettings.withPhoneDisplay]), so the rotation
+     * Runs [block] with the display at [size], landscape, and restores both after. From Android 15 the
+     * suite's display settings lock the rotation and put the lock back. On Android 13 and 14 no lock
+     * survives the size change ([DisplaySettings.keepsRotationLock]), so the rotation is left free and
+     * the play screen's own landscape request turns the display; a lock to the natural rotation is
+     * freed for that time, and any other lock is refused by [DisplaySettings.with] before anything
+     * changes. Before, a size change can
+     * re-lock the rotation to the portrait one (see [DisplaySettings.withPhoneDisplay]), so the rotation
      * preference read first is written again after each size change and read back.
      */
     private fun withDisplaySize(size: Pair<Int, Int>, block: () -> Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val landscape = if (size.first > size.second) Surface.ROTATION_0 else Surface.ROTATION_90
-            DisplaySettings.with(screen.device, size = size, rotation = landscape, block = block)
+            val lock = if (DisplaySettings.keepsRotationLock) landscape else null
+            // A lock to the natural rotation, as a phone's portrait home screen leaves, is freed for the
+            // size change and written again once the size is back, when the home screen shows that rotation.
+            val previous = DisplaySettings.read(screen.device).rotation
+            val freed = lock == null && previous == "lock ${Surface.ROTATION_0}"
+            if (freed) DisplaySettings.writeRotation(screen.device, "free")
+            resizedWithoutLock = lock == null
+            try {
+                DisplaySettings.with(screen.device, size = size, rotation = lock, block = block)
+            } finally {
+                resizedWithoutLock = false
+                if (freed) DisplaySettings.writeRotation(screen.device, previous)
+            }
             return
         }
         val rotation = shell("settings get system user_rotation").trim()
@@ -111,13 +132,39 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
         }
     }
 
+    /**
+     * Whether the status bar stays drawn over the play screen's window for 3 s. On the Android 14
+     * emulator, after the display size changes with the rotation left free, the system sometimes leaves
+     * the status bar's window over the play screen while the play screen asks for it hidden: the system
+     * turns the display after the size change and does not finish hiding the bar. The bar then covers
+     * the top-left corner where the announcer waits, so screen readers do not reach the announcer.
+     * That is the display change on the test device, not what this test checks. A play screen that asks
+     * for the bar shown fails here, since that is the app's own doing.
+     */
+    private fun statusBarStaysOverThePlayScreen(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val window = screen.onMain { screen.bounds(screen.resumed().window.decorView) }
+        fun barOverTheWindow() = screen.automation().windows.any { system ->
+            val bounds = Rect().also(system::getBoundsInScreen)
+            system.type == AccessibilityWindowInfo.TYPE_SYSTEM && bounds.top <= window.top &&
+                bounds.height() < window.height() / 4 && Rect.intersects(bounds, window)
+        }
+        if (screen.within(3000) { !barOverTheWindow() }) return false
+        val asksShown = screen.onMain {
+            screen.resumed().window.decorView.rootWindowInsets?.isVisible(WindowInsets.Type.statusBars()) == true
+        }
+        assertFalse("The play screen asks for the status bar to be shown", asksShown)
+        return true
+    }
+
     private fun shownChains(): Int = screen.onMain {
         screen.views(screen.resumed().window.decorView).count { it is ChainView && it.isShown }
     }
 
     private fun shell(command: String): String = screen.device.executeShellCommand(command)
 
-    private fun openWithTheOutputLost(proLight: Boolean = false, arrange: () -> Unit = {}) {
+    private fun openWithTheOutputLost(proLight: Boolean = false, reopened: Boolean = false, arrange: () -> Unit = {}) {
+        var reopen = false
         val outputGone = AtomicBoolean(false)
         val engine = object : SoundRunner.Engine by audio {
             override fun start(): Boolean = !outputGone.get() && audio.start()
@@ -140,7 +187,19 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
                 Thread.sleep(500)
             }
             arrange()
-            checkPlacement()
+            // After a size change with the rotation free, a status bar the system left drawn is cleared
+            // by closing the play screen and opening it again, once; if it stays then too, the test fails.
+            if (resizedWithoutLock && statusBarStaysOverThePlayScreen()) {
+                assertFalse(
+                    "After the display size change the status bar stayed over the play screen, which asks for it hidden, " +
+                        "also after closing and opening the play screen again",
+                    reopened,
+                )
+                println("The status bar stayed over the play screen after the display size change; closing and opening the play screen again")
+                reopen = true
+            } else {
+                checkPlacement()
+            }
         } finally {
             try {
                 if (proLight) runCatching { screen.onMain { screen.vm().scbProLightMode.setChecked(false) } }
@@ -148,6 +207,10 @@ class PlayIndicatorPlacementTest : PlaybackScreenTest() {
             } finally {
                 unloadKoinModules(binding)
             }
+        }
+        if (reopen) {
+            screen.install() // Closing the play screen removed the pack.
+            openWithTheOutputLost(proLight, reopened = true, arrange = arrange)
         }
     }
 

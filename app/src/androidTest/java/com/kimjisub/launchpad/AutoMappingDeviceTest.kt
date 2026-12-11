@@ -2,12 +2,17 @@ package com.kimjisub.launchpad
 
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Rect
 import android.os.SystemClock
+import android.view.View
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.SplashActivity
 import com.kimjisub.launchpad.manager.AppVisibility
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Condition
 import androidx.test.uiautomator.Direction
@@ -46,7 +51,7 @@ class AutoMappingDeviceTest : BaseUITest() {
     }
 
     private fun clickRow(label: String) {
-        // Save/restore notices cover the bottom menu rows and can take the next tap.
+        // On windows too narrow to show them beside the menu, save/restore notices cover its bottom rows and take the next tap.
         assertTrue("Notice still covers control: $label", device.wait(
             Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 5000L,
         ))
@@ -75,12 +80,76 @@ class AutoMappingDeviceTest : BaseUITest() {
         takeScreenshot("automapping_restore_confirmation")
         clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
-        // Shown last, over the bottom rows: waiting for it to appear lets the next tap wait for it to leave.
+        // Shown last, and on narrow windows over the bottom rows: waiting for it to appear lets the next tap wait for it to leave.
         assertTrue("Restore did not finish", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
         clickRow(restoreLabel)
         clickRow(str(R.string.autoPlayRestoreApply))
         assertTrue("Second restore did not swap back", waitUntil(30_000L) { file.readText() == mapped })
         takeScreenshot("automapping_restored_again")
+    }
+
+    @Test
+    fun restoreNoticeSitsBesideTheMenuAndLeavesRestorePressable() {
+        assertRestoreNoticeBesideMenu("restore_notice_beside_menu")
+    }
+
+    /** Tablets centre the notice; beside the menu it must still start and end inside the window. */
+    @Test
+    fun restoreNoticeStaysWholeBesideTheMenuOnATabletSizedWindow() {
+        fun override(command: String, label: String) = device.executeShellCommand(command).lineSequence()
+            .firstOrNull { it.startsWith(label) }?.substringAfter(":")?.trim()
+        val size = override("wm size", "Override size:")
+        val density = override("wm density", "Override density:")
+        try {
+            // About 960 x 600 dp: the smallest tablet layout, where a notice is narrower than the window.
+            device.executeShellCommand("wm size 1000x1600")
+            device.executeShellCommand("wm density 266")
+            assertRestoreNoticeBesideMenu("restore_notice_beside_menu_tablet")
+        } finally {
+            device.executeShellCommand("wm size ${size ?: "reset"}")
+            device.executeShellCommand("wm density ${density ?: "reset"}")
+        }
+    }
+
+    private fun assertRestoreNoticeBesideMenu(capture: String) {
+        enterPack()
+        clickRow(str(R.string.autoMapping))
+        clickRow(str(R.string.autoMappingApply))
+        val file = File(TestUniPack.folder(context), "autoPlay")
+        assertTrue("Mapping never saved", waitUntil(30_000L) { file.readText() != original })
+        assertTrue("Mapping did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
+        clickRow(restoreLabel)
+        clickRow(str(R.string.autoPlayRestoreApply))
+        assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
+        assertNotNull("Restore notice missing", device.wait(Until.findObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
+        // The notice is up for about two seconds: read where it is and press the row before anything slower.
+        val (notice, window) = noticeAndWindowOnScreen()
+        val menu = device.findObject(By.res("play_options")).visibleBounds
+        val noticeStillUp = device.hasObject(By.text(str(R.string.autoPlayRestored)))
+        menuRow(restoreLabel).click()
+        val confirmationOpened = device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L)
+        takeScreenshot(capture)
+        assertTrue("Notice $notice is not wholly inside the window $window", window.contains(notice))
+        // The whole notice, not only its text: its outer frame is what took the taps.
+        assertFalse("Notice $notice overlaps the menu $menu", Rect.intersects(notice, menu))
+        assertTrue("Notice left before the row could be pressed", noticeStillUp)
+        assertTrue("Restore row did not open its confirmation while the notice showed", confirmationOpened)
+    }
+
+    /** The notice frame and the window it is shown in, on screen and not clipped to what is visible. */
+    private fun noticeAndWindowOnScreen(): Pair<Rect, Rect> {
+        var result: Pair<Rect, Rect>? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+            val content = activity.findViewById<View>(android.R.id.content)
+            val text = activity.findViewById<View>(com.google.android.material.R.id.snackbar_text)
+            var frame: View = text
+            while (frame.parent !== content) frame = frame.parent as View
+            fun onScreen(view: View) = IntArray(2).also(view::getLocationOnScreen)
+                .let { (x, y) -> Rect(x, y, x + view.width, y + view.height) }
+            result = onScreen(frame) to onScreen(content)
+        }
+        return result!!
     }
 
     @Test

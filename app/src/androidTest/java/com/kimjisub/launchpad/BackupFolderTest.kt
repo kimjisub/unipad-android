@@ -67,6 +67,29 @@ class BackupFolderTest : BaseUITest() {
         device.executeShellCommand("rm -rf $BACKUP_DIR")
     }
 
+    /**
+     * With no Documents/Unipad, Connect makes it before the picker opens in Documents, so the
+     * folder to choose is already listed there and no instructions are needed.
+     */
+    @Test
+    fun connectMakesTheMissingFolderBeforeThePickerOpens() {
+        device.executeShellCommand("rm -rf $BACKUP_DIR")
+        launchToMainScreen()
+        openStorageSettings()
+        checkBackupSettings {
+            clickWhenShown(scrollToText(str(R.string.backup_grant_access)))
+            assertTrue("Folder picker did not open", device.wait(Until.hasObject(By.pkg(DOCUMENTS_UI)), FILE_PICKER_TIMEOUT))
+            assertEquals("Documents/Unipad was not made", BACKUP_DIR, device.executeShellCommand("ls -d $BACKUP_DIR").trim())
+            takeScreenshot("backup_picker_lists_made_folder")
+
+            // A child placed now, after the app made the folder, proves the picker enters it.
+            device.executeShellCommand("mkdir -p $BACKUP_DIR/$BACKED_UP_PACK")
+            pickInFolderPicker(BACKUP_FOLDER_NAME)
+            assertConnectedBackupFolder()
+            clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_later))), WAIT_MS))
+        }
+    }
+
     /** A saved folder whose permission is gone (deleted in a Files app) is asked for again. */
     @Test
     fun settingsAsksForTheFolderAgainWhenItsPermissionIsGone() {
@@ -97,9 +120,10 @@ class BackupFolderTest : BaseUITest() {
             // The known child used to verify picker entry also triggers the recovery offer.
             val recoveryTitle = By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_title))
             assertNotNull("Recovery offer is not shown", device.wait(Until.findObject(recoveryTitle), WAIT_MS))
-            assertTrue(
+            assertEquals(
                 "Recovery offer does not count the backed-up pack",
-                device.hasObject(By.pkg(PACKAGE_NAME).text(AppLanguage.localized(context).getString(R.string.backup_recovery_message, 1))),
+                counted(R.string.workspace_unipack_count, 1),
+                recoveryOfferCount(),
             )
             takeScreenshot("backup_settings_recovery_notice")
             clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_later))), WAIT_MS))
@@ -143,8 +167,8 @@ class BackupFolderTest : BaseUITest() {
             assertNotNull("Recovery offer is not shown", device.wait(Until.findObject(recoveryTitle), WAIT_MS))
             assertEquals(
                 "Recovery offer counts what a killed export left",
-                counted(R.string.backup_recovery_message, 1),
-                device.findObject(By.pkg(PACKAGE_NAME).text(anyCount(R.string.backup_recovery_message)))?.text,
+                counted(R.string.workspace_unipack_count, 1),
+                recoveryOfferCount(),
             )
             clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_later))), WAIT_MS))
             assertTrue("Recovery offer did not close", device.wait(Until.gone(recoveryTitle), WAIT_MS))
@@ -168,6 +192,16 @@ class BackupFolderTest : BaseUITest() {
     /** [resId]'s text with any count in its one `%d`. */
     private fun anyCount(resId: Int): Pattern =
         Pattern.compile(counted(resId, COUNT_MARK).split(COUNT_MARK.toString()).joinToString("\\d+") { Pattern.quote(it) })
+
+    /**
+     * The count the recovery offer shows, read inside the offer's own window: Settings behind it
+     * shows the same kind of count under the backup folder's row.
+     */
+    private fun recoveryOfferCount(): String? {
+        var root = device.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_title))) ?: return null
+        while (true) root = root.parent ?: break
+        return root.findObject(By.text(anyCount(R.string.workspace_unipack_count)))?.text
+    }
 
     /** The pack count shown under the backup folder's row in Settings. */
     private fun backupFolderCount(): String? = try {
@@ -583,7 +617,9 @@ class BackupFolderTest : BaseUITest() {
 
     private fun scrollTo(selector: BySelector): UiObject2? {
         device.wait(Until.findObject(selector), SHORT_WAIT_MS)?.let { return it }
-        val content = device.wait(Until.findObject(By.scrollable(true).pkg(PACKAGE_NAME)), WAIT_MS) ?: return null
+        // The tab bar and the settings categories on the left scroll too; the content is the rightmost.
+        device.wait(Until.hasObject(By.scrollable(true).pkg(PACKAGE_NAME)), WAIT_MS)
+        val content = device.findObjects(By.scrollable(true).pkg(PACKAGE_NAME)).maxByOrNull { it.visibleBounds.left } ?: return null
         return content.scrollUntil(Direction.DOWN, Until.findObject(selector))
     }
 

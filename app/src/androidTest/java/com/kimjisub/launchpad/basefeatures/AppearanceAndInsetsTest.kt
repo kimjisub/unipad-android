@@ -42,6 +42,8 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         try {
             var settings = screen.launch(SettingsActivity::class.java)
             screen.node(By.text(screen.text(R.string.midi_connect_title)))
+            // The language row is in the Information category; Settings open on Device.
+            screen.clickText(R.string.settings_info)
             localeManager.applicationLocales = LocaleList(Locale.KOREAN)
             screen.awaitActivity(SettingsActivity::class.java, "ko")
             assertNotNull("Korean language row missing", screen.scrollTo(By.text("한국어"), Direction.DOWN))
@@ -58,6 +60,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             assertNotSame("Settings did not create a new screen", previousSettings, reopenedSettings)
             assertTrue("Previous Settings was not destroyed", screen.onMain { previousSettings.isDestroyed })
             val topRow = screen.node(By.text(screen.text(R.string.midi_connect_title)))
+            screen.clickText(R.string.settings_info)
             assertNotNull("Settings scroll container missing", screen.device.findObject(By.scrollable(true)))
             val languageVisible = screen.device.hasObject(By.text("English"))
             screen.capture("settings-english-fresh-top")

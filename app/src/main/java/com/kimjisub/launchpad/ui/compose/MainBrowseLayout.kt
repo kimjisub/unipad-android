@@ -53,8 +53,8 @@ private val MainStackedPanelMin = 200.dp
 private const val MainStackedPanelMax = 0.55f
 
 /**
- * The main screen with packs: the tool rail on the left, the pack list in the middle and the
- * information panel, with Play, on the right. A narrow window (split screen, a phone held upright)
+ * A tab of the main screen beside the rail: the list in the middle and the information panel, with
+ * its main action, on the right. A narrow window (split screen, a phone held upright)
  * puts the panel under the list; there, while the search keyboard is up, the panel steps aside so the
  * results keep the room left.
  *
@@ -71,7 +71,6 @@ private const val MainStackedPanelMax = 0.55f
 fun MainBrowseLayout(
 	bottomInsets: WindowInsets,
 	searchKeyboardOpen: Boolean,
-	rail: @Composable (Modifier) -> Unit,
 	panel: @Composable (Modifier) -> Unit,
 	list: @Composable (modifier: Modifier, reachesBottom: Boolean, panelUnder: Boolean) -> Unit,
 	modifier: Modifier = Modifier,
@@ -89,7 +88,6 @@ fun MainBrowseLayout(
 		val panelUnder = mainPanelUnderList(maxWidth)
 		val stackedPanelHeight = mainStackedPanelHeight(maxHeight)
 		Row(Modifier.fillMaxSize()) {
-			rail(Modifier.windowInsetsPadding(bottomInsets))
 			if (!panelUnder) {
 				movableList(Modifier.weight(1f).fillMaxHeight(), true, false)
 				movablePanel(

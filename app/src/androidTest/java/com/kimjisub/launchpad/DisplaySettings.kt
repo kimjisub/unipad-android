@@ -18,6 +18,8 @@ internal object DisplaySettings {
     private val SIZE = Regex("""(\d+)x(\d+)""")
     private val ROTATION_FIELDS = listOf("mDisplayRotation", "mRotation")
         .map { Regex("\\b$it=ROTATION_(0|90|180|270)\\b") }
+    /** An activity record of [RotationNeutralActivity], `pkg/.Name t8}` or `pkg/full.Name} t8}`. */
+    private val NEUTRAL_RECORD = Regex("""[/.]${RotationNeutralActivity::class.java.simpleName}[ }]""")
 
     data class State(
         val size: Pair<Int, Int>,
@@ -204,6 +206,15 @@ internal object DisplaySettings {
     }
 
     /**
+     * Writes the user rotation preference [rotation] (`free` or `lock N`) at the display's present size
+     * and density, and waits until the display has applied it (see [setUserRotation]).
+     */
+    fun writeRotation(device: UiDevice, rotation: String) {
+        val metrics = readMetrics(device)
+        setUserRotation(device, metrics.size, metrics.density, rotation)
+    }
+
+    /**
      * Writes the user rotation preference [rotation] (`free` or `lock N`) and waits until the display
      * has applied it. With [write] false nothing is written: the preference found is only waited for,
      * as where [with] leaves the rotation to the app.
@@ -215,7 +226,8 @@ internal object DisplaySettings {
      * in between; a save can also be left over from earlier. A lock written while the home screen is
      * in front was overwritten 38–56 ms later, once during a density change and once when an app
      * opened. So a home screen in front is left for a blank screen of this test app
-     * while the rotation is written (see [writeUserRotation]), and a rotation the system replaces
+     * while the rotation is written, and stays behind it for a lock it would turn away from (see
+     * [writeUserRotation]), and a rotation the system replaces
      * is written again, [ROTATION_WRITES] writes in all, before failing with the reason.
      *
      * The rest reads the applied window configuration, rather than the overrides the shell just
@@ -267,23 +279,46 @@ internal object DisplaySettings {
 
     /**
      * Writes the user rotation. With the home screen in front, it first opens [RotationNeutralActivity],
-     * so the home screen's saved rotation is put back before the write rather than over it, and then
-     * brings the home screen back, which saves the rotation just written. The screen in front
-     * afterwards is the one before; the blank screen, which keeps no history, closes as it leaves.
+     * so the home screen's saved rotation is put back before the write rather than over it. It brings
+     * the home screen back only for a rotation the home screen shows itself ([homeScreenShows]); for
+     * any other lock the blank screen stays in front, which closes, keeping no history, once another
+     * screen comes to the front. Bringing a fixed-orientation home screen back after the display has
+     * turned to the lock turns it back to the natural rotation, and the navigation bar's rotation
+     * button then re-locks the rotation to that natural rotation
+     * (`RotationButtonController#onRotationWatcherChanged`; 0.4 to 1.1 s later, after each of three
+     * writes, on an Android 17 emulator). A blank screen left
+     * in front by an earlier write counts as the home screen it covers.
      */
     internal fun writeUserRotation(device: UiDevice, rotation: String) {
+        val activities = device.executeShellCommand("dumpsys activity activities")
         val home = SystemWindowState.homeActivity(device)
-        val homeInFront = home != null &&
-            SystemWindowState.home(home, device.executeShellCommand("dumpsys activity activities"), "").inFront
-        if (!homeInFront) {
+        val homeInFront = home != null && SystemWindowState.home(home, activities, "").inFront
+        val neutralInFront = neutralInFront(activities)
+        if (!homeInFront && !neutralInFront) {
             device.executeShellCommand("wm user-rotation $rotation")
             return
         }
-        val neutral = "${InstrumentationRegistry.getInstrumentation().context.packageName}/${RotationNeutralActivity::class.java.name}"
-        device.executeShellCommand("am start -W -n $neutral")
+        if (homeInFront) device.executeShellCommand("am start -W -n $neutralComponent")
         device.executeShellCommand("wm user-rotation $rotation")
-        device.executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME")
+        if (homeScreenShows(rotation)) {
+            device.executeShellCommand("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME")
+        }
     }
+
+    private val neutralComponent: String
+        get() = "${InstrumentationRegistry.getInstrumentation().context.packageName}/${RotationNeutralActivity::class.java.name}"
+
+    /** Whether [RotationNeutralActivity] is the focused app in [activities], `dumpsys activity activities`. */
+    internal fun neutralInFront(activities: String): Boolean =
+        activities.lineSequence().firstOrNull { "mFocusedApp=" in it }?.let(NEUTRAL_RECORD::containsMatchIn) ?: false
+
+    /**
+     * Whether the home screen can come back over the user rotation [rotation] without turning the
+     * display away from it: rotation left free, or locked to the natural rotation a phone's
+     * fixed-orientation (`nosensor`) home screen shows.
+     */
+    internal fun homeScreenShows(rotation: String): Boolean =
+        rotation == "free" || rotation == "lock ${Surface.ROTATION_0}"
 
     /**
      * Android 13 and later print the display's own configuration after its `Display:` line and name

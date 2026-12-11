@@ -3,6 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 import sqlite3
+import sys
 import tempfile
 import unittest
 import unittest.mock
@@ -11,6 +12,8 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("release_store_check", SCRIPTS / "release_store_check.py")
 check = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(check)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from fake_app_labels import APP_LABEL, EARLIER_INSTALL_LABEL, AppDataLabels  # noqa: E402
 
 # A real snapshot of the release Store screen on a 2400x1080 emulator, taken through the rental's UI
 # entry and trimmed to the fields read: five full rows and one cut off at the bottom.
@@ -696,6 +699,63 @@ class ClosingTest(unittest.TestCase):
         self.assertEqual(calls, ["close"])
         self.assertEqual(result["verdict"], "passed")
         self.assertEqual([note.split(":")[0] for note in result["cleanup_errors"]], ["app language", "UI session"])
+
+
+class FixturePackLabelTest(unittest.TestCase):
+    """push_fixture_pack gives the pack the app's own label and reads it back."""
+
+    class Device:
+        def __init__(self, labels):
+            self.labels, self.commands = labels, []
+
+        def run(self, *args, timeout=60, check=True):
+            if args[0] == "push":
+                self.labels.push(args[2])
+            return b""
+
+        def shell(self, *args, timeout=60, check=True):
+            self.commands.append(args)
+            if args[:2] == ("stat", "-c"):
+                return "10238:10238"
+            if args[:2] == ("ls", "-ldZ"):
+                return "listing"
+            answer = self.labels.shell(args)
+            return "" if answer is None else answer
+
+    def push(self, **labels):
+        labels = AppDataLabels("com.kimjisub.launchpad", **labels)
+        device = self.Device(labels)
+        return check.push_fixture_pack(device, "com.kimjisub.launchpad", "pack"), labels, device
+
+    def test_files_pushed_with_an_earlier_installs_categories_get_the_apps_label(self):
+        # 2026-12-10, Android 17 emulator: the pushed info file kept c236 and the app (c238) could not open it.
+        listing, labels, _ = self.push(pushed_label=EARLIER_INSTALL_LABEL)
+        pack = f"{labels.base}/files/UniPack/pack"
+        self.assertIn(f"{pack}/info", labels.paths)
+        self.assertIn(f"{pack}/sounds/pcm.wav", labels.paths)
+        self.assertEqual({path: label for path, label in labels.paths.items() if label != APP_LABEL}, {})
+        self.assertEqual(listing, "listing")
+
+    def test_a_label_that_did_not_change_stops_the_check_and_names_the_file(self):
+        info = "/data/user/0/com.kimjisub.launchpad/files/UniPack/pack/info"
+        with self.assertRaisesRegex(check.CheckFailed, f"1 of files/ and files/UniPack .*{info} .*c236"):
+            self.push(pushed_label=EARLIER_INSTALL_LABEL, chcon_ignored={info})
+
+    def test_an_unreadable_app_folder_label_stops_the_check_before_pushing(self):
+        labels = AppDataLabels("com.kimjisub.launchpad")
+        labels.paths.clear()
+        device = self.Device(labels)
+        with self.assertRaisesRegex(check.CheckFailed, "app data folder's label"):
+            check.push_fixture_pack(device, "com.kimjisub.launchpad", "pack")
+        self.assertFalse([c for c in device.commands if c[0] == "mkdir"])
+
+    def test_labels_are_read_from_long_and_short_listings(self):
+        self.assertEqual(check.security_labels(
+            "drwx------ 3 u0_a238 u0_a238 u:object_r:app_data_file:s0:c238,c256,c512,c768  4096 2026-12-10 22:09 /a\n"
+            "u:object_r:app_data_file:s0:c512,c768 /b\n"),
+            {"/a": "u:object_r:app_data_file:s0:c238,c256,c512,c768", "/b": "u:object_r:app_data_file:s0:c512,c768"})
+        with self.assertRaisesRegex(check.CheckFailed, "Cannot read a security label"):
+            check.security_labels("ls: /a: Permission denied")
 
 
 if __name__ == "__main__":

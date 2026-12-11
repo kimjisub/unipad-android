@@ -64,7 +64,7 @@ android {
 			debuggable = false
 			buildConfigField "boolean", "DOWNLOAD_ACCOUNTING_EMULATOR", "false"
 			// The computer MIDI pad entry in Settings; this one value shows or hides it.
-			buildConfigField "boolean", "COMPUTER_PAD_ENTRY", "false"
+			buildConfigField "boolean", "COMPUTER_PAD_ENTRY", "true"
 			// Ship native debug symbols inside the bundle so Play vitals can resolve
 			// liboboe / libunipad_audio frames (#37).
 			ndk {

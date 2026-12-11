@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
@@ -75,6 +76,7 @@ fun MainPackRow(
 	modifier: Modifier = Modifier,
 	preview: PackPreviewController.State? = null,
 	onPreviewClick: () -> Unit = {},
+	status: RowStatus? = null,
 ) {
 	val colors = MaterialTheme.colorScheme
 	Row(
@@ -117,14 +119,39 @@ fun MainPackRow(
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)
-			Text(
-				text = producer,
-				fontSize = 12.sp,
-				lineHeight = 16.sp,
-				color = colors.onSurfaceVariant,
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis,
-			)
+			Row(verticalAlignment = Alignment.CenterVertically) {
+				Text(
+					text = producer,
+					fontSize = 12.sp,
+					lineHeight = 16.sp,
+					color = colors.onSurfaceVariant,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier.weight(1f, fill = false),
+				)
+				if (status != null) {
+					Spacer(Modifier.width(8.dp))
+					if (status.icon != null) Icon(
+						painterResource(status.icon),
+						contentDescription = null,
+						tint = status.color ?: colors.onSurfaceVariant,
+						modifier = Modifier.size(14.dp),
+					)
+					Text(
+						text = status.text,
+						fontSize = 12.sp,
+						lineHeight = 16.sp,
+						color = status.color ?: colors.onSurfaceVariant,
+						maxLines = 1,
+					)
+				}
+			}
+			if (status?.progress != null) {
+				val fraction = status.progress.fraction
+				val bar = Modifier.padding(top = 4.dp).fillMaxWidth().height(2.dp)
+				if (fraction == null) LinearProgressIndicator(bar, color = PadCyan, trackColor = colors.surfaceVariant)
+				else LinearProgressIndicator({ fraction }, bar, color = PadCyan, trackColor = colors.surfaceVariant, drawStopIndicator = {})
+			}
 		}
 		if (isBookmarked) RowSign(R.drawable.sym_bookmark_fill1, stringResource(R.string.cd_bookmark))
 		// Only what the pack has; the place stays empty otherwise so the signs line up down the list.
@@ -156,6 +183,17 @@ fun MainPackRow(
 			}
 		}
 	}
+}
+
+/** A word on the row's second line about the pack's state, such as "Downloaded" or "42%". */
+class RowStatus(
+	val text: String,
+	@param:DrawableRes val icon: Int? = null,
+	val color: Color? = null,
+	/** Shows a thin bar under the row while something runs; its fraction is null while unknown. */
+	val progress: Progress? = null,
+) {
+	class Progress(val fraction: Float?)
 }
 
 /**
@@ -227,13 +265,17 @@ private fun RowSign(@DrawableRes icon: Int?, name: String) {
 
 /** The orange Play circle: the one orange element on the main screen. */
 @Composable
-internal fun PlayCircle(size: Dp, iconSize: Dp) {
+internal fun PlayCircle(size: Dp, iconSize: Dp) = OrangeCircle(R.drawable.sym_play_arrow_fill1, size, iconSize)
+
+/** The panel's main action as an orange circle with [icon]: Play, or Download in the store. */
+@Composable
+internal fun OrangeCircle(@DrawableRes icon: Int, size: Dp, iconSize: Dp) {
 	Box(
 		Modifier.size(size).background(BrandOrange, CircleShape),
 		contentAlignment = Alignment.Center,
 	) {
 		Icon(
-			painterResource(R.drawable.sym_play_arrow_fill1),
+			painterResource(icon),
 			// Named by the button that holds it.
 			contentDescription = null,
 			tint = OnBrandOrange,

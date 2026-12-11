@@ -14,6 +14,9 @@ interface StoreCatalog {
 		fun onAdded(pack: StoreVO, key: String)
 		fun onChanged(pack: StoreVO)
 		fun onCount(count: Long)
+
+		/** The catalogue could not be read (no connection, refused). */
+		fun onFailed() {}
 	}
 
 	fun attach(listener: Listener)
@@ -52,7 +55,10 @@ class FirebaseStoreCatalog internal constructor(
 
 			override fun onChildRemoved(snapshot: DataSnapshot) {}
 			override fun onChildMoved(snapshot: DataSnapshot, previousKey: String?) {}
-			override fun onCancelled(error: DatabaseError) {}
+			override fun onCancelled(error: DatabaseError) {
+				Log.err("Store catalogue refused", error.toException())
+				listener.onFailed()
+			}
 		})
 		count.setEventListener(object : ValueEventListener {
 			override fun onDataChange(snapshot: DataSnapshot) {

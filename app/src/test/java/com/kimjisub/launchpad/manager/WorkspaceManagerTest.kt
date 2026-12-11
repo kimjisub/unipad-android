@@ -83,7 +83,7 @@ class WorkspaceManagerTest {
 	fun workspace_toString_format() {
 		val file = File("/some/path")
 		val workspace = WorkspaceManager.Workspace("Test", file)
-		val expected = "Workspace(name=Test, file=${file.path})"
+		val expected = "Workspace(name=Test, file=${file.path}, removedWithApp=false)"
 		assertEquals(expected, workspace.toString())
 	}
 

@@ -43,11 +43,14 @@ import com.kimjisub.launchpad.ui.theme.Blue
 import com.kimjisub.launchpad.ui.theme.Orange
 import com.kimjisub.launchpad.viewmodel.MainTotalPanelViewModel
 
-/** Update states keep one footer; large text retains scrollable, readable information. */
+/**
+ * Update states keep one footer; large text retains scrollable, readable information. Without
+ * [onSettingsClick] the panel has no settings button: the main screen's rail holds the settings tab.
+ */
 @Composable
 fun MainTotalPanelScreen(
 	vm: MainTotalPanelViewModel,
-	onSettingsClick: () -> Unit = {},
+	onSettingsClick: (() -> Unit)? = null,
 	updateNotice: (@Composable () -> Unit)? = null,
 	onCheckUpdateClick: (() -> Unit)? = null,
 	checkingUpdate: Boolean = false,
@@ -68,7 +71,7 @@ fun MainTotalPanelScreen(
 					Row(verticalAlignment = Alignment.CenterVertically) {
 						LogoAndVersion(vm)
 						Spacer(Modifier.weight(1f))
-						SettingsButton(onSettingsClick)
+						if (onSettingsClick != null) SettingsButton(onSettingsClick)
 					}
 					Spacer(Modifier.height(12.dp))
 					Stats(vm)
@@ -85,11 +88,13 @@ fun MainTotalPanelScreen(
 				Spacer(Modifier.height(12.dp))
 				Stats(vm)
 			}
-			UpdateControl(updateNotice, onCheckUpdateClick, checkingUpdate, Modifier.align(Alignment.BottomStart))
-			SettingsButton(
-				onSettingsClick,
-				modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
-			)
+			if (onSettingsClick != null) {
+				UpdateControl(updateNotice, onCheckUpdateClick, checkingUpdate, Modifier.align(Alignment.BottomStart))
+				SettingsButton(
+					onSettingsClick,
+					modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+				)
+			} else UpdateControl(updateNotice, onCheckUpdateClick, checkingUpdate, Modifier.align(Alignment.BottomStart), endSpace = 0.dp)
 		}
 	}
 }
