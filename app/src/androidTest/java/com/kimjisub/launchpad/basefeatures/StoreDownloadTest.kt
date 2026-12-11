@@ -31,6 +31,8 @@ class StoreDownloadTest {
         val oldCount = prefs.prevStoreCount
         loadKoinModules(network.module)
         try {
+            // A real phone can sleep while its test waits for the build turn.
+            screen.device.wakeUp()
             screen.launch(MainActivity::class.java)
             // The launcher can still be rotating when Main's first empty layout appears.
             // Wait for native controls to match the actual layout before injecting a touch.

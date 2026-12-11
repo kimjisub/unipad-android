@@ -41,6 +41,8 @@ class EmptyLibraryTest {
     private val savedGuide = guide.all.toMap()
 
     @Before fun emptyNewInstall() {
+        // A real phone can sleep while its test waits for the build turn.
+        screen.device.wakeUp()
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
         MainActivity.appUpdateSourceForTest = { com.kimjisub.launchpad.ControlledSource() }
