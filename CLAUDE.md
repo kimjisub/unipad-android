@@ -65,6 +65,9 @@ When several builds run on one machine at once (agents or CI jobs in separate wo
 # Run unit tests
 ./gradlew testDebugUnitTest
 
+# Check the Android test worker's success/failure tracking for USB and wireless adb serials
+./gradlew checkUtpDeviceTracking --no-daemon --console=plain
+
 # Run UI tests (requires connected device/emulator)
 ./gradlew connectedDebugAndroidTest
 
@@ -325,7 +328,7 @@ GUIDE (autoplay hints) > PRESSED (user touch) > LED (animation) > CHAIN (selecte
 The project was fully modernized with the following changes:
 
 1. **Gradle 8.0 → 9.7.1** (2026-09: 9.3.1 → 9.7.1)
-2. **AGP 8.2.2 → 9.4.1**: Built-in Kotlin support; compileSdk/targetSdk 37, minSdk 24, NDK 29.0.14206865 (2026-09)
+2. **AGP 8.2.2 → 9.5.3**: Built-in Kotlin support; compileSdk/targetSdk 37, minSdk 24, NDK 29.0.14206865. The bundled UTP worker correctly tracks wireless adb serials containing colons.
 3. **Kotlin 1.9.0-Beta → 2.4.10**: Unified Kotlin version; `kotlin-android` plugin removed (AGP 9.0 built-in)
 4. **KSP 2.1.21-2.0.1 → 2.3.11**: New standalone versioning (no longer tied to Kotlin version)
 5. **Java target 1.8 → 21**: sourceCompatibility, targetCompatibility, and jvmTarget all set to 21 (JDK toolchain 21)
