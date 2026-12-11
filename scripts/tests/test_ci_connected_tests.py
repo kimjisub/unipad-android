@@ -240,12 +240,31 @@ class ConnectedTestRunnerTest(unittest.TestCase):
 
     @run_alone
     def test_platform_locale_reporter_failures_are_separate_skips(self):
-        _, result = self.platform_locale_run()
+        _, result = self.platform_locale_run(gradle_exit=0, gradle_output='BUILD SUCCESSFUL\n')
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         for line in ('total_passed=1', 'total_skipped=1', 'total_failure=0',
-                     'raw_xml_failures=1', 'connected_gradle_exit_code=1', 'run_verdict=pass',
-                     'gradle_assumption_reporter_failure=1', 'first_failure=none'):
+                     'raw_xml_failures=1', 'connected_gradle_exit_code=0', 'run_verdict=pass',
+                     'first_failure=none'):
             self.assertIn(line, result.stdout)
+
+    @run_alone
+    def test_platform_locale_skips_do_not_excuse_gradle_failure(self):
+        _, result = self.platform_locale_run()
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        for line in ('total_skipped=1', 'connected_gradle_exit_code=1', 'run_verdict=fail',
+                     'test_verdict=pass'):
+            self.assertIn(line, result.stdout)
+
+    @run_alone
+    def test_platform_locale_skips_do_not_hide_another_gradle_task_failure(self):
+        output = ("FAILURE: Build failed with an exception.\n* What went wrong:\n"
+                  "Execution failed for task ':app:connectedDebugAndroidTest'.\n"
+                  "> There were failing tests. See the report at: report.html\n"
+                  "Execution failed for task ':app:mergeDebugAndroidTestAssets'.\n"
+                  "> Could not read an input file.\n")
+        _, result = self.platform_locale_run(gradle_output=output)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('run_verdict=fail', result.stdout)
 
     @run_alone
     def test_platform_locale_reporter_exception_keeps_other_gradle_errors(self):
@@ -262,7 +281,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
 
     @run_alone
     def test_platform_locale_reporter_exception_keeps_cleanup_failure(self):
-        _, result = self.platform_locale_run(restore_fails=True)
+        _, result = self.platform_locale_run(restore_fails=True, gradle_exit=0, gradle_output='BUILD SUCCESSFUL\n')
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn('cleanup_failure=', result.stdout)
         self.assertIn('run_verdict=fail', result.stdout)

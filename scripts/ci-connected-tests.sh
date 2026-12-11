@@ -175,17 +175,6 @@ finish() {
   check=0
   python3 "$CHECKER" --gradle-output "$RESULTS"/gradle-ui.txt --test-starts "$RESULTS"/test-starts.txt ${SELECTION[@]+"${SELECTION[@]}"} "${MODULES[@]}" \
     > "$RESULTS"/ui-check.txt 2>&1 || check=$?
-  # Some connected XML reporters encode assumptions as failed tests. Accept only the checker's
-  # exact, API-validated exception, retaining Gradle's original code in the summary. Other
-  # Gradle errors, incomplete output and cleanup failures must keep their failing exit status.
-  local assumption_reporter
-  assumption_reporter="$(awk '/^gradle_assumption_reporter_failure=/ {print substr($0, index($0, "=") + 1)}' "$RESULTS"/ui-check.txt)"
-  if [[ "$result" -eq 1 && "$connected_gradle_exit_code" == 1 && "$check" -eq 0 \
-        && "$assumption_reporter" == 1 && -z "$gradle_output_failure" \
-        && "$first_failure" == "connected_tests: Gradle exited 1" && ${#cleanup_failures[@]} -eq 0 ]]; then
-    result=0
-    first_failure=""
-  fi
   if [[ "$result" -eq 0 && "$check" -ne 0 ]]; then result=1; fi
   # verdict= stays the checker's; test_verdict says the same, or not_run when the connected tests never started.
   test_verdict="$(awk '/^verdict=/ { value = substr($0, 9) } END { print value }' "$RESULTS"/ui-check.txt)"

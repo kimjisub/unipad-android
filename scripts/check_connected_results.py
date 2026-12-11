@@ -382,7 +382,7 @@ def install_failures(gradle_output):
 
 
 def xml_counters_match(modules):
-    """Do not excuse Gradle when XML metadata reports failures missing from its cases."""
+    """Do not normalize assumptions when XML metadata reports unaccounted-for failures."""
     seen = False
     for module in modules:
         for report in Path(module, RESULTS).rglob('TEST-*.xml'):
@@ -450,22 +450,9 @@ def main():
         judge_starts(args.test_starts, args.modules, lines, reasons)
     if args.gradle_output:
         reasons += install_failures(args.gradle_output)
-    reporter_failure = False
     if assumptions and not reasons and args.gradle_output:
-        try:
-            gradle = Path(args.gradle_output).read_text(encoding='utf-8', errors='replace')
-        except OSError:
-            gradle = ''
-        unrelated = re.search(r'unknown platform error|platformexception|device.*disconnected|'
-                              r'instrumentation.*failed|process crashed', gradle, re.IGNORECASE)
-        counters_match = xml_counters_match(args.modules)
-        if not counters_match:
-            reasons.append('JUnit XML totals are missing or do not match cases; '
-                           'Gradle failure cannot be explained by API assumptions')
-        reporter_failure = ('FAILURE: Build failed with an exception.' in gradle
-                            and 'There were failing tests.' in gradle and not unrelated
-                            and raw_failures == assumptions and counters_match)
-    lines.append(f'gradle_assumption_reporter_failure={int(reporter_failure)}')
+        if not xml_counters_match(args.modules):
+            reasons.append('JUnit XML totals are missing or do not match cases')
     lines.append("verdict=" + ("fail" if reasons else "pass"))
     lines += [f"reason={reason}" for reason in reasons]
     print("\n".join(lines))

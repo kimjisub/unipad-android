@@ -76,10 +76,9 @@ The connected XML reporter can write a JUnit assumption as a failure. The checke
 only the exact platform-locale assumption for the names and device APIs below. It reports the
 original XML failure count alongside the separate skip count. Any other exception, including
 an additional cleanup failure, remains a failure.
-The connected runner accepts Gradle's failed-test exit only when these assumptions explain
-every XML failure and all result, start and cleanup checks pass. It preserves
-`connected_gradle_exit_code=1` in `ui-status.txt`. Other Gradle errors and failed device
-restoration still fail the run.
+The connected runner preserves every nonzero Gradle exit as a failed run, even when the XML
+contains only allowed assumptions. It records the original `connected_gradle_exit_code` in
+`ui-status.txt`. Failed device restoration also fails the run.
 Missing or inconsistent XML totals also keep the run failed.
 
 | Test | Below API 33 | Reason |
