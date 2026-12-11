@@ -391,6 +391,7 @@ class FeatureScreen {
     fun vm(): PlayActivityViewModel = onMain { ViewModelProvider(resumed() as PlayActivity)[PlayActivityViewModel::class.java] }
 
     fun <T : Activity> launch(type: Class<T>, configure: Intent.() -> Unit = {}): ActivityScenario<T> {
+        if (!device.isScreenOn) ActivityReadiness.wakeForTest(device)
         val scenario = ActivityScenario.launch<T>(Intent(context, type).apply(configure))
         scenarios += scenario
         awaitActivity(type)
