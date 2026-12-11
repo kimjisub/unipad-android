@@ -16,6 +16,7 @@ import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
@@ -179,11 +180,14 @@ class StoreGuideTest {
                         DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",
                             "primary:Documents/$folder/nested")))
             }
-            screen.node(By.pkg(PICKER))
-            screen.node(By.text("nested").hasAncestor(By.res(Pattern.compile(".*:id/toolbar"))))
-            screen.capture("store-guide-nested-picker")
             try {
-                closeFilePicker()
+                try {
+                    screen.node(By.pkg(PICKER))
+                    screen.node(By.text("nested").hasAncestor(By.res(Pattern.compile(".*:id/toolbar"))))
+                    screen.capture("store-guide-nested-picker")
+                } finally {
+                    closeFilePicker()
+                }
                 screen.awaitActivity(MainActivity::class.java)
                 screen.capture("store-guide-nested-picker-cancelled")
             } finally {
@@ -371,7 +375,7 @@ class StoreGuideTest {
         repeat(8) {
             if (!screen.device.hasObject(By.pkg(PICKER))) return
             screen.device.pressBack()
-            screen.device.waitForIdle(500)
+            if (screen.device.wait(Until.gone(By.pkg(PICKER)), 500)) return
         }
         assertFalse("The file picker remained open after 8 Back presses", screen.device.hasObject(By.pkg(PICKER)))
     }
