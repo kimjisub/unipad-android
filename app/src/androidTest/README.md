@@ -172,13 +172,11 @@ adb -s "$ANDROID_SERIAL" wait-for-device
 until [ "$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
 ```
 
-The complete suite requires an **API 35 Google APIs image without the Play Store**, with an
-installed and enabled browser that handles `https://play.google.com/store/apps/details` links.
-A Google Play image is unsuitable: `AppUpdateNoticeTest.storeOpensInABrowserWithoutPlay`
-would skip its browser fallback check. An image without a browser also skips that check.
-Before running, verify the following command lists at least one browser activity and no
-`com.android.vending` activity. Google APIs images can contain a Play license-checking stub
-under that package name; a package path alone does not prove that the Play Store handles links:
+The browser fallback check requires an installed and enabled browser that handles
+`https://play.google.com/store/apps/details` links. It also runs on devices with the Play Store:
+`AppUpdateNoticeTest.storeOpensInABrowserWithoutPlay` temporarily disables its active handler
+and restores its saved per-user enabled state in `finally`. A missing browser fails the check.
+Before running, verify the following command lists at least one browser activity:
 
 ```bash
 adb -s <serial> shell cmd package query-activities --brief \
@@ -186,11 +184,13 @@ adb -s <serial> shell cmd package query-activities --brief \
   -d https://play.google.com/store/apps/details?id=com.kimjisub.launchpad
 ```
 
-If either prerequisite is missing, create a suitable AVD before testing.
-Do not count skips on an unsuitable image as a passing run. The fake Play update manager tests
-run without a Play Store install or network access; the browser check verifies the activity
-handoff without waiting for a network response. The missing-handler test restores every package
-it disables.
+Do not count skips or missing tests as a passing run. The fake Play update manager tests
+run without a Play Store install or network access. The browser check force-stops browsers before
+reaching the app's failure notice, then checks that its store action brings a browser to the
+foreground without waiting for a network response. The handler tests save package enabled states,
+including inactive handlers, and the active handler list. After restoration, they read the device
+again and compare both with the saved values. A separate test deliberately fails an assertion after
+disabling the handlers and checks that restoration succeeds while preserving the original failure.
 
 Use that serial as `ANDROID_SERIAL` so no other connected device is touched. Run from this repository. Keep the APKs
 installed after the check: uninstalling deletes every pack in the debug app's storage.
@@ -513,8 +513,9 @@ claimed here as audio or hardware proof.
 | `AppUpdateNoticeTest.laterRestsAcrossRestartButTheLinkStillChecks` | Later survives a task restart; the manual check still works during the seven-day rest. |
 | `AppUpdateNoticeTest.checkingByHandWithNothingNewSaysSo` | Manual checking with no update shows and dismisses the result. |
 | `AppUpdateNoticeTest.failedInstallKeepsTheAppAndOffersRetryAndStore` | Failed installation keeps the pack list and offers retry and store choices. |
-| `AppUpdateNoticeTest.storeOpensInABrowserWithoutPlay` | With no Play Store and an enabled browser, the store choice resumes a cold browser. Required emulator conditions are above. |
-| `AppUpdateNoticeTest.storeWithNeitherPlayNorBrowserSaysSoAndKeepsTheApp` | With both handlers disabled, the store choice reports unavailability and keeps the app; packages are restored. |
+| `AppUpdateNoticeTest.storeOpensInABrowserWithoutPlay` | Temporarily disables an active Play Store handler; the failure notice's store choice brings a force-stopped browser to the foreground. Original handler states are restored and reread. |
+| `AppUpdateNoticeTest.storeWithNeitherPlayNorBrowserSaysSoAndKeepsTheApp` | With active handlers temporarily disabled, the store choice reports unavailability and keeps the app; original handler states are restored and reread. |
+| `AppUpdateNoticeTest.storeAppStatesAreRestoredAfterAnAssertionFails` | An assertion failure after disabling the handlers preserves the failure and restores the original handler states. |
 | `AppUpdateNoticeTest.restsAreKeptOnDisk` | Decline time and pending download state persist in preferences. |
 | `AppDatabaseMigrationTest` | `migrate1To2_keepsBookmarksAndPlayHistory`, `v1Database_opensThroughTheAppBuilder`, `newerDatabase_isWipedInsteadOfThrowing`: real SQLite upgrade/open/downgrade. |
 | `UnipackRepositoryDeleteTest` | `delete_removesOnlyThatPacksRow`, `reinstallAfterDelete_startsWithoutHistory`, `delete_missingRowCountsAsDeleted`: real Room delete history behaviour. |
