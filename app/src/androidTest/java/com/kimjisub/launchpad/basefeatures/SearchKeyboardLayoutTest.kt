@@ -16,6 +16,7 @@ import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.activity.MainActivity
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -26,6 +27,13 @@ import com.kimjisub.launchpad.activity.cappedFontScale
 @RunWith(AndroidJUnit4::class)
 class SearchKeyboardLayoutTest : PlaybackScreenTest() {
     @get:Rule val compose = createEmptyComposeRule()
+
+    @Before fun wakeDeviceBeforeSearch() {
+        println("search_screen_on_before_wake=${screen.device.isScreenOn}")
+        // A borrowed phone can sleep while its build waits for a turn.
+        screen.device.wakeUp()
+        assertTrue("The screen must be awake before opening search", screen.device.isScreenOn)
+    }
 
     @Test fun importButtonIsFullyReachableAboveKeyboardAtDefaultFont() = checkImportButton("1.0")
 
