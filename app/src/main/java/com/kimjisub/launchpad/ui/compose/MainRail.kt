@@ -443,9 +443,9 @@ private fun RailButton(
 	@DrawableRes icon: Int,
 	label: String,
 	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
 	open: Boolean = false,
 	state: String? = null,
-	modifier: Modifier = Modifier,
 ) {
 	val interaction = remember { MutableInteractionSource() }
 	val pressed by interaction.collectIsPressedAsState()
