@@ -96,6 +96,9 @@ class ServerCertificateDeviceTest {
         assertThrows(SSLHandshakeException::class.java) {
             FileApi.service.download("${server.url}pack").execute()
         }
+        // The client can fail before the server processes its TLS alert. Join the server's
+        // workers with the same cleanup used after every test before reading their observations.
+        server.close()
         assertEquals("a request reached the untrusted server", emptyList<String>(), server.requests)
         assertTrue("the server saw no refused handshake", server.refusedHandshakes.get() > 0)
     }
