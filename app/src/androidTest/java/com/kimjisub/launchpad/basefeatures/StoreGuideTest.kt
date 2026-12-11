@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import com.kimjisub.launchpad.DisplaySettings
+import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -44,6 +45,7 @@ class StoreGuideTest {
 
     @Before
     fun newInstallWithAnEmptyLibrary() {
+        ActivityReadiness.wakeForTest(screen.device)
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
         screen.install()

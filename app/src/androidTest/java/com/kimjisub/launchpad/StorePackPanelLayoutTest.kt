@@ -32,6 +32,7 @@ import com.kimjisub.launchpad.activity.ThemeActivity
 import com.kimjisub.launchpad.activity.StoreUnreachable
 import com.kimjisub.launchpad.ui.compose.StoreGuideTipContent
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
+import org.junit.Before
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -47,6 +48,8 @@ class StorePackPanelLayoutTest {
     private var host: ActivityScenario<ThemeActivity>? = null
     private var language by mutableStateOf("en")
     private var failure by mutableStateOf(false)
+
+    @Before fun wake() { ActivityReadiness.wakeForTest(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())) }
 
     @After fun close() { host?.close() }
 
