@@ -124,12 +124,6 @@
 	<string name="openSettings">เปิดการตั้งค่า</string>
 	<string name="guide_download_new">ดาวน์โหลดแพ็คใหม่</string>
 	<string name="guide_import_external">นำเข้าแพ็คที่ดาวน์โหลด</string>
-	<string name="guide_restore_packs">กู้คืนแพ็คที่หายไป</string>
-	<string name="guide_empty_title">เล่น UniPack แรกของคุณ</string>
-	<string name="guide_empty_step_get">รับแพ็ค: แตะ %1$s เพื่อใช้ร้านค้า หรือ %2$s สำหรับไฟล์ .zip ที่คุณมีอยู่แล้ว</string>
-	<string name="guide_empty_step_play">แตะแพ็คในรายการ แล้วแตะ %1$s</string>
-	<string name="guide_empty_step_pads">ไม่มี Launchpad? แตะแพดบนหน้าจอได้เลย</string>
-	<string name="guide_empty_link">คู่มือเริ่มต้นใช้งาน</string>
 	<string name="unipack_play">เล่น</string>
 	<string name="deletePackTitle">ลบ \"%1$s\"</string>
 	<string name="deleteFailed">ลบไม่ได้</string>
@@ -468,4 +462,14 @@
 	<string name="first_play_store_net">ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อดาวน์โหลดแพ็ค</string>
 	<string name="first_play_store_hide">ซ่อนคำแนะนำ</string>
 	<string name="store_listfail_title">โหลดรายการแพ็คไม่ได้</string>
+
+	<string name="empty_title">แตะแพดเพื่อเล่นเพลง</string>
+	<string name="empty_body">รับแพ็กจากร้านค้าแล้วเล่นได้ทันที ไม่จำเป็นต้องมี Launchpad</string>
+	<string name="empty_primary">รับแพ็ก</string>
+	<string name="empty_file">เปิดไฟล์</string>
+	<string name="empty_guide">คู่มือ</string>
+	<string name="offline_notice">คุณออฟไลน์อยู่ เชื่อมต่ออินเทอร์เน็ตเพื่อรับแพ็ก</string>
+	<string name="set_restore_title">กู้คืนแพ็ก</string>
+	<string name="set_restore_desc">เชื่อมต่อโฟลเดอร์สำรอง (Documents/Unipad) เพื่อนำแพ็กกลับมา</string>
+	<string name="restore_continue">ดำเนินการต่อ</string>
 </resources>

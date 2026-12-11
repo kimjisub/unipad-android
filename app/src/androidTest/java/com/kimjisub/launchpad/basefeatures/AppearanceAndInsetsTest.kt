@@ -338,7 +338,8 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun emptyLibraryGuideStaysClearOfGestureNavigation() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
+        // WindowManager.maximumWindowMetrics and the navigation overlay lookup require API 30.
+        if (android.os.Build.VERSION.SDK_INT < 30) throw AssertionError("Gesture navigation window checks require API 30+")
         // At the largest font size the guide no longer fits a landscape phone and scrolls; its end must
         // then stop above the gesture handle.
         val fontScale = screen.device.executeShellCommand("settings get system font_scale").trim()
@@ -347,7 +348,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             DisplayOverlays.with(screen.device, DisplayOverlays.GESTURAL_NAVIGATION) {
                 screen.cleanPacks()
                 screen.launch(MainActivity::class.java)
-                val guide = By.text(screen.text(R.string.guide_empty_title))
+                val guide = By.text(screen.text(R.string.empty_title))
                 screen.node(guide)
                 screen.await("Gesture navigation did not reach the window") {
                     screen.onMain {
@@ -358,7 +359,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                 }
                 assertEquals(cappedFontScale(LARGEST_FONT_SCALE.toFloat()), screen.onMain { screen.resumed().resources.configuration.fontScale })
                 scrollToEnd(guide)
-                screen.node(By.clickable(true).hasDescendant(By.text(screen.text(R.string.guide_import_external))))
+                screen.node(By.clickable(true).hasDescendant(By.text(screen.text(R.string.empty_file))))
                 val controls = screen.freshControls()
                 val safe = screen.onMain { freeArea(screen.resumed().window.decorView)!! }
                 screen.capture("empty-library-gesture-navigation")

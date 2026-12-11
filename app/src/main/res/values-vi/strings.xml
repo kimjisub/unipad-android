@@ -124,12 +124,6 @@
 	<string name="openSettings">Mở cài đặt</string>
 	<string name="guide_download_new">Tải pack mới</string>
 	<string name="guide_import_external">Nhập pack đã tải</string>
-	<string name="guide_restore_packs">Khôi phục pack bị mất</string>
-	<string name="guide_empty_title">Chơi UniPack đầu tiên của bạn</string>
-	<string name="guide_empty_step_get">Lấy pack: chạm %1$s để dùng Cửa hàng, hoặc %2$s cho tệp .zip bạn đã có.</string>
-	<string name="guide_empty_step_play">Chạm vào pack trong danh sách, rồi chạm %1$s.</string>
-	<string name="guide_empty_step_pads">Không có Launchpad? Chỉ cần chạm vào các pad trên màn hình.</string>
-	<string name="guide_empty_link">Hướng dẫn bắt đầu</string>
 	<string name="unipack_play">Chơi</string>
 	<string name="deletePackTitle">Xóa \"%1$s\"</string>
 	<string name="deleteFailed">Không xóa được</string>
@@ -468,4 +462,14 @@
 	<string name="first_play_store_net">Cần kết nối internet để tải pack.</string>
 	<string name="first_play_store_hide">Ẩn mẹo</string>
 	<string name="store_listfail_title">Không tải được danh sách pack</string>
+
+	<string name="empty_title">Chạm vào pad để chơi nhạc</string>
+	<string name="empty_body">Tải gói từ Cửa hàng và chơi ngay. Không cần Launchpad.</string>
+	<string name="empty_primary">Tải gói</string>
+	<string name="empty_file">Mở tệp</string>
+	<string name="empty_guide">Hướng dẫn</string>
+	<string name="offline_notice">Bạn đang ngoại tuyến. Kết nối internet để tải gói.</string>
+	<string name="set_restore_title">Khôi phục gói</string>
+	<string name="set_restore_desc">Kết nối thư mục sao lưu (Documents/Unipad) để lấy lại các gói</string>
+	<string name="restore_continue">Tiếp tục</string>
 </resources>
