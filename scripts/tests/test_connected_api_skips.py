@@ -80,6 +80,31 @@ class ApiSkipTest(unittest.TestCase):
         self.assertIn('passed=1', output)
         self.assertIn('skipped=0', output)
 
+    def test_ignored_event_is_required_and_separate_from_execution(self):
+        case = checker.Case(CLASS, METHOD, 'skipped')
+        event = f'12-11 21:48:23.939 1234 1235 I TestRunner: ignored: {METHOD}({CLASS})\n'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'starts.txt'
+            for text, fails in ((event, False), ('', True), (event * 2, True)):
+                path.write_text(text)
+                lines, reasons = [], []
+                with patch.object(checker, 'reported_cases', return_value=([case], [])):
+                    checker.judge_starts(path, ['app'], lines, reasons)
+                self.assertEqual(fails, bool(reasons), reasons)
+                if not fails:
+                    self.assertIn('test_starts=0', lines)
+                    self.assertIn('test_ignored=1', lines)
+
+    def test_ignored_event_cannot_replace_a_real_execution(self):
+        case = checker.Case(CLASS, METHOD, None)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'starts.txt'
+            path.write_text(f'12-11 21:48:23.939 1234 1235 I TestRunner: ignored: {METHOD}({CLASS})\n')
+            lines, reasons = [], []
+            with patch.object(checker, 'reported_cases', return_value=([case], [])):
+                checker.judge_starts(path, ['app'], lines, reasons)
+            self.assertTrue(reasons)
+
 
 if __name__ == '__main__':
     unittest.main()

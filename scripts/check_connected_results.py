@@ -46,6 +46,7 @@ SUITE_RUNNER = re.compile(r"@(?:org\.junit\.runner\.)?RunWith\(\s*(?:org\.junit\
 LOG_PROCESS = re.compile(r"^\S+\s+\S+\s+(\d+)\s+\d+\s+[A-Z]\s+")
 RUN_START = re.compile(r"\bTestRunner\s*: run started: (\d+) tests")
 TEST_START = re.compile(r"\bTestRunner\s*: started: (.+)\(([^()]+)\)\s*$")
+TEST_IGNORED = re.compile(r"\bTestRunner\s*: ignored: (.+)\(([^()]+)\)\s*$")
 
 
 # Keep this list narrow: an assumption is allowed only for the named platform-language checks.
@@ -288,7 +289,7 @@ def start_records(text):
             pending = True
         process = LOG_PROCESS.match(line)
         run = RUN_START.search(line)
-        start = TEST_START.search(line)
+        start = TEST_START.search(line) or TEST_IGNORED.search(line)
         if pending and run:
             if not process:
                 reasons.append("collection runner has no process id")
@@ -323,20 +324,28 @@ def judge_starts(path, modules, lines, reasons):
     reasons += errors
     starts = Counter((match.group(2), match.group(1))
                      for line in executed if (match := TEST_START.search(line)))
+    ignored = Counter((match.group(2), match.group(1))
+                      for line in executed if (match := TEST_IGNORED.search(line)))
     collection = Counter((match.group(2), match.group(1))
-                         for line in collected if (match := TEST_START.search(line)))
+                         for line in collected if (match := TEST_START.search(line) or TEST_IGNORED.search(line)))
     lines += [f"collection_starts={sum(collection.values())}", f"collection_starts_unique={len(collection)}"]
     for (classname, name), count in sorted(collection.items()):
         if count > 1:
             reasons.append(f"duplicate collection test {classname}#{name}: {count} starts")
-    reported = {(case.classname, case.name) for module in modules for case in reported_cases(module)[0]}
+    cases = [case for module in modules for case in reported_cases(module)[0]]
+    reported = {(case.classname, case.name) for case in cases}
+    skipped = {(case.classname, case.name) for case in cases if case.outcome == 'skipped'}
     lines += [f"test_starts={sum(starts.values())}", f"test_starts_unique={len(starts)}"]
-    for (classname, name), count in sorted(starts.items()):
+    lines.append(f"test_ignored={sum(ignored.values())}")
+    for classname, name in sorted(ignored.keys() - skipped):
+        reasons.append(f"ignored test without skipped JUnit result {classname}#{name}")
+    events = starts + ignored
+    for (classname, name), count in sorted(events.items()):
         if count > 1:
             reasons.append(f"duplicate test start {classname}#{name}: {count} starts")
         if (classname, name) not in reported:
             reasons.append(f"test start without JUnit result {classname}#{name}")
-    for classname, name in sorted(reported - starts.keys()):
+    for classname, name in sorted(reported - events.keys()):
         reasons.append(f"missing test start {classname}#{name}")
 
 

@@ -3,7 +3,6 @@ package com.kimjisub.launchpad.basefeatures
 import android.app.LocaleManager
 import android.os.LocaleList
 import android.view.accessibility.AccessibilityEvent
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
@@ -29,7 +28,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /** Injects engine failures; it does not simulate or establish a real phone-call failure. */
-@RunWith(AndroidJUnit4::class)
+@RequiresPlatformLocales
+@RunWith(PlatformLocaleRunner::class)
 class AudioOutputFailureTest {
     private lateinit var screen: FeatureScreen
     private lateinit var doubles: Module

@@ -3,7 +3,7 @@
 This is a deterministic **debug-build integration suite**, separate from the legacy UI tests.
 It taps real screens and feeds the real pack parser, importer, runners, database and MIDI driver.
 It does not contact production pack servers, increment real download statistics or play audio
-through the host speaker. Version-specific assumptions are reported separately from passes.
+through the host speaker. Version-specific skips are reported separately from passes.
 
 ## Run only this suite
 
@@ -71,6 +71,11 @@ failures and errors. Only these named skips are allowed below API 33. Every othe
 result, duplicate result or failure still fails the run. Without a device API, all skips fail.
 Run these cases on an API 33+ phone when one is available; an emulator compatibility check does
 not replace that phone check.
+
+`PlatformLocaleRunner` reports these cases as JUnit ignored tests before setup on older devices.
+This preserves `<skipped>` results under Orchestrator; its connected XML reporter writes an
+ordinary `AssumptionViolatedException` as a failure. The checker verifies each ignored event
+against a skipped XML result and reports ignored events separately from test starts.
 
 | Test | Below API 33 | Reason |
 |---|---|---|
@@ -675,7 +680,7 @@ python3 devices.py down
   chain selection, LED on/off and detach/reconnect on the exact candidate.
 - Audible output/latency: perform a silent-safe headphone check, including sample timing and recovery
   after background/focus loss. A recorded play request proves only that the app asked to play.
-- API 24–30: this suite is intended for API 31+. Run the compatible focused checks and
+- API 24-30: this suite is intended for API 31+. Run the compatible focused checks and
   candidate startup/import/playback separately on older supported OS versions. API 31-32
   runs all suite cases except the explicitly reported platform-language assumption above.
 - OEM process eviction, long locks, low-memory conditions, tablets and cutouts: run separate candidate

@@ -5,7 +5,6 @@ import androidx.core.graphics.drawable.toBitmap
 import android.os.LocaleList
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
@@ -23,6 +22,7 @@ import com.kimjisub.launchpad.activity.ThemeActivity
 import com.kimjisub.launchpad.activity.TransferActivity
 import com.kimjisub.launchpad.adapter.ThemeTool
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.restore
 import org.junit.Assert.*
 import org.junit.Test
@@ -32,8 +32,9 @@ import java.io.File
 import java.util.Locale
 import com.kimjisub.launchpad.activity.cappedFontScale
 
-@RunWith(AndroidJUnit4::class)
+@RunWith(PlatformLocaleRunner::class)
 class AppearanceAndInsetsTest : PlaybackScreenTest() {
+    @RequiresPlatformLocales
     @Test fun languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin() {
         assumeTrue("Requires API 33: LocaleManager.applicationLocales", android.os.Build.VERSION.SDK_INT >= 33)
         val prefs = PreferenceManager(screen.context)
@@ -393,14 +394,19 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         // On a landscape phone the keyboard reaches up to the search field and leaves none of the list
         // in view, so this is checked where some rows stay above it.
         withTransferSource { source ->
+            // Directory enumeration order varies between device file systems.
+            val names = WorkspaceManager.packFolders(source).map { it.name }
+            val first = names.first()
+            val query = TRANSFER_FOLDER_PREFIX + if (first.startsWith("${TRANSFER_FOLDER_PREFIX}1")) "0" else "1"
+            val lastMatch = names.last { it.startsWith(query) }
             onTabletWithButtonBar {
                 launchTransfer(source)
-                screen.node(By.text(transferFolderName(0)))
+                screen.node(By.text(first))
                 val keyboardTop = openSearchKeyboard { screen.click(By.clazz("android.widget.EditText")) }
                 // Ten of the packs match, still more than the strip above the keyboard shows.
-                screen.node(By.focused(true)).text = "${TRANSFER_FOLDER_PREFIX}1"
-                screen.await("Search did not filter the packs") { !screen.device.hasObject(By.text(transferFolderName(0))) }
-                assertScrollsAboveKeyboard("transfer-search-results", By.text(transferFolderName(19)), keyboardTop)
+                screen.node(By.focused(true)).text = query
+                screen.await("Search did not filter the packs") { !screen.device.hasObject(By.text(first)) }
+                assertScrollsAboveKeyboard("transfer-search-results", By.text(lastMatch), keyboardTop)
             }
         }
     }
