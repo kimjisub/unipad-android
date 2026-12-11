@@ -1,5 +1,7 @@
 package com.kimjisub.launchpad
 
+import android.content.pm.PackageManager
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -17,8 +19,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -163,32 +165,36 @@ class AppUpdateNoticeTest : BaseUITest() {
 
 	@Test
 	fun storeOpensInABrowserWithoutPlay() {
-		assumeTrue("needs a device without the Play Store app", storeApps().none { it == PLAY_STORE_PACKAGE })
-		val browsers = storeApps()
-		assumeTrue("needs a browser", browsers.isNotEmpty())
-		try {
-			// Start cold so a previous visit cannot make the store handoff pass.
-			browsers.forEach { device.executeShellCommand("am force-stop $it") }
-			reachInstallFailure()
-			assertFalse("a browser is already resumed", browserIsResumed(browsers))
+		val apps = storeApps()
+		val browsers = apps.filterNot { it == PLAY_STORE_PACKAGE }
+		assertTrue("needs a browser", browsers.isNotEmpty())
+		withStoreAppsDisabled(apps.filter { it == PLAY_STORE_PACKAGE }) {
+			assertFalse("Play Store can still open the store page", PLAY_STORE_PACKAGE in storeApps())
+			try {
+				// Start cold so a previous visit cannot make the store handoff pass.
+				browsers.forEach { device.executeShellCommand("am force-stop $it") }
+				reachInstallFailure()
+				assertEquals("the failure notice is not in front", PACKAGE_NAME, device.currentPackageName)
+				assertFalse("a browser is already resumed", browserIsResumed(browsers))
+				Log.i("StoreAppAvailability", "before store action: app in front, browsers not resumed")
 
-			openStoreFromFailure()
-			assertTrue(
-				"the store page did not open in a browser",
-				waitUntil(20000L) { browserIsResumed(browsers) },
-			)
-		} finally {
-			// A browser still starting or drawing must not delay the next app launch.
-			browsers.forEach { device.executeShellCommand("am force-stop $it") }
+				openStoreFromFailure()
+				assertTrue(
+					"the store page did not open in a browser",
+					waitUntil(20000L) { browserIsResumed(browsers) },
+				)
+				Log.i("StoreAppAvailability", "after store action: browser resumed")
+			} finally {
+				// A browser still starting or drawing must not delay the next app launch.
+				browsers.forEach { device.executeShellCommand("am force-stop $it") }
+			}
 		}
 		launchToMainScreen()
 	}
 
 	@Test
 	fun storeWithNeitherPlayNorBrowserSaysSoAndKeepsTheApp() {
-		val apps = storeApps()
-		try {
-			apps.forEach { device.executeShellCommand("pm disable-user --user 0 $it") }
+		withStoreAppsDisabled(storeApps()) {
 			assertTrue("a store or browser is still installed", storeApps().isEmpty())
 			reachInstallFailure()
 
@@ -197,9 +203,22 @@ class AppUpdateNoticeTest : BaseUITest() {
 			takeScreenshot("update_store_unavailable")
 			click(R.string.update_close)
 			assertTrue("the pack is still listed", device.wait(Until.hasObject(By.res("main_pack_${TestUniPack.FOLDER_NAME}")), 5000L))
-		} finally {
-			apps.forEach { device.executeShellCommand("pm enable --user 0 $it") }
 		}
+	}
+
+	@Test
+	fun storeAppStatesAreRestoredAfterAnAssertionFails() {
+		val apps = storeApps()
+		assertTrue("needs a handler to exercise restoration", apps.isNotEmpty())
+		val expected = AssertionError("failure after disabling store handlers")
+		val actual = runCatching {
+			withStoreAppsDisabled(apps) {
+				assertTrue("a store or browser is still installed", storeApps().isEmpty())
+				throw expected
+			}
+		}.exceptionOrNull()
+		assertSame("the original assertion was lost", expected, actual)
+		assertTrue("restoration failed: ${actual?.suppressed?.toList()}", actual!!.suppressed.isEmpty())
 	}
 
 	@Test
@@ -293,12 +312,77 @@ class AppUpdateNoticeTest : BaseUITest() {
 			.any { activity -> browsers.any { activity.contains(" $it/") } }
 
 	/** Packages that can open the app's Play page: the Play Store app and any browser. */
-	private fun storeApps(): List<String> =
-		device.executeShellCommand("cmd package query-activities --brief -a android.intent.action.VIEW -d $STORE_PAGE")
+	private fun storeApps(includeDisabled: Boolean = false): List<String> {
+		// Include other browsers even when one browser is already the default.
+		val flags = PackageManager.MATCH_ALL or
+			(if (includeDisabled) PackageManager.MATCH_DISABLED_COMPONENTS else 0)
+		return device.executeShellCommand(
+			"cmd package query-activities --brief --user 0 --query-flags $flags " +
+				"-a android.intent.action.VIEW -d $STORE_PAGE",
+		)
 			.lines()
 			.map { it.trim().substringBefore('/') }
 			.filter { it.contains('.') && !it.contains(' ') }
 			.distinct()
+			.sorted()
+	}
+
+	/** Read the installed package, not the older copy in dumpsys's Hidden system packages section. */
+	private fun appEnabledState(app: String): Int {
+		val installed = device.executeShellCommand("dumpsys package $app")
+			.substringAfter("\nPackages:\n").substringBefore("\nHidden system packages:")
+		return Regex("(?m)^    User 0:.*\\benabled=(\\d+)\\b").find(installed)
+			?.groupValues?.get(1)?.toInt() ?: throw AssertionError("cannot read enabled state for $app")
+	}
+
+	/** Only touch active handlers; retain default/enabled and every initially disabled state exactly. */
+	private fun withStoreAppsDisabled(apps: List<String>, check: () -> Unit) {
+		val activeBefore = storeApps()
+		val before = storeApps(includeDisabled = true).associateWith(::appEnabledState)
+		assertTrue("cannot disable an inactive handler", activeBefore.containsAll(apps))
+		assertTrue("missing original handler states", before.keys.containsAll(apps))
+		assertTrue("unexpected active handler state", apps.all {
+			before[it] == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ||
+				before[it] == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+		})
+		Log.i("StoreAppAvailability", "before=$before active=$activeBefore disable=$apps")
+		val attempted = mutableListOf<String>()
+		var failure: Throwable? = null
+		try {
+			apps.forEach { app ->
+				// Include an attempted command even when it fails after changing the package.
+				attempted += app
+				device.executeShellCommand("pm disable-user --user 0 $app")
+				assertEquals("handler was not disabled: $app",
+					PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER, appEnabledState(app))
+			}
+			check()
+		} catch (error: Throwable) {
+			failure = error
+			throw error
+		} finally {
+			val errors = mutableListOf<Throwable>()
+			attempted.reversed().forEach { app ->
+				runCatching {
+					val command = if (before.getValue(app) == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+						"default-state" else "enable"
+					device.executeShellCommand("pm $command --user 0 $app")
+				}.exceptionOrNull()?.let(errors::add)
+			}
+			runCatching {
+				val after = before.keys.associateWith(::appEnabledState)
+				val activeAfter = storeApps()
+				Log.i("StoreAppAvailability", "after=$after active=$activeAfter")
+				assertEquals("handler enabled states were not restored", before, after)
+				assertEquals("active handlers were not restored", activeBefore, activeAfter)
+			}.exceptionOrNull()?.let(errors::add)
+			if (errors.isNotEmpty()) {
+				val restoration = AssertionError("store handler restoration failed")
+				errors.forEach(restoration::addSuppressed)
+				if (failure != null) failure.addSuppressed(restoration) else throw restoration
+			}
+		}
+	}
 
 	private fun acceptDownload() {
 		assertTrue(waitForText(R.string.update_offer_title))
