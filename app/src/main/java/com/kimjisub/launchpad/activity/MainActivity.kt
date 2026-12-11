@@ -85,7 +85,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
@@ -126,7 +125,7 @@ import com.kimjisub.launchpad.tool.ImportFailure
 import com.kimjisub.launchpad.ui.compose.ImportProgressDialog
 import com.kimjisub.launchpad.ui.compose.ImportResult
 import com.kimjisub.launchpad.ui.compose.ImportResultDialog
-import com.kimjisub.launchpad.ui.compose.MainTotalPanelScreen
+import com.kimjisub.launchpad.ui.compose.EmptyLibraryScreen
 import com.kimjisub.launchpad.ui.compose.SearchField
 import com.kimjisub.launchpad.ui.compose.ZipFolderDialog
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
@@ -152,7 +151,6 @@ import com.kimjisub.launchpad.tool.UniPackImporter
 import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.tool.splitties.openPlayStorePage
 import com.kimjisub.launchpad.ui.theme.Gray1
-import com.kimjisub.launchpad.ui.theme.SkyBlue
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import com.kimjisub.launchpad.unipack.UniPack
 import com.kimjisub.launchpad.viewmodel.MainPackPanelViewModel
@@ -246,10 +244,6 @@ class MainActivity : BaseActivity() {
 	// Set while a Launchpad key moves the choice, so the preview waits for the choice to rest.
 	private var choosingByLaunchpad = false
 	private var mainTab by mutableStateOf(MainTab.LIBRARY)
-	// Opening settings from the library's restore button asks for its storage category again.
-	private var settingsRequest by mutableIntStateOf(0)
-	private var settingsOpenStorage by mutableStateOf(false)
-	private var settingsHighlightBackup by mutableStateOf(false)
 	private var storeScrollTopTrigger by mutableIntStateOf(0)
 	// Choosing the settings tab again closes the themes opened inside it.
 	private var settingsTopTrigger by mutableIntStateOf(0)
@@ -402,12 +396,6 @@ class MainActivity : BaseActivity() {
 				MainScreen(
 					onStoreClick = { openStore(fromGuide = unipackList.isEmpty()) },
 					onLoadUniPackClick = pickPack,
-					onRestoreClick = {
-						settingsOpenStorage = true
-						settingsHighlightBackup = true
-						settingsRequest++
-						selectTab(MainTab.SETTINGS)
-					},
 					onItemClick = { item -> togglePlay(item) },
 					onPlayClick = { item -> pressPlay(item) },
 				)
@@ -825,7 +813,6 @@ class MainActivity : BaseActivity() {
 	private fun MainScreen(
 		onStoreClick: () -> Unit,
 		onLoadUniPackClick: () -> Unit,
-		onRestoreClick: () -> Unit,
 		onItemClick: (UniPackItem) -> Unit,
 		onPlayClick: (UniPackItem) -> Unit,
 	) {
@@ -875,7 +862,7 @@ class MainActivity : BaseActivity() {
 				.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))
 				.semantics { testTagsAsResourceId = true },
 		) {
-			MainRail(
+			if (!library || !listLoaded || unipackList.isNotEmpty()) MainRail(
 				selectedTab = mainTab,
 				onTabSelect = ::selectTab,
 				tools = if (library) MainRailTools(
@@ -901,7 +888,7 @@ class MainActivity : BaseActivity() {
 				// Each tab keeps its scroll position and choices while another one is open.
 				tabStates.SaveableStateProvider(tab.name) {
 					when (tab) {
-						MainTab.LIBRARY -> LibraryTab(onStoreClick, onLoadUniPackClick, onRestoreClick, onItemClick, onPlayClick)
+						MainTab.LIBRARY -> LibraryTab(onStoreClick, onLoadUniPackClick, onItemClick, onPlayClick)
 						MainTab.STORE -> StoreContent(
 							store = store,
 							guideVisit = storeGuideVisit.takeIf { unipackList.isEmpty() },
@@ -918,15 +905,9 @@ class MainActivity : BaseActivity() {
 							prefManager = p,
 							workspaceManager = ws,
 							firstPlayGuide = firstPlayGuide,
-							openStorage = settingsOpenStorage,
-							highlightBackup = settingsHighlightBackup,
+							openStorage = false,
 							onBackClick = null,
-							requestKey = settingsRequest,
 							topKey = settingsTopTrigger,
-							onBackupHighlightShown = {
-								settingsOpenStorage = false
-								settingsHighlightBackup = false
-							},
 							onThemeImportCount = { themeImports += it },
 							onTransferScreen = { transferScreen = it },
 							modifier = Modifier.testTag("main_settings"),
@@ -942,7 +923,6 @@ class MainActivity : BaseActivity() {
 	private fun LibraryTab(
 		onStoreClick: () -> Unit,
 		onLoadUniPackClick: () -> Unit,
-		onRestoreClick: () -> Unit,
 		onItemClick: (UniPackItem) -> Unit,
 		onPlayClick: (UniPackItem) -> Unit,
 	) {
@@ -955,7 +935,8 @@ class MainActivity : BaseActivity() {
 		val updateNotice: (@Composable () -> Unit)? = appUpdate?.let { prompter ->
 			{
 				AppUpdateBadge(updateState?.card?.takeIf { listIdle() }, enabled = updateSafe,
-					onClick = prompter::openNotice, checking = checkingUpdate)
+					onClick = prompter::openNotice, checking = checkingUpdate,
+					contentColor = if (listLoaded && unipackList.isEmpty()) Gray1 else MaterialTheme.colorScheme.primary)
 			}
 		}
 		val onCheckUpdateClick = appUpdate?.let { it::checkByHand }
@@ -976,7 +957,6 @@ class MainActivity : BaseActivity() {
 			GuidingActions(
 				onStoreClick = onStoreClick,
 				onLoadUniPackClick = onLoadUniPackClick,
-				onRestoreClick = onRestoreClick,
 				keyboardOpen = searchKeyboardOpen,
 				modifier = modifier,
 			)
@@ -984,48 +964,17 @@ class MainActivity : BaseActivity() {
 		Box(modifier = Modifier.fillMaxSize()) {
 			// Until the library is first read it is not known which of the two screens it needs.
 			if (!listLoaded) MainLoading()
-			// No packs: the screen stays as it was, the library panel beside the getting-started guide.
-			else if (unipackList.isEmpty()) Row(Modifier.fillMaxSize()) {
-				Box(
-					modifier = Modifier
-						.weight(2f)
-						.fillMaxHeight()
-						.windowInsetsPadding(safeBottom)
-						.padding(start = 16.dp, top = 16.dp, bottom = 16.dp)
-						.testTag("main_left_panel"),
-				) {
-					MainTotalPanelScreen(
-						vm = totalPanelVM,
-						updateNotice = updateNotice,
-						onCheckUpdateClick = onCheckUpdateClick,
-						checkingUpdate = checkingUpdate,
-					)
-				}
-				PullToRefreshBox(
-					isRefreshing = listBusy,
-					onRefresh = { update() },
-					modifier = Modifier.weight(3f).fillMaxHeight(),
-				) {
-					if (listBusy) LazyColumn { item { guidingActions(Modifier.padding(16.dp, 8.dp)) } }
-					// Scrolls so the guide stays reachable on short screens
-					else BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-						Column(
-							modifier = Modifier
-								.verticalScroll(rememberScrollState())
-								.fillMaxWidth()
-								.heightIn(min = maxHeight)
-								.windowInsetsPadding(listBottom)
-								.padding(horizontal = 16.dp, vertical = 16.dp),
-							horizontalAlignment = Alignment.CenterHorizontally,
-							verticalArrangement = Arrangement.Center,
-						) {
-							EmptyGuide(onGuideClick = { browse(GET_STARTED_URL) })
-							Spacer(Modifier.size(16.dp))
-							guidingActions(Modifier)
-						}
-					}
-				}
-			} else MainBrowseLayout(
+			else if (unipackList.isEmpty()) EmptyLibraryScreen(
+				showSteps = firstPlayGuide.progressVisible,
+				offline = !rememberInternetAvailable(),
+				onGetPack = onStoreClick,
+				onOpenFile = onLoadUniPackClick,
+				onGuide = { browse(GET_STARTED_URL) },
+				onSettings = { selectTab(MainTab.SETTINGS) },
+				updateNotice = updateNotice,
+				onCheckUpdate = onCheckUpdateClick,
+				checkingUpdate = checkingUpdate,
+			) else MainBrowseLayout(
 				bottomInsets = safeBottom,
 				searchKeyboardOpen = searchKeyboardOpen,
 				panel = { modifier ->
@@ -1222,62 +1171,18 @@ class MainActivity : BaseActivity() {
 		}
 	}
 
-	@Composable
-	private fun EmptyGuide(onGuideClick: () -> Unit) {
-		val steps = listOf(
-			stringResource(
-				string.guide_empty_step_get,
-				stringResource(string.guide_download_new),
-				stringResource(string.guide_import_external),
-			),
-			stringResource(string.guide_empty_step_play, stringResource(string.unipack_play)),
-			stringResource(string.guide_empty_step_pads),
-		)
-
-		Column(modifier = Modifier.fillMaxWidth()) {
-			Text(
-				text = stringResource(string.guide_empty_title),
-				fontSize = 16.sp,
-				color = MaterialTheme.colorScheme.onBackground,
-			)
-			Spacer(Modifier.size(8.dp))
-			steps.forEachIndexed { index, step ->
-				Row(modifier = Modifier.padding(vertical = 2.dp)) {
-					Text(text = "${index + 1}.", fontSize = 12.sp, color = Gray1)
-					Spacer(Modifier.size(6.dp))
-					Text(text = step, fontSize = 12.sp, color = Gray1)
-				}
-			}
-			TextButton(
-				onClick = onGuideClick,
-				contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp),
-			) {
-				Text(
-					text = stringResource(string.guide_empty_link),
-					fontSize = 12.sp,
-					color = SkyBlue,
-					textDecoration = TextDecoration.Underline,
-				)
-			}
-		}
-	}
-
 	private data class GuidingAction(val icon: Int, val text: String, val onClick: () -> Unit)
 
 	@Composable
 	private fun GuidingActions(
 		onStoreClick: () -> Unit,
 		onLoadUniPackClick: () -> Unit,
-		onRestoreClick: () -> Unit,
 		modifier: Modifier = Modifier,
 		keyboardOpen: Boolean = false,
 	) {
 		val actions = buildList {
 			add(GuidingAction(R.drawable.baseline_shopping_basket_white_24, stringResource(string.guide_download_new), onStoreClick))
 			add(GuidingAction(R.drawable.baseline_folder_open_white_24, stringResource(string.guide_import_external), onLoadUniPackClick))
-			if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-				add(GuidingAction(R.drawable.baseline_settings_white_24, stringResource(string.guide_restore_packs), onRestoreClick))
-			}
 		}
 		if (keyboardOpen) {
 			// Full-width rows avoid tall, wrapped labels in the short viewport above the keyboard.

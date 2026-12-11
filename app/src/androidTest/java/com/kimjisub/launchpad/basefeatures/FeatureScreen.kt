@@ -234,6 +234,16 @@ class FeatureScreen {
             throw failure
         }
     }
+    /** Back first goes up a folder; leave only while the system document picker is still in front. */
+    fun dismissDocumentPicker() {
+        val picker = By.pkg(Pattern.compile(".*documentsui"))
+        repeat(6) {
+            if (!has(picker)) return
+            device.pressBack()
+            device.waitForIdle(1000)
+        }
+        assertFalse("Document picker stayed open", has(picker))
+    }
     /** Whether [selector] is on screen now; unlike [UiDevice.hasObject] it waits at most 0.5 s for idle and reads a fresh tree. */
     fun has(selector: BySelector): Boolean = freshNode(selector) != null
     /**

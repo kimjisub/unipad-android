@@ -142,7 +142,7 @@ class StoreGuideTest {
     @Test fun openAFileFromTheFailedListOpensThePickerOnTheMainScreen() {
         network.catalog.silent = true
         screen.launch(MainActivity::class.java)
-        screen.clickText(R.string.guide_download_new)
+        screen.clickText(R.string.empty_primary)
         val openFile = By.text(screen.text(R.string.import_unipack))
         assertTrue("the list failure never showed", screen.within(LIST_FAILURE_MS) { screen.has(openFile) })
         screen.click(openFile)
@@ -150,7 +150,7 @@ class StoreGuideTest {
             screen.node(By.pkg(PICKER))
             screen.capture("store-guide-open-file")
         } finally {
-            if (screen.device.hasObject(By.pkg(PICKER))) screen.device.pressBack()
+            screen.dismissDocumentPicker()
         }
         screen.awaitActivity(MainActivity::class.java)
         screen.node(By.text(screen.text(R.string.first_play_store_title)))
@@ -183,6 +183,8 @@ class StoreGuideTest {
             screen.context.contentResolver.call(uri, "prepare", "input", Bundle().apply { putByteArray("archive", archive) })
             screen.context.contentResolver.call(uri, "release", null, null)
             screen.launch(MainActivity::class.java)
+            screen.click(By.res("empty_settings"))
+            screen.node(By.res("main_tab_store"))
             screen.clickDescription(R.string.store)
             screen.node(By.text(screen.text(R.string.update_retry)))
             screen.capture("store-retry-file-failed-list")
@@ -236,8 +238,9 @@ class StoreGuideTest {
         assertFalse("the tip was used up", guidePrefs.getBoolean("store_tip_shown", false))
     }
 
-    @Test fun railStoreButtonOnAnEmptyLibraryLeavesTheTipOwed() {
+    @Test fun storeTabFromSettingsWithEmptyLibraryLeavesTheTipOwed() {
         screen.launch(MainActivity::class.java)
+        screen.clickDescription(R.string.setting)
         screen.clickDescription(R.string.store)
         screen.node(By.text(STORE_TITLE))
         screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
@@ -266,7 +269,7 @@ class StoreGuideTest {
             screen.node(By.pkg(PICKER))
             screen.capture("store-guide-failed-pack-file")
         } finally {
-            if (screen.device.hasObject(By.pkg(PICKER))) screen.device.pressBack()
+            screen.dismissDocumentPicker()
         }
     }
 
@@ -331,7 +334,8 @@ class StoreGuideTest {
 
     private fun openStoreFromTheEmptyList() {
         if (!mainOpen) screen.launch(MainActivity::class.java).also { mainOpen = true }
-        val getPack = By.text(screen.text(R.string.guide_download_new))
+        // The English progress label is also "Get a pack"; only this tagged node is the action.
+        val getPack = By.res("empty_get_pack")
         repeat(5) {
             if (!screen.has(getPack)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
                 .maxByOrNull { it.visibleBounds.centerX() }?.scroll(Direction.DOWN, 0.8f)

@@ -123,12 +123,6 @@
 	<string name="openSettings">설정 열기</string>
 	<string name="guide_download_new">새로운 팩 다운로드</string>
 	<string name="guide_import_external">다운로드한 팩 불러오기</string>
-	<string name="guide_restore_packs">사라진 팩 복구하기</string>
-	<string name="guide_empty_title">첫 유니팩을 연주해 보세요</string>
-	<string name="guide_empty_step_get">팩 구하기: 아래 %1$s로 스토어에서 받거나, 갖고 있는 .zip 파일을 %2$s로 가져오세요.</string>
-	<string name="guide_empty_step_play">목록에서 팩을 누른 뒤 %1$s을 누르세요.</string>
-	<string name="guide_empty_step_pads">런치패드가 없어도 화면의 패드를 눌러 연주할 수 있어요.</string>
-	<string name="guide_empty_link">시작 안내 보기</string>
 	<string name="unipack_play">재생</string>
 	<string name="deletePackTitle">‘%1$s’ 삭제</string>
 	<string name="deleteFailed">삭제하지 못했어요</string>
@@ -566,4 +560,14 @@
 	<string name="first_play_store_net">팩을 받으려면 인터넷 연결이 필요해요.</string>
 	<string name="first_play_store_hide">안내 닫기</string>
 	<string name="store_listfail_title">팩 목록을 불러오지 못했어요</string>
+
+	<string name="empty_title">패드를 눌러 곡을 연주해 보세요</string>
+	<string name="empty_body">스토어에서 팩을 받으면 바로 연주할 수 있어요. 런치패드는 없어도 돼요.</string>
+	<string name="empty_primary">팩 받으러 가기</string>
+	<string name="empty_file">파일에서 열기</string>
+	<string name="empty_guide">자세한 안내</string>
+	<string name="offline_notice">인터넷에 연결되어 있지 않아요. 연결하면 팩을 받을 수 있어요.</string>
+	<string name="set_restore_title">예전 팩 복구</string>
+	<string name="set_restore_desc">백업 폴더(Documents/Unipad)를 연결해 팩을 다시 가져와요</string>
+	<string name="restore_continue">계속</string>
 </resources>

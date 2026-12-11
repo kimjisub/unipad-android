@@ -125,12 +125,6 @@
 	<string name="openSettings">सेटिंग्स खोलें</string>
 	<string name="guide_download_new">नए पैक डाउनलोड करें</string>
 	<string name="guide_import_external">डाउनलोड किए पैक आयात करें</string>
-	<string name="guide_restore_packs">गायब पैक पुनर्प्राप्त करें</string>
-	<string name="guide_empty_title">अपना पहला UniPack बजाएँ</string>
-	<string name="guide_empty_step_get">पैक पाएँ: स्टोर इस्तेमाल करने के लिए %1$s पर टैप करें, या आपके पास पहले से मौजूद .zip के लिए %2$s पर टैप करें।</string>
-	<string name="guide_empty_step_play">सूची में पैक पर टैप करें, फिर %1$s पर टैप करें।</string>
-	<string name="guide_empty_step_pads">Launchpad नहीं है? बस स्क्रीन पर पैड टैप करें।</string>
-	<string name="guide_empty_link">शुरुआती गाइड</string>
 	<string name="unipack_play">बजाएँ</string>
 	<string name="deletePackTitle">\"%1$s\" हटाएं</string>
 	<string name="deleteFailed">हटाया नहीं जा सका</string>
@@ -470,4 +464,14 @@
 	<string name="first_play_store_net">पैक पाने के लिए इंटरनेट कनेक्शन चाहिए।</string>
 	<string name="first_play_store_hide">टिप छिपाएँ</string>
 	<string name="store_listfail_title">पैक सूची लोड नहीं हो सकी</string>
+
+	<string name="empty_title">पैड टैप करके गाने बजाएँ</string>
+	<string name="empty_body">स्टोर से पैक लें और तुरंत बजाएँ। Launchpad की ज़रूरत नहीं है।</string>
+	<string name="empty_primary">पैक लें</string>
+	<string name="empty_file">फ़ाइल खोलें</string>
+	<string name="empty_guide">गाइड</string>
+	<string name="offline_notice">आप ऑफ़लाइन हैं। पैक लेने के लिए इंटरनेट से जुड़ें।</string>
+	<string name="set_restore_title">पैक वापस लाएँ</string>
+	<string name="set_restore_desc">पैक वापस लाने के लिए अपना बैकअप फ़ोल्डर (Documents/Unipad) जोड़ें</string>
+	<string name="restore_continue">जारी रखें</string>
 </resources>
