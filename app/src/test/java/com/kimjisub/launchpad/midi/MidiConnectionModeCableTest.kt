@@ -29,11 +29,14 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.Executors
 
 /**
@@ -91,6 +94,50 @@ class MidiConnectionModeCableTest {
 	@Test fun miniMk3_midiServiceUnavailable_sendsModeOnMidiCable() = assertUsbFallbackCable(MINI_MK3, expectedCable = 1)
 	@Test fun miniMk3_sameModelPickedAgain_sendsModeOnMidiCable() = assertReselectCable(MINI_MK3, ::LaunchpadMiniMK3, expectedCable = 1)
 	@Test fun miniMk3_connectThroughMidiService_reachesMidiPort() = assertMidiServicePortsInclude(MINI_MK3, port = 1)
+
+	@Test fun proMk3_reselectDuringPlayback_keepsLightsBehindBothModeMessages() {
+		val pad = attachThroughMidiService(FakePad(PRO_MK3))
+		verify(timeout = TIMEOUT_MS) { pad.connection.claimInterface(any(), true) }
+		val modeStarted = CountDownLatch(1)
+		val releaseMode = CountDownLatch(1)
+		val lightWritten = CountDownLatch(1)
+		pad.beforeWrite = { bytes ->
+			if (bytes.firstOrNull()?.and(0x0F) == 4) {
+				modeStarted.countDown()
+				check(releaseMode.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+			}
+			if (bytes.chunked(4).any { it == listOf(9, 0x90, 81, 37) }) lightWritten.countDown()
+		}
+		try {
+			MidiConnection.driver = LaunchpadMK3()
+			assertTrue("first mode write started", modeStarted.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+			MidiConnection.driver.sendPadLed(0, 0, 37)
+			assertFalse("a playback light overtook a blocked mode write", lightWritten.await(200, TimeUnit.MILLISECONDS))
+		} finally {
+			releaseMode.countDown()
+		}
+		assertTrue("playback light resumes after setup", lightWritten.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+		assertEquals("both mode messages precede playback", 2, pad.modeCables().size)
+	}
+
+	@Test fun proMk3_continuousLights_preserveEveryOnAndOffAfterModeSetup() {
+		val pad = attach(FakePad(PRO_MK3))
+		pad.awaitModeMessages(2)
+		val values = (1..512).map { if (it % 2 == 0) 0 else (it % 127) + 1 }
+		val received = Collections.synchronizedList(mutableListOf<Int>())
+		val completed = CountDownLatch(1)
+		pad.beforeWrite = { bytes ->
+			for (packet in bytes.chunked(4)) {
+				if (packet.take(3) == listOf(9, 0x90, 81)) {
+					received.add(packet[3])
+					if (received.size == values.size) completed.countDown()
+				}
+			}
+		}
+		for (value in values) MidiConnection.driver.sendPadLed(0, 0, value)
+		assertTrue("the continuous light burst drained", completed.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+		assertEquals("no missing or reordered light/off values", values, received.toList())
+	}
 
 	private fun assertUsbFallbackCable(model: Model, expectedCable: Int) {
 		val pad = attach(FakePad(model))
@@ -164,6 +211,7 @@ class MidiConnectionModeCableTest {
 		private val packets = Collections.synchronizedList(mutableListOf<List<Int>>())
 		private val portMessages = Collections.synchronizedList(mutableListOf<Pair<Int, List<Int>>>())
 		@Volatile private var unplugged = false
+		@Volatile var beforeWrite: ((List<Int>) -> Unit)? = null
 
 		init {
 			every { endpointIn.direction } returns UsbConstants.USB_DIR_IN
@@ -207,6 +255,7 @@ class MidiConnectionModeCableTest {
 		}
 
 		private fun record(buffer: ByteArray, offset: Int, length: Int): Int {
+			beforeWrite?.invoke(buffer.copyOfRange(offset, offset + length).map { it.toInt() and 0xFF })
 			packets.addAll((offset until offset + length step 4).map { i -> (0..3).map { buffer[i + it].toInt() and 0xFF } })
 			return length
 		}

@@ -74,27 +74,33 @@ class VirtualMidiServiceTest : com.kimjisub.launchpad.basefeatures.PlaybackScree
 		} finally { main { MidiConnection.controller = null } }
 	}
 
-	@Test fun actualServiceInputRequestsPackSoundAndReceivesThePacksLightBytes() {
+	@Test fun actualServiceInputRequestsPackSoundAndReceivesThePacksLightBytes() =
+		assertPackRoundTrip(Matrix(), 0x91, 64, "matrix")
+
+	@Test fun proMk3ActualServiceInputRequestsPackSoundAndReceivesThePacksLightBytes() =
+		assertPackRoundTrip(com.kimjisub.launchpad.midi.driver.LaunchpadMK3(), 0x90, 81, "pro-mk3")
+
+	private fun assertPackRoundTrip(driver: com.kimjisub.launchpad.midi.driver.DriverRef, status: Int, note: Int, name: String) {
 		screen.openPlay()
 		val connection = connection()
 		val selected = selection(connection)
-		main { assertTrue(connection.connect(selected, Matrix())) }
+		main { assertTrue(connection.connect(selected, driver)) }
 		try {
 			await("Service did not attach to the play controller") { main { connection.state is VirtualMidiConnection.State.Connected } }
 			call("clear")
-			// Matrix note 64 is the top-left pad of the same pack used by the screen tests.
-			send(0x91,64,127)
+			// Both layouts address the top-left pad of the same real pack used by the screen tests.
+			send(status,note,127)
 			screen.await("Real service input did not request the pack sound") { audio.plays.size == 1 }
 			assertEquals(audio.loaded.getValue("silence.wav"),audio.plays.single())
 			fun lightValues() = call("read").getByteArray("lights0")!!.toList().chunked(3)
-			val on = listOf(0x91.toByte(),64.toByte(),5.toByte())
-			val off = listOf(0x91.toByte(),64.toByte(),0.toByte())
+			val on = listOf(status.toByte(),note.toByte(),5.toByte())
+			val off = listOf(status.toByte(),note.toByte(),0.toByte())
 			screen.await("Pack light did not arrive at the peer service") { lightValues().contains(on) }
 			val onIndex = lightValues().indexOf(on)
-			send(0x81,64,64)
+			send(status - 0x10,note,64)
 			screen.await("Pack light-off did not follow light-on at the peer") { lightValues().drop(onIndex + 1).contains(off) }
 			assertEquals("One press/release must request the sound exactly once", 1, audio.plays.size)
-			screen.capture("actual-midi-service-pack-roundtrip")
+			screen.capture("actual-midi-service-pack-roundtrip-$name")
 		} finally { close(connection) }
 	}
 
