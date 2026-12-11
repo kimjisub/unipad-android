@@ -155,7 +155,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">ไม่สามารถออกขณะกำลังดาวน์โหลด pack</string>
-	<string name="UnableToAccessServer">ไม่สามารถเข้าถึงเซิร์ฟเวอร์</string>
 
 	<!--Theme-->
 	<string name="theme">ธีม</string>
@@ -460,4 +459,13 @@
 	<string name="preview_name">ฟังตัวอย่าง</string>
 	<string name="preview_playing">กำลังเล่น</string>
 	<string name="preview_stopped">หยุดแล้ว</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">รับแพ็ค</string>
+	<string name="first_play_step_open">เปิด</string>
+	<string name="first_play_store_title">เลือกเพลงที่คุณชอบ</string>
+	<string name="first_play_store_body">แตะเพลงในรายการเพื่อดาวน์โหลดที่นี่</string>
+	<string name="first_play_store_net">ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อดาวน์โหลดแพ็ค</string>
+	<string name="first_play_store_hide">ซ่อนคำแนะนำ</string>
+	<string name="store_listfail_title">โหลดรายการแพ็คไม่ได้</string>
 </resources>

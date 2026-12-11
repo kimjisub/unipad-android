@@ -167,6 +167,18 @@ class ListingTest(unittest.TestCase):
                                 store_screen(4, [("X", "q"), ("B", "")])])
         self.assertEqual((listing["rows_seen"], listing["missing"], listing["extra"]), (4, [], []))
 
+    def test_the_tip_of_a_fresh_installation_is_closed_before_the_count_is_read(self):
+        tip = snapshot([store_row("A", "p", top=179)], before=[{"label": check.STORE_TIP_HIDE, "rect": rect(0, 0, 100, 50)}])
+        device = ScreenDevice([tip, store_screen(4, [("A", "p"), ("X", "q")]), store_screen(4, [("X", "q"), ("X", "q")]),
+                               store_screen(4, [("X", "q"), ("B", "")])])
+        tapped = []
+        device.settled = device.wait
+        device.tap = lambda node: (tapped.append(node.text), device.swipe(node))
+        listing = self.listing(None, device)
+        self.assertEqual((tapped, listing["rows_seen"], listing["missing"]), ([check.STORE_TIP_HIDE], 4, []))
+        strings = (Path(__file__).resolve().parents[2] / "app/src/main/res/values/strings.xml").read_text()
+        self.assertIn(f'<string name="first_play_store_hide">{check.STORE_TIP_HIDE}</string>', strings)
+
     def test_one_of_two_alike_packs_missing_from_the_screen_fails(self):
         with self.assertRaisesRegex(check.CheckFailed, "3 rows for 4 listed packs"):
             self.listing([store_screen(4, [("A", "p"), ("X", "q")]), store_screen(4, [("X", "q"), ("B", "")])])

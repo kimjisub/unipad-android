@@ -2,6 +2,7 @@ package com.kimjisub.launchpad.activity
 
 import android.Manifest.permission
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -61,12 +62,15 @@ import com.kimjisub.launchpad.ui.compose.MainBrowseLayout
 import com.kimjisub.launchpad.ui.compose.MainPackRow
 import com.kimjisub.launchpad.ui.compose.MainRowShape
 import com.kimjisub.launchpad.ui.compose.RowStatus
+import com.kimjisub.launchpad.ui.compose.StoreGuideTipContent
+import com.kimjisub.launchpad.ui.compose.StoreWholeWordText
 import com.kimjisub.launchpad.ui.compose.StorePackAction
 import com.kimjisub.launchpad.ui.compose.StorePackInfoPanel
 import com.kimjisub.launchpad.ui.compose.StoreSummaryPanel
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
+import com.kimjisub.launchpad.viewmodel.StoreGuideVisit
 import com.kimjisub.launchpad.viewmodel.StoreViewModel
 import com.kimjisub.launchpad.viewmodel.StoreViewModel.CatalogState
 import org.koin.android.ext.android.inject
@@ -164,7 +168,8 @@ internal fun StoreContent(
 	scrollTopKey: Any? = null,
 	onPlayPack: (String) -> Unit = {},
 	onShowInLibrary: (String) -> Unit = {},
-	onImportClick: () -> Unit = {},
+	onImportClick: (() -> Unit)? = null,
+	guideVisit: StoreGuideVisit? = null,
 ) {
 	val context = LocalContext.current
 	val selected = store.selectedItem
@@ -189,7 +194,12 @@ internal fun StoreContent(
 			),
 			panel = { panelModifier ->
 				Crossfade(targetState = selected, label = "panel", modifier = panelModifier) { item ->
-					if (item == null) StoreSummaryPanel(
+					if (item == null && guideVisit?.tipVisible == true) StoreGuideTipContent(
+						showSteps = true,
+						onHide = guideVisit::hide,
+						offline = !hasInternet(context.getSystemService(ConnectivityManager::class.java)),
+						modifier = Modifier.testTag("store_guide"),
+					) else if (item == null) StoreSummaryPanel(
 						packCount = if (loaded) store.storeItems.size else null,
 						downloadedCount = if (loaded) store.storeItems.count { it.downloaded } else null,
 						modifier = Modifier.testTag("store_summary"),
@@ -214,7 +224,7 @@ internal fun StoreContent(
 							)
 						},
 						onLibraryClick = { item.storeVO.code?.let(onShowInLibrary) },
-						onImportClick = onImportClick,
+						onImportClick = onImportClick ?: {},
 						modifier = Modifier.testTag("store_detail"),
 					)
 				}
@@ -222,8 +232,8 @@ internal fun StoreContent(
 			list = { listModifier, reachesBottom, _ ->
 				val bottom = if (reachesBottom) safeBottom.asPaddingValues().calculateBottomPadding() else 0.dp
 				when {
-					loaded -> StoreList(store, scrollTopKey, bottom, listModifier)
-					store.catalogState == CatalogState.FAILED -> StoreUnreachable(store::retry, listModifier)
+					loaded -> StoreList(store, scrollTopKey, bottom, listModifier, guideVisit)
+					store.catalogState == CatalogState.FAILED -> StoreUnreachable(store::retry, onImportClick, listModifier)
 					else -> StoreListLoading(listModifier)
 				}
 			},
@@ -239,7 +249,7 @@ private fun StoreItemState.action(): StorePackAction = when {
 }
 
 @Composable
-private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier, guideVisit: StoreGuideVisit?) {
 	val downloadedText = stringResource(R.string.downloaded)
 	val failedText = stringResource(R.string.failed)
 	val error = MaterialTheme.colorScheme.error
@@ -259,7 +269,7 @@ private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: android
 				isBookmarked = false,
 				isError = false,
 				selected = item.isToggle,
-				onClick = { store.toggle(item) },
+				onClick = { guideVisit?.onPackPicked(); store.toggle(item) },
 				status = when {
 					item.downloading -> RowStatus(
 						text = item.downloadFraction?.let { "${(it * 100).toInt()}%" } ?: item.playText,
@@ -294,7 +304,7 @@ private fun StoreListLoading(modifier: Modifier) {
 }
 
 @Composable
-private fun StoreUnreachable(onRetry: () -> Unit, modifier: Modifier) {
+internal fun StoreUnreachable(onRetry: () -> Unit, onImport: (() -> Unit)?, modifier: Modifier) {
 	Column(
 		modifier.fillMaxSize().padding(16.dp).testTag("store_unreachable"),
 		horizontalAlignment = Alignment.CenterHorizontally,
@@ -307,8 +317,9 @@ private fun StoreUnreachable(onRetry: () -> Unit, modifier: Modifier) {
 			tint = MaterialTheme.colorScheme.onSurfaceVariant,
 		)
 		Spacer(Modifier.height(8.dp))
-		Text(stringResource(R.string.UnableToAccessServer), color = MaterialTheme.colorScheme.onSurfaceVariant)
+		StoreWholeWordText(stringResource(R.string.store_listfail_title), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyLarge.fontSize)
 		Spacer(Modifier.height(8.dp))
 		TextButton(onClick = onRetry) { Text(stringResource(R.string.update_retry)) }
+		if (onImport != null) TextButton(onClick = onImport, modifier = Modifier.testTag("store_import")) { Text(stringResource(R.string.import_unipack)) }
 	}
 }

@@ -17,6 +17,14 @@ import java.util.concurrent.TimeoutException
 
 /** Window readiness shared by launcher and feature tests, within their existing deadlines. */
 internal object ActivityReadiness {
+    /** A phone can sleep while the build waits for its turn; every screen test starts awake. */
+    fun wakeForTest(device: UiDevice) {
+        device.wakeUp()
+        device.executeShellCommand("wm dismiss-keyguard")
+        check(device.isScreenOn) { "The test phone did not wake" }
+        device.pressHome()
+    }
+
     private data class WindowState(val laidOut: Boolean, val focused: Boolean)
 
     fun await(

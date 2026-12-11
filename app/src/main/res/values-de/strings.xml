@@ -156,7 +156,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Kann während des Downloads nicht beendet werden</string>
-	<string name="UnableToAccessServer">Server nicht erreichbar.</string>
 
 	<!--Theme-->
 	<string name="theme">Design</string>
@@ -462,4 +461,13 @@
 	<string name="preview_name">Vorhören</string>
 	<string name="preview_playing">Wird abgespielt</string>
 	<string name="preview_stopped">Angehalten</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Pack holen</string>
+	<string name="first_play_step_open">Öffnen</string>
+	<string name="first_play_store_title">Wählen Sie einen Song, der Ihnen gefällt</string>
+	<string name="first_play_store_body">Tippen Sie in der Liste auf einen, um ihn hier zu laden.</string>
+	<string name="first_play_store_net">Zum Laden von Packs ist eine Internetverbindung nötig.</string>
+	<string name="first_play_store_hide">Tipp ausblenden</string>
+	<string name="store_listfail_title">Packliste konnte nicht geladen werden</string>
 </resources>

@@ -155,7 +155,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">パックのダウンロード中は終了できません</string>
-	<string name="UnableToAccessServer">サーバーにアクセスできません。</string>
 
 	<!--Theme-->
 	<string name="theme">テーマ</string>
@@ -460,4 +459,13 @@
 	<string name="preview_name">試聴</string>
 	<string name="preview_playing">再生中</string>
 	<string name="preview_stopped">停止</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">パックを入手</string>
+	<string name="first_play_step_open">開く</string>
+	<string name="first_play_store_title">好きな曲を選びましょう</string>
+	<string name="first_play_store_body">リストでタップすると、ここでダウンロードできます。</string>
+	<string name="first_play_store_net">パックの入手にはインターネット接続が必要です。</string>
+	<string name="first_play_store_hide">ヒントを閉じる</string>
+	<string name="store_listfail_title">パックの一覧を読み込めませんでした</string>
 </resources>

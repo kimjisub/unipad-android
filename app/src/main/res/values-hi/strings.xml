@@ -156,7 +156,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">पैक डाउनलोड के दौरान बाहर नहीं निकल सकते</string>
-	<string name="UnableToAccessServer">सर्वर तक पहुंच नहीं हो पा रही।</string>
 
 	<!--Theme-->
 	<string name="theme">थीम</string>
@@ -462,4 +461,13 @@
 	<string name="preview_name">प्रीव्यू</string>
 	<string name="preview_playing">चल रहा है</string>
 	<string name="preview_stopped">रुका हुआ</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">पैक पाएँ</string>
+	<string name="first_play_step_open">खोलें</string>
+	<string name="first_play_store_title">अपनी पसंद का गाना चुनें</string>
+	<string name="first_play_store_body">सूची में किसी एक पर टैप करें, वह यहीं मिलेगा।</string>
+	<string name="first_play_store_net">पैक पाने के लिए इंटरनेट कनेक्शन चाहिए।</string>
+	<string name="first_play_store_hide">टिप छिपाएँ</string>
+	<string name="store_listfail_title">पैक सूची लोड नहीं हो सकी</string>
 </resources>

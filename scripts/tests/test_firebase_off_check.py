@@ -315,8 +315,9 @@ class ParsingTest(unittest.TestCase):
 
     def test_the_strings_the_check_reads_are_the_apps_english_strings(self):
         strings = (Path(__file__).resolve().parents[2] / 'app/src/main/res/values/strings.xml').read_text()
-        for name, value in (('UnableToAccessServer', fo.UNABLE_TO_ACCESS_SERVER), ('setting', fo.SETTING)):
-            self.assertIn(f'<string name="{name}">{value}</string>', strings)
+        for name, value in (('store_listfail_title', fo.LIST_FAILED), ('setting', fo.SETTING)):
+            escaped = value.replace("'", "\\'")
+            self.assertIn(f'<string name="{name}">{escaped}</string>', strings)
 
 
 if __name__ == '__main__':

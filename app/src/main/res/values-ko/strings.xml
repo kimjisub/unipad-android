@@ -157,7 +157,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">다운로드중에 종료할 수 없습니다</string>
-	<string name="UnableToAccessServer">서버에 접속할 수 없습니다.</string>
 
 	<!--Theme-->
 	<string name="theme">테마</string>
@@ -558,4 +557,13 @@
 	<string name="preview_name">미리듣기</string>
 	<string name="preview_playing">듣는 중</string>
 	<string name="preview_stopped">멈춤</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">팩 받기</string>
+	<string name="first_play_step_open">열기</string>
+	<string name="first_play_store_title">마음에 드는 곡을 골라요</string>
+	<string name="first_play_store_body">목록에서 누르면 여기에서 받을 수 있어요.</string>
+	<string name="first_play_store_net">팩을 받으려면 인터넷 연결이 필요해요.</string>
+	<string name="first_play_store_hide">안내 닫기</string>
+	<string name="store_listfail_title">팩 목록을 불러오지 못했어요</string>
 </resources>

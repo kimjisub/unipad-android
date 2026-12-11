@@ -98,28 +98,30 @@ class StoreViewModel(
 		}
 		// Store entries that arrive before this finishes are marked again once it has.
 		readLibrary()
-		catalog.attach(object : StoreCatalog.Listener {
-			override fun onAdded(pack: StoreVO, key: String) {
-				catalogState = CatalogState.LOADED
-				val isDownloaded = downloadList.any { it.unipack.id == pack.code }
-				if (storeItems.any { it.key == key }) return
-				storeItems.add(0, StoreItemState(pack, isDownloaded, key))
-			}
+		catalog.attach(catalogListener)
+	}
 
-			override fun onChanged(pack: StoreVO) {
-				val code = pack.code ?: return
-				val item = storeItems.firstOrNull { it.storeVO.code == code } ?: return
-				item.storeVO = pack
-			}
+	private val catalogListener = object : StoreCatalog.Listener {
+		override fun onAdded(pack: StoreVO, key: String) {
+			catalogState = CatalogState.LOADED
+			val isDownloaded = downloadList.any { it.unipack.id == pack.code }
+			if (storeItems.any { it.key == key }) return
+			storeItems.add(0, StoreItemState(pack, isDownloaded, key))
+		}
 
-			override fun onCount(count: Long) {
-				p.prevStoreCount = count
-			}
+		override fun onChanged(pack: StoreVO) {
+			val code = pack.code ?: return
+			val item = storeItems.firstOrNull { it.storeVO.code == code } ?: return
+			item.storeVO = pack
+		}
 
-			override fun onFailed() {
-				if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
-			}
-		})
+		override fun onCount(count: Long) {
+			p.prevStoreCount = count
+		}
+
+		override fun onFailed() {
+			if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
+		}
 	}
 
 	/**
@@ -148,9 +150,12 @@ class StoreViewModel(
 	fun retry() {
 		if (!opened) return open()
 		timeout?.cancel()
-		catalog.detach()
-		opened = false
-		open()
+		catalogState = CatalogState.LOADING
+		catalog.attach(catalogListener)
+		timeout = viewModelScope.launch {
+			delay(CATALOG_TIMEOUT_MS)
+			if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
+		}
 	}
 
 	/** Chooses [target], or clears the choice when it is already chosen or null. */

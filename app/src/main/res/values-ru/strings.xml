@@ -158,7 +158,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Нельзя выйти во время загрузки пака</string>
-	<string name="UnableToAccessServer">Не удаётся подключиться к серверу.</string>
 
 	<!--Theme-->
 	<string name="theme">Тема</string>
@@ -466,4 +465,13 @@
 	<string name="preview_name">Прослушать</string>
 	<string name="preview_playing">Воспроизводится</string>
 	<string name="preview_stopped">Остановлено</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Получить пак</string>
+	<string name="first_play_step_open">Открыть</string>
+	<string name="first_play_store_title">Выберите песню по вкусу</string>
+	<string name="first_play_store_body">Нажмите на неё в списке, чтобы скачать здесь.</string>
+	<string name="first_play_store_net">Чтобы скачивать паки, нужно подключение к интернету.</string>
+	<string name="first_play_store_hide">Скрыть подсказку</string>
+	<string name="store_listfail_title">Не удалось загрузить список паков</string>
 </resources>

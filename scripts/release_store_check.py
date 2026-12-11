@@ -67,6 +67,8 @@ PERMISSION_ALLOW = "com.android.permissioncontroller:id/permission_allow_button"
 STORE_BUTTON_DESCRIPTION = "Store"
 DOWNLOAD_NEW_PACKS = "Download new packs"
 STORE_COUNT_LABEL = "Store UniPacks"
+# The pick-a-song tip a fresh installation shows once in place of the counts.
+STORE_TIP_HIDE = "Hide tip"
 DOWNLOAD = "Download"
 DOWNLOADED = "Downloaded"
 FAILED = "Failed"
@@ -621,6 +623,12 @@ class StoreCheck:
 
     def check_listing(self, packs):
         expected = len(packs)
+        panel = self.screen.wait(lambda root: find(root, text=STORE_TIP_HIDE) or find(root, text=STORE_COUNT_LABEL),
+                                 SCREEN_TIMEOUT, "The Store's tip or count", "store-panel")
+        if panel.text == STORE_TIP_HIDE:
+            self.screen.capture("store-tip")
+            self.screen.tap(self.screen.settled(lambda root: find(root, text=STORE_TIP_HIDE), SCREEN_TIMEOUT,
+                                                "The Store tip's Hide tip", "store-tip"))
         self.screen.wait(lambda root: value_after(root, STORE_COUNT_LABEL) == str(expected), LIST_TIMEOUT,
                          f"Store count {expected}", "store-count")
         self.screen.capture("store-list")

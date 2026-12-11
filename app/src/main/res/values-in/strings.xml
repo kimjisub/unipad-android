@@ -155,7 +155,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Tidak bisa keluar saat mengunduh pack</string>
-	<string name="UnableToAccessServer">Tidak dapat mengakses server.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
@@ -460,4 +459,13 @@
 	<string name="preview_name">Pratinjau</string>
 	<string name="preview_playing">Sedang diputar</string>
 	<string name="preview_stopped">Berhenti</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Dapatkan pack</string>
+	<string name="first_play_step_open">Buka</string>
+	<string name="first_play_store_title">Pilih lagu yang kamu suka</string>
+	<string name="first_play_store_body">Ketuk salah satu di daftar untuk mendapatkannya di sini.</string>
+	<string name="first_play_store_net">Perlu koneksi internet untuk mendapatkan pack.</string>
+	<string name="first_play_store_hide">Sembunyikan tips</string>
+	<string name="store_listfail_title">Tidak dapat memuat daftar pack</string>
 </resources>

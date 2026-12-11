@@ -145,7 +145,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Hindi makakalabas habang nagda-download ng pack</string>
-	<string name="UnableToAccessServer">Hindi ma-access ang server.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
@@ -451,4 +450,13 @@
 	<string name="preview_name">Silipin</string>
 	<string name="preview_playing">Tumutugtog</string>
 	<string name="preview_stopped">Nakahinto</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Kumuha ng pack</string>
+	<string name="first_play_step_open">Buksan</string>
+	<string name="first_play_store_title">Pumili ng kantang gusto mo</string>
+	<string name="first_play_store_body">I-tap ang isa sa listahan para makuha ito rito.</string>
+	<string name="first_play_store_net">Kailangan ng koneksyon sa internet para makakuha ng packs.</string>
+	<string name="first_play_store_hide">Itago ang tip</string>
+	<string name="store_listfail_title">Hindi ma-load ang listahan ng packs</string>
 </resources>

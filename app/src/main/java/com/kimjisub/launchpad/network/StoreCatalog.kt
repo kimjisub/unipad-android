@@ -6,6 +6,7 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.ValueEventListener
 import com.kimjisub.launchpad.network.Networks.FirebaseManager
 import com.kimjisub.launchpad.network.fb.StoreVO
+import com.kimjisub.launchpad.tool.FirebaseServices
 import com.kimjisub.launchpad.tool.Log
 
 /** Activity-scoped subscription. Tests replace the feed, while exercising the real store screen. */
@@ -19,6 +20,7 @@ interface StoreCatalog {
 		fun onFailed() {}
 	}
 
+	/** Attaches once; repeating it reconnects without replacing the pending subscription. */
 	fun attach(listener: Listener)
 	fun detach()
 }
@@ -31,14 +33,25 @@ class FirebaseStoreCatalog internal constructor(
 
 	private val store by lazy(storeFactory)
 	private val count by lazy(countFactory)
+	private var target: StoreCatalog.Listener? = null
 
 	override fun attach(listener: StoreCatalog.Listener) {
+		val retry = target != null
+		target = listener
+		if (retry) {
+			// Reset Firebase's reconnect backoff, keeping the pending list and its listeners.
+			FirebaseServices.database()?.let { database ->
+				database.goOffline()
+				database.goOnline()
+			}
+			return
+		}
 		store.setEventListener(object : ChildEventListener {
 			override fun onChildAdded(snapshot: DataSnapshot, previousKey: String?) {
 				try {
 					val pack = snapshot.getValue(StoreVO::class.java) ?: return
 					val key = snapshot.key ?: pack.code ?: return
-					listener.onAdded(pack, key)
+					target?.onAdded(pack, key)
 				} catch (e: RuntimeException) {
 					Log.err("onChildAdded failed", e)
 				}
@@ -47,7 +60,7 @@ class FirebaseStoreCatalog internal constructor(
 			override fun onChildChanged(snapshot: DataSnapshot, previousKey: String?) {
 				try {
 					val pack = snapshot.getValue(StoreVO::class.java) ?: return
-					listener.onChanged(pack)
+					target?.onChanged(pack)
 				} catch (e: RuntimeException) {
 					Log.err("onChildChanged failed", e)
 				}
@@ -63,7 +76,7 @@ class FirebaseStoreCatalog internal constructor(
 		count.setEventListener(object : ValueEventListener {
 			override fun onDataChange(snapshot: DataSnapshot) {
 				val value = snapshot.getValue(Long::class.java) ?: return
-				listener.onCount(value)
+				target?.onCount(value)
 			}
 
 			override fun onCancelled(error: DatabaseError) {}
@@ -73,6 +86,7 @@ class FirebaseStoreCatalog internal constructor(
 	}
 
 	override fun detach() {
+		target = null
 		store.attachEventListener(false)
 		count.attachEventListener(false)
 	}

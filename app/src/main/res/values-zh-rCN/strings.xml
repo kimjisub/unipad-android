@@ -155,7 +155,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">下载包时不能退出</string>
-	<string name="UnableToAccessServer">无法访问服务器。</string>
 
 	<!--Theme-->
 	<string name="theme">主题</string>
@@ -462,4 +461,13 @@
 	<string name="preview_name">试听</string>
 	<string name="preview_playing">正在播放</string>
 	<string name="preview_stopped">已停止</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">获取包</string>
+	<string name="first_play_step_open">打开</string>
+	<string name="first_play_store_title">选一首你喜欢的歌</string>
+	<string name="first_play_store_body">在列表中点按一首，即可在这里下载。</string>
+	<string name="first_play_store_net">需要连接互联网才能获取包。</string>
+	<string name="first_play_store_hide">隐藏提示</string>
+	<string name="store_listfail_title">无法加载包列表</string>
 </resources>

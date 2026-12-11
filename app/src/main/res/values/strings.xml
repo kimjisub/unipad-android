@@ -170,7 +170,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Can\'t quit while downloading the pack</string>
-	<string name="UnableToAccessServer">Unable to access server.</string>
 
 	<!--Theme-->
 	<string name="theme">Theme</string>
@@ -574,4 +573,13 @@
 	<string name="preview_name">Preview</string>
 	<string name="preview_playing">Playing</string>
 	<string name="preview_stopped">Stopped</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Get a pack</string>
+	<string name="first_play_step_open">Open</string>
+	<string name="first_play_store_title">Pick a song you like</string>
+	<string name="first_play_store_body">Tap one in the list to get it here.</string>
+	<string name="first_play_store_net">You need an internet connection to get packs.</string>
+	<string name="first_play_store_hide">Hide tip</string>
+	<string name="store_listfail_title">Couldn\'t load the pack list</string>
 </resources>

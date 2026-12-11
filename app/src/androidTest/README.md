@@ -766,3 +766,14 @@ For an offline Chrome capture of the real theme button, pass the instrumentation
 an external app. The capture waits for Chrome's address bar, so dismiss Chrome's first-run and
 notice screens (for example "Enhanced ad privacy in Chrome") before the run. Save the emulator's network state, disable its Wi-Fi and mobile data before a
 normal-launch comparison, and restore that state after capturing both addresses.
+
+### Store first-play guide
+
+The guide runs in the main screen's Store tab. `basefeatures.StoreGuideTest` checks entry from
+an empty library, normal Store entry without a tip, hiding the tip, choosing a pack, relaunching,
+playing the downloaded pack with the first-pad tip, and opening the file picker after a list failure.
+`StorePackPanelLayoutTest` measures the guide title and list-failure line at 200% font size in the
+narrow panel, including every spaced language, and checks that Hide tip remains reachable.
+The step rail belongs only to the guide, and the store's pack information and round action button
+keep the tab's normal layout. `StoreTabDownloadDeviceTest` checks that receiving a pack continues
+while the library tab is open.

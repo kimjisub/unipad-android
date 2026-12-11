@@ -704,7 +704,7 @@ private fun MoreMenu(modifier: Modifier, onDelete: () -> Unit) {
 }
 
 @Composable
-private fun PanelSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun PanelSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
 	Column(
 		modifier = modifier
 			.fillMaxSize()

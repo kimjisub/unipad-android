@@ -37,7 +37,7 @@ class FirstRunGuideStringsTest {
 		assertTrue(languages().toString(), "values-ko" in languages() && "values-zh-rCN" in languages())
 		val problems = languages().flatMap { folder ->
 			val local = strings(folder)
-			(GUIDE + UPDATE_CHECK + FIRST_PLAY).mapNotNull { key ->
+			(GUIDE + UPDATE_CHECK + FIRST_PLAY + STORE).mapNotNull { key ->
 				val text = local[key]
 				when {
 					text.isNullOrBlank() -> "$folder: $key missing"
@@ -100,7 +100,10 @@ class FirstRunGuideStringsTest {
 			"first_play_coach_help", "first_play_coach_close", "first_play_help_title", "first_play_help_volume",
 			"first_play_help_output", "first_play_help_silent_pads", "first_play_help_back", "first_play_menu_help",
 			"first_play_menu_help_desc", "first_play_set_title",
+			"first_play_step_get", "first_play_step_open", "first_play_store_title", "first_play_store_body",
+			"first_play_store_net", "first_play_store_hide",
 		)
+		val STORE = listOf("store_listfail_title")
 		val UPDATE_CHECK = listOf(
 			"update_check", "update_offer_title", "update_download", "update_later",
 			"update_downloading_title", "update_ready_title", "update_install", "update_none",

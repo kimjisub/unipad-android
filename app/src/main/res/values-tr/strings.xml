@@ -156,7 +156,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Pak indirilirken çıkılamaz</string>
-	<string name="UnableToAccessServer">Sunucuya erişilemiyor.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
@@ -462,4 +461,13 @@
 	<string name="preview_name">Ön dinleme</string>
 	<string name="preview_playing">Çalıyor</string>
 	<string name="preview_stopped">Durduruldu</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Paket al</string>
+	<string name="first_play_step_open">Aç</string>
+	<string name="first_play_store_title">Sevdiğiniz bir şarkı seçin</string>
+	<string name="first_play_store_body">Buraya indirmek için listeden birine dokunun.</string>
+	<string name="first_play_store_net">Paket indirmek için internet bağlantısı gerekir.</string>
+	<string name="first_play_store_hide">İpucunu gizle</string>
+	<string name="store_listfail_title">Paket listesi yüklenemedi</string>
 </resources>

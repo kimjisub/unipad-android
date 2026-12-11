@@ -155,7 +155,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Không thể thoát khi đang tải pack</string>
-	<string name="UnableToAccessServer">Không thể truy cập máy chủ.</string>
 
 	<!--Theme-->
 	<string name="theme">Giao diện</string>
@@ -460,4 +459,13 @@
 	<string name="preview_name">Nghe thử</string>
 	<string name="preview_playing">Đang phát</string>
 	<string name="preview_stopped">Đã dừng</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Lấy pack</string>
+	<string name="first_play_step_open">Mở</string>
+	<string name="first_play_store_title">Chọn bài bạn thích</string>
+	<string name="first_play_store_body">Chạm vào một bài trong danh sách để tải tại đây.</string>
+	<string name="first_play_store_net">Cần kết nối internet để tải pack.</string>
+	<string name="first_play_store_hide">Ẩn mẹo</string>
+	<string name="store_listfail_title">Không tải được danh sách pack</string>
 </resources>

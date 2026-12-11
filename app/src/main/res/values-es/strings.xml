@@ -157,7 +157,6 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">No se puede salir mientras se descarga el pack</string>
-	<string name="UnableToAccessServer">No se puede acceder al servidor.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
@@ -464,4 +463,13 @@
 	<string name="preview_name">Vista previa</string>
 	<string name="preview_playing">Reproduciendo</string>
 	<string name="preview_stopped">Detenido</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Consigue un pack</string>
+	<string name="first_play_step_open">Abrir</string>
+	<string name="first_play_store_title">Elige una canción que te guste</string>
+	<string name="first_play_store_body">Toca una en la lista para descargarla aquí.</string>
+	<string name="first_play_store_net">Necesitas conexión a internet para descargar packs.</string>
+	<string name="first_play_store_hide">Ocultar consejo</string>
+	<string name="store_listfail_title">No se pudo cargar la lista de packs</string>
 </resources>

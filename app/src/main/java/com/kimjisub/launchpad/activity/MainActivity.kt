@@ -6,6 +6,7 @@ import com.kimjisub.launchpad.ui.compose.MainTab
 import com.kimjisub.launchpad.ui.compose.MainRailTools
 import com.kimjisub.launchpad.ui.compose.StoreRailState
 import com.kimjisub.launchpad.ui.compose.mainTabTransition
+import com.kimjisub.launchpad.viewmodel.StoreGuideVisit
 import com.kimjisub.launchpad.viewmodel.StoreViewModel
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
@@ -169,6 +170,7 @@ class MainActivity : BaseActivity() {
 	companion object {
 		private const val GET_STARTED_URL = "https://unipad.io/docs/get-started"
 		private const val STATE_TAB = "main_tab"
+		private const val STATE_STORE_TIP = "store_tip"
 		private const val PACK_STRUCTURE_URL = "https://unipad.io/docs/unipack"
 
 		/** The released app. The test build has its own id, no store page and no in-app update. */
@@ -190,6 +192,7 @@ class MainActivity : BaseActivity() {
 	}
 
 	// Compose state
+	private var storeGuideVisit by mutableStateOf<StoreGuideVisit?>(null)
 	private val unipackList = mutableStateListOf<UniPackItem>()
 	private var selectedItem by mutableStateOf<UniPackItem?>(null)
 	private var lastPlayPath by mutableStateOf<String?>(null)
@@ -338,7 +341,12 @@ class MainActivity : BaseActivity() {
 		savedInstanceState?.getString(STATE_TAB)?.let { saved ->
 			mainTab = MainTab.entries.firstOrNull { it.name == saved } ?: MainTab.LIBRARY
 		}
-		if (mainTab == MainTab.STORE) store.open()
+		if (mainTab == MainTab.STORE) {
+			store.open()
+			if (savedInstanceState?.getBoolean(STATE_STORE_TIP) == true) {
+				storeGuideVisit = StoreGuideVisit(firstPlayGuide, fromGuide = true, restoredTip = true)
+			}
+		}
 
 		totalPanelVM = ViewModelProvider(
 			this,
@@ -392,7 +400,7 @@ class MainActivity : BaseActivity() {
 					}
 				}
 				MainScreen(
-					onStoreClick = { selectTab(MainTab.STORE) },
+					onStoreClick = { openStore(fromGuide = unipackList.isEmpty()) },
 					onLoadUniPackClick = pickPack,
 					onRestoreClick = {
 						settingsOpenStorage = true
@@ -570,6 +578,13 @@ class MainActivity : BaseActivity() {
 		} else false
 	}
 
+	/** Only the empty library's Get a pack action starts the store's first-play tip. */
+	private fun openStore(fromGuide: Boolean) {
+		storeGuideVisit = StoreGuideVisit(firstPlayGuide, fromGuide)
+		store.toggle(null)
+		selectTab(MainTab.STORE)
+	}
+
 	// Tabs
 
 	/**
@@ -579,6 +594,7 @@ class MainActivity : BaseActivity() {
 	private fun selectTab(tab: MainTab) {
 		// A running transfer cannot be left, as when it was a screen of its own.
 		if (transferScreen == true) return
+		if (mainTab == MainTab.STORE) storeGuideVisit?.onPackPicked()
 		if (tab == mainTab) {
 			when (tab) {
 				MainTab.LIBRARY -> scrollToTopTrigger++
@@ -616,6 +632,7 @@ class MainActivity : BaseActivity() {
 	override fun onSaveInstanceState(outState: Bundle) {
 		super.onSaveInstanceState(outState)
 		outState.putString(STATE_TAB, mainTab.name)
+		outState.putBoolean(STATE_STORE_TIP, storeGuideVisit?.tipVisible == true)
 	}
 
 	// MIDI navigation
@@ -887,6 +904,7 @@ class MainActivity : BaseActivity() {
 						MainTab.LIBRARY -> LibraryTab(onStoreClick, onLoadUniPackClick, onRestoreClick, onItemClick, onPlayClick)
 						MainTab.STORE -> StoreContent(
 							store = store,
+							guideVisit = storeGuideVisit.takeIf { unipackList.isEmpty() },
 							onBackClick = null,
 							onDownloadStarted = notificationPermission::askIfUnanswered,
 							scrollTopKey = storeScrollTopTrigger,
