@@ -325,7 +325,6 @@ class TransportAndLifecycleTest : PlaybackScreenTest() {
 
     /** Drop activity-scoped state before rebuilding the stopped window; instrumentation survives. */
     @Test fun playingReturnsAfterBackgroundActivityDestruction() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         screen.openPlay()
         pressPad(0)
         val original = screen.resumed() as PlayActivity
@@ -361,7 +360,6 @@ class TransportAndLifecycleTest : PlaybackScreenTest() {
     }
 
     @Test fun playingSurvivesHomeAndScreenLockWithoutLosingPackOrChain() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         screen.openPlay()
         val process = Process.myPid()
         val vm = screen.vm()

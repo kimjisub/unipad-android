@@ -108,7 +108,6 @@ class LibraryAndFileTest {
     }
 
     @Test fun filePickerImportsZipShowsResultAndOpensImportedPack() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         screen.install()
         val bytes = screen.zip()
         screen.cleanPacks()
@@ -140,7 +139,7 @@ class LibraryAndFileTest {
             try {
                 screen.launch(MainActivity::class.java)
                 screen.clickText(R.string.guide_import_external)
-                // These are system picker labels; the dedicated emulator's system language is English.
+                // These are system picker labels; the borrowed device's system language is English.
                 val picker = "com.google.android.documentsui"
                 // Always navigate to the known destination. A previous picker can remember Downloads,
                 // while its replacement initially shows Recent; neither idle nor an old title proves it.

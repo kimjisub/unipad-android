@@ -15,6 +15,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.Assume.assumeTrue
 import org.junit.runner.RunWith
 import org.koin.core.context.loadKoinModules
 import org.koin.core.context.unloadKoinModules
@@ -38,8 +39,8 @@ class AudioOutputFailureTest {
     private lateinit var originalLocales: LocaleList
 
     @Before fun setUp() {
+        assumeTrue("Requires API 33: LocaleManager.applicationLocales", android.os.Build.VERSION.SDK_INT >= 33)
         screen = FeatureScreen()
-        check(android.os.Build.VERSION.SDK_INT >= 33) { "This suite requires API 33+" }
         localeManager = screen.context.getSystemService(LocaleManager::class.java)
         originalLocales = localeManager.applicationLocales
         screen.assertDedicatedWorkspace()
@@ -64,10 +65,13 @@ class AudioOutputFailureTest {
     @After fun tearDown() {
         startGate.countDown()
         try {
-            screen.close()
+            if (::screen.isInitialized) screen.close()
         } finally {
-            unloadKoinModules(doubles)
-            localeManager.applicationLocales = originalLocales
+            try {
+                if (::doubles.isInitialized) unloadKoinModules(doubles)
+            } finally {
+                if (::originalLocales.isInitialized) localeManager.applicationLocales = originalLocales
+            }
         }
     }
 

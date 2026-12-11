@@ -159,23 +159,22 @@ saves the time from the window receiving each touch to the MIDI send call as
 times are the emulator's. The check with a real phone and computer is
 [docs/computer-pad-usb-check.md](../../../docs/computer-pad-usb-check.md).
 
-## Run on an API 35 emulator
+## Run on a borrowed device
 
-Use JDK 21 and the Android SDK. Start a freshly wiped API 35 emulator that nothing else is using
-on a fixed port, so its serial is known, and wait until it has finished booting. The commands below
-write that serial (`emulator-5580` here) as `<serial>`:
+Use JDK 21 and the Android SDK. Borrow a test device, preferably a real phone, and set
+`ANDROID_SERIAL` to the serial printed by the lending tool. In the commands below, replace
+`<serial>` with that same value. Use emulators only for OS compatibility checks or screen shapes
+unavailable on phones. Do not create, wipe or stop a shared device yourself; use your
+lending tool to borrow and return it.
 
-```bash
-"$ANDROID_HOME/emulator/emulator" -avd <your-api-35-avd> -port 5580 -wipe-data -no-snapshot-load &
-export ANDROID_SERIAL=emulator-5580
-adb -s "$ANDROID_SERIAL" wait-for-device
-until [ "$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
-```
+For the base-feature subset on Android 12+, use the [base-feature commands and explicit skip
+list](java/com/kimjisub/launchpad/basefeatures/README.md#run-only-this-suite). The older
+`run-base-features.sh` entry still requires API 33+.
 
-The complete suite requires an **API 35 Google APIs image without the Play Store**, with an
+The complete legacy suite's browser-fallback check requires a device without the Play Store, with an
 installed and enabled browser that handles `https://play.google.com/store/apps/details` links.
-A Google Play image is unsuitable: `AppUpdateNoticeTest.storeOpensInABrowserWithoutPlay`
-would skip its browser fallback check. An image without a browser also skips that check.
+A device with the Play Store is unsuitable for that specific case: `AppUpdateNoticeTest.storeOpensInABrowserWithoutPlay`
+would skip its browser fallback check. A device without a browser also skips that check.
 Before running, verify the following command lists at least one browser activity and no
 `com.android.vending` activity. Google APIs images can contain a Play license-checking stub
 under that package name; a package path alone does not prove that the Play Store handles links:
@@ -186,8 +185,10 @@ adb -s <serial> shell cmd package query-activities --brief \
   -d https://play.google.com/store/apps/details?id=com.kimjisub.launchpad
 ```
 
-If either prerequisite is missing, create a suitable AVD before testing.
-Do not count skips on an unsuitable image as a passing run. The fake Play update manager tests
+If either prerequisite is missing, use a suitable borrowed device for that compatibility check.
+Do not count skips caused by missing browser prerequisites as a passing run. For this
+compatibility-only case, request a borrowed Google APIs device without the Play Store
+(API 35 is the established configuration) and verify its handlers before running. The fake Play update manager tests
 run without a Play Store install or network access; the browser check verifies the activity
 handoff without waiting for a network response. The missing-handler test restores every package
 it disables.
@@ -233,7 +234,8 @@ only its first class; run several focused classes through `scripts/ci-connected-
 above. The complete-suite command deliberately has no selector. Archive the XML and raw runner output
 between runs because the next invocation overwrites them. Gradle tasks marked `SKIPPED` are not
 skipped JUnit tests; use the test report totals. Do not add `@Ignore`, assumptions, class exclusion
-filters, or weaker assertions to make a failing screen test green.
+filters, or weaker assertions to hide a failing screen test. The base-feature API-specific
+assumptions listed in its README remain separate skips and never count as passes.
 
 Reports for each module: `<module>/build/reports/androidTests/connected/debug/index.html`.
 Raw results and logcats: `<module>/build/outputs/androidTest-results/connected/debug/`.
@@ -265,11 +267,7 @@ for capture in settings-english-language-row file-import-result store-downloaded
 done
 ```
 
-Only after these checks, restore the original network state and stop the emulator:
-
-```bash
-adb -s <serial> emu kill
-```
+After these checks, restore the original network state and return the borrowed device.
 
 Debug verification configures without `keystore.properties`; never copy real signing
 credentials. Release signing still requires a real local key and is outside this verification. Pull requests run `.github/workflows/unit-tests.yml`; use its fake Firebase fixture
@@ -639,7 +637,7 @@ and cancels only notifications carrying its unique ZIP name. It never uses the l
 plays sound, launches an activity, or contacts a pack server. Failure and cancellation preservation
 remain covered separately by `UniPackInstallOverlapTest`; this device test covers two successes.
 
-Start an emulator that nothing else is using and set `ANDROID_SERIAL` to its serial:
+Borrow a device (a phone first) and set `ANDROID_SERIAL` to its serial:
 
 ```bash
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
@@ -657,7 +655,7 @@ avoids Gradle uninstalling existing app data. `adb` exits zero even for a JUnit 
 
 For the before/after comparison, export parent `c7bb0af67578be3cea90ea812499a0f81aa336e3`
 of fix merge `5a8bca8d5d6b3ac90786ef49857e86b52a3980af` into a separate temporary directory,
-copy this exact test there, build both APKs, and run the same command on the same emulator.
+copy this exact test there, build both APKs, and run the same command on the same borrowed device.
 That source selects the output path in each constructor before creating the folder, so this
 schedule deterministically completes both imports into the same folder and fails the distinct
 folder assertion; the final hashes also show the second pack replacing the first. Record the
@@ -719,7 +717,8 @@ three seconds after the request, asks again otherwise, and the test prints the n
 per layout (`rotationRequests=`). Each layout must still reach its own width, orientation,
 density and 32 visible chain buttons, and the rotation is checked again before the captures.
 This test runs on API 29 on its own (verified on the Android 10 emulator); the rest of the base
-feature suite still needs API 33+.
+feature suite runs on API 31+. Only API 31-32 skips its platform-language case; API 33+ runs it.
+See the explicit skip list in the base-feature README.
 
 ### Scroll position through resizing
 

@@ -26,6 +26,7 @@ import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.restore
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Assume.assumeTrue
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.Locale
@@ -34,7 +35,7 @@ import com.kimjisub.launchpad.activity.cappedFontScale
 @RunWith(AndroidJUnit4::class)
 class AppearanceAndInsetsTest : PlaybackScreenTest() {
     @Test fun languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
+        assumeTrue("Requires API 33: LocaleManager.applicationLocales", android.os.Build.VERSION.SDK_INT >= 33)
         val prefs = PreferenceManager(screen.context)
         val theme = prefs.selectedTheme
         val localeManager = screen.context.getSystemService(android.app.LocaleManager::class.java)
@@ -104,7 +105,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun rotationKeepsPackAndChainAndPadsStayClearOfBarsAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, DisplayOverlays.HOLE_CUTOUT) {
                 screen.openPlay()
@@ -145,7 +145,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun mainScreenButtonsStayClearOfSideNavigationBarAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             // A landscape phone with 3-button navigation puts the bar on a side, and a punch-hole camera
             // takes the opposite side; both are emulated through the system's own overlays. The main
@@ -163,7 +162,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun settingsScreenStaysClearOfSideNavigationBarAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, DisplayOverlays.HOLE_CUTOUT) {
                 screen.launch(SettingsActivity::class.java)
@@ -179,7 +177,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun themeScreenStaysClearOfSideNavigationBarAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, DisplayOverlays.HOLE_CUTOUT) {
                 screen.launch(ThemeActivity::class.java)
@@ -191,7 +188,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun transferScreenStaysClearOfSideNavigationBarAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, DisplayOverlays.HOLE_CUTOUT) {
                 launchTransfer(screen.workspace)
@@ -204,7 +200,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun midiSelectScreenStaysClearOfSideNavigationBarAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, DisplayOverlays.HOLE_CUTOUT) {
                 screen.launch(MidiSelectActivity::class.java)
@@ -217,7 +212,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun midiSelectRotatesAfterReopeningFromReverseLandscape() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         // Repeat the preceding screen's reverse rotation and overlay teardown. Overlapping the
         // overlay changes and a forced rotation left API 33's view wider than its native window.
         repeat(10) {
@@ -237,7 +231,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
      * gesture handle along the bottom when it uses gesture navigation (navigation_mode=2).
      */
     @Test fun midiSelectRotatesWithExistingNavigationSettings() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             val navigationMode = screen.device.executeShellCommand("settings get secure navigation_mode").trim()
             println("Existing navigation_mode=$navigationMode")
@@ -291,7 +284,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun settingsScreenEndsAboveTabletNavigationBar() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onTabletWithButtonBar {
             screen.launch(SettingsActivity::class.java)
             assertControlsAboveBottomBar("settings-info") {
@@ -305,7 +297,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun themeScreenEndsAboveTabletNavigationBar() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onTabletWithButtonBar {
             screen.launch(ThemeActivity::class.java)
             assertControlsAboveBottomBar("theme") {
@@ -315,7 +306,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun transferScreenEndsAboveTabletNavigationBar() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         withTransferSource { source ->
             onTabletWithButtonBar {
                 launchTransfer(source)
@@ -328,7 +318,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun midiSelectScreenEndsAboveTabletNavigationBar() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onTabletWithButtonBar {
             screen.launch(MidiSelectActivity::class.java)
             assertControlsAboveBottomBar("midi-select") {
@@ -338,7 +327,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun emptyLibraryGuideStaysClearOfGestureNavigation() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         // At the largest font size the guide no longer fits a landscape phone and scrolls; its end must
         // then stop above the gesture handle.
         val fontScale = screen.device.executeShellCommand("settings get system font_scale").trim()

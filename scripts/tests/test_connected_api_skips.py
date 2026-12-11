@@ -1,0 +1,85 @@
+"""Version-specific assumptions remain skips, never passes or missing tests."""
+import contextlib
+import importlib.util
+import io
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SPEC = importlib.util.spec_from_file_location('connected_results', Path(__file__).parents[1] / 'check_connected_results.py')
+checker = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(checker)
+CLASS = 'com.kimjisub.launchpad.basefeatures.AppearanceAndInsetsTest'
+METHOD = 'languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin'
+
+
+class ApiSkipTest(unittest.TestCase):
+    def judge(self, api, outcome='skipped', name=METHOD, selected=True, missing=False, duplicate=False):
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            source = Path('app/src/androidTest/AppearanceAndInsetsTest.kt')
+            source.parent.mkdir(parents=True)
+            source.write_text(f'package {CLASS.rpartition(".")[0]}\nclass AppearanceAndInsetsTest {{\n@Test fun {METHOD}() {{}}\n}}')
+            results = Path('app') / checker.RESULTS
+            results.mkdir(parents=True)
+            child = f'<{outcome}/>' if outcome else ''
+            row = f'<testcase classname="{CLASS}" name="{name}">{child}</testcase>'
+            (results / 'TEST-test.xml').write_text('<testsuite>' + ('' if missing else row * (2 if duplicate else 1)) + '</testsuite>')
+            args = ['check_connected_results.py', '--device-api', str(api), 'app']
+            if selected:
+                args += ['--test', CLASS]
+            with patch('sys.argv', args), contextlib.redirect_stdout(io.StringIO()) as output:
+                code = checker.main()
+            return code, output.getvalue()
+
+    def test_api_31_language_assumption_is_reported_separately(self):
+        for selected in (True, False):
+            code, output = self.judge(31, selected=selected)
+            self.assertEqual(0, code, output)
+            self.assertIn('passed=0', output)
+            self.assertIn('skipped=1', output)
+            self.assertIn('executed=0', output)
+            self.assertIn('allowed_skip=' + CLASS + '#' + METHOD + ': Requires API 33: LocaleManager.applicationLocales', output)
+
+    def test_no_device_api_keeps_skips_as_failures(self):
+        with patch.dict('os.environ', {}, clear=True):
+            with patch('sys.argv', ['check_connected_results.py', 'app']), contextlib.redirect_stdout(io.StringIO()):
+                cases = [checker.Case(CLASS, METHOD, 'skipped')]
+                with patch.object(checker, 'reported_cases', return_value=(cases, [])), \
+                     patch.object(checker, 'source_classes', return_value={}), \
+                     patch.object(checker, 'expected_tests', return_value=1):
+                    self.assertEqual(1, checker.main())
+
+    def test_environment_api_is_used_by_the_unchanged_connected_runner(self):
+        cases = [checker.Case(CLASS, METHOD, 'skipped')]
+        source = checker.SourceClass('app', Path('test.kt'), [METHOD], 0, [])
+        with patch.dict('os.environ', {'CONNECTED_TEST_DEVICE_API': '31'}), \
+             patch('sys.argv', ['check_connected_results.py', '--test', CLASS, 'app']), \
+             patch.object(checker, 'reported_cases', return_value=(cases, [])), \
+             patch.object(checker, 'source_classes', return_value={CLASS: source}), \
+             contextlib.redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(0, checker.main())
+        self.assertIn('device_api=31', output.getvalue())
+        self.assertIn('passed=0', output.getvalue())
+
+    def test_api_37_does_not_allow_the_assumption(self):
+        self.assertEqual(1, self.judge(37)[0])
+
+    def test_unknown_skip_and_failures_are_rejected(self):
+        self.assertEqual(1, self.judge(31, name='other')[0])
+        for outcome in ('failure', 'error'):
+            self.assertEqual(1, self.judge(31, outcome=outcome)[0])
+
+    def test_allowed_skip_cannot_replace_missing_or_duplicated_tests(self):
+        self.assertEqual(1, self.judge(31, missing=True)[0])
+        self.assertEqual(1, self.judge(31, duplicate=True)[0])
+
+    def test_pass_is_counted_once(self):
+        code, output = self.judge(37, outcome=None)
+        self.assertEqual(0, code, output)
+        self.assertIn('passed=1', output)
+        self.assertIn('skipped=0', output)
+
+
+if __name__ == '__main__':
+    unittest.main()
