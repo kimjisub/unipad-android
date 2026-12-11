@@ -159,8 +159,9 @@ class StoreGuideTest {
         assertFalse("the tip was used up", guidePrefs.getBoolean("store_tip_shown", false))
     }
 
-    @Test fun railStoreButtonOnAnEmptyLibraryLeavesTheTipOwed() {
+    @Test fun storeTabFromSettingsWithEmptyLibraryLeavesTheTipOwed() {
         screen.launch(MainActivity::class.java)
+        screen.clickDescription(R.string.setting)
         screen.clickDescription(R.string.store)
         screen.node(By.text(STORE_TITLE))
         screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
