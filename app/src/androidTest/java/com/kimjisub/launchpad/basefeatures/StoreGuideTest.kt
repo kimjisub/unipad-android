@@ -134,7 +134,7 @@ class StoreGuideTest {
     @Test fun openAFileFromTheFailedListOpensThePickerOnTheMainScreen() {
         network.catalog.silent = true
         screen.launch(MainActivity::class.java)
-        screen.clickText(R.string.guide_download_new)
+        screen.clickText(R.string.empty_primary)
         val openFile = By.text(screen.text(R.string.import_unipack))
         assertTrue("the list failure never showed", screen.within(LIST_FAILURE_MS) { screen.has(openFile) })
         screen.click(openFile)
@@ -254,7 +254,7 @@ class StoreGuideTest {
 
     private fun openStoreFromTheEmptyList() {
         if (!mainOpen) screen.launch(MainActivity::class.java).also { mainOpen = true }
-        val getPack = By.text(screen.text(R.string.guide_download_new))
+        val getPack = By.text(screen.text(R.string.empty_primary))
         repeat(5) {
             if (!screen.has(getPack)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
                 .maxByOrNull { it.visibleBounds.centerX() }?.scroll(Direction.DOWN, 0.8f)

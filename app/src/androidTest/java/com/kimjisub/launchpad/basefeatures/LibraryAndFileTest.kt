@@ -44,7 +44,7 @@ class LibraryAndFileTest {
         screen.awaitActivity(MainActivity::class.java)
         screen.node(By.desc(screen.text(R.string.setting)))
         assertFalse(screen.device.hasObject(By.text(FeatureScreen.TITLE)))
-        screen.node(By.text(screen.text(R.string.guide_import_external)))
+        screen.node(By.text(screen.text(R.string.empty_file)))
         screen.capture("empty-library")
         screen.clickDescription(R.string.setting)
         screen.node(By.text(screen.text(R.string.settings_storage)))
@@ -70,9 +70,9 @@ class LibraryAndFileTest {
             assertFalse("The pack screen's rail showed before the library was read",
                 screen.device.hasObject(By.desc(screen.text(R.string.transfer_search))))
             assertFalse("The getting-started screen showed before the library was read",
-                screen.device.hasObject(By.text(screen.text(R.string.guide_import_external))))
+                screen.device.hasObject(By.text(screen.text(R.string.empty_file))))
             hold.countDown()
-            screen.node(By.text(screen.text(R.string.guide_import_external)))
+            screen.node(By.text(screen.text(R.string.empty_file)))
             assertFalse("An empty library showed the pack screen's rail",
                 screen.device.hasObject(By.desc(screen.text(R.string.transfer_search))))
         } finally {

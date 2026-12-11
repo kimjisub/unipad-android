@@ -116,12 +116,6 @@
 	<string name="openSettings">ဆက်တင်များ ဖွင့်ရန်</string>
 	<string name="guide_download_new">pack အသစ်များ ဒေါင်းလုဒ်လုပ်ရန်</string>
 	<string name="guide_import_external">ဒေါင်းလုဒ်လုပ်ထားသော pack များ တင်သွင်းရန်</string>
-	<string name="guide_restore_packs">ပျောက်ဆုံးနေသော pack များ ပြန်လည်ရယူရန်</string>
-	<string name="guide_empty_title">သင့်ပထမဆုံး UniPack ကို တီးခတ်ပါ</string>
-	<string name="guide_empty_step_get">pack ရယူရန်: စတိုးကို သုံးရန် %1$s ကို နှိပ်ပါ၊ သို့မဟုတ် ရှိပြီးသား .zip အတွက် %2$s ကို နှိပ်ပါ။</string>
-	<string name="guide_empty_step_play">စာရင်းထဲရှိ pack ကို နှိပ်ပြီး %1$s ကို နှိပ်ပါ။</string>
-	<string name="guide_empty_step_pads">Launchpad မရှိဘူးလား? မျက်နှာပြင်ပေါ်ရှိ pad များကို နှိပ်ရုံပါပဲ။</string>
-	<string name="guide_empty_link">စတင်အသုံးပြုနည်း လမ်းညွှန်</string>
 	<string name="unipack_play">ဖွင့်ရန်</string>
 	<string name="deletePackTitle">\"%1$s\" ကို ဖျက်မည်</string>
 	<string name="deleteFailed">ဖျက်၍ မရပါ</string>
@@ -460,4 +454,14 @@
 	<string name="first_play_store_net">pack များ ရယူရန် အင်တာနက် ချိတ်ဆက်မှု လိုအပ်ပါသည်။</string>
 	<string name="first_play_store_hide">အကြံပြုချက် ဖျောက်ရန်</string>
 	<string name="store_listfail_title">pack စာရင်းကို ဖွင့်၍ မရပါ</string>
+
+	<string name="empty_title">ပက်ဒ်များကို နှိပ်၍ သီချင်းတီးပါ</string>
+	<string name="empty_body">စတိုးမှ ပက်ကေ့ချ်ကို ရယူပြီး ချက်ချင်းတီးနိုင်ပါသည်။ Launchpad မလိုပါ။</string>
+	<string name="empty_primary">ပက်ကေ့ချ် ရယူရန်</string>
+	<string name="empty_file">ဖိုင်ဖွင့်ရန်</string>
+	<string name="empty_guide">လမ်းညွှန်</string>
+	<string name="offline_notice">အင်တာနက် မချိတ်ဆက်ထားပါ။ ပက်ကေ့ချ်ရယူရန် အင်တာနက်ချိတ်ဆက်ပါ။</string>
+	<string name="set_restore_title">ပက်ကေ့ချ်များ ပြန်ယူရန်</string>
+	<string name="set_restore_desc">ပက်ကေ့ချ်များ ပြန်ယူရန် အရန်ဖိုင်တွဲ (Documents/Unipad) ကို ချိတ်ဆက်ပါ</string>
+	<string name="restore_continue">ဆက်ရန်</string>
 </resources>

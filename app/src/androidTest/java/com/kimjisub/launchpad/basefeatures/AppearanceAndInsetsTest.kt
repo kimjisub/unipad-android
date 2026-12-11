@@ -347,7 +347,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             DisplayOverlays.with(screen.device, DisplayOverlays.GESTURAL_NAVIGATION) {
                 screen.cleanPacks()
                 screen.launch(MainActivity::class.java)
-                val guide = By.text(screen.text(R.string.guide_empty_title))
+                val guide = By.text(screen.text(R.string.empty_title))
                 screen.node(guide)
                 screen.await("Gesture navigation did not reach the window") {
                     screen.onMain {
@@ -358,7 +358,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                 }
                 assertEquals(cappedFontScale(LARGEST_FONT_SCALE.toFloat()), screen.onMain { screen.resumed().resources.configuration.fontScale })
                 scrollToEnd(guide)
-                screen.node(By.clickable(true).hasDescendant(By.text(screen.text(R.string.guide_import_external))))
+                screen.node(By.clickable(true).hasDescendant(By.text(screen.text(R.string.empty_file))))
                 val controls = screen.freshControls()
                 val safe = screen.onMain { freeArea(screen.resumed().window.decorView)!! }
                 screen.capture("empty-library-gesture-navigation")

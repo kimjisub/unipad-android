@@ -114,12 +114,6 @@
 	<string name="openSettings">Buksan ang mga setting</string>
 	<string name="guide_download_new">Mag-download ng bagong packs</string>
 	<string name="guide_import_external">I-import ang na-download na packs</string>
-	<string name="guide_restore_packs">I-recover ang nawawalang packs</string>
-	<string name="guide_empty_title">Laruin ang iyong unang UniPack</string>
-	<string name="guide_empty_step_get">Kumuha ng pack: i-tap ang %1$s para gamitin ang Tindahan, o ang %2$s para sa .zip na mayroon ka na.</string>
-	<string name="guide_empty_step_play">I-tap ang pack sa listahan, pagkatapos ay i-tap ang %1$s.</string>
-	<string name="guide_empty_step_pads">Walang Launchpad? I-tap lang ang mga pad sa screen.</string>
-	<string name="guide_empty_link">Gabay sa pagsisimula</string>
 	<string name="unipack_play">Laruin</string>
 	<string name="deletePackTitle">Tanggalin ang \"%1$s\"</string>
 	<string name="deleteFailed">Hindi matanggal</string>
@@ -459,4 +453,14 @@
 	<string name="first_play_store_net">Kailangan ng koneksyon sa internet para makakuha ng packs.</string>
 	<string name="first_play_store_hide">Itago ang tip</string>
 	<string name="store_listfail_title">Hindi ma-load ang listahan ng packs</string>
+
+	<string name="empty_title">Tumugtog ng mga kanta sa pag-tap sa mga pad</string>
+	<string name="empty_body">Kumuha ng pack sa Store at tumugtog agad. Hindi kailangan ng Launchpad.</string>
+	<string name="empty_primary">Kumuha ng pack</string>
+	<string name="empty_file">Magbukas ng file</string>
+	<string name="empty_guide">Gabay</string>
+	<string name="offline_notice">Offline ka. Kumonekta sa internet para makakuha ng mga pack.</string>
+	<string name="set_restore_title">Ibalik ang mga pack</string>
+	<string name="set_restore_desc">Ikonekta ang backup folder (Documents/Unipad) para maibalik ang mga pack</string>
+	<string name="restore_continue">Magpatuloy</string>
 </resources>

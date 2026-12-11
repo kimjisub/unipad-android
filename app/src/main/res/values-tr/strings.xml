@@ -125,12 +125,6 @@
 	<string name="openSettings">Ayarları aç</string>
 	<string name="guide_download_new">Yeni paketler indir</string>
 	<string name="guide_import_external">İndirilen paketleri içe aktar</string>
-	<string name="guide_restore_packs">Kayıp paketleri kurtar</string>
-	<string name="guide_empty_title">İlk UniPack\'inizi çalın</string>
-	<string name="guide_empty_step_get">Paket edinin: Mağazayı kullanmak için %1$s, elinizdeki bir .zip için %2$s öğesine dokunun.</string>
-	<string name="guide_empty_step_play">Listedeki pakete, ardından %1$s öğesine dokunun.</string>
-	<string name="guide_empty_step_pads">Launchpad\'iniz yok mu? Ekrandaki padlere dokunmanız yeterli.</string>
-	<string name="guide_empty_link">Başlangıç kılavuzu</string>
 	<string name="unipack_play">Çal</string>
 	<string name="deletePackTitle">\"%1$s\" öğesini sil</string>
 	<string name="deleteFailed">Silinemedi</string>
@@ -470,4 +464,14 @@
 	<string name="first_play_store_net">Paket indirmek için internet bağlantısı gerekir.</string>
 	<string name="first_play_store_hide">İpucunu gizle</string>
 	<string name="store_listfail_title">Paket listesi yüklenemedi</string>
+
+	<string name="empty_title">Padlere dokunarak şarkı çalın</string>
+	<string name="empty_body">Mağazadan bir paket indirip hemen çalın. Launchpad gerekmez.</string>
+	<string name="empty_primary">Paket indir</string>
+	<string name="empty_file">Dosya aç</string>
+	<string name="empty_guide">Kılavuz</string>
+	<string name="offline_notice">Çevrimdışısınız. Paket indirmek için internete bağlanın.</string>
+	<string name="set_restore_title">Paketleri kurtar</string>
+	<string name="set_restore_desc">Paketleri geri getirmek için yedekleme klasörünü (Documents/Unipad) bağlayın</string>
+	<string name="restore_continue">Devam et</string>
 </resources>

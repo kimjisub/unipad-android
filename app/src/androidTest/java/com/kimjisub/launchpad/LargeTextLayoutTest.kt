@@ -274,12 +274,8 @@ class LargeTextLayoutTest : BaseUITest() {
         val labels = buildList {
             add(R.string.guide_download_new)
             add(R.string.guide_import_external)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) add(R.string.guide_restore_packs)
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            compose.onNode(hasText(str(R.string.guide_restore_packs)), useUnmergedTree = true)
-                .assertDoesNotExist()
-        }
+        compose.onNode(hasText(str(R.string.set_restore_title)), useUnmergedTree = true).assertDoesNotExist()
         for (label in labels) {
             errors.checkSucceeds {
                 val node = compose.onNode(hasText(str(label)), useUnmergedTree = true)
