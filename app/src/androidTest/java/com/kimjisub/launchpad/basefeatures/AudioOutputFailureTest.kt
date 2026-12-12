@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.basefeatures
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.audio.OboeAudioEngine
@@ -34,6 +35,7 @@ class AudioOutputFailureTest {
 
     @Before fun setUp() {
         screen = FeatureScreen()
+        ActivityReadiness.wakeForTest(screen.device)
         originalLanguage = AppLanguage.get()
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()

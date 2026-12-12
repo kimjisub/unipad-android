@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.basefeatures
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.activity.PlayActivity
 import org.junit.Assert.*
 import org.junit.Test
@@ -63,6 +64,7 @@ class PackProblemPresentationTest {
 	private fun withScreen(language: String, block: (FeatureScreen) -> Unit) {
 		val original = AppLanguage.get()
 		val screen = FeatureScreen()
+		ActivityReadiness.wakeForTest(screen.device)
 		try {
 			screen.assertDedicatedWorkspace()
 			AppLanguage.set(language)

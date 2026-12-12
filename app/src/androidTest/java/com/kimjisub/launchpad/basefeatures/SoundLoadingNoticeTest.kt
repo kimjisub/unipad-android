@@ -2,6 +2,7 @@ package com.kimjisub.launchpad.basefeatures
 
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.activity.PlayActivity
 import org.junit.After
 import org.junit.Before
@@ -13,6 +14,7 @@ class SoundLoadingNoticeTest {
     private lateinit var screen: FeatureScreen
     @Before fun setUp() {
         screen = FeatureScreen()
+        ActivityReadiness.wakeForTest(screen.device)
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
         screen.install()
