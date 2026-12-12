@@ -24,7 +24,6 @@ import com.kimjisub.launchpad.midi.MidiConnectionStatus
 import com.kimjisub.launchpad.midi.MidiConnectionStatus.Phase
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -85,6 +84,7 @@ class MidiConnectionGuidanceTest {
                 Triple("input-idle", MidiConnectionStatus(7, "Launchpad X", Phase.INPUT), R.string.midi_status_input),
                 Triple("disconnected", MidiConnectionStatus(7, "Launchpad X", Phase.DISCONNECTED), R.string.midi_status_disconnected),
             )
+            val clippedTitles = mutableListOf<String>()
             for ((name, status, titleId) in fixtures) {
                 var reconnects = 0
                 var allows = 0
@@ -120,7 +120,7 @@ class MidiConnectionGuidanceTest {
                 assertTrue(TestCaptures.save(device, "guidance/$language-${scale.toInt()}-$name-layout.txt") { it.writeText(report); true })
                 assertTrue(TestCaptures.screenshot(device, "guidance/$language-${scale.toInt()}-$name.png"))
                 assertEquals("Status title must use one line", 1, layouts.single().lineCount)
-                if (scale == 1f) assertFalse("Normal title clipped: $language/$name", layouts.single().hasVisualOverflow)
+                if (scale == 1f && layout.hasVisualOverflow) clippedTitles.add(report)
                 val expectedAction = when (name) {
                     "none", "disconnected" -> R.string.midi_status_reconnect
                     "permission" -> R.string.midi_status_allow
@@ -137,6 +137,7 @@ class MidiConnectionGuidanceTest {
                 assertEquals(0, reconnects)
                 assertEquals(0, allows)
             }
+            assertTrue("Normal titles clipped:\n${clippedTitles.joinToString("\n")}", clippedTitles.isEmpty())
         } finally {
             device.executeShellCommand(if (original == "null") "settings delete system font_scale" else "settings put system font_scale $original")
         }
