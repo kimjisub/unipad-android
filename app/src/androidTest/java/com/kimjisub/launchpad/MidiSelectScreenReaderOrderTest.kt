@@ -3,6 +3,8 @@ package com.kimjisub.launchpad
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.onNodeWithContentDescription
 import com.kimjisub.launchpad.activity.MidiSelectScreen
 import com.kimjisub.launchpad.midi.MidiConnectionStatus
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
@@ -95,6 +97,10 @@ class MidiSelectScreenReaderOrderTest {
         }
         assertTrue("TalkBack could not focus Choose model", action.isAccessibilityFocused || action.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
         assertTrue("TalkBack could not activate Choose model", action.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        // Platform accessibility actions do not advance Compose's test clock. Let the model
+        // scroll and its frame-based focus handoff run before reading the platform focus.
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(str(R.string.midi_lp_s)).assertIsFocused()
         val deadline = SystemClock.uptimeMillis() + 5000L
         var name = ""
         do {
