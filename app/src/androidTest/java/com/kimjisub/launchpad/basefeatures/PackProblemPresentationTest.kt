@@ -10,6 +10,17 @@ import java.io.File
 
 /** These same inputs also capture the previous screen before asserting the approved behaviour. */
 class PackProblemPresentationTest {
+    @Test fun unreadLedFileNameIsListedOnce() = withScreen("en") { screen ->
+        val name = "broken-animation-name"
+        File(screen.pack(), "keyLED/$name").writeText("on 1 1 a 5\n")
+        screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
+        screen.await("Pack not ready") { screen.onMain { screen.vm().uiLoaded } }
+        screen.click(By.res("play_indicator_problem"))
+        screen.click(By.res("menu_pack_issues"))
+        val list = screen.node(By.res("menu_pack_issue_list"))
+        screen.capture("pack-unread-led-file-name-en")
+        assertEquals("An invalid file name must appear once", 1, list.findObjects(By.text(name)).size)
+    }
 	@Test fun unreadLinesEnglish() = unread("en")
 	@Test fun unreadLinesKorean() = unread("ko")
 	@Test fun unopenablePackEnglish() = cannotOpen("en")
