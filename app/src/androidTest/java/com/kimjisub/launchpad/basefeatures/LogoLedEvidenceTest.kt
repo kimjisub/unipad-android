@@ -17,6 +17,7 @@ import com.kimjisub.design.view.PadView
 import com.kimjisub.launchpad.DisplayRotation
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
+import com.kimjisub.launchpad.logoPixelMatches
 import com.kimjisub.launchpad.manager.LaunchpadColor
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.restore
@@ -216,7 +217,7 @@ class LogoLedEvidenceTest : PlaybackScreenTest() {
                 val shot = screen.instrumentation.uiAutomation.takeScreenshot() ?: return@await false
                 try {
                     var count = 0
-                    for (x in b.left until b.right) for (y in b.top until b.bottom) if (shot.getPixel(x, y) == expected) count++
+                    for (x in b.left until b.right) for (y in b.top until b.bottom) if (logoPixelMatches(shot.getPixel(x, y), expected)) count++
                     count >= 4
                 } finally { shot.recycle() }
             }
