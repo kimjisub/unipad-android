@@ -78,6 +78,7 @@ class PackProblemPresentationTest {
 		val guide = screen.node(By.res("pack_issue_guide"))
 		val density = screen.context.resources.displayMetrics.density
 		assertTrue("Guide target must be at least 48dp", guide.visibleBounds.height() / density >= 48f)
+		println("Guide target ($language): ${guide.visibleBounds.width() / density} × ${guide.visibleBounds.height() / density} dp")
 		screen.capture("pack-unread-details-$language")
 		assertFalse(screen.has(By.textContains("format is incorrect")))
 		screen.clickDescription(R.string.menu_back)

@@ -303,7 +303,10 @@ class FeatureScreen {
         node(By.text(applied)).click()
         await(message) { !has(apply) }
     }
-    fun clickDescription(id: Int) = click(By.desc(text(id)))
+    /** Menu keeps its name while appending the current problem count for screen readers. */
+    private fun descriptionSelector(id: Int): BySelector = if (id == R.string.menu)
+        By.desc(Pattern.compile(Pattern.quote(text(id)) + "(,.*)?")) else By.desc(text(id))
+    fun clickDescription(id: Int) = click(descriptionSelector(id))
     fun awaitActivity(type: Class<out Activity>, language: String? = null) {
         ActivityReadiness.await(context, device, 10000, type, language)
     }
@@ -410,7 +413,7 @@ class FeatureScreen {
     fun openPlay(folder: File = pack()): ActivityScenario<PlayActivity> {
         val scenario = launch(PlayActivity::class.java) { putExtra("path", folder.path) }
         await("Pack/audio loading did not finish") { onMain { !vm().unipackLoading && !vm().soundLoadingActive && vm().uiLoaded } }
-        node(By.desc(text(R.string.menu)))
+        node(descriptionSelector(R.string.menu))
         return scenario
     }
     /** Package visibility can hide Home from the target app and make UiDevice resolve Settings instead. */
