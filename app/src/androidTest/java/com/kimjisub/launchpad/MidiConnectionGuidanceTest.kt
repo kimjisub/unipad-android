@@ -5,6 +5,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.toArgb
 import com.kimjisub.launchpad.ui.theme.Orange
+import com.kimjisub.launchpad.ui.theme.Green
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -145,9 +146,17 @@ class MidiConnectionGuidanceTest {
                 if (name.startsWith("unknown-input")) {
                     val pixels = compose.onNodeWithTag("midiStatusBadge", useUnmergedTree = true)
                         .assertIsDisplayed().captureToImage().toPixelMap()
-                    assertTrue("Unknown model must keep its orange warning badge", (0 until pixels.width).any { x ->
-                        (0 until pixels.height).any { y -> pixels[x, y].toArgb() == Orange.toArgb() }
-                    })
+                    val orangePixels = (0 until pixels.width).sumOf { x ->
+                        (0 until pixels.height).count { y -> pixels[x, y].toArgb() == Orange.toArgb() }
+                    }
+                    assertTrue("Unknown model must keep its orange warning badge", orangePixels > 0)
+                    val panel = compose.onNodeWithTag("midiStatusPanel").captureToImage().toPixelMap()
+                    val greenPixels = (0 until panel.width).sumOf { x ->
+                        (0 until panel.height).count { y -> panel[x, y].toArgb() == Green.toArgb() }
+                    }
+                    assertEquals("Only an active press turns the icon green", status.padActive, greenPixels > 0)
+                    val colors = "orangeBadgePixels=$orangePixels greenPanelPixels=$greenPixels"
+                    assertTrue(TestCaptures.save(device, "guidance/$language-${scale.toInt()}-$name-colors.txt") { it.writeText(colors); true })
                 }
                 compose.onNodeWithText("Not connecting?").assertDoesNotExist()
                 compose.onNodeWithText("연결이 안 되나요?").assertDoesNotExist()

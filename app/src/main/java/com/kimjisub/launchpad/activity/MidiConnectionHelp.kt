@@ -72,15 +72,15 @@ internal fun MidiStatusPanel(
 		status.phase == Phase.NONE -> R.string.midi_status_none
 		status.phase == Phase.PERMISSION -> R.string.midi_status_permission
 		status.phase == Phase.DISCONNECTED -> R.string.midi_status_disconnected
-		status.phase == Phase.INPUT -> R.string.midi_status_input
 		status.modelUnknown -> R.string.midi_status_unknown
+		status.phase == Phase.INPUT -> R.string.midi_status_input
 		else -> R.string.midi_status_connected
 	})
 	val spokenStatus = if (status.phase != Phase.NONE && status.phase != Phase.DISCONNECTED && status.deviceName.isNotBlank())
 		"$title, ${status.deviceName}" else title
 	val tint = when {
 		status.phase == Phase.NONE || status.phase == Phase.DISCONNECTED -> MaterialTheme.colorScheme.onSurfaceVariant
-		status.phase == Phase.INPUT -> if (status.padActive) Green else MaterialTheme.colorScheme.onSurface
+		status.phase == Phase.INPUT && status.padActive -> Green
 		status.phase == Phase.PERMISSION || status.modelUnknown -> Orange
 		else -> MaterialTheme.colorScheme.onSurface
 	}
@@ -95,10 +95,10 @@ internal fun MidiStatusPanel(
 				Box(Modifier.size(28.dp)) {
 					Icon(if (status.phase == Phase.NONE || status.phase == Phase.DISCONNECTED) Icons.Outlined.UsbOff else Icons.Outlined.Usb,
 						contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
-					if (status.phase == Phase.PERMISSION || (status.modelUnknown && status.phase != Phase.INPUT)) {
+					if (status.phase == Phase.PERMISSION || status.modelUnknown) {
 						Icon(if (status.phase == Phase.PERMISSION) Icons.Filled.Lock else Icons.Filled.PriorityHigh,
 							contentDescription = null, tint = Orange,
-							modifier = Modifier.align(Alignment.BottomEnd).size(14.dp).background(MaterialTheme.colorScheme.surface, CircleShape))
+							modifier = Modifier.testTag("midiStatusBadge").align(Alignment.BottomEnd).size(14.dp).background(MaterialTheme.colorScheme.surface, CircleShape))
 					}
 				}
 				Text(title, modifier = Modifier.testTag("midiStatusTitle"), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -112,7 +112,7 @@ internal fun MidiStatusPanel(
 		val action = when {
 			status.phase == Phase.PERMISSION -> R.string.midi_status_allow to onAllow
 			status.phase == Phase.NONE || status.phase == Phase.DISCONNECTED -> R.string.midi_status_reconnect to onReconnect
-			status.modelUnknown && status.phase != Phase.INPUT -> R.string.midi_status_choose_model to onChooseModel
+			status.modelUnknown -> R.string.midi_status_choose_model to onChooseModel
 			else -> null
 		}
 		if (action != null) {
