@@ -3,7 +3,6 @@ package com.kimjisub.launchpad.activity
 import android.content.Context
 import android.hardware.usb.UsbManager
 import android.os.Bundle
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -32,6 +31,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -51,12 +51,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -66,7 +69,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -93,10 +95,12 @@ import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import com.kimjisub.launchpad.ui.theme.BrandOrange
 import com.kimjisub.launchpad.ui.theme.OnBrandOrange
+import com.kimjisub.launchpad.ui.theme.Orange
 import com.kimjisub.launchpad.ui.theme.PadCyan
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import kotlin.reflect.KClass
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MidiSelectActivity : BaseActivity() {
 
@@ -143,6 +147,11 @@ internal class MidiSelectState(private val context: Context, initialTarget: Int?
 		virtualDeviceName.value = if (MidiConnection.virtualTransportAttached) MidiConnection.connectedDevice?.name.orEmpty() else null
 		updateSelectedIndexForTarget()
 		status.value = if (target == previousTarget) previousStatus else MidiConnection.connectionStatus(target, usbManager)
+	}
+
+	fun reconnect() {
+		MidiConnection.reconnect(context)
+		read()
 	}
 
 	fun requestPermission() = MidiConnection.requestUsbPermission(context, status.value.sessionId)
@@ -255,6 +264,7 @@ internal fun MidiConnectContent(onClose: () -> Unit, modifier: Modifier = Modifi
 					status = state.status.value,
 					virtualDeviceName = state.virtualDeviceName.value,
 					onAllow = state::requestPermission,
+					onReconnect = state::reconnect,
 					onBrowse = { context.browse(it) },
 					selectedIndex = state.selectedIndex.intValue,
 					dualPadModeEnabled = state.dualPadModeEnabled.value,
@@ -347,6 +357,7 @@ internal fun MidiSelectScreen(
 	status: MidiConnectionStatus,
 	virtualDeviceName: String?,
 	onAllow: () -> Unit,
+	onReconnect: () -> Unit = {},
 	onBrowse: (String) -> Unit,
 	selectedIndex: Int,
 	dualPadModeEnabled: Boolean,
@@ -361,15 +372,20 @@ internal fun MidiSelectScreen(
 	onReflectedSwapSidesChange: (Boolean) -> Unit,
 	onClose: () -> Unit,
 ) {
-	var helpOpen by rememberSaveable { mutableStateOf(false) }
-	var expandedQuestion by rememberSaveable { mutableIntStateOf(0) }
-	val expandedDescription = stringResource(R.string.midi_help_expanded)
-	val collapsedDescription = stringResource(R.string.midi_help_collapsed)
-	val toggleHelp = {
-		if (!helpOpen) expandedQuestion = status.initialHelp
-		helpOpen = !helpOpen
+	val scope = rememberCoroutineScope()
+	val gridState = rememberLazyGridState()
+	val firstModelFocus = remember { FocusRequester() }
+	var highlightModels by remember { mutableStateOf(false) }
+	var reconnecting by remember { mutableStateOf(false) }
+	val chooseModel: () -> Unit = {
+		scope.launch {
+			highlightModels = true
+			gridState.scrollToItem(0)
+			firstModelFocus.requestFocus()
+			delay(1500)
+			highlightModels = false
+		}
 	}
-	BackHandler(enabled = helpOpen) { helpOpen = false }
 	// Keep the confirmation button and final device row above the navigation bar.
 	val barsAndCutout = WindowInsets.barsAndCutout
 	val safeBottom = barsAndCutout.only(WindowInsetsSides.Bottom)
@@ -397,22 +413,16 @@ internal fun MidiSelectScreen(
 				horizontalAlignment = Alignment.CenterHorizontally,
 			) {
 
-				MidiStatusPanel(status, onAllow)
+				MidiStatusPanel(status, onAllow, onReconnect = {
+					if (!reconnecting) scope.launch {
+						reconnecting = true
+						try { onReconnect(); delay(1000) } finally { reconnecting = false }
+					}
+				}, onChooseModel = chooseModel, onBrowse = onBrowse, reconnecting = reconnecting)
 				virtualDeviceName?.let {
 					Text(stringResource(R.string.midi_usb_virtual_active, it), color = MaterialTheme.colorScheme.tertiary,
 						style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp).semantics { traversalIndex = 0.5f })
 				}
-				HelpButton(
-					stringResource(R.string.midi_help_title),
-					onClick = toggleHelp,
-					modifier = Modifier.semantics {
-						traversalIndex = 1f
-						stateDescription = if (helpOpen) expandedDescription else collapsedDescription
-					},
-					color = Color(0xFFFFA726),
-				)
-
-
 				// With two pads connected, picking a model below needs to know which
 				// physical device it applies to - pick that here first.
 				if (connectedSessions.size > 1) {
@@ -479,13 +489,6 @@ internal fun MidiSelectScreen(
 					}
 				}
 
-				// An unknown model has no source: the status already says it runs as a keyboard.
-				if (status.connected && !status.modelUnknown) Text(
-					stringResource(if (status.manuallyChosen) R.string.midi_source_manual else R.string.midi_source_auto),
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onBackground,
-					modifier = Modifier.semantics { traversalIndex = 3.1f },
-				)
 				Spacer(modifier = Modifier.height(16.dp))
 
 				HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
@@ -580,15 +583,13 @@ internal fun MidiSelectScreen(
 				.fillMaxHeight()
 				.padding(16.dp),
 		) {
-			if (helpOpen) {
-				MidiConnectionHelp(expandedQuestion, { expandedQuestion = if (expandedQuestion == it) -1 else it },
-					{ helpOpen = false }, onBrowse)
-			} else {
 			val minCardWidth = 112.dp * LocalDensity.current.fontScale
 			val columns = ((maxWidth + 12.dp) / (minCardWidth + 12.dp)).toInt().coerceIn(1, 4)
 			LazyVerticalGrid(
 				columns = GridCells.Fixed(columns),
-				modifier = Modifier.fillMaxSize().semantics { isTraversalGroup = true; traversalIndex = 6f },
+				state = gridState,
+				modifier = Modifier.fillMaxSize().testTag("midiModelList")
+					.border(2.dp, if (highlightModels) Orange else Color.Transparent, RoundedCornerShape(12.dp)).semantics { isTraversalGroup = true; traversalIndex = 6f },
 				horizontalArrangement = Arrangement.spacedBy(12.dp),
 				verticalArrangement = Arrangement.spacedBy(12.dp),
 				contentPadding = PaddingValues(
@@ -599,11 +600,11 @@ internal fun MidiSelectScreen(
 				itemsIndexed(midiDevices) { index, device ->
 					DeviceCard(
 						device = device,
+						modifier = if (index == 0) Modifier.focusRequester(firstModelFocus) else Modifier,
 						isSelected = index == selectedIndex,
 						onClick = { onDeviceSelect(index) },
 					)
 				}
-			}
 			}
 		}
 	}
@@ -612,6 +613,7 @@ internal fun MidiSelectScreen(
 @Composable
 private fun DeviceCard(
 	device: MidiDeviceData,
+	modifier: Modifier = Modifier,
 	isSelected: Boolean,
 	onClick: () -> Unit,
 ) {
@@ -626,7 +628,7 @@ private fun DeviceCard(
 
 	val name = stringResource(device.nameResId)
 	Column(
-		modifier = Modifier
+		modifier = modifier
 			.clip(RoundedCornerShape(12.dp))
 			.background(backgroundColor)
 			.border(2.dp, borderColor, RoundedCornerShape(12.dp))

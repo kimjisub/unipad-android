@@ -6,12 +6,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PriorityHigh
+import androidx.compose.material.icons.outlined.Usb
+import androidx.compose.material.icons.outlined.UsbOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,9 +31,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.liveRegion
@@ -30,57 +44,89 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.midi.MidiConnectionStatus
 import com.kimjisub.launchpad.midi.MidiConnectionStatus.Phase
 import com.kimjisub.launchpad.ui.compose.WholeWordsText
+import com.kimjisub.launchpad.ui.theme.Green
+import com.kimjisub.launchpad.ui.theme.Orange
 
-/** Both web rows can be omitted together if the guide is still unavailable at release. */
+/** Shared web address for connection guidance. */
 internal object MidiHelpLinks {
 	const val enabled = true
 	const val guide = "https://unipad.io/docs/guide#launchpad"
-	const val firmware = "https://unipad.io/docs/guide#custom-firmware"
 }
 
 @Composable
-internal fun MidiStatusPanel(status: MidiConnectionStatus, onAllow: () -> Unit) {
-	val title = when (status.phase) {
-		Phase.NONE -> stringResource(R.string.midi_status_none)
-		Phase.PERMISSION -> stringResource(R.string.midi_status_permission)
-		Phase.DISCONNECTED -> stringResource(R.string.midi_status_disconnected)
-		else -> stringResource(R.string.midi_status_connected, status.deviceName)
-	}
-	val detail = when {
-		status.phase == Phase.NONE -> R.string.midi_status_none_detail
-		status.phase == Phase.PERMISSION -> R.string.midi_status_permission_detail
-		status.phase == Phase.DISCONNECTED -> R.string.midi_status_disconnected_detail
+internal fun MidiStatusPanel(
+	status: MidiConnectionStatus,
+	onAllow: () -> Unit,
+	onReconnect: () -> Unit,
+	onChooseModel: () -> Unit,
+	onBrowse: (String) -> Unit,
+	reconnecting: Boolean = false,
+) {
+	val title = stringResource(when {
+		status.phase == Phase.NONE -> R.string.midi_status_none
+		status.phase == Phase.PERMISSION -> R.string.midi_status_permission
+		status.phase == Phase.DISCONNECTED -> R.string.midi_status_disconnected
 		status.phase == Phase.INPUT -> R.string.midi_status_input
-		status.modelUnknown -> R.string.midi_status_unknown_detail
-		status.phase == Phase.WAITING_LONG -> R.string.midi_status_wait_long
-		else -> R.string.midi_status_wait
+		status.modelUnknown -> R.string.midi_status_unknown
+		else -> R.string.midi_status_connected
+	})
+	val spokenStatus = if (status.phase != Phase.NONE && status.phase != Phase.DISCONNECTED && status.deviceName.isNotBlank())
+		"$title, ${status.deviceName}" else title
+	val tint = when {
+		status.phase == Phase.NONE || status.phase == Phase.DISCONNECTED -> MaterialTheme.colorScheme.onSurfaceVariant
+		status.phase == Phase.INPUT -> if (status.padActive) Green else MaterialTheme.colorScheme.onSurface
+		status.phase == Phase.PERMISSION || status.modelUnknown -> Orange
+		else -> MaterialTheme.colorScheme.onSurface
 	}
-	Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(10.dp)) {
-		Column(Modifier.semantics(mergeDescendants = true) {
-			traversalIndex = 0f
-			if (status.phase == Phase.INPUT || status.phase == Phase.DISCONNECTED) liveRegion = LiveRegionMode.Polite
-		}) {
-			Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-				Box(Modifier.size(8.dp).background(
-					when {
-						status.phase == Phase.INPUT -> Color(0xFF66BB6A)
-						status.modelUnknown || status.phase == Phase.PERMISSION -> Color(0xFFFFA726)
-						else -> MaterialTheme.colorScheme.onSurfaceVariant
-					}, CircleShape))
-				WholeWordsText(title, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
+	Column(Modifier.fillMaxWidth().testTag("midiStatusPanel")
+		.background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(8.dp)) {
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Row(Modifier.weight(1f).clearAndSetSemantics {
+				contentDescription = spokenStatus
+				traversalIndex = 0f
+				if (status.phase == Phase.INPUT || status.phase == Phase.DISCONNECTED) liveRegion = LiveRegionMode.Polite
+			}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+				Box(Modifier.size(28.dp)) {
+					Icon(if (status.phase == Phase.NONE || status.phase == Phase.DISCONNECTED) Icons.Outlined.UsbOff else Icons.Outlined.Usb,
+						contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+					if (status.phase == Phase.PERMISSION || (status.modelUnknown && status.phase != Phase.INPUT)) {
+						Icon(if (status.phase == Phase.PERMISSION) Icons.Filled.Lock else Icons.Filled.PriorityHigh,
+							contentDescription = null, tint = Orange,
+							modifier = Modifier.align(Alignment.BottomEnd).size(14.dp).background(MaterialTheme.colorScheme.surface, CircleShape))
+					}
+				}
+				Text(title, modifier = Modifier.testTag("midiStatusTitle"), maxLines = 1, overflow = TextOverflow.Ellipsis,
+					color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
 			}
-			WholeWordsText(stringResource(detail), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-			if (status.connected && status.modelUnknown) Text(stringResource(R.string.midi_status_unknown), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
-			if (status.connected) status.firmware?.let {
-				Text(stringResource(R.string.midi_status_firmware, it), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
+			IconButton(onClick = { onBrowse(MidiHelpLinks.guide) }, modifier = Modifier.size(48.dp).semantics { traversalIndex = 0.1f }) {
+				Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.midi_status_web_guide),
+					tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
 			}
 		}
-		if (status.phase == Phase.PERMISSION) TextButton(onClick = onAllow) { Text(stringResource(R.string.midi_status_allow)) }
+		val action = when {
+			status.phase == Phase.PERMISSION -> R.string.midi_status_allow to onAllow
+			status.phase == Phase.NONE || status.phase == Phase.DISCONNECTED -> R.string.midi_status_reconnect to onReconnect
+			status.modelUnknown && status.phase != Phase.INPUT -> R.string.midi_status_choose_model to onChooseModel
+			else -> null
+		}
+		if (action != null) {
+			val actionLabel = stringResource(action.first)
+			Button(
+				onClick = action.second, enabled = !reconnecting,
+				colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
+				shape = RoundedCornerShape(8.dp),
+				modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { traversalIndex = 0.2f },
+			) {
+				if (reconnecting) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = actionLabel }, color = MaterialTheme.colorScheme.onSurface, strokeWidth = 2.dp)
+				else Text(actionLabel)
+			}
+		}
 	}
 }
 
@@ -101,23 +147,13 @@ internal fun HelpButton(
 	}
 }
 
-internal val usbHelpQuestions = listOf(
-	R.string.midi_help_find to R.string.midi_help_find_body,
-	R.string.midi_help_press to R.string.midi_help_press_body,
-	R.string.midi_help_lights to R.string.midi_help_lights_body,
-	R.string.midi_help_wrong to R.string.midi_help_wrong_body,
-	R.string.midi_help_chain to R.string.midi_help_chain_body,
-	R.string.midi_help_firmware to R.string.midi_help_firmware_body,
-	R.string.midi_help_crash to R.string.midi_help_crash_body,
-)
-
 @Composable
 internal fun MidiConnectionHelp(
 	expanded: Int,
 	onExpand: (Int) -> Unit,
 	onClose: () -> Unit,
 	onBrowse: (String) -> Unit,
-	questions: List<Pair<Int, Int>> = usbHelpQuestions,
+	questions: List<Pair<Int, Int>>,
 ) {
 	val expandedDescription = stringResource(R.string.midi_help_expanded)
 	val collapsedDescription = stringResource(R.string.midi_help_collapsed)
@@ -134,8 +170,6 @@ internal fun MidiConnectionHelp(
 			if (expanded == index) {
 				WholeWordsText(stringResource(body), Modifier.fillMaxWidth().padding(horizontal = 12.dp), Modifier.semantics { traversalIndex = 0.1f },
 					color = MaterialTheme.colorScheme.onBackground, style = MaterialTheme.typography.bodyMedium)
-				if (question == R.string.midi_help_firmware && MidiHelpLinks.enabled) HelpButton(stringResource(R.string.midi_help_firmware_link),
-					{ onBrowse(MidiHelpLinks.firmware) }, Modifier.semantics { traversalIndex = 0.2f })
 			}
 		}
 		if (MidiHelpLinks.enabled) HelpButton(stringResource(R.string.midi_help_web_link),

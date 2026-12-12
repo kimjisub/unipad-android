@@ -1,6 +1,12 @@
 package com.kimjisub.launchpad
 
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.onNodeWithContentDescription
+import com.kimjisub.launchpad.activity.MidiSelectScreen
+import com.kimjisub.launchpad.midi.MidiConnectionStatus
+import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -20,8 +26,8 @@ import org.junit.runner.Description
 import org.junit.runners.model.Statement
 
 /**
- * The order TalkBack steps through the Korean selection screen, before and after the help opens:
- * status, help entry, the help (title, close, every question, web guide), then the selected model.
+ * The order TalkBack steps through the Korean connection screen:
+ * status and web guide, the status action, the selected model and confirmation.
  *
  * Compose links the items in reading order only while a screen reader runs, so TalkBack is enabled
  * for the test ([ScreenReader]); the order is read from those links with TalkBack's rules
@@ -37,6 +43,7 @@ class MidiSelectScreenReaderOrderTest {
     private val talkBackInKorean = object : TestRule {
         override fun apply(base: Statement, description: Description) = object : Statement() {
             override fun evaluate() {
+                ActivityReadiness.wakeForTest(device)
                 val oldLanguage = AppLanguage.get()
                 try {
                     // The language is set before TalkBack starts, so the screen it first reads is already Korean.
@@ -57,42 +64,45 @@ class MidiSelectScreenReaderOrderTest {
     private fun saying(id: Int, actionable: Boolean = false) =
         Expected("\"${str(id)}\"${if (actionable) " (action)" else ""}") { it.name.contains(str(id)) && (!actionable || it.actionable) }
 
-    @Test fun statusHelpQuestionsAndModelFollowTheReadingOrder() {
+    @Test fun statusActionGuideAndModelFollowTheReadingOrder() {
         val status = Expected("status") {
             it.name.contains(str(R.string.midi_status_none)) || it.name.contains(str(R.string.midi_status_disconnected))
         }
-        val models = listOf(R.string.midi_lp_s, R.string.midi_lp_mk2, R.string.midi_lp_pro,
-            R.string.midi_lp_pro_cfw, R.string.midi_lp_x, R.string.midi_lp_mini_mk3,
-            R.string.midi_lp_mk3, R.string.midi_midi_fighter, R.string.midi_matrix,
-            R.string.midi_master_keyboard, R.string.midi_lp_core_fw).map(::str)
-        val model = Expected("selected model") { it.name in models }
-        val confirm = Expected("\"${str(android.R.string.ok)}\" (action)") { it.name == str(android.R.string.ok) && it.actionable }
-        val entry = saying(R.string.midi_help_title, actionable = true)
-        val log = StringBuilder("TalkBack 켠 상태의 화면 읽기 순서 기록 (한국어)\n")
+        val model = Expected("selected model") { it.name == str(R.string.midi_lp_s) }
+        val confirm = Expected("confirmation") { it.name == str(android.R.string.ok) && it.actionable }
+        val log = StringBuilder("TalkBack connection screen reading order (Korean)\n")
         try {
-            log.append("\n[도움말 닫힘]\n").append(awaitOrder("closed", listOf(status, entry, model, confirm)).joinToString("\n"))
-
-            compose.onNode(hasText(str(R.string.midi_help_title)) and hasClickAction()).performClick()
-            compose.waitForIdle()
-            // Items scrolled out of the help are not on screen, so read the top and then the end of it.
-            val top = listOf(R.string.midi_help_title, R.string.midi_help_close, R.string.midi_help_find,
-                R.string.midi_help_find_body, R.string.midi_help_press, R.string.midi_help_lights).map { saying(it) }
-            log.append("\n\n[도움말 열림, 맨 위]\n")
-                .append(awaitOrder("open top", listOf(status, entry) + top + listOf(model, confirm)).joinToString("\n"))
-            compose.onNodeWithText(str(R.string.midi_help_wrong)).performScrollTo()
-            compose.waitForIdle()
-            val middle = listOf(R.string.midi_help_lights, R.string.midi_help_wrong).map { saying(it) }
-            log.append("\n\n[도움말 열림, 가운데]\n")
-                .append(awaitOrder("open middle", listOf(status, entry) + middle + listOf(model, confirm)).joinToString("\n"))
-            compose.onNodeWithText(str(R.string.midi_help_web_link)).performScrollTo()
-            compose.waitForIdle()
-            val end = listOf(R.string.midi_help_chain, R.string.midi_help_firmware, R.string.midi_help_crash,
-                R.string.midi_help_web_link).map { saying(it) }
-            log.append("\n\n[도움말 열림, 맨 아래]\n")
-                .append(awaitOrder("open end", listOf(status, entry) + end + listOf(model, confirm)).joinToString("\n"))
+            log.append(awaitOrder("connection", listOf(status, saying(R.string.midi_status_web_guide, true),
+                saying(R.string.midi_status_reconnect, true), model, confirm)).joinToString("\n"))
         } finally {
             assertTrue(TestCaptures.save(device, "midi/screen-reader-order-ko.txt") { it.writeText(log.toString()); it.length() > 0 })
         }
+    }
+
+    @Test fun chooseModelMovesTalkBackToTheFirstCard() {
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                UniPadTheme {
+                    MidiSelectScreen(
+                        status = MidiConnectionStatus(7, "USB Piano 42", MidiConnectionStatus.Phase.WAITING, modelUnknown = true),
+                        virtualDeviceName = null, onAllow = {}, onBrowse = {}, selectedIndex = 9,
+                        dualPadModeEnabled = false, reflectedModeEnabled = false, reflectedSwapSides = false,
+                        connectedSessions = emptyList(), selectedSessionId = null, onSessionTargetSelect = {}, onDeviceSelect = {},
+                        onDualPadModeChange = {}, onReflectedModeChange = {}, onReflectedSwapSidesChange = {}, onClose = {},
+                    )
+                }
+            }
+        }
+        compose.onNode(hasText(str(R.string.midi_status_choose_model)) and hasClickAction()).performClick()
+        val deadline = SystemClock.uptimeMillis() + 5000L
+        var name = ""
+        do {
+            val focused = ScreenReaderOrder.activeRoot(automation = automation).findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+            name = focused?.contentDescription?.toString().orEmpty()
+            if (name.contains(str(R.string.midi_lp_s))) break
+            SystemClock.sleep(100)
+        } while (SystemClock.uptimeMillis() < deadline)
+        assertTrue("TalkBack focus did not move to the model list: $name", name.contains(str(R.string.midi_lp_s)))
     }
 
     /** Reads until [expected] appears in order (other items may sit between), as the screen may still be settling. */

@@ -64,6 +64,7 @@ class MidiAppConnectionTest {
 	private val language = object : TestRule {
 		override fun apply(base: Statement, description: Description) = object : Statement() {
 			override fun evaluate() {
+				ActivityReadiness.wakeForTest(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()))
 				val original = AppLanguage.get()
 				AppLanguage.set(if (description.methodName.startsWith("korean")) "ko-KR" else "en")
 				try { base.evaluate() } finally { AppLanguage.set(original) }

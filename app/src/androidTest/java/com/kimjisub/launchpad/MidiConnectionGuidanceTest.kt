@@ -1,47 +1,135 @@
 package com.kimjisub.launchpad
 
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import com.kimjisub.launchpad.activity.MidiStatusPanel
 import com.kimjisub.launchpad.activity.MidiSelectActivity
+import com.kimjisub.launchpad.activity.MidiSelectScreen
+import com.kimjisub.launchpad.activity.cappedFontScale
+import com.kimjisub.launchpad.midi.MidiConnectionStatus
+import com.kimjisub.launchpad.midi.MidiConnectionStatus.Phase
+import com.kimjisub.launchpad.ui.theme.UniPadTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.rules.TestRule
+import org.junit.rules.Timeout
 import org.junit.runner.Description
 import org.junit.runners.model.Statement
+import kotlin.math.abs
 
-/** The same test can run unchanged on the previous screen to capture its missing guidance. */
+/** Rendered status fixtures verify layout, not USB permission or hardware detection. */
 class MidiConnectionGuidanceTest {
     private val compose = createAndroidComposeRule<MidiSelectActivity>()
-    private var korean = false
+    private val device get() = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private val language = object : TestRule {
         override fun apply(base: Statement, description: Description) = object : Statement() {
             override fun evaluate() {
+                ActivityReadiness.wakeForTest(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()))
                 val previous = AppLanguage.get()
-                korean = description.methodName.startsWith("korean")
-                AppLanguage.set(if (korean) "ko-KR" else "en")
+                AppLanguage.set(if (description.methodName.startsWith("korean")) "ko-KR" else "en")
                 try { base.evaluate() } finally { AppLanguage.set(previous) }
             }
         }
     }
-    @get:Rule val rules: RuleChain = RuleChain.outerRule(language).around(compose)
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(Timeout.seconds(180)).around(language).around(compose)
 
-    @Test fun englishConnectionGuidance() = checkGuidance()
-    @Test fun koreanConnectionGuidance() = checkGuidance()
+    @Test fun englishConnectionGuidance() = checkGuidance("en", 1f)
+    @Test fun koreanConnectionGuidance() = checkGuidance("ko", 1f)
+    @Test fun englishLargeTextConnectionGuidance() = checkGuidance("en", 2f)
+    @Test fun koreanLargeTextConnectionGuidance() = checkGuidance("ko", 2f)
 
-    private fun checkGuidance() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        val language = if (korean) "ko" else "en"
-        compose.waitForIdle()
-        assertTrue(TestCaptures.screenshot(device, "guidance/selection-$language.png"))
-        compose.onNodeWithText(if (korean) "연결이 안 되나요?" else "Not connecting?").performClick()
-        compose.onNodeWithText(if (korean) "도움말 닫기" else "Close help").assertIsDisplayed()
-        compose.onNodeWithText(if (korean) "런치패드를 찾지 못해요" else "The app can't find the Launchpad").assertIsDisplayed()
-        assertTrue(TestCaptures.screenshot(device, "guidance/help-$language.png"))
+    @Test fun reconnectProgressKeepsItsAccessibleName() {
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                UniPadTheme {
+                    MidiStatusPanel(MidiConnectionStatus(), {}, {}, {}, {}, reconnecting = true)
+                }
+            }
+        }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.midi_status_reconnect)).assertExists()
+    }
+
+    private fun checkGuidance(language: String, scale: Float) {
+        val original = device.executeShellCommand("settings get system font_scale").trim()
+        try {
+            device.executeShellCommand("settings put system font_scale $scale")
+            compose.waitUntil(10000) { abs(compose.activity.resources.configuration.fontScale - cappedFontScale(scale)) < 0.01f }
+            compose.runOnUiThread { compose.activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            compose.waitForIdle()
+            assertTrue(TestCaptures.screenshot(device, "guidance/selection-$language-${scale.toInt()}.png"))
+            val fixtures = listOf(
+                Triple("none", MidiConnectionStatus(), R.string.midi_status_none),
+                Triple("permission", MidiConnectionStatus(7, "Launchpad X", Phase.PERMISSION), R.string.midi_status_permission),
+                Triple("connected", MidiConnectionStatus(7, "Launchpad X", Phase.WAITING), R.string.midi_status_connected),
+                Triple("waiting-long", MidiConnectionStatus(7, "Launchpad X", Phase.WAITING_LONG), R.string.midi_status_connected),
+                Triple("unknown", MidiConnectionStatus(7, "USB Piano 42", Phase.WAITING, modelUnknown = true), R.string.midi_status_unknown),
+                Triple("input", MidiConnectionStatus(7, "Launchpad X", Phase.INPUT, padActive = true), R.string.midi_status_input),
+                Triple("input-idle", MidiConnectionStatus(7, "Launchpad X", Phase.INPUT), R.string.midi_status_input),
+                Triple("disconnected", MidiConnectionStatus(7, "Launchpad X", Phase.DISCONNECTED), R.string.midi_status_disconnected),
+            )
+            for ((name, status, titleId) in fixtures) {
+                var reconnects = 0
+                var allows = 0
+                compose.runOnUiThread {
+                    compose.activity.setContent {
+                        UniPadTheme {
+                            MidiSelectScreen(
+                                status = status, virtualDeviceName = null, onAllow = { allows++ }, onReconnect = { reconnects++ }, onBrowse = {}, selectedIndex = if (status.phase == Phase.NONE) 0 else 4,
+                                dualPadModeEnabled = false, reflectedModeEnabled = false, reflectedSwapSides = false,
+                                connectedSessions = emptyList(), selectedSessionId = null, onSessionTargetSelect = {}, onDeviceSelect = {},
+                                onDualPadModeChange = {}, onReflectedModeChange = {}, onReflectedSwapSidesChange = {}, onClose = {},
+                            )
+                        }
+                    }
+                }
+                compose.waitForIdle()
+                val title = compose.activity.getString(titleId)
+                val spoken = if (status.phase == Phase.NONE || status.phase == Phase.DISCONNECTED) title else "$title, ${status.deviceName}"
+                compose.onNodeWithContentDescription(spoken).assertIsDisplayed()
+                compose.onNodeWithContentDescription(compose.activity.getString(R.string.midi_status_web_guide))
+                    .assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+                val layouts = mutableListOf<TextLayoutResult>()
+                compose.onNodeWithTag("midiStatusTitle", useUnmergedTree = true)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                assertEquals("Status title must use one line", 1, layouts.single().lineCount)
+                if (scale == 1f) assertFalse("Normal title clipped: $language/$name", layouts.single().hasVisualOverflow)
+                val expectedAction = when (name) {
+                    "none", "disconnected" -> R.string.midi_status_reconnect
+                    "permission" -> R.string.midi_status_allow
+                    "unknown" -> R.string.midi_status_choose_model
+                    else -> null
+                }
+                for (action in listOf(R.string.midi_status_reconnect, R.string.midi_status_allow, R.string.midi_status_choose_model)) {
+                    val node = compose.onNode(hasText(compose.activity.getString(action)) and hasClickAction())
+                    if (action == expectedAction) node.assertIsDisplayed().assertHeightIsAtLeast(48.dp) else node.assertDoesNotExist()
+                }
+                compose.onNodeWithText("Not connecting?").assertDoesNotExist()
+                compose.onNodeWithText("연결이 안 되나요?").assertDoesNotExist()
+                compose.onNodeWithText(compose.activity.getString(android.R.string.ok)).assertIsDisplayed()
+                assertTrue(TestCaptures.screenshot(device, "guidance/$language-${scale.toInt()}-$name.png"))
+                assertEquals(0, reconnects)
+                assertEquals(0, allows)
+            }
+        } finally {
+            device.executeShellCommand(if (original == "null") "settings delete system font_scale" else "settings put system font_scale $original")
+        }
     }
 }

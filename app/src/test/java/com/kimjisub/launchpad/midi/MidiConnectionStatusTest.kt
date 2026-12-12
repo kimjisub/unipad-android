@@ -131,7 +131,6 @@ class MidiConnectionStatusTest {
         initialize(manager)
         MidiConnection.attachTransport("Launchpad Open", LaunchpadPROCFW(), mockk(relaxed = true)).use {
             assertEquals("Launchpad Open", MidiConnection.connectionStatus().firmware)
-            assertEquals(5, MidiConnection.connectionStatus().initialHelp)
             MidiConnection.driver = LaunchpadS()
             assertEquals("Launchpad Open", MidiConnection.connectionStatus().firmware)
         }
