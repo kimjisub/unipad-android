@@ -177,7 +177,7 @@ object MidiConnection {
 
 		// Notes, complete mode changes and settling share this session's USB writer.
 		val sendChannel = Channel<UsbWrite>(Channel.UNLIMITED)
-		var sendJob: Job? = null
+		@Volatile var sendJob: Job? = null
 		@Volatile var receiveJob: Job? = null
 		@Volatile var isRun = false
 
@@ -208,9 +208,9 @@ object MidiConnection {
 		if (target != null) return MidiConnectionStatus(
 			target.usbDevice.deviceId, target.announcedName,
 			target.inputObservation.phase(SystemClock.elapsedRealtime()), target.manuallyChosen,
-			target.detectedFirmware, target.modelUnknown,
+			target.detectedFirmware, target.modelUnknown, target.inputObservation.active(SystemClock.elapsedRealtime()),
 		)
-		transportObservation?.let { return it.status.copy(phase = it.input.phase(SystemClock.elapsedRealtime())) }
+		transportObservation?.let { return it.status.copy(phase = it.input.phase(SystemClock.elapsedRealtime()), padActive = it.input.active(SystemClock.elapsedRealtime())) }
 		val pending = devicesNeedingPermission(permissionManager)
 		val permissionDevice = pending.firstOrNull { it.deviceId == sessionId } ?: pending.firstOrNull()
 		if (permissionDevice != null) return MidiConnectionStatus(
@@ -331,14 +331,23 @@ object MidiConnection {
 
 	// One queue element per transfer-sized piece, so a SysEx of up to 16 packets stays whole.
 	private fun enqueuePackets(session: DeviceSession, packets: ByteArray) {
+		if (session.sendJob?.isActive != true) return
 		for (start in packets.indices step USB_BATCH_SIZE)
 			session.sendChannel.trySend(UsbWrite.Packets(packets.copyOfRange(start, minOf(start + USB_BATCH_SIZE, packets.size))))
 	}
 
 	private fun enqueueSignal(session: DeviceSession, cmd: Byte, sig: Byte, note: Byte, velocity: Byte) {
+		// A newly published session can receive a multiplex redraw before USB is claimed.
+		// Ignore that early redraw; onConnected draws again after init is queued and the
+		// writer starts. The writer itself keeps those lights behind mode settling.
+		if (session.sendJob?.isActive != true) return
 		// The original model shares S's MIDI messages, but has no USB-MIDI packet header.
 		val bytes = if (session.rawMidi) byteArrayOf(sig, note, velocity) else byteArrayOf(cmd, sig, note, velocity)
 		session.sendChannel.trySend(UsbWrite.Packets(bytes))
+	}
+
+	private fun enqueueMode(session: DeviceSession, messages: List<ByteArray>, cableNumber: Int) {
+		session.sendChannel.trySend(UsbWrite.Mode(messages.map { it.copyOf() }, cableNumber))
 	}
 
 	// Builds a send listener scoped to a single session - it only ever delivers that
@@ -357,7 +366,7 @@ object MidiConnection {
 
 			override fun onSendRaw(messages: List<ByteArray>, cableNumber: Int) {
 				if (originSession.usbDeviceConnection != null) {
-					originSession.sendChannel.trySend(UsbWrite.Mode(messages.map { it.copyOf() }, cableNumber))
+					enqueueMode(originSession, messages, cableNumber)
 				}
 			}
 
@@ -377,7 +386,7 @@ object MidiConnection {
 			}
 
 			override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) {
-				session.inputObservation.pad(x, y)
+				if (upDown) session.inputObservation.pad(x, y)
 				val mappedY = if (isFlippedForReflection(session)) 7 - y else y
 				controller?.onPadTouch(x, mappedY, upDown, velocity)
 			}
@@ -582,6 +591,26 @@ object MidiConnection {
 		}
 	}
 
+	/** Rescan attached USB devices without replacing a live USB or virtual connection. */
+	fun reconnect(context: Context) {
+		val manager = context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
+		usbManager = manager
+		appContext = context.applicationContext
+		midiManager = context.getSystemService(Context.MIDI_SERVICE) as? MidiManager
+		installListeners()
+		if (virtualTransportAttached) return
+		try {
+			for (device in manager.deviceList.values) {
+				if (!dualPadModeEnabled && sessions.isNotEmpty()) break
+				if (!sessions.containsKey(device.deviceId) && looksLikeMidiDevice(device) && manager.hasPermission(device)) {
+					initDevice(device)
+				}
+			}
+		} catch (e: RuntimeException) {
+			Log.err("USB enumeration failed", e)
+		}
+	}
+
 	/**
 	 * The listeners between the drivers and the play screen's controller. A USB attach installs them
 	 * through [initConnection]; a virtual connection installs them itself, so a phone that never had a
@@ -618,9 +647,7 @@ object MidiConnection {
 			override fun onSendRaw(messages: List<ByteArray>, cableNumber: Int) {
 				val ownerSession = sessions.values.firstOrNull { it.driver === _driver }
 				if (ownerSession?.usbDeviceConnection != null) {
-					ioScope.launch {
-						sendRawBuffer(ownerSession, messages, cableNumber)
-					}
+					enqueueMode(ownerSession, messages, cableNumber)
 				}
 			}
 
@@ -1274,7 +1301,7 @@ object MidiConnection {
 		return object : DriverRef.OnReceiveSignalListener by receiver {
 			override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) {
 				// A callback already in flight belongs to the connection that registered it.
-				if (transportObservation?.input === input) input.pad(x, y)
+				if (upDown && transportObservation?.input === input) input.pad(x, y)
 				receiver.onPadTouch(x, y, upDown, velocity)
 			}
 		}

@@ -181,6 +181,76 @@ class MidiConnectionLifecycleTest {
 		assertNoCrash()
 	}
 
+    @Test fun reconnectKeepsLiveSessionsAndOpensOnlyNewPermittedMidiDevices() {
+        every { context.getSystemService(Context.USB_SERVICE) } returns usbManager
+        every { context.getSharedPreferences(any(), any()).getBoolean(any(), any()) } answers { secondArg<Boolean>() }
+        val oldMode = MidiConnection.dualPadModeEnabled
+        MidiConnection.dualPadModeEnabled = true
+        val (first, firstConnection) = launchpad(51)
+        val (second, secondConnection) = launchpad(52)
+        val (pending, _) = launchpad(53)
+        every { usbManager.hasPermission(pending) } returns false
+        every { usbManager.deviceList } returns hashMapOf("first" to first, "second" to second, "pending" to pending)
+        midiManager.stubDeviceList() returns arrayOf(midiDeviceInfo(first), midiDeviceInfo(second))
+        val callbacks = mutableListOf<MidiManager.OnDeviceOpenedListener>()
+        every { midiManager.openDevice(any(), capture(callbacks), any()) } returns Unit
+        try {
+            attach(first)
+            val driver = MidiConnection.driverForSession(51)
+            MidiConnection.reconnect(context)
+            org.junit.Assert.assertSame(driver, MidiConnection.driverForSession(51))
+            assertEquals(setOf(51, 52), MidiConnection.connectedSessions.map { it.sessionId }.toSet())
+            verify(exactly = 0) { firstConnection.close() }
+            verify(exactly = 0) { usbManager.openDevice(pending) }
+            verify(exactly = 0) { usbManager.requestPermission(any<UsbDevice>(), any<android.app.PendingIntent>()) }
+            MidiConnection.reconnect(context)
+            assertEquals("rescan must not open an already connected device", 2, callbacks.size)
+        } finally {
+            callbacks.forEach { it.onDeviceOpened(null) }
+            verify(timeout = TIMEOUT_MS) { firstConnection.close() }
+            verify(timeout = TIMEOUT_MS) { secondConnection.close() }
+            MidiConnection.dualPadModeEnabled = oldMode
+        }
+        assertNoCrash()
+    }
+
+    @Test fun reconnectInSinglePadModeDoesNotReplaceTheExistingPad() {
+        every { context.getSystemService(Context.USB_SERVICE) } returns usbManager
+        every { context.getSharedPreferences(any(), any()).getBoolean(any(), any()) } answers { secondArg<Boolean>() }
+        val oldMode = MidiConnection.dualPadModeEnabled
+        MidiConnection.dualPadModeEnabled = false
+        val (first, firstConnection) = launchpad(54)
+        val (second, _) = launchpad(55)
+        midiManager.stubDeviceList() returns arrayOf(midiDeviceInfo(first))
+        val callbacks = mutableListOf<MidiManager.OnDeviceOpenedListener>()
+        every { midiManager.openDevice(any(), capture(callbacks), any()) } returns Unit
+        try {
+            attach(first)
+            every { usbManager.deviceList } returns hashMapOf("second" to second)
+            MidiConnection.reconnect(context)
+            assertEquals(listOf(54), MidiConnection.connectedSessions.map { it.sessionId })
+            verify(exactly = 0) { firstConnection.close() }
+            verify(exactly = 0) { usbManager.openDevice(second) }
+        } finally {
+            callbacks.forEach { it.onDeviceOpened(null) }
+            verify(timeout = TIMEOUT_MS) { firstConnection.close() }
+            MidiConnection.dualPadModeEnabled = oldMode
+        }
+    }
+
+    @Test fun reconnectWithNoDevicesPreservesTheStatusAndVirtualTransport() {
+        every { context.getSystemService(Context.USB_SERVICE) } returns usbManager
+        val before = MidiConnection.connectionStatus()
+        MidiConnection.reconnect(context)
+        assertEquals(before, MidiConnection.connectionStatus())
+        val pad = LaunchpadX()
+        MidiConnection.attachTransport("Virtual pad", pad, mockk(relaxed = true)).use {
+            MidiConnection.reconnect(context)
+            org.junit.Assert.assertSame(pad, MidiConnection.driver)
+            assertTrue(MidiConnection.virtualTransportAttached)
+        }
+    }
+
 	@Test fun virtualDriverPickCannotReplaceTheLiveTransportAndReconnectStillWorks() {
 		val selected = com.kimjisub.launchpad.midi.driver.Matrix()
 		val output = mockk<DriverRef.OnSendSignalListener>(relaxed = true)
