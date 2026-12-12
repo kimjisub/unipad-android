@@ -31,6 +31,7 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import com.kimjisub.design.view.PadView
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
@@ -235,14 +236,14 @@ class FeatureScreen {
         }
     }
     /** Back first goes up a folder; leave only while the system document picker is still in front. */
-    fun dismissDocumentPicker() {
+    fun dismissDocumentPicker(maxBackPresses: Int = 6, disappearanceTimeoutMs: Long = 1000) {
         val picker = By.pkg(Pattern.compile(".*documentsui"))
-        repeat(6) {
+        repeat(maxBackPresses) {
             if (!has(picker)) return
             device.pressBack()
-            device.waitForIdle(1000)
+            if (device.wait(Until.gone(picker), disappearanceTimeoutMs)) return
         }
-        assertFalse("Document picker stayed open", has(picker))
+        assertFalse("Document picker stayed open after $maxBackPresses Back presses", has(picker))
     }
     /** Whether [selector] is on screen now; unlike [UiDevice.hasObject] it waits at most 0.5 s for idle and reads a fresh tree. */
     fun has(selector: BySelector): Boolean = freshNode(selector) != null
