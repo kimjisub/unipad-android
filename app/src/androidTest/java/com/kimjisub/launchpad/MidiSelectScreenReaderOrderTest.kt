@@ -85,7 +85,7 @@ class MidiSelectScreenReaderOrderTest {
                 UniPadTheme {
                     MidiSelectScreen(
                         status = MidiConnectionStatus(7, "USB Piano 42", MidiConnectionStatus.Phase.WAITING, modelUnknown = true),
-                        virtualDeviceName = null, onAllow = {}, onBrowse = {}, selectedIndex = 9,
+                        onAllow = {}, onBrowse = {}, selectedIndex = 9,
                         dualPadModeEnabled = false, reflectedModeEnabled = false, reflectedSwapSides = false,
                         connectedSessions = emptyList(), selectedSessionId = null, onSessionTargetSelect = {}, onDeviceSelect = {},
                         onDualPadModeChange = {}, onReflectedModeChange = {}, onReflectedSwapSidesChange = {}, onClose = {},

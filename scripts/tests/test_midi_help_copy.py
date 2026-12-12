@@ -55,14 +55,14 @@ class MidiHelpCopyTest(unittest.TestCase):
         removed = ('midi_status_none_detail', 'midi_status_permission_detail',
                    'midi_status_unknown_detail', 'midi_status_wait', 'midi_status_wait_long',
                    'midi_status_disconnected_detail', 'midi_status_firmware',
-                   'midi_source_auto', 'midi_source_manual', 'midi_help_find',
+                   'midi_source_auto', 'midi_source_manual', 'midi_usb_virtual_active', 'midi_help_find',
                    'midi_help_find_body', 'midi_help_press', 'midi_help_press_body',
                    'midi_help_chain', 'midi_help_chain_body', 'midi_help_firmware',
                    'midi_help_firmware_body', 'midi_help_firmware_link')
         for folder in ('values', 'values-ko'):
             strings = self.strings(folder)
             for key in removed:
-                self.assertNotIn(key, strings, (folder, key))
+                self.assertFalse(key in strings, (folder, key))
 
     def test_firmware_card_name_preserves_resource_key(self):
         for folder in [ROOT / 'values', *ROOT.glob('values-*')]:

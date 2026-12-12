@@ -55,14 +55,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -93,6 +96,7 @@ import com.kimjisub.launchpad.midi.driver.Matrix
 import com.kimjisub.launchpad.midi.driver.MidiFighter
 import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
+import com.kimjisub.launchpad.ui.compose.moveScreenReaderFocusToFocused
 import com.kimjisub.launchpad.ui.theme.BrandOrange
 import com.kimjisub.launchpad.ui.theme.OnBrandOrange
 import com.kimjisub.launchpad.ui.theme.Orange
@@ -127,7 +131,6 @@ internal class MidiSelectState(private val context: Context, initialTarget: Int?
 	val reflectedSwapSides = mutableStateOf(false)
 	val connectedSessions = mutableStateOf<List<MidiConnection.SessionSummary>>(emptyList())
 	val selectedSessionId = mutableStateOf(initialTarget)
-	val virtualDeviceName = mutableStateOf<String?>(null)
 
 	init {
 		read()
@@ -144,7 +147,6 @@ internal class MidiSelectState(private val context: Context, initialTarget: Int?
 		dualPadModeEnabled.value = MidiConnection.dualPadModeEnabled
 		reflectedModeEnabled.value = MidiConnection.reflectedModeEnabled
 		reflectedSwapSides.value = MidiConnection.reflectedSwapSides
-		virtualDeviceName.value = if (MidiConnection.virtualTransportAttached) MidiConnection.connectedDevice?.name.orEmpty() else null
 		updateSelectedIndexForTarget()
 		status.value = if (target == previousTarget) previousStatus else MidiConnection.connectionStatus(target, usbManager)
 	}
@@ -262,7 +264,6 @@ internal fun MidiConnectContent(onClose: () -> Unit, modifier: Modifier = Modifi
 					}
 				} else MidiSelectScreen(
 					status = state.status.value,
-					virtualDeviceName = state.virtualDeviceName.value,
 					onAllow = state::requestPermission,
 					onReconnect = state::reconnect,
 					onBrowse = { context.browse(it) },
@@ -355,7 +356,6 @@ private val midiDevices = listOf(
 @Composable
 internal fun MidiSelectScreen(
 	status: MidiConnectionStatus,
-	virtualDeviceName: String?,
 	onAllow: () -> Unit,
 	onReconnect: () -> Unit = {},
 	onBrowse: (String) -> Unit,
@@ -375,13 +375,18 @@ internal fun MidiSelectScreen(
 	val scope = rememberCoroutineScope()
 	val gridState = rememberLazyGridState()
 	val firstModelFocus = remember { FocusRequester() }
+	val view = LocalView.current
 	var highlightModels by remember { mutableStateOf(false) }
 	var reconnecting by remember { mutableStateOf(false) }
 	val chooseModel: () -> Unit = {
 		scope.launch {
 			highlightModels = true
 			gridState.scrollToItem(0)
-			firstModelFocus.requestFocus()
+			withFrameNanos {}
+			if (firstModelFocus.requestFocus()) {
+				withFrameNanos {}
+				view.moveScreenReaderFocusToFocused()
+			}
 			delay(1500)
 			highlightModels = false
 		}
@@ -419,10 +424,6 @@ internal fun MidiSelectScreen(
 						try { onReconnect(); delay(1000) } finally { reconnecting = false }
 					}
 				}, onChooseModel = chooseModel, onBrowse = onBrowse, reconnecting = reconnecting)
-				virtualDeviceName?.let {
-					Text(stringResource(R.string.midi_usb_virtual_active, it), color = MaterialTheme.colorScheme.tertiary,
-						style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp).semantics { traversalIndex = 0.5f })
-				}
 				// With two pads connected, picking a model below needs to know which
 				// physical device it applies to - pick that here first.
 				if (connectedSessions.size > 1) {
@@ -632,6 +633,7 @@ private fun DeviceCard(
 			.clip(RoundedCornerShape(12.dp))
 			.background(backgroundColor)
 			.border(2.dp, borderColor, RoundedCornerShape(12.dp))
+			.focusProperties { canFocus = true }
 			.clickable { onClick() }
 			// Named on the card itself: a card cut off at the screen's edge keeps its name for screen readers.
 			.semantics { contentDescription = name }

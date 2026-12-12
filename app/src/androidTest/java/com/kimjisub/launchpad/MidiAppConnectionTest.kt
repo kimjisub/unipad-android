@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -180,7 +181,8 @@ class MidiAppConnectionTest {
 		assertTrue(read().getByteArray("lights1")!!.isEmpty())
 
 		compose.onNodeWithTag("midiTabUsb").performClick()
-		text(str(R.string.midi_usb_virtual_active, "Virtual MIDI fixture")).reach().assertIsDisplayed()
+		compose.onNodeWithContentDescription(str(R.string.midi_status_web_guide)).assertIsDisplayed()
+		compose.onNodeWithText("Connected to an app on this phone", substring = true).assertDoesNotExist()
 		capture("usb-tab-while-app-connected")
 		assertTrue("Changing tabs keeps the connection", ui().connected)
 		compose.onNodeWithTag("midiTabApps").performClick()

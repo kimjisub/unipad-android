@@ -466,7 +466,6 @@
     <string name="midi_apps_lost">Disconnected</string>
     <string name="midi_apps_lost_detail">%1$s stopped. Open its app, tap “Search again” and pick it again.</string>
     <string name="midi_apps_usb_in_use">A USB device is connected. To use an app on this phone, unplug the USB device first.</string>
-    <string name="midi_usb_virtual_active">Connected to an app on this phone (%1$s). To use a USB device, disconnect it under “Apps on this phone”, then plug the USB device in again.</string>
     <string name="midi_help_apps_play">How do I play with another app on this phone?</string>
     <string name="midi_help_apps_play_body">1. Open the other app, such as a Launchpad emulator, and keep it running.\n2. Here, under “Apps on this phone”, pick its device, check the ports and the model, then tap “Connect”.\n3. Show both apps side by side in split screen (in Recents, tap the app\'s icon and choose split screen), then open a pack in UniPad.\n• Pads pressed in the other window keep playing while UniPad\'s play screen is visible. Home, locking the phone or another full-screen app stops the sound.\n• Split screen needs support from both your phone and the other app. Where either doesn\'t offer it, UniPad can\'t keep playing beside it.</string>
     <string name="midi_help_apps_missing">The app isn\'t in the list</string>

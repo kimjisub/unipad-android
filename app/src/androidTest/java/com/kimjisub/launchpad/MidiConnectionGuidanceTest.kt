@@ -92,7 +92,7 @@ class MidiConnectionGuidanceTest {
                     compose.activity.setContent {
                         UniPadTheme {
                             MidiSelectScreen(
-                                status = status, virtualDeviceName = null, onAllow = { allows++ }, onReconnect = { reconnects++ }, onBrowse = {}, selectedIndex = if (status.phase == Phase.NONE) 0 else 4,
+                                status = status, onAllow = { allows++ }, onReconnect = { reconnects++ }, onBrowse = {}, selectedIndex = if (status.phase == Phase.NONE) 0 else 4,
                                 dualPadModeEnabled = false, reflectedModeEnabled = false, reflectedSwapSides = false,
                                 connectedSessions = emptyList(), selectedSessionId = null, onSessionTargetSelect = {}, onDeviceSelect = {},
                                 onDualPadModeChange = {}, onReflectedModeChange = {}, onReflectedSwapSidesChange = {}, onClose = {},
@@ -109,6 +109,16 @@ class MidiConnectionGuidanceTest {
                 val layouts = mutableListOf<TextLayoutResult>()
                 compose.onNodeWithTag("midiStatusTitle", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                val layout = layouts.single()
+                val bounds = compose.onNodeWithTag("midiStatusTitle", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val report = "$language/$scale/$name title=$title size=${layout.size} bounds=$bounds " +
+                    "paragraph=${layout.multiParagraph.width}x${layout.multiParagraph.height} " +
+                    "constraints=${layout.layoutInput.constraints} density=${layout.layoutInput.density} " +
+                    "widthOverflow=${layout.didOverflowWidth} heightOverflow=${layout.didOverflowHeight} " +
+                    "ellipsized=${layout.isLineEllipsized(0)} visibleEnd=${layout.getLineEnd(0, visibleEnd = true)} length=${title.length}"
+                println(report)
+                assertTrue(TestCaptures.save(device, "guidance/$language-${scale.toInt()}-$name-layout.txt") { it.writeText(report); true })
+                assertTrue(TestCaptures.screenshot(device, "guidance/$language-${scale.toInt()}-$name.png"))
                 assertEquals("Status title must use one line", 1, layouts.single().lineCount)
                 if (scale == 1f) assertFalse("Normal title clipped: $language/$name", layouts.single().hasVisualOverflow)
                 val expectedAction = when (name) {
@@ -124,7 +134,6 @@ class MidiConnectionGuidanceTest {
                 compose.onNodeWithText("Not connecting?").assertDoesNotExist()
                 compose.onNodeWithText("연결이 안 되나요?").assertDoesNotExist()
                 compose.onNodeWithText(compose.activity.getString(android.R.string.ok)).assertIsDisplayed()
-                assertTrue(TestCaptures.screenshot(device, "guidance/$language-${scale.toInt()}-$name.png"))
                 assertEquals(0, reconnects)
                 assertEquals(0, allows)
             }
