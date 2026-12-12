@@ -199,11 +199,12 @@ class AudioOutputInterruptionTest : PlaybackScreenTest() {
                 assertEquals("Returning focus must not resume the song", plays, audio.plays.size)
                 screen.await("Recovered output kept the red mark") { !screen.has(androidx.test.uiautomator.By.res("play_indicator_problem")) }
                 screen.node(androidx.test.uiautomator.By.desc(screen.text(R.string.cd_autoplay_play)))
+                screen.await("Options did not close") { !screen.has(androidx.test.uiautomator.By.res("play_options")) }
                 pressPad(2)
                 screen.onMain { assertFalse(vm.playbackAudioUnavailable) }
                 screen.capture("focus-restored-pad-$language")
             } finally { screen.onMain { vm.requestAudioFocus = requestFocus } }
-        } finally { com.kimjisub.launchpad.AppLanguage.set(originalLanguage) }
+        } finally { screen.close(); com.kimjisub.launchpad.AppLanguage.set(originalLanguage) }
     }
 
     @Test fun unrelatedEventsAndLateDeliveryOutsideScreenDoNothing() {
