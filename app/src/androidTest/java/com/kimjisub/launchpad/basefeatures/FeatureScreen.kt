@@ -208,6 +208,35 @@ class FeatureScreen {
         capture("missing-click-node-${SystemClock.uptimeMillis()}")
         throw AssertionError("Could not click $selector")
     }
+    /** A panel can expose its controls before its transition places them at their final coordinates. */
+    fun clickWhenStationary(selector: BySelector) = withResponsiveInput {
+        val deadline = SystemClock.elapsedRealtime() + 10000
+        var previous: Rect? = null
+        var stationarySince = 0L
+        do {
+            try {
+                val button = freshNode(selector)
+                val current = button?.visibleBounds
+                val now = SystemClock.elapsedRealtime()
+                if (button == null || !button.isEnabled || current == null || current.isEmpty) {
+                    previous = null
+                } else if (current != previous) {
+                    previous = Rect(current)
+                    stationarySince = now
+                } else if (now - stationarySince >= 250) {
+                    println("stationary_click $selector bounds=$current stable_ms=${now - stationarySince}")
+                    button.click()
+                    return@withResponsiveInput
+                }
+            } catch (_: StaleObjectException) {
+                // A replaced node must establish its position again before a touch is injected.
+                previous = null
+            }
+            SystemClock.sleep(25)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        capture("moving-click-node-${SystemClock.uptimeMillis()}")
+        throw AssertionError("Could not click stationary $selector (last bounds $previous)")
+    }
     /** Reacquire stale nodes only before ACTION_CLICK; after acceptance no node is read again. */
     fun accessibilityClick(selector: BySelector, label: String) = withResponsiveInput {
         try {
