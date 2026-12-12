@@ -31,6 +31,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.Locale
+import java.util.regex.Pattern
 import com.kimjisub.launchpad.activity.cappedFontScale
 
 @RunWith(AndroidJUnit4::class)
@@ -311,7 +312,9 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             onTabletWithButtonBar {
                 launchTransfer(source)
                 assertControlsAboveBottomBar("transfer") {
-                    screen.node(By.text(transferFolderName(0)))
+                    // The screen lists the folders in the order the file system returns them, so any
+                    // of them marks the list as drawn; the first one created can be further down.
+                    screen.node(By.text(TRANSFER_FOLDER_PATTERN))
                     screen.node(By.text(screen.text(R.string.transfer_start)))
                 }
             }
@@ -650,6 +653,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         const val LARGEST_FONT_SCALE = "2.0"
         const val MAX_DRAGS = 20
         const val TRANSFER_FOLDER_PREFIX = "insets-pack-"
+        val TRANSFER_FOLDER_PATTERN: Pattern = Pattern.compile("${Pattern.quote(TRANSFER_FOLDER_PREFIX)}\\d{2}")
         const val DRAG_MARGIN_PX = 8
         const val DRAG_STEPS = 20
         const val TABLET_SMALLEST_WIDTH_DP = 720
