@@ -157,7 +157,7 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
             screen.onMain { screen.vm().channelManager.get(0, 0)?.color == 0xffff0000.toInt() }
         }
         assertTrue("No sound may be requested", audio.plays.isEmpty())
-        screen.capture("all-failed-manual-light")
+        screen.capturePads("all-failed-manual-light", setOf(0))
         screen.onMain { screen.vm().scbLed.setChecked(false); screen.vm().scbFeedbackLight.setChecked(true) }
         screen.await("The old pad light did not clear") { screen.onMain { screen.vm().channelManager.get(0, 0)?.color != 0xffff0000.toInt() } }
         screen.onMain { screen.vm().switchPlayMode(PlayMode.AutoPlay) }
@@ -166,7 +166,7 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         }
         assertTrue("No sound may be requested by auto play", audio.plays.isEmpty())
         assertEquals(Channel.LED, screen.onMain { screen.vm().channelManager.get(0, 0)?.channel })
-        screen.capture("all-failed-autoplay-light")
+        screen.capturePads("all-failed-autoplay-light", setOf(0))
     }
 
 }
