@@ -45,10 +45,9 @@ class PackCompatibilityPlaybackDeviceTest {
 			screen.launch(PlayActivity::class.java) { putExtra("path", root.path) }
 			screen.await("Pack did not load") { screen.ready() }
 			if (screen.onMain { screen.vm().unipack.errorDetail != null }) {
-				screen.node(By.text(screen.text(R.string.accept)))
+				screen.node(By.res("play_indicator_problem"))
 				screen.capture("pack-compatibility-$label-warning")
-				screen.clickText(R.string.accept)
-				assertTrue(screen.device.wait(Until.gone(By.text(screen.text(R.string.accept))), 5000))
+
 			}
 			screen.await("Pad grid did not lay out") { screen.padBounds().let { it.size == 64 && it.all { pad -> pad.width() > 0 && pad.height() > 0 } } }
 			screen.tapPad(0)

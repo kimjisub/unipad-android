@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Kabul Et</string>
 	<string name="cancel">İptal</string>
 	<string name="warning">Uyarı</string>
 	<string name="error">HATA</string>
@@ -35,7 +34,6 @@
 	<string name="general">Genel</string>
 	<string name="notice">Bildirim</string>
 	<string name="newUniPack">Yeni UniPack</string>
-	<string name="exceptionOccurred">İstisna Oluştu</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI cihazı bağla</string>

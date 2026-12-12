@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">ยอมรับ</string>
 	<string name="cancel">ยกเลิก</string>
 	<string name="warning">คำเตือน</string>
 	<string name="error">ข้อผิดพลาด</string>
@@ -35,7 +34,6 @@
 	<string name="general">ทั่วไป</string>
 	<string name="notice">ประกาศ</string>
 	<string name="newUniPack">UniPack ใหม่</string>
-	<string name="exceptionOccurred">เกิดข้อยกเว้น</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">เชื่อมต่ออุปกรณ์ MIDI</string>

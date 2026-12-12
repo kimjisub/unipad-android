@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">လက်ခံသည်</string>
 	<string name="cancel">ပယ်ဖျက်</string>
 	<string name="warning">သတိပေးချက်</string>
 	<string name="error">အမှား</string>
@@ -35,7 +34,6 @@
 	<string name="general">အထွေထွေ</string>
 	<string name="notice">အသိပေးချက်</string>
 	<string name="newUniPack">UniPack အသစ်</string>
-	<string name="exceptionOccurred">ခြွင်းချက်ဖြစ်ပွားခဲ့သည်</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI စက် ချိတ်ဆက်ရန်</string>

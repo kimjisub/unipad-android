@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Terima</string>
 	<string name="cancel">Batal</string>
 	<string name="warning">Peringatan</string>
 	<string name="error">KESALAHAN</string>
@@ -35,7 +34,6 @@
 	<string name="general">Umum</string>
 	<string name="notice">Pemberitahuan</string>
 	<string name="newUniPack">UniPack Baru</string>
-	<string name="exceptionOccurred">Terjadi Pengecualian</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Hubungkan perangkat MIDI</string>

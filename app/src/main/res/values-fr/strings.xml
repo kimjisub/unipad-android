@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Accepter</string>
 	<string name="cancel">Annuler</string>
 	<string name="warning">Avertissement</string>
 	<string name="error">ERREUR</string>
@@ -35,7 +34,6 @@
 	<string name="general">Général</string>
 	<string name="notice">Avis</string>
 	<string name="newUniPack">Nouveau UniPack</string>
-	<string name="exceptionOccurred">Exception survenue</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Connecter un appareil MIDI</string>

@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">확인</string>
 	<string name="cancel">취소</string>
 	<string name="warning">경고</string>
 	<string name="error">에러</string>
@@ -35,7 +34,6 @@
 	<string name="general">일반</string>
 	<string name="notice">공지</string>
 	<string name="newUniPack">새로운 유니팩</string>
-	<string name="exceptionOccurred">예외 오류 발생</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI 장치 연결</string>

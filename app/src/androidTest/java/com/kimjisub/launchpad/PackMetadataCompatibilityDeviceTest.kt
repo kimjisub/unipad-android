@@ -31,8 +31,8 @@ class PackMetadataCompatibilityDeviceTest {
 			screen.launch(PlayActivity::class.java) { putExtra("path", root.path) }
 			screen.await("Pack metadata did not finish loading") { screen.onMain { !screen.vm().unipackLoading } }
 			val refused = screen.onMain { screen.vm().unipack.criticalError }
-			if (refused) screen.node(By.text(screen.text(R.string.quit)))
-			else if (screen.onMain { screen.vm().unipack.errorDetail != null }) screen.node(By.text(screen.text(R.string.accept)))
+			if (refused) screen.node(By.res("pack_problem_primary"))
+			else if (screen.onMain { screen.vm().unipack.errorDetail != null }) screen.node(By.res("play_indicator_problem"))
 			else screen.node(By.desc(screen.text(R.string.menu)))
 			screen.capture("pack-metadata-$label-$name")
 			assertTrue("Invalid metadata must refuse the pack", refused)

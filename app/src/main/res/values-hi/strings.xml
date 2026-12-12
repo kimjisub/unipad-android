@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">स्वीकार करें</string>
 	<string name="cancel">रद्द करें</string>
 	<string name="warning">चेतावनी</string>
 	<string name="error">त्रुटि</string>
@@ -35,7 +34,6 @@
 	<string name="general">सामान्य</string>
 	<string name="notice">सूचना</string>
 	<string name="newUniPack">नया UniPack</string>
-	<string name="exceptionOccurred">अपवाद हुआ</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI डिवाइस कनेक्ट करें</string>
