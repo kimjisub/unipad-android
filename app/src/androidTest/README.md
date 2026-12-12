@@ -177,8 +177,9 @@ The browser fallback check requires an installed and enabled browser that handle
 `AppUpdateNoticeTest.storeOpensInABrowserWithoutPlay` temporarily disables its active handler
 and restores its saved per-user enabled state in `finally`. A missing browser fails the check.
 Before running, check that the following command lists an active browser for user 0.
-The example includes all handlers on API 29 and later. On API 24 through 28, remove
-`--query-flags 131072` because the shell does not support it:
+The example uses query flags on API 29 and later. On API 24 through 28, remove
+`--query-flags 131072` and append `-p <installed-browser-package>` because the older shell
+does not support query flags and an implicit query can hide browsers behind a preferred app:
 
 ```bash
 adb -s <serial> shell cmd package query-activities --components --user 0 --query-flags 131072 \
@@ -191,7 +192,9 @@ run without a Play Store install or network access. The browser check force-stop
 reaching the app's failure notice, then checks that its store action brings a browser to the
 foreground without waiting for a network response. The handler tests save package enabled states,
 including inactive handlers, and the active handler list. Below API 29 the tests query the package
-API with the same flags, since the shell cannot accept query flags. From API 29 onward they use the shell, which also avoids package visibility filtering on API 30
+API with the same flags, querying each installed package explicitly: domain preferences can hide
+browsers from an implicit query even with `MATCH_ALL`. The older shell cannot accept query flags.
+From API 29 onward they use the shell, which also avoids package visibility filtering on API 30
 and later. The shell must return component lines (`package/class`) or exactly `No activities found`.
 Unexpected or empty output fails the query. After restoration, they read the device
 again and compare both with the saved values. A separate test deliberately fails an assertion after

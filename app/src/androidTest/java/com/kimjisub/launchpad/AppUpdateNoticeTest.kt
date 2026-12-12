@@ -198,7 +198,8 @@ class AppUpdateNoticeTest : BaseUITest() {
 	@Test
 	fun storeWithNeitherPlayNorBrowserSaysSoAndKeepsTheApp() {
 		withStoreAppsDisabled(storeApps()) {
-			assertTrue("a store or browser is still installed", storeApps().isEmpty())
+			val remaining = storeApps()
+			assertTrue("a store or browser is still installed: $remaining", remaining.isEmpty())
 			reachInstallFailure()
 
 			openStoreFromFailure()
@@ -216,7 +217,8 @@ class AppUpdateNoticeTest : BaseUITest() {
 		val expected = AssertionError("failure after disabling store handlers")
 		val actual = runCatching {
 			withStoreAppsDisabled(apps) {
-				assertTrue("a store or browser is still installed", storeApps().isEmpty())
+				val remaining = storeApps()
+				assertTrue("a store or browser is still installed: $remaining", remaining.isEmpty())
 				throw expected
 			}
 		}.exceptionOrNull()
@@ -339,11 +341,13 @@ class AppUpdateNoticeTest : BaseUITest() {
 		val flags = PackageManager.MATCH_ALL or
 			(if (includeDisabled) PackageManager.MATCH_DISABLED_COMPONENTS else 0)
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-			// The shell only accepts --query-flags from API 29. Before package visibility
-			// filtering, the package API can enumerate the same active and disabled handlers.
-			return context.packageManager.queryIntentActivities(
-				Intent(Intent.ACTION_VIEW, Uri.parse(STORE_PAGE)), flags,
-			).map { it.activityInfo.packageName }.distinct().sorted()
+			// Before API 29, the shell cannot accept query flags. Query each package explicitly:
+			// domain preferences can hide browsers from an implicit query even with MATCH_ALL.
+			val packageManager = context.packageManager
+			return packageManager.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
+				.flatMap { app -> packageManager.queryIntentActivities(
+					Intent(Intent.ACTION_VIEW, Uri.parse(STORE_PAGE)).setPackage(app.packageName), flags,
+				) }.map { it.activityInfo.packageName }.distinct().sorted()
 		}
 		val command = "cmd package query-activities --components --user 0 --query-flags $flags " +
 			"-a android.intent.action.VIEW -d $STORE_PAGE"
