@@ -12,7 +12,7 @@ import java.io.File
 /** These same inputs also capture the previous screen before asserting the approved behaviour. */
 class PackProblemPresentationTest {
     @Test fun unreadLedFileNameIsListedOnce() = withScreen("en") { screen ->
-        val name = "broken-animation-name"
+        val name = "broken animation name"
         File(screen.pack(), "keyLED/$name").writeText("on 1 1 a 5\n")
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         screen.await("Pack not ready") { screen.onMain { screen.vm().uiLoaded } }
