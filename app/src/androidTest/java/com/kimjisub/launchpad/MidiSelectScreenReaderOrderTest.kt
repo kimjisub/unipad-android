@@ -1,13 +1,7 @@
 package com.kimjisub.launchpad
 
 import android.os.SystemClock
-import android.view.View
-import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
-import androidx.compose.ui.node.RootForTest
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getAllSemanticsNodes
-import androidx.compose.ui.semantics.getOrNull
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -111,40 +105,13 @@ class MidiSelectScreenReaderOrderTest {
         var name = ""
         do {
             val focused = ScreenReaderOrder.activeRoot(automation = automation).findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
-            name = focused?.contentDescription?.toString().orEmpty()
+            // Compose can put a card's label in unfocusable children of its focused parent.
+            name = focused?.let(ScreenReaderOrder::spokenName).orEmpty()
             if (name.contains(str(R.string.midi_lp_s))) break
             SystemClock.sleep(100)
         } while (SystemClock.uptimeMillis() < deadline)
-        val diagnostics = focusDiagnostics()
-        assertTrue(TestCaptures.save(device, "midi/model-focus.txt") { it.writeText(diagnostics); it.length() > 0 })
-        assertTrue("TalkBack focus did not move to the model list: $name\n$diagnostics", name.contains(str(R.string.midi_lp_s)))
-    }
-
-    private fun focusDiagnostics(): String {
-        val log = StringBuilder()
-        fun visitNode(node: AccessibilityNodeInfo, depth: Int) {
-            node.refresh()
-            log.appendLine("${" ".repeat(depth)}${node.className}: text=${node.text}, description=${node.contentDescription}, input=${node.isFocused}, accessibility=${node.isAccessibilityFocused}, visible=${node.isVisibleToUser}")
-            for (index in 0 until node.childCount) node.getChild(index)?.let { visitNode(it, depth + 1) }
-        }
-        visitNode(ScreenReaderOrder.activeRoot(automation = automation), 0)
-        compose.runOnUiThread {
-            fun visitView(view: View) {
-                if (view is RootForTest) {
-                    log.appendLine("Compose root ${view.javaClass.name}, provider=${view.accessibilityNodeProvider}")
-                    view.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true).filter {
-                        it.config.getOrNull(SemanticsProperties.Focused) == true ||
-                            it.config.getOrNull(SemanticsProperties.ContentDescription)?.contains(str(R.string.midi_lp_s)) == true
-                    }.forEach { node ->
-                        val platform = view.accessibilityNodeProvider?.createAccessibilityNodeInfo(node.id)
-                        log.appendLine("Semantics ${node.id} ${node.config}, platform=$platform")
-                    }
-                }
-                if (view is ViewGroup) for (index in 0 until view.childCount) visitView(view.getChildAt(index))
-            }
-            visitView(compose.activity.window.decorView)
-        }
-        return log.toString()
+        assertTrue(TestCaptures.save(device, "midi/model-focus.txt") { it.writeText("TalkBack focused model: $name"); it.length() > 0 })
+        assertTrue("TalkBack focus did not move to the model list: $name", name.contains(str(R.string.midi_lp_s)))
     }
 
     private fun actionNamed(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
