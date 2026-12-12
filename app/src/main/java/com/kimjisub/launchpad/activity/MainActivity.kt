@@ -217,7 +217,10 @@ class MainActivity : BaseActivity() {
 			delete = { ws.deleteUnipack(it.unipack) == WorkspaceManager.DeleteResult.DELETED },
 			onBusyChange = { busy ->
 				deletingPack = busy
-				if (busy) selectedItem = null else update()
+				if (busy) selectedItem = null else {
+					store.onLibraryChanged()
+					update()
+				}
 			},
 		)
 	}
@@ -698,6 +701,7 @@ class MainActivity : BaseActivity() {
 					}
 					importingState = false
 					// Warning packs are kept too and must appear without another resume.
+					store.onLibraryChanged()
 					update()
 				}
 
