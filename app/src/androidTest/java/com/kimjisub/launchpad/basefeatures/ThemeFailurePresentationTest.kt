@@ -42,6 +42,8 @@ class ThemeFailurePresentationTest {
 			screen.capture("theme-memory-$language")
 			screen.node(By.text(if (language == "ko") "메모리가 부족해요" else "Not enough memory"))
 			screen.node(By.text(if (language == "ko") "앱 다시 시작" else "Restart app"))
+			// Close is the dialog's secondary filled action, not a blue text button.
+			screen.node(By.res("theme_memory_close"))
 			screen.clickText(R.string.close)
 		} finally { screen.close(); AppLanguage.set(original) }
 	}

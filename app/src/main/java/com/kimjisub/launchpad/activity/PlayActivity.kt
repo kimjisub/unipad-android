@@ -217,6 +217,7 @@ import com.kimjisub.launchpad.ui.compose.WithoutRipple
 import com.kimjisub.launchpad.ui.compose.focusRing
 import com.kimjisub.launchpad.ui.theme.PlayPalette
 import com.kimjisub.launchpad.ui.theme.Red
+import com.kimjisub.launchpad.ui.theme.White
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.AutoPlaySoundNotice
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.MenuPage
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -573,7 +574,7 @@ class PlayActivity : BaseActivity() {
 						},
 						dismissButton = {
 							PressOverlayTextButton(enabled = !deletingPack, onClick = { confirmPackDelete = false; deletion.dismiss() }) {
-								Text(stringResource(string.cancel))
+								Text(stringResource(string.cancel), color = White)
 							}
 						},
 					)
@@ -590,12 +591,10 @@ class PlayActivity : BaseActivity() {
 							}, "theme_memory_restart")
 						},
 						dismissButton = {
-							PressOverlayTextButton(onClick = {
+							PackProblemAction(string.close, false, {
 								showRestartDialog = false
 								finish()
-							}) {
-								Text(stringResource(string.close))
-							}
+							}, "theme_memory_close")
 						},
 					)
 				}
