@@ -1,7 +1,10 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
+import androidx.test.filters.SdkSuppress
 import androidx.lifecycle.ViewModelProvider
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.fb.StoreVO
@@ -16,6 +19,7 @@ import androidx.test.uiautomator.Direction
 import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import com.kimjisub.launchpad.R
@@ -150,11 +154,47 @@ class StoreGuideTest {
             screen.node(By.pkg(PICKER))
             screen.capture("store-guide-open-file")
         } finally {
-            screen.dismissDocumentPicker()
+            closeFilePicker()
         }
         screen.awaitActivity(MainActivity::class.java)
         screen.node(By.text(screen.text(R.string.first_play_store_title)))
         assertFalse("the picker opened a second time", screen.within(1500) { screen.device.hasObject(By.pkg(PICKER)) })
+    }
+
+    /** Back visits parent folders before cancelling a picker opened below the storage root. */
+    @SdkSuppress(minSdkVersion = 26) // EXTRA_INITIAL_URI was added in API 26.
+    @Test fun cancelFilePickerFromANestedFolderReturnsToMain() {
+        val folder = "unipad-picker-cancel-${UUID.randomUUID()}"
+        val path = "/sdcard/Documents/$folder"
+        try {
+            screen.device.executeShellCommand("mkdir -p $path/nested")
+            assertEquals("Could not create the picker fixture", "$path/nested",
+                screen.device.executeShellCommand("ls -d $path/nested").trim())
+            screen.launch(MainActivity::class.java)
+            val main = screen.resumed() as MainActivity
+            screen.onMain {
+                main.startActivity(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+                        DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",
+                            "primary:Documents/$folder/nested")))
+            }
+            try {
+                try {
+                    screen.node(By.pkg(PICKER))
+                    screen.node(By.text("nested").hasAncestor(By.res(Pattern.compile(".*:id/toolbar"))))
+                    screen.capture("store-guide-nested-picker")
+                } finally {
+                    closeFilePicker()
+                }
+                screen.awaitActivity(MainActivity::class.java)
+                screen.capture("store-guide-nested-picker-cancelled")
+            } finally {
+                ActivityReadiness.capture(screen.context, screen.device, "nested-picker-cancel-result")
+            }
+        } finally {
+            screen.device.executeShellCommand("rm -rf $path")
+        }
     }
 
     /** A picker result may finish while the failed Store tab stays selected. Retry rereads it. */
@@ -269,7 +309,7 @@ class StoreGuideTest {
             screen.node(By.pkg(PICKER))
             screen.capture("store-guide-failed-pack-file")
         } finally {
-            screen.dismissDocumentPicker()
+            closeFilePicker()
         }
     }
 
@@ -331,6 +371,10 @@ class StoreGuideTest {
             AppLanguage.set(oldLanguage)
         }
     }
+
+    /** Back first visits parent folders; stop cancelling as soon as the picker is gone. */
+    private fun closeFilePicker() =
+        screen.dismissDocumentPicker(maxBackPresses = 8, disappearanceTimeoutMs = 500)
 
     private fun openStoreFromTheEmptyList() {
         if (!mainOpen) screen.launch(MainActivity::class.java).also { mainOpen = true }
