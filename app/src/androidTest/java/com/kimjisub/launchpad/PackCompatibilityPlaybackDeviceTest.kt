@@ -25,6 +25,7 @@ import java.nio.ByteOrder
 class PackCompatibilityPlaybackDeviceTest {
 	@Test fun normalizedSoundPathAndInvalidColor_keepTheIntendedPlayback() {
 		val screen = FeatureScreen()
+		ActivityReadiness.wakeForTest(screen.device)
 		val label = InstrumentationRegistry.getArguments().getString("captureLabel") ?: "after"
 		val root = File(screen.context.cacheDir, "pack-playback-${System.nanoTime()}").apply { mkdirs() }
 		val audio = RecordingAudio()

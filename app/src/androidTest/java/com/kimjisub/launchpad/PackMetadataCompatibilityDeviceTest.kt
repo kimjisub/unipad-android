@@ -25,6 +25,7 @@ class PackMetadataCompatibilityDeviceTest {
 
 	private fun checkRefusal(name: String, info: String) {
 		val screen = FeatureScreen()
+		ActivityReadiness.wakeForTest(screen.device)
 		val root = TestUniPack.install(screen.context)
 		try {
 			File(root, "info").writeText(info)
@@ -51,6 +52,7 @@ class PackMetadataCompatibilityDeviceTest {
 
 	private fun checkHiddenWebsite(name: String, website: String) {
 		val screen = FeatureScreen()
+		ActivityReadiness.wakeForTest(screen.device)
 		try {
 			screen.assertDedicatedWorkspace()
 			screen.cleanPacks()

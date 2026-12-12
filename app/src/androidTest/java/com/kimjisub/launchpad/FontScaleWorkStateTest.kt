@@ -62,6 +62,7 @@ class FontScaleWorkStateTest {
     private val cleanup = mutableListOf<File>()
 
     @Before fun before() {
+        ActivityReadiness.wakeForTest(device)
         originalScale = device.executeShellCommand("settings get system font_scale").trim()
         scale(1f)
     }

@@ -27,6 +27,7 @@ class UniPackColorLengthDeviceTest {
     @Test
     fun overlongColorDoesNotReplaceVisibleLightAndPackCanExit() {
         val screen = FeatureScreen()
+		ActivityReadiness.wakeForTest(screen.device)
         val configurator = Configurator.getInstance()
         val idleTimeout = configurator.waitForIdleTimeout
         configurator.waitForIdleTimeout = 500L
