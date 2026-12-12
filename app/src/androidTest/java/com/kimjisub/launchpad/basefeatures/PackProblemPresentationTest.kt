@@ -84,6 +84,7 @@ class PackProblemPresentationTest {
 		val line = if (language == "ko") "읽지 못한 줄 2" else "2 lines not read"
 		screen.click(By.res("play_indicator_problem"))
 		screen.node(By.text(line))
+		screen.capture("pack-unread-menu-$language")
 		screen.click(By.res("menu_pack_issues"))
 		screen.node(By.res("menu_pack_issue_list"))
 		screen.node(By.descContains("bad 1 1 silence.wav"))
