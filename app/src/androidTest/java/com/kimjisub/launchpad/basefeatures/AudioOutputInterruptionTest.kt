@@ -177,7 +177,9 @@ class AudioOutputInterruptionTest : PlaybackScreenTest() {
                     vm.autoPlayResume()
                     assertTrue(vm.playbackAudioUnavailable)
                 }
-                screen.node(androidx.test.uiautomator.By.res("play_indicator_problem"))
+                // The announcer lies over the drawn red mark and reads its state, so the mark itself is left out of the tree.
+                val lostMark = androidx.test.uiautomator.By.res("play_indicator_announcer").desc(screen.text(R.string.sound_output_unavailable_state))
+                screen.node(lostMark)
                 screen.capture("focus-denied-$language")
                 val plays = audio.plays.size
                 val progress = screen.onMain { vm.autoPlayRunner!!.progress }
@@ -197,9 +199,10 @@ class AudioOutputInterruptionTest : PlaybackScreenTest() {
                     vm.toggleOptionWindow(false)
                 }
                 assertEquals("Returning focus must not resume the song", plays, audio.plays.size)
-                screen.await("Recovered output kept the red mark") { !screen.has(androidx.test.uiautomator.By.res("play_indicator_problem")) }
                 screen.node(androidx.test.uiautomator.By.desc(screen.text(R.string.cd_autoplay_play)))
                 screen.await("Options did not close") { !screen.has(androidx.test.uiautomator.By.res("play_options")) }
+                // The open menu hides the box, so it is read only once the menu has closed and the box could fade back.
+                assertFalse("Recovered output kept the red mark", screen.within(1500) { screen.has(lostMark) || screen.has(androidx.test.uiautomator.By.res("play_indicator")) })
                 pressPad(2)
                 screen.onMain { assertFalse(vm.playbackAudioUnavailable) }
                 screen.capture("focus-restored-pad-$language")
