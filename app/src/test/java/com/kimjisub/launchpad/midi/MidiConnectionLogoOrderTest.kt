@@ -10,9 +10,12 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.media.midi.MidiManager
+import android.os.SystemClock
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
@@ -50,6 +53,10 @@ class MidiConnectionLogoOrderTest {
 
 	@Before
 	fun setUp() {
+		// The mockable Android jar returns zero by default. A real monotonic clock keeps a
+		// slow idle read from being classified as a disconnected USB endpoint.
+		mockkStatic(SystemClock::class)
+		every { SystemClock.elapsedRealtime() } answers { System.nanoTime() / 1_000_000L }
 		mainDispatcher = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
 		Dispatchers.setMain(mainDispatcher)
 		previousUncaughtHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -72,14 +79,18 @@ class MidiConnectionLogoOrderTest {
 
 	@After
 	fun tearDown() {
-		for (pad in pads) pad.unplug()
-		for (pad in pads) verify(timeout = TIMEOUT_MS) { pad.connection.close() }
-		// Anything written between two transfers would land inside an unfinished SysEx.
-		for (pad in pads) assertEquals("transfers that leave a SysEx open", emptyList<String>(), pad.transfersLeavingSysExOpen())
-		Thread.setDefaultUncaughtExceptionHandler(previousUncaughtHandler)
-		Dispatchers.resetMain()
-		mainDispatcher.close()
-		assertTrue("uncaught: $uncaught", uncaught.isEmpty())
+		try {
+			for (pad in pads) pad.unplug()
+			for (pad in pads) verify(timeout = TIMEOUT_MS) { pad.connection.close() }
+			// Anything written between two transfers would land inside an unfinished SysEx.
+			for (pad in pads) assertEquals("transfers that leave a SysEx open", emptyList<String>(), pad.transfersLeavingSysExOpen())
+			assertTrue("uncaught: $uncaught", uncaught.isEmpty())
+		} finally {
+			Thread.setDefaultUncaughtExceptionHandler(previousUncaughtHandler)
+			Dispatchers.resetMain()
+			mainDispatcher.close()
+			unmockkStatic(SystemClock::class)
+		}
 	}
 
 	@Test
@@ -114,6 +125,7 @@ class MidiConnectionLogoOrderTest {
 		assertEquals(0, pad.logoHistory().last())
 		pad.awaitPadNotes(41 + 64)
 		assertTrue("a pad was left lit: ${pad.litNotes()}", pad.litNotes().isEmpty())
+		verify(exactly = 0) { pad.connection.close() }
 	}
 
 	@Test

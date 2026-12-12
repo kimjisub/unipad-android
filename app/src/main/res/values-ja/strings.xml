@@ -124,12 +124,6 @@
 	<string name="openSettings">設定を開く</string>
 	<string name="guide_download_new">新しいパックをダウンロード</string>
 	<string name="guide_import_external">ダウンロードしたパックをインポート</string>
-	<string name="guide_restore_packs">消えたパックを復元</string>
-	<string name="guide_empty_title">最初の UniPack を演奏しよう</string>
-	<string name="guide_empty_step_get">パックを入手：ストアを使うなら「%1$s」、手元の .zip なら「%2$s」をタップします。</string>
-	<string name="guide_empty_step_play">一覧でパックをタップし、「%1$s」をタップします。</string>
-	<string name="guide_empty_step_pads">Launchpad がなくても、画面のパッドをタップして演奏できます。</string>
-	<string name="guide_empty_link">はじめかたガイド</string>
 	<string name="unipack_play">演奏</string>
 	<string name="deletePackTitle">「%1$s」を削除</string>
 	<string name="deleteFailed">削除できませんでした</string>
@@ -468,4 +462,14 @@
 	<string name="first_play_store_net">パックの入手にはインターネット接続が必要です。</string>
 	<string name="first_play_store_hide">ヒントを閉じる</string>
 	<string name="store_listfail_title">パックの一覧を読み込めませんでした</string>
+
+	<string name="empty_title">パッドをタップして曲を演奏しましょう</string>
+	<string name="empty_body">ストアからパックを入手してすぐに演奏できます。Launchpadがなくても大丈夫です。</string>
+	<string name="empty_primary">パックを入手</string>
+	<string name="empty_file">ファイルを開く</string>
+	<string name="empty_guide">詳しいガイド</string>
+	<string name="offline_notice">オフラインです。パックを入手するにはインターネットに接続してください。</string>
+	<string name="set_restore_title">以前のパックを復元</string>
+	<string name="set_restore_desc">バックアップフォルダ（Documents/Unipad）を接続してパックを復元します</string>
+	<string name="restore_continue">続ける</string>
 </resources>

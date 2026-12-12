@@ -126,12 +126,6 @@
 	<string name="openSettings">Abrir configurações</string>
 	<string name="guide_download_new">Baixar novos packs</string>
 	<string name="guide_import_external">Importar packs baixados</string>
-	<string name="guide_restore_packs">Recuperar packs perdidos</string>
-	<string name="guide_empty_title">Toque seu primeiro UniPack</string>
-	<string name="guide_empty_step_get">Consiga um pack: toque em %1$s para usar a Loja, ou em %2$s para um .zip que você já tem.</string>
-	<string name="guide_empty_step_play">Toque no pack na lista e depois em %1$s.</string>
-	<string name="guide_empty_step_pads">Sem Launchpad? É só tocar nos pads da tela.</string>
-	<string name="guide_empty_link">Guia de primeiros passos</string>
 	<string name="unipack_play">Tocar</string>
 	<string name="deletePackTitle">Excluir \"%1$s\"</string>
 	<string name="deleteFailed">Não foi possível excluir</string>
@@ -472,4 +466,14 @@
 	<string name="first_play_store_net">É preciso conexão com a internet para baixar packs.</string>
 	<string name="first_play_store_hide">Ocultar dica</string>
 	<string name="store_listfail_title">Não foi possível carregar a lista de packs</string>
+
+	<string name="empty_title">Toque nos pads para tocar músicas</string>
+	<string name="empty_body">Baixe um pacote da Loja e comece a tocar. Não precisa de Launchpad.</string>
+	<string name="empty_primary">Baixar um pacote</string>
+	<string name="empty_file">Abrir um arquivo</string>
+	<string name="empty_guide">Guia</string>
+	<string name="offline_notice">Você está offline. Conecte-se à internet para baixar pacotes.</string>
+	<string name="set_restore_title">Recuperar pacotes</string>
+	<string name="set_restore_desc">Conecte sua pasta de backup (Documents/Unipad) para recuperar pacotes</string>
+	<string name="restore_continue">Continuar</string>
 </resources>

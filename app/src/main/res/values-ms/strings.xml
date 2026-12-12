@@ -124,12 +124,6 @@
 	<string name="openSettings">Buka tetapan</string>
 	<string name="guide_download_new">Muat turun pack baru</string>
 	<string name="guide_import_external">Import pack yang dimuat turun</string>
-	<string name="guide_restore_packs">Pulihkan pack yang hilang</string>
-	<string name="guide_empty_title">Mainkan UniPack pertama anda</string>
-	<string name="guide_empty_step_get">Dapatkan pack: ketik %1$s untuk menggunakan Kedai, atau %2$s untuk fail .zip yang sudah anda miliki.</string>
-	<string name="guide_empty_step_play">Ketik pack dalam senarai, kemudian ketik %1$s.</string>
-	<string name="guide_empty_step_pads">Tiada Launchpad? Ketik sahaja pad pada skrin.</string>
-	<string name="guide_empty_link">Panduan bermula</string>
 	<string name="unipack_play">Main</string>
 	<string name="deletePackTitle">Padam \"%1$s\"</string>
 	<string name="deleteFailed">Tidak dapat memadam</string>
@@ -468,4 +462,14 @@
 	<string name="first_play_store_net">Sambungan internet diperlukan untuk mendapatkan pack.</string>
 	<string name="first_play_store_hide">Sembunyikan petua</string>
 	<string name="store_listfail_title">Tidak dapat memuatkan senarai pack</string>
+
+	<string name="empty_title">Mainkan lagu dengan mengetik pad</string>
+	<string name="empty_body">Dapatkan pek dari Kedai dan terus bermain. Tidak perlu Launchpad.</string>
+	<string name="empty_primary">Dapatkan pek</string>
+	<string name="empty_file">Buka fail</string>
+	<string name="empty_guide">Panduan</string>
+	<string name="offline_notice">Anda di luar talian. Sambung ke internet untuk mendapatkan pek.</string>
+	<string name="set_restore_title">Pulihkan pek</string>
+	<string name="set_restore_desc">Sambungkan folder sandaran (Documents/Unipad) untuk memulihkan pek</string>
+	<string name="restore_continue">Teruskan</string>
 </resources>

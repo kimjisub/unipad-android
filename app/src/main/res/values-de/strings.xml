@@ -125,12 +125,6 @@
 	<string name="openSettings">Einstellungen öffnen</string>
 	<string name="guide_download_new">Neue Packs herunterladen</string>
 	<string name="guide_import_external">Heruntergeladene Packs importieren</string>
-	<string name="guide_restore_packs">Fehlende Packs wiederherstellen</string>
-	<string name="guide_empty_title">Spielen Sie Ihr erstes UniPack</string>
-	<string name="guide_empty_step_get">Pack holen: Tippen Sie auf %1$s, um den Store zu nutzen, oder auf %2$s für eine vorhandene .zip-Datei.</string>
-	<string name="guide_empty_step_play">Tippen Sie in der Liste auf das Pack und dann auf %1$s.</string>
-	<string name="guide_empty_step_pads">Kein Launchpad? Tippen Sie einfach auf die Pads auf dem Bildschirm.</string>
-	<string name="guide_empty_link">Erste Schritte</string>
 	<string name="unipack_play">Spielen</string>
 	<string name="deletePackTitle">„%1$s“ löschen</string>
 	<string name="deleteFailed">Löschen fehlgeschlagen</string>
@@ -470,4 +464,14 @@
 	<string name="first_play_store_net">Zum Laden von Packs ist eine Internetverbindung nötig.</string>
 	<string name="first_play_store_hide">Tipp ausblenden</string>
 	<string name="store_listfail_title">Packliste konnte nicht geladen werden</string>
+
+	<string name="empty_title">Spiele Songs durch Tippen auf die Pads</string>
+	<string name="empty_body">Lade ein Pack aus dem Store und spiele es sofort. Kein Launchpad nötig.</string>
+	<string name="empty_primary">Pack holen</string>
+	<string name="empty_file">Datei öffnen</string>
+	<string name="empty_guide">Anleitung</string>
+	<string name="offline_notice">Du bist offline. Verbinde dich mit dem Internet, um Packs zu laden.</string>
+	<string name="set_restore_title">Packs wiederherstellen</string>
+	<string name="set_restore_desc">Verbinde deinen Sicherungsordner (Documents/Unipad), um Packs wiederherzustellen</string>
+	<string name="restore_continue">Weiter</string>
 </resources>

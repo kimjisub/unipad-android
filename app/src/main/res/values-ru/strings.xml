@@ -127,12 +127,6 @@
 	<string name="openSettings">Открыть настройки</string>
 	<string name="guide_download_new">Скачать новые паки</string>
 	<string name="guide_import_external">Импортировать скачанные паки</string>
-	<string name="guide_restore_packs">Восстановить потерянные паки</string>
-	<string name="guide_empty_title">Сыграйте свой первый UniPack</string>
-	<string name="guide_empty_step_get">Получите пак: нажмите %1$s, чтобы открыть Магазин, или %2$s для уже имеющегося .zip.</string>
-	<string name="guide_empty_step_play">Нажмите на пак в списке, затем нажмите %1$s.</string>
-	<string name="guide_empty_step_pads">Нет Launchpad? Просто нажимайте пэды на экране.</string>
-	<string name="guide_empty_link">Руководство для начала</string>
 	<string name="unipack_play">Играть</string>
 	<string name="deletePackTitle">Удалить «%1$s»</string>
 	<string name="deleteFailed">Не удалось удалить</string>
@@ -474,4 +468,14 @@
 	<string name="first_play_store_net">Чтобы скачивать паки, нужно подключение к интернету.</string>
 	<string name="first_play_store_hide">Скрыть подсказку</string>
 	<string name="store_listfail_title">Не удалось загрузить список паков</string>
+
+	<string name="empty_title">Играйте песни, нажимая на пэды</string>
+	<string name="empty_body">Скачайте пак из магазина и сразу играйте. Launchpad не нужен.</string>
+	<string name="empty_primary">Скачать пак</string>
+	<string name="empty_file">Открыть файл</string>
+	<string name="empty_guide">Руководство</string>
+	<string name="offline_notice">Вы не в сети. Подключитесь к интернету, чтобы скачать паки.</string>
+	<string name="set_restore_title">Восстановить паки</string>
+	<string name="set_restore_desc">Подключите папку резервных копий (Documents/Unipad), чтобы восстановить паки</string>
+	<string name="restore_continue">Продолжить</string>
 </resources>

@@ -124,12 +124,6 @@
 	<string name="openSettings">打开设置</string>
 	<string name="guide_download_new">下载新包</string>
 	<string name="guide_import_external">导入已下载的包</string>
-	<string name="guide_restore_packs">恢复丢失的包</string>
-	<string name="guide_empty_title">演奏您的第一个 UniPack</string>
-	<string name="guide_empty_step_get">获取包：点按“%1$s”使用商店，或点按“%2$s”导入已有的 .zip 文件。</string>
-	<string name="guide_empty_step_play">在列表中点按包，然后点按“%1$s”。</string>
-	<string name="guide_empty_step_pads">没有 Launchpad？直接点按屏幕上的打击垫即可。</string>
-	<string name="guide_empty_link">入门指南</string>
 	<string name="unipack_play">演奏</string>
 	<string name="deletePackTitle">删除“%1$s”</string>
 	<string name="deleteFailed">无法删除</string>
@@ -470,4 +464,14 @@
 	<string name="first_play_store_net">需要连接互联网才能获取包。</string>
 	<string name="first_play_store_hide">隐藏提示</string>
 	<string name="store_listfail_title">无法加载包列表</string>
+
+	<string name="empty_title">轻触打击垫来演奏歌曲</string>
+	<string name="empty_body">从商店下载包后即可演奏，无需 Launchpad。</string>
+	<string name="empty_primary">获取包</string>
+	<string name="empty_file">打开文件</string>
+	<string name="empty_guide">详细指南</string>
+	<string name="offline_notice">当前处于离线状态。连接互联网后即可获取包。</string>
+	<string name="set_restore_title">恢复以前的包</string>
+	<string name="set_restore_desc">连接备份文件夹（Documents/Unipad）以恢复包</string>
+	<string name="restore_continue">继续</string>
 </resources>

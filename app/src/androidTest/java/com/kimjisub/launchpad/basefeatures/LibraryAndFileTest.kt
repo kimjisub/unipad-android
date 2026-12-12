@@ -44,7 +44,7 @@ class LibraryAndFileTest {
         screen.awaitActivity(MainActivity::class.java)
         screen.node(By.desc(screen.text(R.string.setting)))
         assertFalse(screen.device.hasObject(By.text(FeatureScreen.TITLE)))
-        screen.node(By.text(screen.text(R.string.guide_import_external)))
+        screen.node(By.text(screen.text(R.string.empty_file)))
         screen.capture("empty-library")
         screen.clickDescription(R.string.setting)
         screen.node(By.text(screen.text(R.string.settings_storage)))
@@ -56,8 +56,8 @@ class LibraryAndFileTest {
         screen.capture("populated-library")
     }
 
-    /** Until the library is read, neither the pack screen nor the getting-started screen shows. */
-    @Test fun emptyLibraryShowsNoScreenBeforeItsFirstRead() {
+    /** Navigation stays available until the first read decides whether the library is empty. */
+    @Test fun emptyLibraryKeepsNavigationUntilItsFirstReadDecidesTheScreen() {
         LegacyStorage.grant(screen.context)
         screen.assertEmptyLibrary()
         val hold = CountDownLatch(1)
@@ -74,9 +74,9 @@ class LibraryAndFileTest {
             assertFalse("The pack information panel showed before the library was read",
                 screen.device.hasObject(By.res("main_info_panel")))
             assertFalse("The getting-started screen showed before the library was read",
-                screen.device.hasObject(By.text(screen.text(R.string.guide_import_external))))
+                screen.device.hasObject(By.text(screen.text(R.string.empty_file))))
             hold.countDown()
-            screen.node(By.text(screen.text(R.string.guide_import_external)))
+            screen.node(By.text(screen.text(R.string.empty_file)))
             assertFalse("An empty library showed the pack screen's rail",
                 screen.device.hasObject(By.desc(screen.text(R.string.transfer_search))))
         } finally {
@@ -142,7 +142,7 @@ class LibraryAndFileTest {
             }
             try {
                 screen.launch(MainActivity::class.java)
-                screen.clickText(R.string.guide_import_external)
+                screen.clickText(R.string.empty_file)
                 // These are system picker labels; the borrowed device's system language is English.
                 val picker = "com.google.android.documentsui"
                 // Always navigate to the known destination. A previous picker can remember Downloads,

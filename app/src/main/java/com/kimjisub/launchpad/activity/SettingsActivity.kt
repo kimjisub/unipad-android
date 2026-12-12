@@ -13,15 +13,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -123,7 +117,6 @@ import com.google.android.material.snackbar.Snackbar
 class SettingsActivity : FontCappedActivity() {
 	companion object {
 		const val EXTRA_INITIAL_CATEGORY = "initial_category"
-		const val EXTRA_HIGHLIGHT_BACKUP = "highlight_backup"
 		const val CATEGORY_STORAGE = "STORAGE"
 	}
 
@@ -138,7 +131,6 @@ class SettingsActivity : FontCappedActivity() {
 			CATEGORY_STORAGE -> SettingsCategory.STORAGE
 			else -> SettingsCategory.INFO
 		}
-		val highlightBackup = intent.getBooleanExtra(EXTRA_HIGHLIGHT_BACKUP, false)
 
 		setContent {
 			UniPadTheme {
@@ -148,7 +140,6 @@ class SettingsActivity : FontCappedActivity() {
 					workspaceManager = workspaceManager,
 					firstPlayGuide = firstPlayGuide,
 					openStorage = initialCategory == SettingsCategory.STORAGE,
-					highlightBackup = highlightBackup,
 					onBackClick = { finish() },
 				)
 			}
@@ -159,7 +150,7 @@ class SettingsActivity : FontCappedActivity() {
 /**
  * The settings: the categories and the chosen one's content. [onBackClick] puts a back arrow and the
  * title above the categories; the main screen's settings tab has neither, since the tab bar beside it
- * names it and leads away. A new [requestKey] opens the category asked for again.
+ * names it and leads away. The chosen category remains when returning from another tab.
  */
 @Composable
 internal fun SettingsContent(
@@ -168,22 +159,19 @@ internal fun SettingsContent(
 	workspaceManager: WorkspaceManager,
 	firstPlayGuide: FirstPlayGuide,
 	openStorage: Boolean,
-	highlightBackup: Boolean,
 	onBackClick: (() -> Unit)?,
 	modifier: Modifier = Modifier,
-	requestKey: Int = 0,
 	topKey: Int = 0,
-	onBackupHighlightShown: () -> Unit = {},
 	onThemeImportCount: (Int) -> Unit = {},
 	onTransferScreen: (running: Boolean?) -> Unit = {},
 ) {
 	val appVersionInfo = remember { activity.appVersionInfo() }
 	// Themes, the Launchpad connection and moving, backing up or restoring packs open in place of the
-	// categories and close back to them, the rail staying where it is. Asked for again by the library's
-	// restore button, or by choosing the settings tab again.
-	var subScreen by rememberSaveable(requestKey, topKey) { mutableStateOf<SettingsSubScreen?>(null) }
+	// categories and close back to them, the rail staying where it is. Choosing the settings tab again
+	// closes a screen opened inside it.
+	var subScreen by rememberSaveable(topKey) { mutableStateOf<SettingsSubScreen?>(null) }
 	// The storage location a move starts from.
-	var moveSource by rememberSaveable(requestKey, topKey) { mutableStateOf<String?>(null) }
+	var moveSource by rememberSaveable(topKey) { mutableStateOf<String?>(null) }
 	BackHandler(enabled = subScreen != null) { subScreen = null }
 	val density = LocalDensity.current
 	// The categories keep the one chosen while a screen inside them is open.
@@ -225,9 +213,6 @@ internal fun SettingsContent(
 					prefManager = prefManager,
 					workspaceManager = workspaceManager,
 					initialCategory = if (openStorage) SettingsCategory.STORAGE else SettingsCategory.DEVICE,
-					requestKey = requestKey,
-					highlightBackup = highlightBackup,
-					onBackupHighlightShown = onBackupHighlightShown,
 					onBackClick = onBackClick,
 					onThemeClick = { subScreen = SettingsSubScreen.THEME },
 					onShowFirstPlayTipsAgain = firstPlayGuide::showAgain,
@@ -340,9 +325,6 @@ private fun SettingsScreen(
 	workspaceManager: WorkspaceManager,
 	modifier: Modifier = Modifier,
 	initialCategory: SettingsCategory = SettingsCategory.DEVICE,
-	requestKey: Int = 0,
-	highlightBackup: Boolean = false,
-	onBackupHighlightShown: () -> Unit = {},
 	onBackClick: (() -> Unit)?,
 	onThemeClick: () -> Unit,
 	onGithubClick: () -> Unit,
@@ -357,8 +339,8 @@ private fun SettingsScreen(
 	onRestoreClick: () -> Unit = {},
 	onShowFirstPlayTipsAgain: () -> Unit = {},
 ) {
-	// Kept while another tab is open, and asked for again when the library's restore button opens it.
-	var selectedCategory by rememberSaveable(requestKey) { mutableStateOf(initialCategory) }
+	// Keep the category while another main tab is open.
+	var selectedCategory by rememberSaveable { mutableStateOf(initialCategory) }
 	var traceLogClassic by remember { mutableStateOf(prefManager.traceLogClassic) }
 	var slideMode by remember { mutableStateOf(prefManager.slideMode) }
 
@@ -426,8 +408,6 @@ private fun SettingsScreen(
 						SettingsCategory.STORAGE -> StorageContent(
 							prefManager = prefManager,
 							workspaceManager = workspaceManager,
-							highlightBackup = highlightBackup,
-							onBackupHighlightShown = onBackupHighlightShown,
 							onTransferClick = onTransferClick,
 							onBackupClick = onBackupClick,
 							onRestoreClick = onRestoreClick,
@@ -857,8 +837,6 @@ private fun CommunityContent(
 private fun StorageContent(
 	prefManager: PreferenceManager,
 	workspaceManager: WorkspaceManager,
-	highlightBackup: Boolean = false,
-	onBackupHighlightShown: () -> Unit = {},
 	onTransferClick: (sourcePath: String) -> Unit = {},
 	onBackupClick: () -> Unit = {},
 	onRestoreClick: () -> Unit = {},
@@ -986,8 +964,6 @@ private fun StorageContent(
 				BackupSection(
 					prefManager = prefManager,
 					snackbarHostState = snackbarHostState,
-					highlightBackup = highlightBackup,
-					onBackupHighlightShown = onBackupHighlightShown,
 					onBackupClick = onBackupClick,
 					onRestoreClick = onRestoreClick,
 				)
@@ -1009,8 +985,6 @@ private fun StorageContent(
 private fun BackupSection(
 	prefManager: PreferenceManager,
 	snackbarHostState: SnackbarHostState,
-	highlightBackup: Boolean = false,
-	onBackupHighlightShown: () -> Unit = {},
 	onBackupClick: () -> Unit = {},
 	onRestoreClick: () -> Unit = {},
 ) {
@@ -1024,12 +998,7 @@ private fun BackupSection(
 	val backupFolder = remember { BackupFolderAccess(context.contentResolver, prefManager) }
 	var backupUri by remember { mutableStateOf(backupFolder.usableUri) }
 	var unipackCount by remember { mutableIntStateOf(0) }
-	var isHighlighted by remember { mutableStateOf(highlightBackup) }
-	// The highlight answers one request: shown, it is handed back, so opening the storage again
-	// later does not light it once more.
-	LaunchedEffect(Unit) {
-		if (highlightBackup) onBackupHighlightShown()
-	}
+	var showGuideDialog by rememberSaveable { mutableStateOf(false) }
 	var showRecoveryDialog by remember { mutableStateOf(false) }
 	var refreshKey by remember { mutableIntStateOf(0) }
 
@@ -1084,38 +1053,9 @@ private fun BackupSection(
 		}
 	}
 
-	// Pulse animation for highlight
-	val highlightAlpha = if (isHighlighted) {
-		val transition = rememberInfiniteTransition(label = "backupHighlight")
-		val alpha by transition.animateFloat(
-			initialValue = 0.3f,
-			targetValue = 1f,
-			animationSpec = infiniteRepeatable(
-				animation = tween(800),
-				repeatMode = RepeatMode.Reverse,
-			),
-			label = "pulseAlpha",
-		)
-		alpha
-	} else {
-		0f
-	}
-
-	val highlightModifier = if (isHighlighted) {
-		Modifier
-			.border(
-				width = 2.dp,
-				color = Accent.copy(alpha = highlightAlpha),
-				shape = RoundedCornerShape(12.dp),
-			)
-			.testTag("settings_backup_highlighted")
-	} else {
-		Modifier
-	}
-
 	SectionLabel(stringResource(R.string.backup_section))
 
-	SettingsCard(modifier = highlightModifier) {
+	SettingsCard {
 		if (backupUri != null) {
 			SettingsRow(
 				title = BACKUP_FOLDER_LABEL,
@@ -1129,17 +1069,13 @@ private fun BackupSection(
 			CardDivider()
 			SettingsRow(
 				title = stringResource(R.string.backup_restore_button),
-				onClick = {
-					isHighlighted = false
-					onRestoreClick()
-				},
+				onClick = onRestoreClick,
 			)
 			CardDivider()
 			SettingsRow(
 				title = stringResource(R.string.backup_revoke),
 				titleColor = Danger,
 				onClick = {
-					isHighlighted = false
 					backupFolder.disconnect()
 					backupUri = null
 					unipackCount = 0
@@ -1150,13 +1086,35 @@ private fun BackupSection(
 				title = stringResource(R.string.backup_grant_access),
 				// The folder to choose in the picker: it must be named Unipad (BackupFolderAccess).
 				subtitle = BACKUP_FOLDER_LABEL,
-				onClick = {
-					isHighlighted = false
-					launchPicker()
-				},
+				onClick = { launchPicker() },
+			)
+			CardDivider()
+			SettingsRow(
+				title = stringResource(R.string.set_restore_title),
+				subtitle = stringResource(R.string.set_restore_desc),
+				onClick = { showGuideDialog = true },
 			)
 		}
 	}
+
+	if (showGuideDialog) AppAlertDialog(
+		onDismissRequest = { showGuideDialog = false },
+		title = { Text(stringResource(R.string.set_restore_title)) },
+		text = { Text(stringResource(R.string.set_restore_desc)) },
+		confirmButton = {
+			TextButton(onClick = {
+				showGuideDialog = false
+				launchPicker()
+			}) {
+				Text(stringResource(R.string.restore_continue), color = Accent)
+			}
+		},
+		dismissButton = {
+			TextButton(onClick = { showGuideDialog = false }) {
+				Text(stringResource(R.string.cancel), color = TextSecondary)
+			}
+		},
+	)
 
 	// Recovery dialog — shown after successful SAF connection with packs found
 	if (showRecoveryDialog) {
@@ -1164,12 +1122,10 @@ private fun BackupSection(
 			unipackCount = unipackCount,
 			onRestore = {
 				showRecoveryDialog = false
-				isHighlighted = false
 				onRestoreClick()
 			},
 			onDismiss = {
 				showRecoveryDialog = false
-				isHighlighted = false
 			},
 		)
 	}

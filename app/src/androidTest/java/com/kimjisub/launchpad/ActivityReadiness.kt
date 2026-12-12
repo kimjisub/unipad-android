@@ -69,8 +69,8 @@ internal object ActivityReadiness {
 
     /**
      * Waits until the resumed main screen has read its library, then lets Compose show what the read
-     * decided. Until that read the main screen shows only its background; turning it into the pack
-     * screen or the getting-started guide is a recomposition, and under a Compose test rule that runs
+     * decided. Until that read the content area shows its loading state; turning it into the pack
+     * list or the getting-started guide is a recomposition, and under a Compose test rule that runs
      * only when the test synchronizes with Compose, which UiAutomator lookups do not. Espresso's idle
      * wait does while a rule is active and returns at once without one. A test holding the first read
      * waits for it itself. With [onlyIfResumed] it returns at once when no main screen is resumed.

@@ -14,6 +14,7 @@ import org.junit.Assert.fail
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasAnyAncestor
@@ -105,7 +106,14 @@ class LargeTextLayoutTest : BaseUITest() {
             checkDetailPanel(prefix)
             deselectTestPack(prefix)
             checkFooter(prefix)
-            openSettings()
+            val settings = device.wait(Until.findObject(By.desc(str(R.string.setting))), 5000L)
+            assertNotNull("Could not find the Settings button", settings)
+            settings!!.click()
+            // Advance Compose's test clock through the tab transition before native queries.
+            compose.waitForIdle()
+            assertTrue("The settings tab is not the chosen one", waitForTab("settings"))
+            compose.onNode(hasTestTag("main_tab_settings")).assertIsSelected()
+            compose.onNode(hasText(str(R.string.settings_storage))).assertIsDisplayed()
             takeScreenshot("${prefix}_settings")
             errors.checkSucceeds {
                 val theme = compose.onNode(hasText(str(R.string.settings_theme)))
@@ -113,6 +121,9 @@ class LargeTextLayoutTest : BaseUITest() {
                 theme.assertIsDisplayed()
                 takeScreenshot("${prefix}_settings_scrolled")
                 theme.performClick()
+                // UiAutomator's wait does not advance Compose's animation clock.
+                compose.waitForIdle()
+                takeScreenshot("${prefix}_theme_attempt")
                 assertTrue("Theme screen did not open", device.wait(Until.hasObject(By.desc(str(R.string.theme_add_title))), 5000L))
                 takeScreenshot("${prefix}_theme")
                 null
@@ -274,12 +285,8 @@ class LargeTextLayoutTest : BaseUITest() {
         val labels = buildList {
             add(R.string.guide_download_new)
             add(R.string.guide_import_external)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) add(R.string.guide_restore_packs)
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            compose.onNode(hasText(str(R.string.guide_restore_packs)), useUnmergedTree = true)
-                .assertDoesNotExist()
-        }
+        compose.onNode(hasText(str(R.string.set_restore_title)), useUnmergedTree = true).assertDoesNotExist()
         for (label in labels) {
             errors.checkSucceeds {
                 val node = compose.onNode(hasText(str(label)), useUnmergedTree = true)

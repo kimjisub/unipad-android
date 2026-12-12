@@ -38,6 +38,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -53,6 +55,8 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.ripple
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -132,9 +136,17 @@ fun MainRail(
 	val tabTops = remember { mutableStateMapOf<MainTab, Float>() }
 	var railCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 	val density = LocalDensity.current
+	val searchButtonRequester = remember { BringIntoViewRequester() }
 	// Read as one group, top to bottom, before the content beside it.
 	BoxWithConstraints(modifier.fillMaxHeight().width(64.dp).semantics { isTraversalGroup = true }.testTag("main_rail")) {
 		val railHeight = maxHeight
+		LaunchedEffect(railHeight, tools?.searchOpen) {
+			if (tools?.searchOpen == true) {
+				// Wait for the shorter viewport to place the button before revealing it.
+				withFrameNanos { }
+				searchButtonRequester.bringIntoView()
+			}
+		}
 		val showLogo = railHeight >= RailLogoMinHeight
 		Box(
 			Modifier
@@ -196,6 +208,7 @@ fun MainRail(
 								label = stringResource(R.string.transfer_search),
 								open = tools.searchOpen,
 								onClick = tools.onSearchClick,
+								modifier = Modifier.bringIntoViewRequester(searchButtonRequester),
 							)
 							SortButton(tools.sortTitles, tools.sortMethod, tools.sortDescending, tools.onSortChoice)
 						}
@@ -430,6 +443,7 @@ private fun RailButton(
 	@DrawableRes icon: Int,
 	label: String,
 	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
 	open: Boolean = false,
 	state: String? = null,
 ) {
@@ -438,7 +452,7 @@ private fun RailButton(
 	val colors = MaterialTheme.colorScheme
 	NamedOnLongPress(label) { showName ->
 		Box(
-			modifier = Modifier
+			modifier = modifier
 				.size(MainTouchSize)
 				.focusRing(RailButtonShape)
 				.clip(RailButtonShape)

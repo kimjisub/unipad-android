@@ -126,12 +126,6 @@
 	<string name="openSettings">Ouvrir les paramètres</string>
 	<string name="guide_download_new">Télécharger de nouveaux packs</string>
 	<string name="guide_import_external">Importer les packs téléchargés</string>
-	<string name="guide_restore_packs">Récupérer les packs manquants</string>
-	<string name="guide_empty_title">Jouez votre premier UniPack</string>
-	<string name="guide_empty_step_get">Obtenir un pack : touchez %1$s pour utiliser la Boutique, ou %2$s pour un .zip que vous avez déjà.</string>
-	<string name="guide_empty_step_play">Touchez le pack dans la liste, puis touchez %1$s.</string>
-	<string name="guide_empty_step_pads">Pas de Launchpad ? Touchez simplement les pads à l\'écran.</string>
-	<string name="guide_empty_link">Guide de démarrage</string>
 	<string name="unipack_play">Jouer</string>
 	<string name="deletePackTitle">Supprimer « %1$s »</string>
 	<string name="deleteFailed">Impossible de supprimer</string>
@@ -472,4 +466,14 @@
 	<string name="first_play_store_net">Une connexion Internet est nécessaire pour obtenir des packs.</string>
 	<string name="first_play_store_hide">Masquer l\'astuce</string>
 	<string name="store_listfail_title">Impossible de charger la liste des packs</string>
+
+	<string name="empty_title">Jouez des morceaux en touchant les pads</string>
+	<string name="empty_body">Téléchargez un pack dans la boutique et jouez aussitôt. Pas besoin de Launchpad.</string>
+	<string name="empty_primary">Obtenir un pack</string>
+	<string name="empty_file">Ouvrir un fichier</string>
+	<string name="empty_guide">Guide détaillé</string>
+	<string name="offline_notice">Vous êtes hors ligne. Connectez-vous à Internet pour télécharger des packs.</string>
+	<string name="set_restore_title">Récupérer des packs</string>
+	<string name="set_restore_desc">Connectez votre dossier de sauvegarde (Documents/Unipad) pour récupérer des packs</string>
+	<string name="restore_continue">Continuer</string>
 </resources>

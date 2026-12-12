@@ -125,12 +125,6 @@
 	<string name="openSettings">Open settings</string>
 	<string name="guide_download_new">Download new packs</string>
 	<string name="guide_import_external">Import downloaded packs</string>
-	<string name="guide_restore_packs">Recover missing packs</string>
-	<string name="guide_empty_title">Play your first UniPack</string>
-	<string name="guide_empty_step_get">Get a pack: tap %1$s to use the Store, or %2$s for a .zip you already have.</string>
-	<string name="guide_empty_step_play">Tap the pack in the list, then tap %1$s.</string>
-	<string name="guide_empty_step_pads">No Launchpad? Just tap the pads on screen.</string>
-	<string name="guide_empty_link">Getting started guide</string>
 	<string name="unipack_play">Play</string>
 	<string name="deletePackTitle">Delete \"%1$s\"</string>
 	<string name="deleteFailed">Couldn\'t delete</string>
@@ -582,4 +576,14 @@
 	<string name="first_play_store_net">You need an internet connection to get packs.</string>
 	<string name="first_play_store_hide">Hide tip</string>
 	<string name="store_listfail_title">Couldn\'t load the pack list</string>
+
+	<string name="empty_title">Play songs by tapping the pads</string>
+	<string name="empty_body">Get a pack from the Store and play it right away. No Launchpad needed.</string>
+	<string name="empty_primary">Get a pack</string>
+	<string name="empty_file">Open a file</string>
+	<string name="empty_guide">Guide</string>
+	<string name="offline_notice">You\'re offline. Connect to the internet to get packs.</string>
+	<string name="set_restore_title">Recover packs</string>
+	<string name="set_restore_desc">Connect your backup folder (Documents/Unipad) to bring packs back</string>
+	<string name="restore_continue">Continue</string>
 </resources>

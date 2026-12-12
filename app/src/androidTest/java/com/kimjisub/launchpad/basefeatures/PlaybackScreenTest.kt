@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.basefeatures
 import android.graphics.Point
 import androidx.test.core.app.ActivityScenario
 import com.kimjisub.design.view.ChainView
+import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
@@ -21,6 +22,7 @@ abstract class PlaybackScreenTest {
     private lateinit var doubles: Module
     @Before fun setUpPlayback() {
         screen = FeatureScreen()
+        ActivityReadiness.wakeForTest(screen.device)
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
         screen.install()

@@ -149,6 +149,11 @@ object MidiConnection {
 	// (USB connection, endpoints, driver instance, send/receive loops, MIDI
 	// API state). One instance per physically connected Launchpad-like device.
 	// ---------------------------------------------------------------------
+	private sealed interface UsbWrite {
+		data class Packets(val bytes: ByteArray) : UsbWrite
+		data class Mode(val messages: List<ByteArray>, val cable: Int) : UsbWrite
+	}
+
 	private class DeviceSession(val usbDevice: UsbDevice) {
 		var transportLease: AutoCloseable? = null
 		val rawMidi = isOriginalLaunchpad(usbDevice)
@@ -170,8 +175,8 @@ object MidiConnection {
 
 		var driver: DriverRef = Noting()
 
-		// Non-blocking ordered send queue: this session's own USB endpoint
-		val sendChannel = Channel<ByteArray>(Channel.UNLIMITED)
+		// Notes, complete mode changes and settling share this session's USB writer.
+		val sendChannel = Channel<UsbWrite>(Channel.UNLIMITED)
 		var sendJob: Job? = null
 		@Volatile var receiveJob: Job? = null
 		@Volatile var isRun = false
@@ -240,25 +245,32 @@ object MidiConnection {
 		session.sendJob = ioScope.launch {
 			// Batch buffer: maxPacketSize (64) fits 16 MIDI packets
 			val batchBuffer = ByteArray(USB_BATCH_SIZE)
-			var carried: ByteArray? = null
+			var carried: UsbWrite? = null
 
-			while (true) {
+			while (isActive) {
 				val first = carried ?: session.sendChannel.receiveCatching().getOrNull() ?: break
 				carried = null
 				try {
-					first.copyInto(batchBuffer, 0)
-					var offset = first.size
+					if (first is UsbWrite.Mode) {
+						sendRawBuffer(session, first.messages, first.cable)
+						// Do not redraw while the controller is still changing its layout.
+						if (first.messages.isNotEmpty()) delay(500)
+						continue
+					}
+					val bytes = (first as UsbWrite.Packets).bytes
+					bytes.copyInto(batchBuffer, 0)
+					var offset = bytes.size
 
 					// An element is one packet or a whole SysEx; one that does not fit opens the
 					// next transfer, so no other writer can land inside a SysEx.
 					while (offset < batchBuffer.size) {
 						val next = session.sendChannel.tryReceive().getOrNull() ?: break
-						if (offset + next.size > batchBuffer.size) {
+						if (next !is UsbWrite.Packets || offset + next.bytes.size > batchBuffer.size) {
 							carried = next
 							break
 						}
-						next.copyInto(batchBuffer, offset)
-						offset += next.size
+						next.bytes.copyInto(batchBuffer, offset)
+						offset += next.bytes.size
 					}
 
 					// Read both fields once: teardownSession() nulls them in sequence from
@@ -269,6 +281,8 @@ object MidiConnection {
 						val written = conn.bulkTransfer(ep, batchBuffer, offset, USB_BULK_TIMEOUT_MS)
 						if (written < 0) Log.midiDetail("USB TX failed ($written) on ${session.name}, ${offset / USB_MIDI_PACKET_SIZE} packets dropped")
 					}
+				} catch (e: CancellationException) {
+					throw e
 				} catch (_: RuntimeException) {
 					// Device may be disconnected
 				}
@@ -318,13 +332,13 @@ object MidiConnection {
 	// One queue element per transfer-sized piece, so a SysEx of up to 16 packets stays whole.
 	private fun enqueuePackets(session: DeviceSession, packets: ByteArray) {
 		for (start in packets.indices step USB_BATCH_SIZE)
-			session.sendChannel.trySend(packets.copyOfRange(start, minOf(start + USB_BATCH_SIZE, packets.size)))
+			session.sendChannel.trySend(UsbWrite.Packets(packets.copyOfRange(start, minOf(start + USB_BATCH_SIZE, packets.size))))
 	}
 
 	private fun enqueueSignal(session: DeviceSession, cmd: Byte, sig: Byte, note: Byte, velocity: Byte) {
 		// The original model shares S's MIDI messages, but has no USB-MIDI packet header.
 		val bytes = if (session.rawMidi) byteArrayOf(sig, note, velocity) else byteArrayOf(cmd, sig, note, velocity)
-		session.sendChannel.trySend(bytes)
+		session.sendChannel.trySend(UsbWrite.Packets(bytes))
 	}
 
 	// Builds a send listener scoped to a single session - it only ever delivers that
@@ -343,7 +357,7 @@ object MidiConnection {
 
 			override fun onSendRaw(messages: List<ByteArray>, cableNumber: Int) {
 				if (originSession.usbDeviceConnection != null) {
-					ioScope.launch { sendRawBuffer(originSession, messages, cableNumber) }
+					originSession.sendChannel.trySend(UsbWrite.Mode(messages.map { it.copyOf() }, cableNumber))
 				}
 			}
 
@@ -767,7 +781,7 @@ object MidiConnection {
 				UsbConstants.USB_DIR_OUT -> session.usbEndpointOut = ep
 			}
 		}
-		val endpointIn = session.usbEndpointIn ?: run {
+		session.usbEndpointIn ?: run {
 			Log.midiDetail("USB 에러 : usbEndpointIn == null")
 			return
 		}
@@ -803,9 +817,7 @@ object MidiConnection {
 			Log.midiDetail("USB: Claiming interface for MIDI communication (${session.name})")
 			if (session.usbDeviceConnection !== connection) {
 				Log.midiDetail("USB: device changed before the claim, skipping (${session.name})")
-			} else if (connection.claimInterface(usbIf, true)) {
-				startReceiveLoop(session, connection, endpointIn)
-			} else {
+			} else if (!connection.claimInterface(usbIf, true)) {
 				// Announcing "connected" while owning no interface left the UI streaming LEDs
 				// to a device that never answered; report the disconnect instead.
 				Log.midiDetail("USB 에러 : claimInterface failed (${session.name})")
@@ -998,7 +1010,6 @@ object MidiConnection {
 		session.pendingUsbClaim?.invoke()
 		session.pendingUsbClaim = null
 		if (session.usbDeviceConnection == null) return
-		startSendLoop(session)
 		if (!session.initSysExSent) {
 			// The MIDI API path did not deliver the init SysEx (no MidiManager, no input port,
 			// or the open failed). driver.initialize() at assignment time was dropped because
@@ -1008,6 +1019,11 @@ object MidiConnection {
 			Log.midiDetail("USB: sending init SysEx over bulk transfer (${session.name})")
 			session.driver.initialize()
 		}
+		// Queue initialization before onConnected can redraw through the controller.
+		startSendLoop(session)
+		val connection = session.usbDeviceConnection ?: return
+		val endpoint = session.usbEndpointIn ?: return
+		startReceiveLoop(session, connection, endpoint)
 	}
 
 	private fun sendViaMidiApi(session: DeviceSession, messages: List<ByteArray>, cableNumber: Int): Boolean {
