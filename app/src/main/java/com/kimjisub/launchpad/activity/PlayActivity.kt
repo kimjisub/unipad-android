@@ -7,6 +7,7 @@ import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.delay
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -1791,7 +1792,7 @@ class PlayActivity : BaseActivity() {
 				}
 				items(lines) { issue ->
 					Column {
-						if (issue.file == com.kimjisub.launchpad.unipack.PackFile.KEY_LED)
+						if (issue.file == com.kimjisub.launchpad.unipack.PackFile.KEY_LED && issue.lineNumber != null)
 							Text(issue.fileName, color = sectionColor, fontSize = 12.sp)
 						val spokenLine = listOfNotNull(issue.lineNumber?.let { getString(string.pack_issue_line_number, it) },
 							issue.line.ifEmpty { issue.fileName }).joinToString(", ")
@@ -1808,7 +1809,8 @@ class PlayActivity : BaseActivity() {
 		PressOverlayTextButton(onClick = { browse("https://unipad.io/docs/unipack" + (file?.guidePath?.let { "/$it" } ?: "")) },
 			modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).align(Alignment.CenterHorizontally).focusRing().testTag("pack_issue_guide")) {
 			Text(stringResource(string.pack_issue_guide), color = textColor, textDecoration = TextDecoration.Underline)
-			Text(" ↗", color = textColor, modifier = Modifier.clearAndSetSemantics {})
+			Spacer(Modifier.width(4.dp))
+			Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = textColor, modifier = Modifier.size(14.dp))
 		}
 	}
 

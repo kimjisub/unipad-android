@@ -107,8 +107,9 @@ class PackProblemPresentationTest {
 		screen.node(By.text(if (language == "ko") "이 팩을 열 수 없어요" else "Can't open this pack"))
 		assertFalse(screen.has(By.textContains("doesn't exist")))
 		screen.click(By.res("pack_problem_secondary"))
+		// A rejected pack does not read info, so its displayed name remains the folder name.
+		screen.node(By.text(screen.text(R.string.deletePackTitle).format(FeatureScreen.PACK_ID)))
 		screen.capture("pack-delete-confirm-$language")
-		screen.node(By.text(screen.text(R.string.deletePackTitle).format(FeatureScreen.TITLE)))
 		assertTrue(screen.pack().exists())
 		screen.clickText(R.string.cancel)
 		assertTrue(screen.pack().exists())
