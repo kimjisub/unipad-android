@@ -638,6 +638,8 @@ class PlayActivityViewModelUsageTest {
         reopenFails.set(true)
         hideAndShow(vm)
         runUntil { vm.audioOutputLost }
+        vm.audioFocusPolicy.onFocusChange(android.media.AudioManager.AUDIOFOCUS_GAIN)
+        assertEquals("Focus gain cannot clear a failed audio output", true, vm.playbackAudioUnavailable)
         assertEquals(PlayMode.AutoPlay, vm.playMode)
         // The menu has no separate "off": choosing the selected mode again turns it off.
         vm.switchPlayMode(PlayMode.AutoPlay)

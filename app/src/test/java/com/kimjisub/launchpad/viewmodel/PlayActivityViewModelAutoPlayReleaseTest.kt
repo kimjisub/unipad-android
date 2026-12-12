@@ -383,6 +383,37 @@ class PlayActivityViewModelAutoPlayReleaseTest {
 		assertTrue(engine.voices.isEmpty())
 	}
 
+	private fun focusGainClearsDeniedOutputWithoutResuming(controller: Boolean) {
+		start()
+		vm.interruptPlayback()
+		vm.requestAudioFocus = { false }
+		vm.autoPlayResume()
+		assertTrue(vm.playbackAudioUnavailable)
+		val plays = engine.playCount
+		val progress = vm.autoPlayRunner!!.progress
+
+		// Screen resume and window focus report a granted request through the same policy callback.
+		vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+		main.runAll()
+		assertTrue(vm.audioFocusPolicy.hasFocus)
+		assertFalse("A granted request must clear the output mark before another pad or Play press", vm.playbackAudioUnavailable)
+		assertFalse(vm.isAutoPlayPlaying)
+		assertTrue(vm.autoPlayRunner!!.suspended)
+		assertEquals(progress, vm.autoPlayRunner!!.progress)
+		assertEquals(plays, engine.playCount)
+		// An already restored focus must not require a second request, including on a controller.
+		if (controller) vm.controllerPadTouch(0, 0, true) else vm.padTouch(0, 0, true)
+		assertEquals(plays + 1, engine.playCount)
+		assertFalse(vm.playbackAudioUnavailable)
+		if (controller) vm.controllerPadTouch(0, 0, false) else vm.padTouch(0, 0, false)
+	}
+
+	@Test fun focusGainClearsDeniedOutputBeforeScreenPadInput() =
+		focusGainClearsDeniedOutputWithoutResuming(controller = false)
+
+	@Test fun focusGainClearsDeniedOutputBeforeControllerInput() =
+		focusGainClearsDeniedOutputWithoutResuming(controller = true)
+
 	private fun manualPadReacquiresAudioWithoutResumingTheInterruptedSong(controller: Boolean) {
 		start()
 		vm.scbFeedbackLight.setChecked(true)

@@ -433,6 +433,7 @@ class PlayActivityViewModel(
 	var requestAudioFocus: (() -> Boolean)? = null
 
 	val audioFocusPolicy = AudioFocusPolicy(object : AudioFocusPolicy.Target {
+		override fun onFocusGained() { audioFocusDenied = false }
 		override fun pauseAutoPlay() {
 			challenge.pause()
 			suspendAutoPlay()
