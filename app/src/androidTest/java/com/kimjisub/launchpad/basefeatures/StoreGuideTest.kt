@@ -141,10 +141,13 @@ class StoreGuideTest {
     /** "Open a file" in the Store returns to the list and opens the file picker there, once. */
     @Test fun openAFileFromTheFailedListOpensThePickerOnTheMainScreen() {
         network.catalog.silent = true
-        screen.launch(MainActivity::class.java)
-        screen.clickText(R.string.empty_primary)
+        enterStoreFromTheEmptyList()
         val openFile = By.text(screen.text(R.string.import_unipack))
-        assertTrue("the list failure never showed", screen.within(LIST_FAILURE_MS) { screen.has(openFile) })
+        val failureShown = screen.within(LIST_FAILURE_MS) { screen.has(openFile) }
+        screen.capture("store-guide-list-failure-check")
+        ActivityReadiness.captureState(screen.context, screen.device, "basefeatures-captures", "store-guide-list-failure-check")
+        println("Store failure check: catalogAttached=${network.catalog.attached} shown=$failureShown")
+        assertTrue("the list failure never showed", failureShown)
         screen.click(openFile)
         try {
             screen.node(By.pkg(PICKER))
@@ -333,6 +336,11 @@ class StoreGuideTest {
     }
 
     private fun openStoreFromTheEmptyList() {
+        enterStoreFromTheEmptyList()
+        screen.node(By.text(STORE_TITLE))
+    }
+
+    private fun enterStoreFromTheEmptyList() {
         if (!mainOpen) screen.launch(MainActivity::class.java).also { mainOpen = true }
         // The English progress label is also "Get a pack"; only this tagged node is the action.
         val getPack = By.res("empty_get_pack")
@@ -341,7 +349,6 @@ class StoreGuideTest {
                 .maxByOrNull { it.visibleBounds.centerX() }?.scroll(Direction.DOWN, 0.8f)
         }
         screen.click(getPack)
-        screen.node(By.text(STORE_TITLE))
     }
 
     private companion object {

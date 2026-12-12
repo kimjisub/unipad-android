@@ -1,5 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.StrictMode
 import android.os.SystemClock
 import java.util.concurrent.CountDownLatch
@@ -17,6 +19,7 @@ import com.kimjisub.launchpad.LegacyStorage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import java.io.File
+import java.util.regex.Pattern
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.db.AppDatabase
 import org.junit.After
@@ -143,7 +146,8 @@ class LibraryAndFileTest {
             try {
                 screen.launch(MainActivity::class.java)
                 screen.clickText(R.string.empty_file)
-                // These are system picker labels; the borrowed device's system language is English.
+                // The provider can retain its root title from before the system language changed.
+                val downloads = downloadsRootTitles()
                 val picker = "com.google.android.documentsui"
                 // Always navigate to the known destination. A previous picker can remember Downloads,
                 // while its replacement initially shows Recent; neither idle nor an old title proves it.
@@ -155,8 +159,8 @@ class LibraryAndFileTest {
                 println("DocumentsUI roots opened: rotation=${screen.device.displayRotation}")
                 screen.capture("file-picker-roots")
                 ActivityReadiness.captureState(screen.context, screen.device, "basefeatures-captures", "file-picker-roots")
-                screen.click(By.text("Downloads").hasAncestor(By.res(picker, "roots_list")))
-                screen.node(By.text("Downloads").hasAncestor(By.res(picker, "toolbar")))
+                screen.click(By.text(downloads).hasAncestor(By.res(picker, "roots_list")))
+                screen.node(By.text(downloads).hasAncestor(By.res(picker, "toolbar")))
                 screen.capture("file-picker-downloads")
                 ActivityReadiness.captureState(screen.context, screen.device, "basefeatures-captures", "file-picker-downloads")
                 // Select explicitly: a delayed injected tap can become a long press and leave
@@ -182,6 +186,24 @@ class LibraryAndFileTest {
         } finally {
             resolver.delete(uri, null, null)
         }
+    }
+
+    /** Match the provider's title in each configured language, including its cached old language. */
+    private fun downloadsRootTitles(): Pattern {
+        val testContext = screen.instrumentation.context
+        val provider = requireNotNull(testContext.packageManager.resolveContentProvider(
+            "com.android.providers.downloads.documents", 0)) { "Downloads provider is missing" }
+        val context = testContext.createPackageContext(provider.packageName, 0)
+        val title = context.resources.getIdentifier("root_downloads", "string", provider.packageName)
+        check(title != 0) { "Downloads provider has no root title resource" }
+        val configuration = Resources.getSystem().configuration
+        val locales = configuration.locales
+        val titles = (0 until locales.size()).map { index ->
+            val localized = Configuration(configuration).apply { setLocale(locales[index]) }
+            context.createConfigurationContext(localized).getString(title)
+        }.distinct()
+        println("DocumentsUI Downloads titles: $titles")
+        return Pattern.compile(titles.joinToString("|") { Pattern.quote(it) })
     }
 
     @Test fun deletePackRemovesFilesHistoryAndBookmarkReinstallStartsFresh() {
