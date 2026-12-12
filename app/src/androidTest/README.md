@@ -176,10 +176,12 @@ The browser fallback check requires an installed and enabled browser that handle
 `https://play.google.com/store/apps/details` links. It also runs on devices with the Play Store:
 `AppUpdateNoticeTest.storeOpensInABrowserWithoutPlay` temporarily disables its active handler
 and restores its saved per-user enabled state in `finally`. A missing browser fails the check.
-Before running, verify the following command lists at least one browser activity:
+Before running, verify the following command lists at least one browser activity for user 0.
+The example includes all handlers on API 29 and later. On API 24 through 28, remove
+`--query-flags 131072` because the shell does not support it:
 
 ```bash
-adb -s <serial> shell cmd package query-activities --brief \
+adb -s <serial> shell cmd package query-activities --components --user 0 --query-flags 131072 \
   -a android.intent.action.VIEW \
   -d https://play.google.com/store/apps/details?id=com.kimjisub.launchpad
 ```
@@ -188,9 +190,14 @@ Do not count skips or missing tests as a passing run. The fake Play update manag
 run without a Play Store install or network access. The browser check force-stops browsers before
 reaching the app's failure notice, then checks that its store action brings a browser to the
 foreground without waiting for a network response. The handler tests save package enabled states,
-including inactive handlers, and the active handler list. After restoration, they read the device
+including inactive handlers, and the active handler list. Below API 29 the tests query the package
+API with the same flags, since the shell cannot accept query flags. On newer versions they use
+the shell to avoid package visibility filtering. Unexpected or empty shell output fails the query
+instead of being accepted as an empty handler list. After restoration, they read the device
 again and compare both with the saved values. A separate test deliberately fails an assertion after
 disabling the handlers and checks that restoration succeeds while preserving the original failure.
+`storeHandlerQueryRejectsErrorsInsteadOfReportingNoApps` preserves this distinction with the
+unsupported-option output, a package-manager error, partial output and empty output.
 
 Use that serial as `ANDROID_SERIAL` so no other connected device is touched. Run from this repository. Keep the APKs
 installed after the check: uninstalling deletes every pack in the debug app's storage.

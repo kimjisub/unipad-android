@@ -1,6 +1,9 @@
 package com.kimjisub.launchpad
 
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -222,6 +225,24 @@ class AppUpdateNoticeTest : BaseUITest() {
 	}
 
 	@Test
+	fun storeHandlerQueryRejectsErrorsInsteadOfReportingNoApps() {
+		assertEquals(emptyList<String>(), parseStoreApps("No activities found\n"))
+		assertEquals(listOf("org.example.browser"), parseStoreApps(
+			"org.example.browser/.BrowserActivity\norg.example.browser/.OtherActivity\n",
+		))
+		listOf(
+			"java.lang.IllegalArgumentException: Unknown option: --query-flags\n",
+			"Error: could not access the package manager\n",
+			"org.example.browser/.BrowserActivity\nError: incomplete query\n",
+			"",
+		).forEach { output ->
+			val error = runCatching { parseStoreApps(output) }.exceptionOrNull()
+			assertTrue("query error was accepted: $output", error is AssertionError)
+			assertTrue("query error output was lost", error!!.message!!.contains(output))
+		}
+	}
+
+	@Test
 	fun restsAreKeptOnDisk() {
 		PreferenceAppUpdateStore(context).apply {
 			declinedAt = 123L
@@ -312,19 +333,29 @@ class AppUpdateNoticeTest : BaseUITest() {
 			.any { activity -> browsers.any { activity.contains(" $it/") } }
 
 	/** Packages that can open the app's Play page: the Play Store app and any browser. */
+	@Suppress("DEPRECATION") // The flags overload also supports API 24 through 28.
 	private fun storeApps(includeDisabled: Boolean = false): List<String> {
 		// Include other browsers even when one browser is already the default.
 		val flags = PackageManager.MATCH_ALL or
 			(if (includeDisabled) PackageManager.MATCH_DISABLED_COMPONENTS else 0)
-		return device.executeShellCommand(
-			"cmd package query-activities --brief --user 0 --query-flags $flags " +
-				"-a android.intent.action.VIEW -d $STORE_PAGE",
-		)
-			.lines()
-			.map { it.trim().substringBefore('/') }
-			.filter { it.contains('.') && !it.contains(' ') }
-			.distinct()
-			.sorted()
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+			// The shell only accepts --query-flags from API 29. Before package visibility
+			// filtering, the package API can enumerate the same active and disabled handlers.
+			return context.packageManager.queryIntentActivities(
+				Intent(Intent.ACTION_VIEW, Uri.parse(STORE_PAGE)), flags,
+			).map { it.activityInfo.packageName }.distinct().sorted()
+		}
+		val command = "cmd package query-activities --components --user 0 --query-flags $flags " +
+			"-a android.intent.action.VIEW -d $STORE_PAGE"
+		return parseStoreApps(device.executeShellCommand(command))
+	}
+
+	private fun parseStoreApps(output: String): List<String> {
+		val lines = output.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+		if (lines == listOf("No activities found")) return emptyList()
+		val component = Regex("[a-zA-Z0-9_]+(?:\\.[a-zA-Z0-9_]+)+/[a-zA-Z0-9_.$]+")
+		assertTrue("store handler query failed: $output", lines.isNotEmpty() && lines.all(component::matches))
+		return lines.map { it.substringBefore('/') }.distinct().sorted()
 	}
 
 	/** Read the installed package, not the older copy in dumpsys's Hidden system packages section. */
