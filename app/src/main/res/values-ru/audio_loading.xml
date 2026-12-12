@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="audio_load_retry">Повторить</string>
-    <string name="audio_load_reason_limit">Слишком длинный или большой звук</string>
+    <string name="audio_load_reason_limit">Слишком длинный или большой файл</string>
     <string name="audio_load_reason_unreadable">Не удалось прочитать файл</string>
     <string name="audio_load_reason_decode">Не удалось воспроизвести звук</string>
-    <string name="audio_load_reason_memory">Недостаточно памяти устройства</string>
+    <string name="audio_load_reason_memory">Недостаточно оперативной памяти</string>
     <string name="sound_prep_progress_spoken">Загрузка звуков, %1$d %%</string>
     <string name="sound_prep_pressed">Звук ещё загружается\nПопробуйте чуть позже</string>
     <string name="sound_prep_release">Звук готов\nОтпустите и нажмите снова</string>

@@ -7,7 +7,7 @@
     <string name="pack_problem_audio">Suara tidak dapat diaktifkan</string>
     <string name="pack_problem_open_again">Buka lagi</string>
     <string name="pack_problem_restart">Mulai ulang aplikasi</string>
-    <string name="pack_issue_format">Baris %1$s dengan format salah</string>
+    <string name="pack_issue_format">Baris di %1$s dengan format salah</string>
     <string name="pack_issue_missing_sound">File suara tidak ditemukan</string>
     <string name="pack_issue_missing_file">File tidak ditemukan</string>
     <string name="pack_issue_missing_value">Nilai tidak ditemukan</string>

@@ -3,17 +3,17 @@
     <string name="pack_problem_cannot_open">Không thể mở gói này</string>
     <string name="pack_problem_list">Danh sách gói</string>
     <string name="pack_problem_memory">Không đủ bộ nhớ</string>
-    <string name="pack_problem_start">Không thể bắt đầu gói này</string>
+    <string name="pack_problem_start">Không thể khởi chạy gói này</string>
     <string name="pack_problem_audio">Không thể bật âm thanh</string>
     <string name="pack_problem_open_again">Mở lại</string>
     <string name="pack_problem_restart">Khởi động lại ứng dụng</string>
-    <string name="pack_issue_format">Dòng %1$s sai định dạng</string>
+    <string name="pack_issue_format">Các dòng trong %1$s sai định dạng</string>
     <string name="pack_issue_missing_sound">Không tìm thấy tệp âm thanh</string>
     <string name="pack_issue_missing_file">Không tìm thấy tệp</string>
     <string name="pack_issue_missing_value">Thiếu giá trị</string>
     <string name="pack_issue_guide">Cách tạo UniPack</string>
     <string name="pack_issue_line_number">Dòng %1$d</string>
     <plurals name="pack_issue_lines">
-        <item quantity="other">%1$d dòng chưa đọc được</item>
+        <item quantity="other">%1$d dòng không đọc được</item>
     </plurals>
 </resources>

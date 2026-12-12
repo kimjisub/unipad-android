@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pack_problem_cannot_open">Hindi mabuksan ang pack na ito</string>
-    <string name="pack_problem_list">Mga pack</string>
+    <string name="pack_problem_list">Listahan ng mga pack</string>
     <string name="pack_problem_memory">Kulang ang memory</string>
     <string name="pack_problem_start">Hindi masimulan ang pack na ito</string>
     <string name="pack_problem_audio">Hindi ma-on ang tunog</string>

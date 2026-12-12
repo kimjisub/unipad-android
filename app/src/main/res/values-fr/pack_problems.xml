@@ -11,7 +11,7 @@
     <string name="pack_issue_missing_sound">Fichier audio manquant</string>
     <string name="pack_issue_missing_file">Fichier manquant</string>
     <string name="pack_issue_missing_value">Valeur manquante</string>
-    <string name="pack_issue_guide">Créer un UniPack</string>
+    <string name="pack_issue_guide">Comment créer un UniPack</string>
     <string name="pack_issue_line_number">Ligne %1$d</string>
     <plurals name="pack_issue_lines">
         <item quantity="one">%1$d ligne non lue</item>

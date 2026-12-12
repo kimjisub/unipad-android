@@ -7,10 +7,10 @@
     <string name="pack_problem_audio">เปิดเสียงไม่ได้</string>
     <string name="pack_problem_open_again">เปิดอีกครั้ง</string>
     <string name="pack_problem_restart">เริ่มแอปใหม่</string>
-    <string name="pack_issue_format">บรรทัด %1$s ที่มีรูปแบบไม่ถูกต้อง</string>
+    <string name="pack_issue_format">บรรทัดใน %1$s ที่มีรูปแบบไม่ถูกต้อง</string>
     <string name="pack_issue_missing_sound">ไม่พบไฟล์เสียง</string>
     <string name="pack_issue_missing_file">ไม่พบไฟล์</string>
-    <string name="pack_issue_missing_value">ไม่มีค่า</string>
+    <string name="pack_issue_missing_value">ค่าที่ขาดหาย</string>
     <string name="pack_issue_guide">วิธีสร้าง UniPack</string>
     <string name="pack_issue_line_number">บรรทัดที่ %1$d</string>
     <plurals name="pack_issue_lines">

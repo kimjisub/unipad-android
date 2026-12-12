@@ -14,6 +14,6 @@
     <string name="pack_issue_guide">如何制作 UniPack</string>
     <string name="pack_issue_line_number">第 %1$d 行</string>
     <plurals name="pack_issue_lines">
-        <item quantity="other">未读取 %1$d 行</item>
+        <item quantity="other">未能读取 %1$d 行</item>
     </plurals>
 </resources>
