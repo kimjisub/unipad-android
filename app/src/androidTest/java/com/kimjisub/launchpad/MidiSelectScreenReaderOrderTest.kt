@@ -90,10 +90,10 @@ class MidiSelectScreenReaderOrderTest {
         compose.waitForIdle()
         awaitOrder("unknown model", listOf(saying(R.string.midi_status_unknown), saying(R.string.midi_status_web_guide, true),
             saying(R.string.midi_status_choose_model, true)))
-        val action = ScreenReaderOrder.activeRoot(automation = automation)
-            .findAccessibilityNodeInfosByText(str(R.string.midi_status_choose_model))
-            .first { it.isClickable }
-        assertTrue("TalkBack could not focus Choose model", action.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
+        val action = requireNotNull(actionNamed(ScreenReaderOrder.activeRoot(automation = automation), str(R.string.midi_status_choose_model))) {
+            "Choose model has no accessible button"
+        }
+        assertTrue("TalkBack could not focus Choose model", action.isAccessibilityFocused || action.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
         assertTrue("TalkBack could not activate Choose model", action.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         val deadline = SystemClock.uptimeMillis() + 5000L
         var name = ""
@@ -104,6 +104,18 @@ class MidiSelectScreenReaderOrderTest {
             SystemClock.sleep(100)
         } while (SystemClock.uptimeMillis() < deadline)
         assertTrue("TalkBack focus did not move to the model list: $name", name.contains(str(R.string.midi_lp_s)))
+    }
+
+    private fun actionNamed(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
+        node.refresh()
+        if (node.text?.toString()?.contains(label) == true || node.contentDescription?.toString()?.contains(label) == true) {
+            generateSequence(node) { it.parent }.firstOrNull { candidate ->
+                candidate.isClickable || candidate.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }
+            }?.let { return it }
+        }
+        return (0 until node.childCount).firstNotNullOfOrNull { index ->
+            node.getChild(index)?.let { actionNamed(it, label) }
+        }
     }
 
     /** Reads until [expected] appears in order (other items may sit between), as the screen may still be settling. */
