@@ -228,6 +228,15 @@ class AppUpdateNoticeTest : BaseUITest() {
 
 	@Test
 	fun storeHandlerQueryRejectsErrorsInsteadOfReportingNoApps() {
+		assertEquals(listOf("android", "org.example.browser"), parseInstalledApps(
+			"package:org.example.browser\npackage:android\npackage:org.example.browser\n",
+		))
+		listOf("Error: cannot list packages\n", "package:org.example.browser\nError: incomplete list\n", "")
+			.forEach { output ->
+				val error = runCatching { parseInstalledApps(output) }.exceptionOrNull()
+				assertTrue("package list error was accepted: $output", error is AssertionError)
+				assertTrue("package list error output was lost", error!!.message!!.contains(output))
+			}
 		assertEquals(emptyList<String>(), parseStoreApps("No activities found\n"))
 		assertEquals(listOf("org.example.browser"), parseStoreApps(
 			"org.example.browser/.BrowserActivity\norg.example.browser/.OtherActivity\n",
@@ -337,21 +346,30 @@ class AppUpdateNoticeTest : BaseUITest() {
 	/** Packages that can open the app's Play page: the Play Store app and any browser. */
 	@Suppress("DEPRECATION") // The flags overload also supports API 24 through 28.
 	private fun storeApps(includeDisabled: Boolean = false): List<String> {
-		// Include other browsers even when one browser is already the default.
+		// Enumerate explicitly: domain preferences can hide browsers even with MATCH_ALL.
 		val flags = PackageManager.MATCH_ALL or
 			(if (includeDisabled) PackageManager.MATCH_DISABLED_COMPONENTS else 0)
-		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-			// Before API 29, the shell cannot accept query flags. Query each package explicitly:
-			// domain preferences can hide browsers from an implicit query even with MATCH_ALL.
-			val packageManager = context.packageManager
-			return packageManager.getInstalledApplications(PackageManager.MATCH_DISABLED_COMPONENTS)
-				.flatMap { app -> packageManager.queryIntentActivities(
-					Intent(Intent.ACTION_VIEW, Uri.parse(STORE_PAGE)).setPackage(app.packageName), flags,
-				) }.map { it.activityInfo.packageName }.distinct().sorted()
-		}
-		val command = "cmd package query-activities --components --user 0 --query-flags $flags " +
-			"-a android.intent.action.VIEW -d $STORE_PAGE"
-		return parseStoreApps(device.executeShellCommand(command))
+		// The shell's package list also avoids package visibility filtering on API 30+.
+		val apps = parseInstalledApps(device.executeShellCommand("pm list packages --user 0"))
+		return apps.flatMap { app ->
+			if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+				// The older shell cannot accept query flags; use the package API instead.
+				context.packageManager.queryIntentActivities(
+					Intent(Intent.ACTION_VIEW, Uri.parse(STORE_PAGE)).setPackage(app), flags,
+				).map { it.activityInfo.packageName }
+			} else {
+				val command = "cmd package query-activities --components --user 0 --query-flags $flags " +
+					"-a android.intent.action.VIEW -d $STORE_PAGE -p $app"
+				parseStoreApps(device.executeShellCommand(command))
+			}
+		}.distinct().sorted()
+	}
+
+	private fun parseInstalledApps(output: String): List<String> {
+		val lines = output.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+		val installed = Regex("package:[a-zA-Z0-9_]+(?:\\.[a-zA-Z0-9_]+)*")
+		assertTrue("installed package query failed: $output", lines.isNotEmpty() && lines.all(installed::matches))
+		return lines.map { it.removePrefix("package:") }.distinct().sorted()
 	}
 
 	private fun parseStoreApps(output: String): List<String> {
