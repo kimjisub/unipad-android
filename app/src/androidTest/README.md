@@ -60,8 +60,13 @@ so no other test reports are queued. The test's default path checks that automat
 The real Store list and one real download are checked on the release candidate instead, by
 `scripts/release_store_check.py`.
 
-`scripts/ci-connected-tests.sh` saves `accelerometer_rotation` and `user_rotation` as found,
-without normalizing them. Its exit handler restores both after instrumentation has stopped,
+`scripts/ci-connected-tests.sh` saves `accelerometer_rotation` and `user_rotation` as found.
+Auto-rotate, or a lock to the natural rotation, is kept for the run. A lock to any other rotation
+(a phone left in reverse landscape, `user_rotation` 3 with auto-rotate off) is moved to the natural
+rotation before the tests start (`rotation_prepared` in `device-settings.json` and the summary
+line): below Android 13 a display size or density change re-locks it there, so the display tests
+refuse it, and from it the landscape side-bar checks could not turn the display. A lock that does
+not read back as natural stops the run. Its exit handler restores both after instrumentation has stopped,
 including when a test fails; absent settings are deleted again. When a time limit or a signal
 stops the run, Gradle ends but the instrumentation it started keeps running on the device and
 could write the rotation again later, so the handler first force-stops Orchestrator, the app and

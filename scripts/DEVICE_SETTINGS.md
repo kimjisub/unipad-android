@@ -28,8 +28,10 @@ Tests that turn the display into a tablet or a larger screen put these back when
 they end, but a run stopped inside one leaves them on the emulator: a later run then
 starts on a 720 dp-wide display, where the navigation bar is the taskbar and the
 navigation overlay wait never sees the phone bar height it expects. Navigation and
-cutout overlays and the user rotation are not reset here; the tests that change them
-restore what they found. A failed read, write or confirmation stops the run.
+cutout overlays are not reset here; the tests that change them restore what they found.
+The user rotation is kept unless it is locked to a rotation other than the natural one, which
+is moved to the natural rotation for the run and put back afterwards
+([the instrumented test inventory](../app/src/androidTest/README.md)). A failed read, write or confirmation stops the run.
 
 Preparation installs the debug app and test APK and runs `DeviceSettingsProbe`
 in the target app process. This is a separate instrumentation component, not a

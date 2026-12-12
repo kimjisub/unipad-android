@@ -15,9 +15,15 @@ SETTINGS = (
     ("global", "transition_animation_scale"),
     ("global", "animator_duration_scale"),
 )
-# Keep these as found rather than normalizing them. Instrumentation's own disconnect can
-# overwrite the saved angle after a JUnit rule has already restored it.
+# Recorded before the run and written back after it: instrumentation's own disconnect can overwrite
+# the saved angle after a JUnit rule has already restored it. Auto-rotate, or a lock to the natural
+# rotation, is kept as found. A lock to any other rotation is moved to the natural one for the run:
+# below Android 13 a size or density change re-locks it there, so the display tests refuse to start
+# from it, and a phone held in reverse landscape kept the landscape checks from turning the display
+# (a Galaxy Note10 on Android 12 left at user_rotation 3 failed 12 of them).
 ROTATION_SETTINGS = ("accelerometer_rotation", "user_rotation")
+NATURAL_ROTATION = "0"
+OTHER_ROTATIONS = ("1", "2", "3")
 # Display size and density overrides set with `wm`. Tests that turn the display into a tablet or a
 # larger screen put them back when they end, but a run stopped inside one (a time limit, a killed
 # process) leaves them on the emulator, and every later run starts on that screen.
@@ -136,6 +142,20 @@ class DeviceSettings:
     def rotation_snapshot(self):
         return {key: self.adb("shell", "settings", "get", "system", key) for key in ROTATION_SETTINGS}
 
+    def unlock_rotation(self, record):
+        """Move a lock to a rotation other than the natural one to the natural rotation, recording it
+        in `rotation_prepared`; `finish` writes the recorded lock back."""
+        found = record["rotation_before"]
+        if found["accelerometer_rotation"] == "1" or found["user_rotation"] not in OTHER_ROTATIONS:
+            return
+        self.save(record)
+        self.adb("shell", "settings", "put", "system", "user_rotation", NATURAL_ROTATION)
+        prepared = self.rotation_snapshot()
+        record["rotation_prepared"] = prepared
+        if prepared["user_rotation"] != NATURAL_ROTATION:
+            raise RuntimeError(f"Display rotation stayed locked to {prepared['user_rotation']} after locking it "
+                               f"to {NATURAL_ROTATION}")
+
     def reset(self, full_key, device_defaults=None):
         namespace, key = full_key.split(".")
         if full_key in (device_defaults or {}):
@@ -157,7 +177,9 @@ class DeviceSettings:
         display_restore = record.get("display_restore", {}).get("status")
         summary = (f"device_settings: status={record['status']} time={record['started_at']} "
                    f"reset={changes} verified_at={record.get('verified_at', 'pending')} "
-                   f"rotation_restore={record.get('rotation_restore_status', 'pending')} "
+                   + (f"rotation_prepared={record['rotation_prepared']['user_rotation']} "
+                      if "rotation_prepared" in record else "")
+                   + f"rotation_restore={record.get('rotation_restore_status', 'pending')} "
                    + (f"display_restore={display_restore} " if display_restore else "")
                    + f"test_apps={record.get('test_apps_stop', {}).get('status', 'pending')}")
         (self.directory / "device-settings-summary.txt").write_text(summary + "\n")
@@ -172,6 +194,7 @@ class DeviceSettings:
             if "resolution_error" in before:
                 raise RuntimeError(f"{before['resolution_error']}: the display size and density cannot be "
                                    "put back. Choose the screen resolution again in the phone's display settings")
+            self.unlock_rotation(record)
             record["reset"] = [key for key, value in before["values"].items() if not is_default(key, value, before)]
             self.save(record)
             for full_key in record["reset"]:
