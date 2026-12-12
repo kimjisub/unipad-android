@@ -25,7 +25,6 @@
 	<string name="edit">Modifica</string>
 	<string name="ignore">Ignora</string>
 	<string name="apply">Applica</string>
-	<string name="restart">Riavvia</string>
 	<string name="using">In uso</string>
 	<string name="path">Percorso</string>
 	<string name="quit">Esci</string>
@@ -139,11 +138,7 @@
 	<string name="import_pack_structure">Struttura del pack</string>
 	<string name="close">Chiudi</string>
 	<string name="copied">Copiato negli appunti.</string>
-	<string name="skinMemoryErr">Impossibile applicare la skin.\nRiavvia l\'app.</string>
-	<string name="skinErr">Impossibile applicare la skin.\nReimposta la skin.</string>
 
-	<string name="outOfMemory">Memoria esaurita..\nLibera memoria e riprova.</string>
-	<string name="outOfCPU">Impossibile avviare il pack\na causa delle specifiche del telefono…\nRiprova.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Apri</string>
@@ -154,7 +149,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Vuoi riavviare l\'app?</string>
 
 	<string name="theme_import_success">Tema importato con successo.</string>
 	<string name="theme_import_failed">Importazione tema fallita.</string>

@@ -353,7 +353,7 @@ class PlayActivityViewModelAutoPlayReleaseTest {
 	@Test fun controllerPadAfterPermanentFocusLossRequestsAudioAndPlays() =
 		manualPadAfterPermanentFocusLoss(controller = true)
 
-	@Test fun deniedPadPressShowsNoticeAndRequiresAnotherPress() {
+	@Test fun deniedPadPressMarksOutputWithoutANoticeAndRequiresAnotherPress() {
 		start(autoplay = false)
 		val ui = mockk<PlayActivityViewModel.UiCallback>(relaxed = true)
 		vm.uiCallback = ui
@@ -362,7 +362,8 @@ class PlayActivityViewModelAutoPlayReleaseTest {
 		vm.interruptPlayback()
 		vm.padTouch(0, 0, true)
 		vm.padTouch(0, 0, false)
-		verify(exactly = 1) { ui.showToast(com.kimjisub.launchpad.R.string.playback_audio_unavailable) }
+		verify(exactly = 0) { ui.showToast(any()) }
+		assertTrue(vm.playbackAudioUnavailable)
 		assertEquals(1, requests)
 		assertEquals(0, engine.playCount)
 		assertNull(vm.channelManager.get(0, 0))
@@ -375,6 +376,7 @@ class PlayActivityViewModelAutoPlayReleaseTest {
 		assertEquals("Granting a later request cannot recreate a rejected press", 0, engine.playCount)
 		vm.padTouch(0, 0, true)
 		assertEquals(2, requests)
+		assertFalse(vm.playbackAudioUnavailable)
 		assertEquals(1, engine.playCount)
 		vm.padTouch(0, 0, false)
 		assertTrue(engine.voices.isEmpty())

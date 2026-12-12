@@ -25,7 +25,6 @@
 	<string name="edit">संपादित करें</string>
 	<string name="ignore">अनदेखा करें</string>
 	<string name="apply">लागू करें</string>
-	<string name="restart">पुनः आरंभ</string>
 	<string name="using">उपयोग में</string>
 	<string name="path">पथ</string>
 	<string name="quit">बाहर निकलें</string>
@@ -138,11 +137,7 @@
 	<string name="import_pack_structure">पैक की संरचना</string>
 	<string name="close">बंद करें</string>
 	<string name="copied">क्लिपबोर्ड पर कॉपी हुआ।</string>
-	<string name="skinMemoryErr">स्किन लागू करने में विफल।\nऐप पुनः आरंभ करें।</string>
-	<string name="skinErr">स्किन लागू करने में विफल।\nस्किन रीसेट करें।</string>
 
-	<string name="outOfMemory">मेमोरी समाप्त..\nकुछ मेमोरी खाली करें और पुनः प्रयास करें।</string>
-	<string name="outOfCPU">फोन की विशेषताओं के कारण\nपैक शुरू नहीं हो सका…\nपुनः प्रयास करें।</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">खोलें</string>
@@ -153,7 +148,6 @@
 
 	<!--Theme-->
 	<string name="theme">थीम</string>
-	<string name="doYouWantToRestartApp">क्या आप ऐप पुनः आरंभ करना चाहते हैं?</string>
 
 	<string name="theme_import_success">थीम सफलतापूर्वक आयात हुई।</string>
 	<string name="theme_import_failed">थीम आयात विफल।</string>

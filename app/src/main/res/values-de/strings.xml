@@ -25,7 +25,6 @@
 	<string name="edit">Bearbeiten</string>
 	<string name="ignore">Ignorieren</string>
 	<string name="apply">Anwenden</string>
-	<string name="restart">Neustart</string>
 	<string name="using">In Verwendung</string>
 	<string name="path">Pfad</string>
 	<string name="quit">Beenden</string>
@@ -138,11 +137,7 @@
 	<string name="import_pack_structure">Pack-Aufbau</string>
 	<string name="close">Schließen</string>
 	<string name="copied">In die Zwischenablage kopiert.</string>
-	<string name="skinMemoryErr">Skin konnte nicht angewendet werden.\nApp neu starten.</string>
-	<string name="skinErr">Skin konnte nicht angewendet werden.\nSkin zurücksetzen.</string>
 
-	<string name="outOfMemory">Nicht genügend Speicher..\nSpeicher freigeben und erneut versuchen.</string>
-	<string name="outOfCPU">Pack konnte nicht gestartet werden\naufgrund der Telefonspezifikationen…\nErneut versuchen.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Öffnen</string>
@@ -153,7 +148,6 @@
 
 	<!--Theme-->
 	<string name="theme">Design</string>
-	<string name="doYouWantToRestartApp">Möchten Sie die App neu starten?</string>
 
 	<string name="theme_import_success">Design erfolgreich importiert.</string>
 	<string name="theme_import_failed">Design-Import fehlgeschlagen.</string>

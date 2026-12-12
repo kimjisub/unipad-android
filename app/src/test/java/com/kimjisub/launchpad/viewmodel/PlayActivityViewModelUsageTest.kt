@@ -377,18 +377,38 @@ class PlayActivityViewModelUsageTest {
 	}
 
 	@Test
-	fun outputStartFailureDoesNotBlameDevicePerformanceAndStillClosesTheScreen() {
+	fun outputStartFailureShowsTheAudioState() {
 		val vm = newVm(FakeEngine(startOk = false))
 		val notices = mutableListOf<Int>()
 		val callback = mockk<PlayActivityViewModel.UiCallback>(relaxed = true)
-		every { callback.finishWithNotice(any()) } answers { notices += firstArg<Int>() }
+		every { callback.showStartFailure(any()) } answers { notices += firstArg<Int>() }
 		vm.uiCallback = callback
 		load(vm, createPack())
 		startPlayback(vm)
 		runUntil { notices.isNotEmpty() }
 		assertEquals(1, notices.size)
-		assertNotEquals(com.kimjisub.launchpad.R.string.outOfCPU, notices.single())
-		verify(exactly = 1) { callback.finishWithNotice(notices.single()) }
+		assertEquals(com.kimjisub.launchpad.R.string.pack_problem_audio, notices.single())
+		verify(exactly = 1) { callback.showStartFailure(notices.single()) }
+	}
+
+	@Test fun engineMemoryFailureKeepsItsRecoveryStateWithoutAnAttachedScreen() =
+		startFailureWithoutScreen(OutOfMemoryError("injected engine allocation failure"), com.kimjisub.launchpad.R.string.pack_problem_memory)
+
+	@Test fun engineSetupFailureKeepsItsRecoveryStateWithoutAnAttachedScreen() =
+		startFailureWithoutScreen(UnsatisfiedLinkError("injected engine setup failure"), com.kimjisub.launchpad.R.string.pack_problem_start)
+
+	private fun startFailureWithoutScreen(failure: Throwable, title: Int) {
+		val engine = object : SoundRunner.Engine by FakeEngine() {
+			override fun start(): Boolean = throw failure
+		}
+		val vm = newVm(engine)
+		vm.uiCallback = null
+		load(vm, createPack())
+		startPlayback(vm)
+		runUntil { vm.packFailureTitle != null }
+		assertEquals(title, vm.packFailureTitle)
+		assertFalse(vm.enable)
+		assertFalse(vm.soundLoadingActive)
 	}
 
     @Test fun aPartialDecodeFailureIsNotRecordedAsSuccessfulCompatibility() {
@@ -808,7 +828,7 @@ class PlayActivityViewModelUsageTest {
 		val vm = newVm(engine)
 		val notices = mutableListOf<Int>()
 		val callback = mockk<PlayActivityViewModel.UiCallback>(relaxed = true)
-		every { callback.finishWithNotice(any()) } answers { notices += firstArg<Int>() }
+		every { callback.showStartFailure(any()) } answers { notices += firstArg<Int>() }
 		vm.uiCallback = callback
 		load(vm, createPack())
 		startPlayback(vm)
@@ -817,7 +837,7 @@ class PlayActivityViewModelUsageTest {
         assertEquals(true, vm.soundLoadReport?.allFailed)
         assertEquals(listOf(SoundRunner.FailureReason.MEMORY), vm.soundLoadReport!!.failures.map { it.reason })
         assertEquals("Nothing opens over the pads; the menu holds the failure", false, vm.isOptionWindowVisible)
-        verify(exactly = 0) { callback.finishWithNotice(any()) }
+        verify(exactly = 0) { callback.showStartFailure(any()) }
 	}
 
 	/** A pack of only LEDs or auto play has nothing to decode; its load still ends and a press still starts a session. */

@@ -25,7 +25,6 @@
 	<string name="edit">Sunting</string>
 	<string name="ignore">Abaikan</string>
 	<string name="apply">Guna</string>
-	<string name="restart">Mulakan Semula</string>
 	<string name="using">Sedang Digunakan</string>
 	<string name="path">Laluan</string>
 	<string name="quit">Keluar</string>
@@ -137,11 +136,7 @@
 	<string name="import_pack_structure">Struktur pek</string>
 	<string name="close">Tutup</string>
 	<string name="copied">Disalin ke papan keratan.</string>
-	<string name="skinMemoryErr">Gagal menggunakan skin.\nMulakan semula aplikasi.</string>
-	<string name="skinErr">Gagal menggunakan skin.\nReset skin.</string>
 
-	<string name="outOfMemory">Kehabisan memori..\nKosongkan memori dan cuba lagi.</string>
-	<string name="outOfCPU">Tidak dapat memulakan pack\nkerana spesifikasi telefon…\nCuba lagi.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Buka</string>
@@ -152,7 +147,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Adakah anda mahu mulakan semula aplikasi?</string>
 
 	<string name="theme_import_success">Tema berjaya diimport.</string>
 	<string name="theme_import_failed">Gagal mengimport tema.</string>

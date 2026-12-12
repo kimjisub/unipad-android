@@ -25,7 +25,6 @@
 	<string name="edit">I-edit</string>
 	<string name="ignore">Balewalain</string>
 	<string name="apply">Ilapat</string>
-	<string name="restart">I-restart</string>
 	<string name="using">Ginagamit</string>
 	<string name="path">Path</string>
 	<string name="quit">Lumabas</string>
@@ -127,11 +126,7 @@
 	<string name="import_pack_structure">Istruktura ng pack</string>
 	<string name="close">Isara</string>
 	<string name="copied">Kinopya sa clipboard.</string>
-	<string name="skinMemoryErr">Nabigong i-apply ang skin.\nI-restart ang app.</string>
-	<string name="skinErr">Nabigong i-apply ang skin.\nI-reset ang skin.</string>
 
-	<string name="outOfMemory">Walang sapat na memorya..\nMagpalaya ng memorya at subukan muli.</string>
-	<string name="outOfCPU">Hindi nasimulan ang pack\ndahil sa specs ng telepono…\nSubukan muli.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Buksan</string>
@@ -142,7 +137,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Gusto mo bang i-restart ang app?</string>
 
 	<string name="theme_import_success">Matagumpay na na-import ang tema.</string>
 	<string name="theme_import_failed">Nabigong mag-import ng tema.</string>

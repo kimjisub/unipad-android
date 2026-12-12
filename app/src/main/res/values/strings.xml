@@ -25,7 +25,6 @@
 	<string name="edit">Edit</string>
 	<string name="ignore">Ignore</string>
 	<string name="apply">Apply</string>
-	<string name="restart">Restart</string>
 	<string name="using">Using</string>
 	<string name="path">Path</string>
 	<string name="quit">Quit</string>
@@ -139,13 +138,7 @@
 	<string name="close">Close</string>
 	<string name="copied">Copied to clipboard.</string>
 	<string name="no_app_for_link">No app on this device can open this link.</string>
-	<string name="skinMemoryErr">Failed to apply skin.\nRestart app.</string>
-	<string name="skinErr">Failed to apply skin.\nReset skin.</string>
 
-	<string name="outOfMemory">Out of memory..\nFree some memory and retry.</string>
-	<string name="audio_output_unavailable">Couldn\'t open audio output.\nTry opening the pack again.</string>
-	<string name="playback_audio_unavailable">Audio is unavailable. Tap a pad or Play to try again.</string>
-	<string name="outOfCPU">Couldn\'t start pack\nbecause of phone specifications…\nTry again.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Open</string>
@@ -167,7 +160,6 @@
 
 	<!--Theme-->
 	<string name="theme">Theme</string>
-	<string name="doYouWantToRestartApp">Do you want to restart the app?</string>
 
 	<string name="theme_import_success">Theme imported successfully.</string>
 	<string name="theme_import_failed">Failed to import theme.</string>

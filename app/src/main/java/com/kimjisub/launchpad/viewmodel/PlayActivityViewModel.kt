@@ -165,7 +165,7 @@ class PlayActivityViewModel(
 		fun setLedChain(c: Int)
 		fun updateTraceLogOverlay()
 		fun showToast(resId: Int)
-		fun finishWithNotice(resId: Int)
+		fun showStartFailure(resId: Int)
 		fun copyToClipboard(text: String)
 		fun setChainViewVisibility(index: Int, visibility: Int)
 		fun startGuideAnimation(x: Int, y: Int, targetWallTimeMs: Long)
@@ -224,6 +224,7 @@ class PlayActivityViewModel(
 	var isOptionWindowVisible by mutableStateOf(false)
 
 	// Unipack loading state
+	var packFailureTitle by mutableStateOf<Int?>(null)
 	var unipackLoading by mutableStateOf(true)
 	var loadingPhase by mutableStateOf("")
 	var loadingPhaseIndex by mutableIntStateOf(0)
@@ -298,7 +299,7 @@ class PlayActivityViewModel(
 		private set
 
 	/** What the menu panel shows: the menu itself, or the sounds that failed and the retry inside it. */
-	enum class MenuPage { MAIN, SOUND_FAILURES, RETRY_CONFIRM }
+	enum class MenuPage { MAIN, PACK_ISSUES, SOUND_FAILURES, RETRY_CONFIRM }
 	var menuPage by mutableStateOf(MenuPage.MAIN)
 
 	/** Opens the menu at the list of sounds that failed, as the indicator's red mark does. */
@@ -311,8 +312,11 @@ class PlayActivityViewModel(
 	 * The audio output could not be opened again while the pack was open, so nothing can sound: every
 	 * sound and held input was let go and auto play stopped. Cleared once the output opens again.
 	 */
-	var audioOutputLost by mutableStateOf(false)
-		private set
+	private var engineOutputLost by mutableStateOf(false)
+	private var audioFocusDenied by mutableStateOf(false)
+	val audioOutputLost: Boolean get() = engineOutputLost
+	/** A denied focus request uses the same mark, but a fresh pad or Play press can request it again. */
+	val playbackAudioUnavailable: Boolean get() = engineOutputLost || audioFocusDenied
 
 	/** "All sounds are ready" for screen readers: once for the sounds this view model prepares. */
 	val soundReadyNotice = SoundReadyNotice()
@@ -451,9 +455,9 @@ class PlayActivityViewModel(
 
 	private fun acquirePlaybackAudio(): Boolean {
 		val allowed = requestAudioFocus?.invoke() ?: audioFocusPolicy.hasFocus
+		audioFocusDenied = !allowed
 		if (!allowed) {
 			interruptPlayback()
-			uiCallback?.showToast(string.playback_audio_unavailable)
 		}
 		return allowed
 	}
@@ -673,7 +677,7 @@ class PlayActivityViewModel(
 
 				override fun onOutputChanged(available: Boolean) {
 					viewModelScope.launch {
-						audioOutputLost = !available
+						engineOutputLost = !available
 						// Auto play does not start again by itself when the output returns.
 						if (!available) suspendForLostOutput()
 						// The menu's mode key goes dark while no mode can start, and lights again after.
@@ -708,12 +712,15 @@ class PlayActivityViewModel(
 						progress.applyNow()
 						soundLoadingActive = false
 						soundResultsSettled = true
-						uiCallback?.finishWithNotice(
-							when (throwable) {
-								is SoundRunner.AudioOutputUnavailableException -> string.audio_output_unavailable
-								else -> string.outOfCPU
-							}
-						)
+						val title = when (throwable) {
+								is SoundRunner.AudioOutputUnavailableException -> string.pack_problem_audio
+								is OutOfMemoryError -> string.pack_problem_memory
+								else -> string.pack_problem_start
+						}
+						packFailureTitle = title
+						enable = false
+						interruptPlayback()
+						uiCallback?.showStartFailure(title)
 					}
 				}
 			})

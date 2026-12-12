@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">Hindi mabuksan ang pack na ito</string>
+    <string name="pack_problem_list">Mga pack</string>
+    <string name="pack_problem_memory">Kulang ang memory</string>
+    <string name="pack_problem_start">Hindi masimulan ang pack na ito</string>
+    <string name="pack_problem_audio">Hindi ma-on ang tunog</string>
+    <string name="pack_problem_open_again">Buksan muli</string>
+    <string name="pack_problem_restart">I-restart ang app</string>
+    <string name="pack_issue_format">Maling format ng mga linya sa %1$s</string>
+    <string name="pack_issue_missing_sound">Nawawalang sound file</string>
+    <string name="pack_issue_missing_file">Nawawalang file</string>
+    <string name="pack_issue_missing_value">Nawawalang value</string>
+    <string name="pack_issue_guide">Paano gumawa ng UniPack</string>
+    <string name="pack_issue_line_number">Linya %1$d</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="one">%1$d linyang hindi nabasa</item>
+        <item quantity="other">%1$d linyang hindi nabasa</item>
+    </plurals>
+</resources>

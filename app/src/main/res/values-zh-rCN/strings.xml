@@ -26,7 +26,6 @@
 	<string name="edit">编辑</string>
 	<string name="ignore">忽略</string>
 	<string name="apply">应用</string>
-	<string name="restart">重新启动</string>
 	<string name="using">使用中</string>
 	<string name="path">路径</string>
 	<string name="quit">退出</string>
@@ -137,11 +136,7 @@
 	<string name="import_pack_structure">UniPack 结构</string>
 	<string name="close">关闭</string>
 	<string name="copied">已复制到剪贴板。</string>
-	<string name="skinMemoryErr">皮肤应用失败。\n重新启动应用程序。</string>
-	<string name="skinErr">皮肤应用失败。\n重置皮肤。</string>
 
-	<string name="outOfMemory">内存不足..\n释放一些内存并重试。</string>
-	<string name="outOfCPU">由于手机规格无法启动包…\n请重试。</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">打开</string>
@@ -152,7 +147,6 @@
 
 	<!--Theme-->
 	<string name="theme">主题</string>
-	<string name="doYouWantToRestartApp">您想重新启动应用吗？</string>
 
 	<string name="theme_import_success">主题导入成功。</string>
 	<string name="theme_import_failed">主题导入失败。</string>

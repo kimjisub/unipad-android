@@ -124,6 +124,7 @@ class FontScaleWorkStateTest {
                     }
                     "warning" -> {
                         assertTrue("Expected warning, got $result", result is ImportResult.Warning)
+                        assertFalse("Parser diagnostics must not enter the import screen", (result as ImportResult.Warning).message.contains("info :"))
                         awaitText(context.getString(R.string.warning), "import_${hold}_${outcome}")
                     }
                     "error" -> {
