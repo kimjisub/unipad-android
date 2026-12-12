@@ -208,9 +208,9 @@ object MidiConnection {
 		if (target != null) return MidiConnectionStatus(
 			target.usbDevice.deviceId, target.announcedName,
 			target.inputObservation.phase(SystemClock.elapsedRealtime()), target.manuallyChosen,
-			target.detectedFirmware, target.modelUnknown,
+			target.detectedFirmware, target.modelUnknown, target.inputObservation.active(SystemClock.elapsedRealtime()),
 		)
-		transportObservation?.let { return it.status.copy(phase = it.input.phase(SystemClock.elapsedRealtime())) }
+		transportObservation?.let { return it.status.copy(phase = it.input.phase(SystemClock.elapsedRealtime()), padActive = it.input.active(SystemClock.elapsedRealtime())) }
 		val pending = devicesNeedingPermission(permissionManager)
 		val permissionDevice = pending.firstOrNull { it.deviceId == sessionId } ?: pending.firstOrNull()
 		if (permissionDevice != null) return MidiConnectionStatus(
@@ -377,7 +377,7 @@ object MidiConnection {
 			}
 
 			override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) {
-				session.inputObservation.pad(x, y)
+				if (upDown) session.inputObservation.pad(x, y)
 				val mappedY = if (isFlippedForReflection(session)) 7 - y else y
 				controller?.onPadTouch(x, mappedY, upDown, velocity)
 			}
@@ -579,6 +579,26 @@ object MidiConnection {
 		// the end of initConnection to finish wiring the driver created inside initDevice()).
 		for (session in sessions.values) {
 			setDriverListener(session.driver, makeSendListener(session), makeReceiveListener(session))
+		}
+	}
+
+	/** Rescan attached USB devices without replacing a live USB or virtual connection. */
+	fun reconnect(context: Context) {
+		val manager = context.getSystemService(Context.USB_SERVICE) as? UsbManager ?: return
+		usbManager = manager
+		appContext = context.applicationContext
+		midiManager = context.getSystemService(Context.MIDI_SERVICE) as? MidiManager
+		installListeners()
+		if (virtualTransportAttached) return
+		try {
+			for (device in manager.deviceList.values) {
+				if (!dualPadModeEnabled && sessions.isNotEmpty()) break
+				if (!sessions.containsKey(device.deviceId) && looksLikeMidiDevice(device) && manager.hasPermission(device)) {
+					initDevice(device)
+				}
+			}
+		} catch (e: RuntimeException) {
+			Log.err("USB enumeration failed", e)
 		}
 	}
 
@@ -1274,7 +1294,7 @@ object MidiConnection {
 		return object : DriverRef.OnReceiveSignalListener by receiver {
 			override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) {
 				// A callback already in flight belongs to the connection that registered it.
-				if (transportObservation?.input === input) input.pad(x, y)
+				if (upDown && transportObservation?.input === input) input.pad(x, y)
 				receiver.onPadTouch(x, y, upDown, velocity)
 			}
 		}
