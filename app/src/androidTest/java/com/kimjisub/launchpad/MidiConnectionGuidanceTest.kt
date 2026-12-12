@@ -120,7 +120,12 @@ class MidiConnectionGuidanceTest {
                 assertTrue(TestCaptures.save(device, "guidance/$language-${scale.toInt()}-$name-layout.txt") { it.writeText(report); true })
                 assertTrue(TestCaptures.screenshot(device, "guidance/$language-${scale.toInt()}-$name.png"))
                 assertEquals("Status title must use one line", 1, layouts.single().lineCount)
-                if (scale == 1f && layout.hasVisualOverflow) clippedTitles.add(report)
+                // A paragraph can keep the available width even when Text wraps its own width to
+                // the glyphs. Check the rendered line rather than that larger paragraph box.
+                if (layout.isLineEllipsized(0) || layout.getLineEnd(0, visibleEnd = true) != title.length ||
+                    layout.getLineRight(0) > layout.size.width + 1 || layout.getLineBottom(0) > layout.size.height + 1) {
+                    clippedTitles.add(report)
+                }
                 val expectedAction = when (name) {
                     "none", "disconnected" -> R.string.midi_status_reconnect
                     "permission" -> R.string.midi_status_allow
@@ -137,7 +142,7 @@ class MidiConnectionGuidanceTest {
                 assertEquals(0, reconnects)
                 assertEquals(0, allows)
             }
-            assertTrue("Normal titles clipped:\n${clippedTitles.joinToString("\n")}", clippedTitles.isEmpty())
+            assertTrue("Status titles clipped:\n${clippedTitles.joinToString("\n")}", clippedTitles.isEmpty())
         } finally {
             device.executeShellCommand(if (original == "null") "settings delete system font_scale" else "settings put system font_scale $original")
         }

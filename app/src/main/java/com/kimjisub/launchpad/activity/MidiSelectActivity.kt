@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -74,6 +75,7 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -394,217 +396,228 @@ internal fun MidiSelectScreen(
 	// Keep the confirmation button and final device row above the navigation bar.
 	val barsAndCutout = WindowInsets.barsAndCutout
 	val safeBottom = barsAndCutout.only(WindowInsetsSides.Bottom)
-	Row(
+	val density = LocalDensity.current
+	val minCardWidth = 112.dp * density.fontScale
+	val measurer = rememberTextMeasurer()
+	// The permission label is the longest status in both supported connection-screen languages.
+	val titleWidth = with(density) {
+		measurer.measure(stringResource(R.string.midi_status_permission), MaterialTheme.typography.titleSmall,
+			softWrap = false, maxLines = 1).size.width.toDp()
+	}
+	BoxWithConstraints(
 		modifier = Modifier
 			.fillMaxSize()
 			.background(MaterialTheme.colorScheme.background)
-			.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))
-			.semantics { isTraversalGroup = true },
+			.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)),
 	) {
-		// Left panel (~35%) - Selected device preview
-		Column(
-			modifier = Modifier
-				.weight(0.35f)
-				.fillMaxHeight()
-				.windowInsetsPadding(safeBottom)
-				.padding(12.dp),
-			horizontalAlignment = Alignment.CenterHorizontally,
-		) {
+		// Reserve the icon, web button and padding without shrinking the user's chosen text size.
+		val leftWidth = maxOf(maxWidth * 0.35f, titleWidth + 124.dp)
+			.coerceAtMost((maxWidth - minCardWidth - 32.dp).coerceAtLeast(0.dp))
+		Row(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
+			// Selected device preview and connection actions.
 			Column(
-				// Scrolling makes this column its own reading group unless an outer modifier says otherwise;
-				// without that the help on the right is read after the model and switches.
-				modifier = Modifier.weight(1f).fillMaxWidth().semantics { isTraversalGroup = false }
-					.verticalScroll(rememberScrollState()),
+				modifier = Modifier
+					.width(leftWidth)
+					.fillMaxHeight()
+					.windowInsetsPadding(safeBottom)
+					.padding(12.dp),
 				horizontalAlignment = Alignment.CenterHorizontally,
 			) {
+				Column(
+					// Scrolling makes this column its own reading group unless an outer modifier says otherwise;
+					// without that the help on the right is read after the model and switches.
+					modifier = Modifier.weight(1f).fillMaxWidth().semantics { isTraversalGroup = false }
+						.verticalScroll(rememberScrollState()),
+					horizontalAlignment = Alignment.CenterHorizontally,
+				) {
 
-				MidiStatusPanel(status, onAllow, onReconnect = {
-					if (!reconnecting) scope.launch {
-						reconnecting = true
-						try { onReconnect(); delay(1000) } finally { reconnecting = false }
+					MidiStatusPanel(status, onAllow, onReconnect = {
+						if (!reconnecting) scope.launch {
+							reconnecting = true
+							try { onReconnect(); delay(1000) } finally { reconnecting = false }
+						}
+					}, onChooseModel = chooseModel, onBrowse = onBrowse, reconnecting = reconnecting)
+					// With two pads connected, picking a model below needs to know which
+					// physical device it applies to - pick that here first.
+					if (connectedSessions.size > 1) {
+						Spacer(modifier = Modifier.height(12.dp))
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							horizontalArrangement = Arrangement.spacedBy(8.dp),
+						) {
+							connectedSessions.forEach { session ->
+								val isSelected = session.sessionId == selectedSessionId
+								Text(
+									text = if (session.isPrimary) "1: ${session.deviceName}" else "2: ${session.deviceName}",
+									color = if (isSelected)
+										MaterialTheme.colorScheme.primary
+									else
+										MaterialTheme.colorScheme.onSurfaceVariant,
+									style = MaterialTheme.typography.labelMedium,
+									modifier = Modifier
+										.clip(RoundedCornerShape(8.dp))
+										.background(
+											if (isSelected)
+												MaterialTheme.colorScheme.surface
+											else
+												Color.Transparent
+										)
+										.border(
+											1.dp,
+											if (isSelected)
+												MaterialTheme.colorScheme.primary
+											else
+												MaterialTheme.colorScheme.surfaceVariant,
+											RoundedCornerShape(8.dp),
+										)
+										.clickable { onSessionTargetSelect(session.sessionId) }
+										.padding(horizontal = 10.dp, vertical = 6.dp),
+								)
+							}
+						}
 					}
-				}, onChooseModel = chooseModel, onBrowse = onBrowse, reconnecting = reconnecting)
-				// With two pads connected, picking a model below needs to know which
-				// physical device it applies to - pick that here first.
-				if (connectedSessions.size > 1) {
+
 					Spacer(modifier = Modifier.height(12.dp))
-					Row(
-						modifier = Modifier.fillMaxWidth(),
-						horizontalArrangement = Arrangement.spacedBy(8.dp),
-					) {
-						connectedSessions.forEach { session ->
-							val isSelected = session.sessionId == selectedSessionId
+
+					Crossfade(
+						targetState = selectedIndex,
+						label = "devicePreview",
+					) { index ->
+						val device = midiDevices[index]
+						Column(
+							modifier = Modifier.semantics { isTraversalGroup = true; traversalIndex = 3f },
+							horizontalAlignment = Alignment.CenterHorizontally,
+						) {
+							Image(
+								painter = painterResource(device.iconResId),
+								contentDescription = null,
+								modifier = Modifier.size(120.dp),
+							)
+							Spacer(modifier = Modifier.height(8.dp))
 							Text(
-								text = if (session.isPrimary) "1: ${session.deviceName}" else "2: ${session.deviceName}",
-								color = if (isSelected)
-									MaterialTheme.colorScheme.primary
-								else
-									MaterialTheme.colorScheme.onSurfaceVariant,
-								style = MaterialTheme.typography.labelMedium,
-								modifier = Modifier
-									.clip(RoundedCornerShape(8.dp))
-									.background(
-										if (isSelected)
-											MaterialTheme.colorScheme.surface
-										else
-											Color.Transparent
-									)
-									.border(
-										1.dp,
-										if (isSelected)
-											MaterialTheme.colorScheme.primary
-										else
-											MaterialTheme.colorScheme.surfaceVariant,
-										RoundedCornerShape(8.dp),
-									)
-									.clickable { onSessionTargetSelect(session.sessionId) }
-									.padding(horizontal = 10.dp, vertical = 6.dp),
+								text = stringResource(device.nameResId),
+								color = MaterialTheme.colorScheme.onBackground,
+								style = MaterialTheme.typography.titleMedium,
+								textAlign = TextAlign.Center,
 							)
 						}
 					}
-				}
 
-				Spacer(modifier = Modifier.height(12.dp))
+					Spacer(modifier = Modifier.height(16.dp))
 
-				Crossfade(
-					targetState = selectedIndex,
-					label = "devicePreview",
-				) { index ->
-					val device = midiDevices[index]
-					Column(
-						modifier = Modifier.semantics { isTraversalGroup = true; traversalIndex = 3f },
-						horizontalAlignment = Alignment.CenterHorizontally,
+					HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+
+					Spacer(modifier = Modifier.height(16.dp))
+
+					// Dual pad mode - pick this BEFORE plugging in a second Launchpad.
+					// Off: only the first device found connects (original single-pad behavior).
+					// On: a second device connecting is accepted as a mirrored session.
+					Row(
+						modifier = Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = 4f },
+						horizontalArrangement = Arrangement.SpaceBetween,
+						verticalAlignment = Alignment.CenterVertically,
 					) {
-						Image(
-							painter = painterResource(device.iconResId),
-							contentDescription = null,
-							modifier = Modifier.size(120.dp),
-						)
-						Spacer(modifier = Modifier.height(8.dp))
 						Text(
-							text = stringResource(device.nameResId),
+							text = stringResource(R.string.midi_dual_pad_mode),
+							modifier = Modifier.weight(1f),
 							color = MaterialTheme.colorScheme.onBackground,
-							style = MaterialTheme.typography.titleMedium,
-							textAlign = TextAlign.Center,
+							style = MaterialTheme.typography.bodyMedium,
+						)
+						Switch(
+							checked = dualPadModeEnabled,
+							onCheckedChange = onDualPadModeChange,
 						)
 					}
+
+					Spacer(modifier = Modifier.height(8.dp))
+
+					// Only meaningful once a second pad is connected via Dual Pad Mode - flips
+					// the second pad's grid left-right instead of duplicating it.
+					Row(
+						modifier = Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = 4f },
+						horizontalArrangement = Arrangement.SpaceBetween,
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						Text(
+							text = stringResource(R.string.midi_reflected),
+							modifier = Modifier.weight(1f),
+							color = if (dualPadModeEnabled)
+								MaterialTheme.colorScheme.onBackground
+							else
+								MaterialTheme.colorScheme.onSurfaceVariant,
+							style = MaterialTheme.typography.bodyMedium,
+						)
+						Switch(
+							checked = reflectedModeEnabled,
+							onCheckedChange = onReflectedModeChange,
+							enabled = dualPadModeEnabled,
+						)
+					}
+
+					// "Primary" (the unflipped side) is whichever pad connected first, which
+					// may not match physical left/right - use this to correct it if the
+					// mirror feels backwards.
+					Row(
+						modifier = Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = 4f },
+						horizontalArrangement = Arrangement.SpaceBetween,
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						Text(
+							text = stringResource(R.string.midi_swap_sides),
+							modifier = Modifier.weight(1f),
+							color = if (dualPadModeEnabled && reflectedModeEnabled)
+								MaterialTheme.colorScheme.onBackground
+							else
+								MaterialTheme.colorScheme.onSurfaceVariant,
+							style = MaterialTheme.typography.bodyMedium,
+						)
+						Switch(
+							checked = reflectedSwapSides,
+							onCheckedChange = onReflectedSwapSidesChange,
+							enabled = dualPadModeEnabled && reflectedModeEnabled,
+						)
+					}
+
 				}
-
-				Spacer(modifier = Modifier.height(16.dp))
-
-				HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-
-				Spacer(modifier = Modifier.height(16.dp))
-
-				// Dual pad mode - pick this BEFORE plugging in a second Launchpad.
-				// Off: only the first device found connects (original single-pad behavior).
-				// On: a second device connecting is accepted as a mirrored session.
-				Row(
-					modifier = Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = 4f },
-					horizontalArrangement = Arrangement.SpaceBetween,
-					verticalAlignment = Alignment.CenterVertically,
-				) {
-					Text(
-						text = stringResource(R.string.midi_dual_pad_mode),
-						modifier = Modifier.weight(1f),
-						color = MaterialTheme.colorScheme.onBackground,
-						style = MaterialTheme.typography.bodyMedium,
-					)
-					Switch(
-						checked = dualPadModeEnabled,
-						onCheckedChange = onDualPadModeChange,
-					)
-				}
-
 				Spacer(modifier = Modifier.height(8.dp))
 
-				// Only meaningful once a second pad is connected via Dual Pad Mode - flips
-				// the second pad's grid left-right instead of duplicating it.
-				Row(
-					modifier = Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = 4f },
-					horizontalArrangement = Arrangement.SpaceBetween,
-					verticalAlignment = Alignment.CenterVertically,
+				Button(
+					onClick = { onClose() },
+					colors = mainActionColors(),
+					modifier = Modifier.fillMaxWidth().semantics { traversalIndex = 5f },
 				) {
-					Text(
-						text = stringResource(R.string.midi_reflected),
-						modifier = Modifier.weight(1f),
-						color = if (dualPadModeEnabled)
-							MaterialTheme.colorScheme.onBackground
-						else
-							MaterialTheme.colorScheme.onSurfaceVariant,
-						style = MaterialTheme.typography.bodyMedium,
-					)
-					Switch(
-						checked = reflectedModeEnabled,
-						onCheckedChange = onReflectedModeChange,
-						enabled = dualPadModeEnabled,
-					)
+					Text(text = stringResource(android.R.string.ok))
 				}
+			}
 
-				// "Primary" (the unflipped side) is whichever pad connected first, which
-				// may not match physical left/right - use this to correct it if the
-				// mirror feels backwards.
-				Row(
-					modifier = Modifier.fillMaxWidth().semantics { isTraversalGroup = true; traversalIndex = 4f },
-					horizontalArrangement = Arrangement.SpaceBetween,
-					verticalAlignment = Alignment.CenterVertically,
+			// Keep up to four columns, with room for a complete word inside each card.
+			BoxWithConstraints(
+				modifier = Modifier
+					.weight(1f)
+					.fillMaxHeight()
+					.padding(16.dp),
+			) {
+				val columns = ((maxWidth + 12.dp) / (minCardWidth + 12.dp)).toInt().coerceIn(1, 4)
+				LazyVerticalGrid(
+					columns = GridCells.Fixed(columns),
+					state = gridState,
+					modifier = Modifier.fillMaxSize().testTag("midiModelList")
+						.border(2.dp, if (highlightModels) Orange else Color.Transparent, RoundedCornerShape(12.dp)).semantics { isTraversalGroup = true; traversalIndex = 6f },
+					horizontalArrangement = Arrangement.spacedBy(12.dp),
+					verticalArrangement = Arrangement.spacedBy(12.dp),
+					contentPadding = PaddingValues(
+						top = 8.dp,
+						bottom = 8.dp + safeBottom.asPaddingValues().calculateBottomPadding(),
+					),
 				) {
-					Text(
-						text = stringResource(R.string.midi_swap_sides),
-						modifier = Modifier.weight(1f),
-						color = if (dualPadModeEnabled && reflectedModeEnabled)
-							MaterialTheme.colorScheme.onBackground
-						else
-							MaterialTheme.colorScheme.onSurfaceVariant,
-						style = MaterialTheme.typography.bodyMedium,
-					)
-					Switch(
-						checked = reflectedSwapSides,
-						onCheckedChange = onReflectedSwapSidesChange,
-						enabled = dualPadModeEnabled && reflectedModeEnabled,
-					)
-				}
-
-			}
-			Spacer(modifier = Modifier.height(8.dp))
-
-			Button(
-				onClick = { onClose() },
-				colors = mainActionColors(),
-				modifier = Modifier.fillMaxWidth().semantics { traversalIndex = 5f },
-			) {
-				Text(text = stringResource(android.R.string.ok))
-			}
-		}
-
-		// Keep up to four columns, with room for a complete word inside each card.
-		BoxWithConstraints(
-			modifier = Modifier
-				.weight(0.65f)
-				.fillMaxHeight()
-				.padding(16.dp),
-		) {
-			val minCardWidth = 112.dp * LocalDensity.current.fontScale
-			val columns = ((maxWidth + 12.dp) / (minCardWidth + 12.dp)).toInt().coerceIn(1, 4)
-			LazyVerticalGrid(
-				columns = GridCells.Fixed(columns),
-				state = gridState,
-				modifier = Modifier.fillMaxSize().testTag("midiModelList")
-					.border(2.dp, if (highlightModels) Orange else Color.Transparent, RoundedCornerShape(12.dp)).semantics { isTraversalGroup = true; traversalIndex = 6f },
-				horizontalArrangement = Arrangement.spacedBy(12.dp),
-				verticalArrangement = Arrangement.spacedBy(12.dp),
-				contentPadding = PaddingValues(
-					top = 8.dp,
-					bottom = 8.dp + safeBottom.asPaddingValues().calculateBottomPadding(),
-				),
-			) {
-				itemsIndexed(midiDevices) { index, device ->
-					DeviceCard(
-						device = device,
-						modifier = if (index == 0) Modifier.focusRequester(firstModelFocus) else Modifier,
-						isSelected = index == selectedIndex,
-						onClick = { onDeviceSelect(index) },
-					)
+					itemsIndexed(midiDevices) { index, device ->
+						DeviceCard(
+							device = device,
+							modifier = if (index == 0) Modifier.focusRequester(firstModelFocus) else Modifier,
+							isSelected = index == selectedIndex,
+							onClick = { onDeviceSelect(index) },
+						)
+					}
 				}
 			}
 		}

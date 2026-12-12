@@ -3,16 +3,10 @@ package com.kimjisub.launchpad
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
-import androidx.compose.ui.test.onNodeWithContentDescription
 import com.kimjisub.launchpad.activity.MidiSelectScreen
 import com.kimjisub.launchpad.midi.MidiConnectionStatus
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.kimjisub.launchpad.activity.MidiSelectActivity
@@ -93,7 +87,14 @@ class MidiSelectScreenReaderOrderTest {
                 }
             }
         }
-        compose.onNode(hasText(str(R.string.midi_status_choose_model)) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        awaitOrder("unknown model", listOf(saying(R.string.midi_status_unknown), saying(R.string.midi_status_web_guide, true),
+            saying(R.string.midi_status_choose_model, true)))
+        val action = ScreenReaderOrder.activeRoot(automation = automation)
+            .findAccessibilityNodeInfosByText(str(R.string.midi_status_choose_model))
+            .first { it.isClickable }
+        assertTrue("TalkBack could not focus Choose model", action.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
+        assertTrue("TalkBack could not activate Choose model", action.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         val deadline = SystemClock.uptimeMillis() + 5000L
         var name = ""
         do {
