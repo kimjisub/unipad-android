@@ -1,6 +1,10 @@
 package com.kimjisub.launchpad
 
 import androidx.activity.compose.setContent
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.graphics.toArgb
+import com.kimjisub.launchpad.ui.theme.Orange
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
@@ -80,6 +84,8 @@ class MidiConnectionGuidanceTest {
                 Triple("connected", MidiConnectionStatus(7, "Launchpad X", Phase.WAITING), R.string.midi_status_connected),
                 Triple("waiting-long", MidiConnectionStatus(7, "Launchpad X", Phase.WAITING_LONG), R.string.midi_status_connected),
                 Triple("unknown", MidiConnectionStatus(7, "USB Piano 42", Phase.WAITING, modelUnknown = true), R.string.midi_status_unknown),
+                Triple("unknown-input", MidiConnectionStatus(7, "USB Piano 42", Phase.INPUT, modelUnknown = true, padActive = true), R.string.midi_status_unknown),
+                Triple("unknown-input-idle", MidiConnectionStatus(7, "USB Piano 42", Phase.INPUT, modelUnknown = true), R.string.midi_status_unknown),
                 Triple("input", MidiConnectionStatus(7, "Launchpad X", Phase.INPUT, padActive = true), R.string.midi_status_input),
                 Triple("input-idle", MidiConnectionStatus(7, "Launchpad X", Phase.INPUT), R.string.midi_status_input),
                 Triple("disconnected", MidiConnectionStatus(7, "Launchpad X", Phase.DISCONNECTED), R.string.midi_status_disconnected),
@@ -101,6 +107,7 @@ class MidiConnectionGuidanceTest {
                     }
                 }
                 compose.waitForIdle()
+                assertTrue(TestCaptures.screenshot(device, "guidance/$language-${scale.toInt()}-$name.png"))
                 val title = compose.activity.getString(titleId)
                 val spoken = if (status.phase == Phase.NONE || status.phase == Phase.DISCONNECTED) title else "$title, ${status.deviceName}"
                 compose.onNodeWithContentDescription(spoken).assertIsDisplayed()
@@ -118,7 +125,6 @@ class MidiConnectionGuidanceTest {
                     "ellipsized=${layout.isLineEllipsized(0)} visibleEnd=${layout.getLineEnd(0, visibleEnd = true)} length=${title.length}"
                 println(report)
                 assertTrue(TestCaptures.save(device, "guidance/$language-${scale.toInt()}-$name-layout.txt") { it.writeText(report); true })
-                assertTrue(TestCaptures.screenshot(device, "guidance/$language-${scale.toInt()}-$name.png"))
                 assertEquals("Status title must use one line", 1, layouts.single().lineCount)
                 // A paragraph can keep the available width even when Text wraps its own width to
                 // the glyphs. Check the rendered line rather than that larger paragraph box.
@@ -129,12 +135,19 @@ class MidiConnectionGuidanceTest {
                 val expectedAction = when (name) {
                     "none", "disconnected" -> R.string.midi_status_reconnect
                     "permission" -> R.string.midi_status_allow
-                    "unknown" -> R.string.midi_status_choose_model
+                    "unknown", "unknown-input", "unknown-input-idle" -> R.string.midi_status_choose_model
                     else -> null
                 }
                 for (action in listOf(R.string.midi_status_reconnect, R.string.midi_status_allow, R.string.midi_status_choose_model)) {
                     val node = compose.onNode(hasText(compose.activity.getString(action)) and hasClickAction())
                     if (action == expectedAction) node.assertIsDisplayed().assertHeightIsAtLeast(48.dp) else node.assertDoesNotExist()
+                }
+                if (name.startsWith("unknown-input")) {
+                    val pixels = compose.onNodeWithTag("midiStatusBadge", useUnmergedTree = true)
+                        .assertIsDisplayed().captureToImage().toPixelMap()
+                    assertTrue("Unknown model must keep its orange warning badge", (0 until pixels.width).any { x ->
+                        (0 until pixels.height).any { y -> pixels[x, y].toArgb() == Orange.toArgb() }
+                    })
                 }
                 compose.onNodeWithText("Not connecting?").assertDoesNotExist()
                 compose.onNodeWithText("연결이 안 되나요?").assertDoesNotExist()
