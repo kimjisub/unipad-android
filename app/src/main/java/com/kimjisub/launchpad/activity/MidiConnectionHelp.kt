@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -94,7 +96,7 @@ internal fun MidiStatusPanel(
 			}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 				Box(Modifier.size(28.dp)) {
 					Icon(if (status.phase == Phase.NONE || status.phase == Phase.DISCONNECTED) Icons.Outlined.UsbOff else Icons.Outlined.Usb,
-						contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+						contentDescription = null, tint = tint, modifier = Modifier.testTag("midiStatusIcon").size(24.dp))
 					if (status.phase == Phase.PERMISSION || status.modelUnknown) {
 						Icon(if (status.phase == Phase.PERMISSION) Icons.Filled.Lock else Icons.Filled.PriorityHigh,
 							contentDescription = null, tint = Orange,
@@ -104,9 +106,13 @@ internal fun MidiStatusPanel(
 				Text(title, modifier = Modifier.testTag("midiStatusTitle"), maxLines = 1, overflow = TextOverflow.Ellipsis,
 					color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleSmall)
 			}
-			IconButton(onClick = { onBrowse(MidiHelpLinks.guide) }, modifier = Modifier.size(48.dp).semantics { traversalIndex = 0.1f }) {
+			// The help icon is drawn at the status icon's size, so the status name stays the first thing read.
+			// The row lays the button out 32dp wide and its 48dp touch area spills 8dp to each side: into the
+			// title's end and the panel's padding, leaving the width it saves to the status name.
+			IconButton(onClick = { onBrowse(MidiHelpLinks.guide) },
+				modifier = Modifier.width(32.dp).requiredSize(48.dp).semantics { traversalIndex = 0.1f }) {
 				Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = stringResource(R.string.midi_status_web_guide),
-					tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(40.dp))
+					tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("midiStatusHelpIcon").size(24.dp))
 			}
 		}
 		val action = when {
