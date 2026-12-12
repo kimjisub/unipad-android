@@ -410,8 +410,9 @@ internal fun MidiSelectScreen(
 			.background(MaterialTheme.colorScheme.background)
 			.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)),
 	) {
-		// Reserve the icon, web button and padding without shrinking the user's chosen text size.
-		val leftWidth = maxOf(maxWidth * 0.35f, titleWidth + 124.dp)
+		// Reserve the icon, web button and padding without shrinking the user's chosen text size:
+		// 24dp column and 16dp panel padding, 28dp icon and 4dp gap, the 32dp-wide web button and 4dp to spare.
+		val leftWidth = maxOf(maxWidth * 0.35f, titleWidth + 108.dp)
 			.coerceAtMost((maxWidth - minCardWidth - 32.dp).coerceAtLeast(0.dp))
 		Row(Modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
 			// Selected device preview and connection actions.

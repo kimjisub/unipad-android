@@ -114,6 +114,16 @@ class MidiConnectionGuidanceTest {
                 compose.onNodeWithContentDescription(spoken).assertIsDisplayed()
                 compose.onNodeWithContentDescription(compose.activity.getString(R.string.midi_status_web_guide))
                     .assertIsDisplayed().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+                // The help icon must not outweigh the status: both icons are drawn the same size,
+                // and the help button's touch area stays inside the status panel.
+                val statusIcon = compose.onNodeWithTag("midiStatusIcon", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                val helpIcon = compose.onNodeWithTag("midiStatusHelpIcon", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                assertEquals("Help icon width", statusIcon.width, helpIcon.width, 1f)
+                assertEquals("Help icon height", statusIcon.height, helpIcon.height, 1f)
+                val panel = compose.onNodeWithTag("midiStatusPanel").fetchSemanticsNode().boundsInRoot
+                val helpButton = compose.onNodeWithContentDescription(compose.activity.getString(R.string.midi_status_web_guide))
+                    .fetchSemanticsNode().boundsInRoot
+                assertTrue("Help button $helpButton outside panel $panel", helpButton.right <= panel.right + 1 && helpButton.left >= panel.left)
                 val layouts = mutableListOf<TextLayoutResult>()
                 compose.onNodeWithTag("midiStatusTitle", useUnmergedTree = true)
                     .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
