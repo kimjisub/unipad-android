@@ -17,6 +17,8 @@ import android.util.Log
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.midi.MidiConnection
@@ -39,6 +41,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 
 /**
  * Another app on the same phone plays the pack through a virtual MIDI device, beside the play screen
@@ -165,6 +168,35 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		assertEquals(screen.context.getString(R.string.background_play_stop), stop.title.toString())
 		stop.actionIntent.send()
 		assertBackgroundPlayEnded("the notification's Stop")
+	}
+
+	/** As a person sees it: the notification pulled down from the status bar, and its Stop tapped there. */
+	@Test fun tappingStopInTheNotificationShadeEndsBackgroundPlay() {
+		openWithVirtualDevice()
+		hideByHome()
+		assertPlayingOutOfSight("going Home")
+		val title = playNotifications().single().notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+		// Some versions show action labels in capitals.
+		val stopLabel = Pattern.compile(Pattern.quote(screen.context.getString(R.string.background_play_stop)), Pattern.CASE_INSENSITIVE)
+		try {
+			assertTrue("The notification shade did not open", screen.device.openNotification())
+			val shown = checkNotNull(screen.device.wait(Until.findObject(By.text(title)), 10_000)) {
+				"The notification shade does not show the pack's notification"
+			}
+			// A low-priority notification can be collapsed, hiding its action until it is expanded.
+			val stop = checkNotNull(screen.device.findObject(By.text(stopLabel)) ?: run {
+				expandNotification(shown)
+				screen.device.wait(Until.findObject(By.text(stopLabel)), 5_000)
+			}) {
+				screen.capture("background-play-notification-without-stop")
+				"The notification shows no Stop"
+			}
+			screen.capture("background-play-notification")
+			stop.click()
+			assertBackgroundPlayEnded("tapping Stop in the notification shade")
+		} finally {
+			screen.device.executeShellCommand("cmd statusbar collapse")
+		}
 	}
 
 	/** Without a virtual device, going Home lets go of the controller's held pad; nothing plays out of sight. */
@@ -376,6 +408,21 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 	}
 
 	private fun hideByHome() = screen.goHome { screen.onMain { !vm.screenVisible } }
+
+	/** Expands the notification showing [title] by its expand button, or by pulling it down. */
+	private fun expandNotification(title: UiObject2) {
+		val expand = By.res("android", "expand_button")
+		var row: UiObject2? = title
+		while (row != null && !row.hasObject(expand)) row = row.parent
+		val button = row?.findObject(expand)
+		if (button != null) {
+			button.click()
+			return
+		}
+		// A tap on the notification would open it, so the pull is long and slow.
+		val at = title.visibleCenter
+		screen.device.swipe(at.x, at.y, at.x, at.y + screen.device.displayHeight / 3, 40)
+	}
 
 	private fun serviceRunning(): Boolean = screen.onMain { BackgroundPlayService.isRunning }
 
