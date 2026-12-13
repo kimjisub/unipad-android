@@ -61,7 +61,10 @@ class LogoLedEvidenceTest : PlaybackScreenTest() {
             var restoreColor = false
             for ((name, size, orientation) in listOf(
                 Triple("phone-portrait", "720x1280", ActivityInfo.SCREEN_ORIENTATION_PORTRAIT),
-                Triple("compact-landscape", "720x840", ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE),
+                // Android reports a window as landscape only while its app area, after the display
+                // cutout and navigation bar, is wider than tall. At 720x840 a phone with a 77 px
+                // cutout band and a 96 px navigation bar left 667x720, a portrait configuration.
+                Triple("compact-landscape", "720x960", ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE),
                 Triple("tablet-portrait", "1600x2560", ActivityInfo.SCREEN_ORIENTATION_PORTRAIT),
                 Triple("tablet-landscape", "1600x2560", ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE),
             )) {
@@ -70,14 +73,14 @@ class LogoLedEvidenceTest : PlaybackScreenTest() {
                 screen.onMain { screen.resumed().requestedOrientation = orientation }
                 val portrait = orientation == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 // Android 17 ignores app orientation requests on tablet-sized displays, and Android 10
-                // ignores them at 720x840. Rotate the device as well so each layout is exercised on
+                // ignored them at 720x840. Rotate the device as well so each layout is exercised on
                 // every API level.
                 val rotation = if (portrait) Surface.ROTATION_0 else Surface.ROTATION_90
                 val rotationRequests = DisplayRotation.freeze(screen.device, rotation)
                 assertNotNull("Display did not keep rotation $rotation for $name", rotationRequests)
                 val expectedWidth = if (portrait) size.substringBefore("x").toInt() else size.substringAfter("x").toInt()
                 val expectedOrientation = if (portrait) Configuration.ORIENTATION_PORTRAIT else Configuration.ORIENTATION_LANDSCAPE
-                screen.await("Display did not settle for $name") {
+                screen.await({ "Display did not settle for $name: ${layoutState(expectedWidth, expectedOrientation)}" }) {
                     // Older Android keeps the decor inside the cutout; wm size describes the whole display.
                     screen.device.displayWidth == expectedWidth && screen.onMain {
                         screen.resumed().resources.configuration.orientation == expectedOrientation &&
@@ -199,6 +202,21 @@ class LogoLedEvidenceTest : PlaybackScreenTest() {
             screen.device.executeShellCommand("wm size ${originalSize ?: "reset"}")
             screen.device.executeShellCommand("wm density ${originalDensity ?: "reset"}")
             screen.device.unfreezeRotation()
+        }
+    }
+
+    /** Each value the layout wait checks, as last seen, so a failure says which one was off. */
+    private fun layoutState(expectedWidth: Int, expectedOrientation: Int): String {
+        val displayWidth = screen.device.displayWidth
+        val rotation = screen.device.displayRotation
+        return screen.onMain {
+            val activity = screen.resumed()
+            val chains = screen.views(activity.window.decorView).filterIsInstance<ChainView>().count { it.visibility == View.VISIBLE }
+            "displayWidth=$displayWidth (want $expectedWidth), rotation=$rotation, " +
+                "orientation=${activity.resources.configuration.orientation} (want $expectedOrientation), " +
+                "configuration=${activity.resources.configuration.screenWidthDp}x${activity.resources.configuration.screenHeightDp}dp, " +
+                "densityDpi=${activity.resources.displayMetrics.densityDpi} (want 320), uiLoaded=${screen.vm().uiLoaded}, " +
+                "visibleChains=$chains (want 32), window=${activity.window.decorView.width}x${activity.window.decorView.height}"
         }
     }
 

@@ -731,7 +731,11 @@ app's landscape request, so the play screen stayed portrait. The shared `Display
 (also used by `PlayActivityTest`) therefore counts a rotation only once the display still has it
 three seconds after the request, asks again otherwise, and the test prints the number of requests
 per layout (`rotationRequests=`). Each layout must still reach its own width, orientation,
-density and 32 visible chain buttons, and the rotation is checked again before the captures.
+density and 32 visible chain buttons, and the rotation is checked again before the captures; a
+layout that does not settle names each of those values as last seen. Android reports the play
+screen as landscape only while its app area, after the display cutout and navigation bar, is wider
+than tall, so the compact landscape layout uses a 720x960 display: at 720x840 an Android 12 phone
+with a 77 px cutout band left 667x720 (333x336 dp), a portrait configuration on a landscape display.
 This test runs on API 29 on its own (verified on the Android 10 emulator); the rest of the base
 feature suite still needs API 33+.
 
