@@ -118,15 +118,18 @@ class PlayNoticeDeviceTest : BaseUITest() {
         takeScreenshot("play_notice_shared_notices")
     }
 
-    /** The lowest menu row shown whole in [panel], by resource name, with its bounds. */
-    private fun lowestWholeRow(panel: Rect): Pair<String, Rect> {
-        val rows = device.findObject(By.res("play_options"))!!.findObjects(By.res(Pattern.compile("play_option_.*")))
-        // A row cut by the panel's bottom edge ends exactly there; the rows above it end higher.
-        val row = rows.filter { it.visibleBounds.height() > 0 && it.visibleBounds.bottom < panel.bottom }
+    /** The lowest menu label shown whole in [panel], with its bounds. */
+    private fun lowestWholeLabel(panel: Rect): Pair<String, Rect> {
+        val labels = device.findObject(By.res("play_options"))!!.findObjects(By.text(Pattern.compile(".+")))
+        // A label cut by the panel's bottom edge ends exactly there; the labels above it end higher.
+        val label = labels.filter { it.visibleBounds.height() > 0 && it.visibleBounds.bottom < panel.bottom }
             .maxByOrNull { it.visibleBounds.bottom }
-        assertTrue("No menu row is shown whole in $panel", row != null)
-        return row!!.resourceName to row.visibleBounds
+        assertTrue("No menu label is shown whole in $panel", label != null)
+        return label!!.text to label.visibleBounds
     }
+
+    private fun menuLabel(text: String): UiObject2? =
+        device.findObject(By.res("play_options"))?.findObject(By.text(text))
 
     private fun checkNotice(name: String, size: Pair<Int, Int>?, density: Int, language: String, scale: Float) {
         val check = {
@@ -142,7 +145,7 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 val activity = screen.resumed()
                 val vm = screen.vm()
                 val panelBefore = device.findObject(By.res("play_options")).visibleBounds
-                val lowestRow = lowestWholeRow(panelBefore)
+                val lowestRow = lowestWholeLabel(panelBefore)
                 screen.onMain { vm.uiCallback!!.showToast(R.string.autoPlayRestored) }
                 assertTrue("Notice missing", waitUntil(5000L) {
                     screen.onMain { readyNotice(activity) != null }
@@ -154,7 +157,7 @@ class PlayNoticeDeviceTest : BaseUITest() {
                     val bar = screen.onMain {
                         screenBounds(activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text).parent.parent as View)
                     }
-                    rowAfter = device.findObject(By.res(lowestRow.first))?.visibleBounds
+                    rowAfter = menuLabel(lowestRow.first)?.visibleBounds
                     bar.right <= panelBefore.left || bar.left >= panelBefore.right || rowAfter?.let { it.bottom <= bar.top } == true
                 }
                 val panel = device.findObject(By.res("play_options")).visibleBounds
@@ -231,11 +234,12 @@ class PlayNoticeDeviceTest : BaseUITest() {
                     takeScreenshot("play_notice_resized_narrow")
                     // The menu exposes its switch rows by tag. Swipe one step at a time: on Android 16
                     // the panel scrolls but sends no scroll event, so scrollUntil stops after one swipe.
+                    // The panel reaches under the notice, which takes touches there, so swipe above it.
                     val recordRow = By.res("play_option_${R.string.record}").hasDescendant(By.checkable(true))
                     var row: UiObject2? = device.findObject(recordRow)
                     repeat(10) {
-                        if (row == null) {
-                            device.findObject(By.res("play_options"))?.scroll(Direction.DOWN, 0.6f)
+                        if (row?.visibleBounds?.let { it.bottom <= bar.top } != true) {
+                            device.swipe(panel.centerX(), bar.top - 40, panel.centerX(), panel.top + (bar.top - panel.top) / 3, 20)
                             row = device.wait(Until.findObject(recordRow), 500L)
                         }
                     }
