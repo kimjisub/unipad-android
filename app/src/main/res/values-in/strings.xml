@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Terima</string>
 	<string name="cancel">Batal</string>
 	<string name="warning">Peringatan</string>
 	<string name="error">KESALAHAN</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Sunting</string>
 	<string name="ignore">Abaikan</string>
 	<string name="apply">Terapkan</string>
-	<string name="restart">Mulai Ulang</string>
 	<string name="using">Digunakan</string>
 	<string name="path">Jalur</string>
 	<string name="quit">Keluar</string>
@@ -36,7 +34,6 @@
 	<string name="general">Umum</string>
 	<string name="notice">Pemberitahuan</string>
 	<string name="newUniPack">UniPack Baru</string>
-	<string name="exceptionOccurred">Terjadi Pengecualian</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Hubungkan perangkat MIDI</string>
@@ -124,12 +121,6 @@
 	<string name="openSettings">Buka setelan</string>
 	<string name="guide_download_new">Unduh pack baru</string>
 	<string name="guide_import_external">Impor pack yang diunduh</string>
-	<string name="guide_restore_packs">Pulihkan pack yang hilang</string>
-	<string name="guide_empty_title">Mainkan UniPack pertama Anda</string>
-	<string name="guide_empty_step_get">Dapatkan pack: ketuk %1$s untuk memakai Toko, atau %2$s untuk file .zip yang sudah Anda miliki.</string>
-	<string name="guide_empty_step_play">Ketuk pack di daftar, lalu ketuk %1$s.</string>
-	<string name="guide_empty_step_pads">Tidak punya Launchpad? Cukup ketuk pad di layar.</string>
-	<string name="guide_empty_link">Panduan memulai</string>
 	<string name="unipack_play">Main</string>
 	<string name="deletePackTitle">Hapus \"%1$s\"</string>
 	<string name="deleteFailed">Tidak dapat menghapus</string>
@@ -143,11 +134,7 @@
 	<string name="import_pack_structure">Struktur pack</string>
 	<string name="close">Tutup</string>
 	<string name="copied">Disalin ke clipboard.</string>
-	<string name="skinMemoryErr">Gagal menerapkan skin.\nMulai ulang aplikasi.</string>
-	<string name="skinErr">Gagal menerapkan skin.\nReset skin.</string>
 
-	<string name="outOfMemory">Kehabisan memori..\nKosongkan memori dan coba lagi.</string>
-	<string name="outOfCPU">Tidak bisa memulai pack\nkarena spesifikasi ponsel…\nCoba lagi.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Buka</string>
@@ -155,11 +142,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Tidak bisa keluar saat mengunduh pack</string>
-	<string name="UnableToAccessServer">Tidak dapat mengakses server.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Apakah Anda ingin memulai ulang aplikasi?</string>
 
 	<string name="theme_import_success">Tema berhasil diimpor.</string>
 	<string name="theme_import_failed">Gagal mengimpor tema.</string>
@@ -460,4 +445,23 @@
 	<string name="preview_name">Pratinjau</string>
 	<string name="preview_playing">Sedang diputar</string>
 	<string name="preview_stopped">Berhenti</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Dapatkan pack</string>
+	<string name="first_play_step_open">Buka</string>
+	<string name="first_play_store_title">Pilih lagu yang kamu suka</string>
+	<string name="first_play_store_body">Ketuk salah satu di daftar untuk mendapatkannya di sini.</string>
+	<string name="first_play_store_net">Perlu koneksi internet untuk mendapatkan pack.</string>
+	<string name="first_play_store_hide">Sembunyikan tips</string>
+	<string name="store_listfail_title">Tidak dapat memuat daftar pack</string>
+
+	<string name="empty_title">Mainkan lagu dengan mengetuk pad</string>
+	<string name="empty_body">Unduh paket dari Toko dan langsung mainkan. Tidak perlu Launchpad.</string>
+	<string name="empty_primary">Dapatkan paket</string>
+	<string name="empty_file">Buka file</string>
+	<string name="empty_guide">Panduan</string>
+	<string name="offline_notice">Kamu sedang offline. Hubungkan ke internet untuk mengunduh paket.</string>
+	<string name="set_restore_title">Pulihkan paket</string>
+	<string name="set_restore_desc">Hubungkan folder cadangan (Documents/Unipad) untuk memulihkan paket</string>
+	<string name="restore_continue">Lanjutkan</string>
 </resources>

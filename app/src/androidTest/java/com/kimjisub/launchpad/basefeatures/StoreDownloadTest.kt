@@ -1,5 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
+import com.kimjisub.launchpad.ActivityReadiness
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,8 +33,13 @@ class StoreDownloadTest {
         val oldCount = prefs.prevStoreCount
         loadKoinModules(network.module)
         try {
+            // A real phone can sleep while its test waits for the build turn.
+            ActivityReadiness.wakeForTest(screen.device)
             screen.launch(MainActivity::class.java)
-            screen.clickText(R.string.guide_download_new)
+            // The launcher can still be rotating when Main's first empty layout appears.
+            // Wait for native controls to match the actual layout before injecting a touch.
+            screen.controlsWhereLaidOut()
+            screen.click(By.res("empty_get_pack"))
             screen.node(By.text("Offline Store Fixture")).click()
             screen.clickDescription(R.string.download)
             if (android.os.Build.VERSION.SDK_INT >= 33 && !notificationsAllowed(screen)) allowNotifications(screen)
@@ -49,7 +56,10 @@ class StoreDownloadTest {
             screen.device.pressBack()
             screen.node(By.text(FeatureScreen.TITLE))
             screen.capture("store-pack-in-library")
-            assertFalse("Store listener was retained after leaving", network.catalog.attached)
+            // Tabs retain the catalogue so a download can continue outside the store.
+            assertTrue("The main screen lost its store listener", network.catalog.attached)
+            screen.close()
+            assertFalse("Store listener was retained after closing the main screen", network.catalog.attached)
         } finally {
             screen.close()
             unloadKoinModules(network.module)

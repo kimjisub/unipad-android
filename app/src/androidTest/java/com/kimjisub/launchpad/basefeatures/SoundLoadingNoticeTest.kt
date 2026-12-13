@@ -2,6 +2,7 @@ package com.kimjisub.launchpad.basefeatures
 
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.activity.PlayActivity
 import org.junit.After
 import org.junit.Before
@@ -13,6 +14,7 @@ class SoundLoadingNoticeTest {
     private lateinit var screen: FeatureScreen
     @Before fun setUp() {
         screen = FeatureScreen()
+        ActivityReadiness.wakeForTest(screen.device)
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
         screen.install()
@@ -53,7 +55,7 @@ class SoundLoadingNoticeTest {
         screen.assertIndicatorDrawsNoSentence()
         openFailureList(1)
         screen.node(By.textContains("broken.wav"))
-        screen.node(By.text(screen.text(R.string.audio_load_reason_unreadable)))
+        screen.node(By.text(screen.text(R.string.audio_load_reason_unreadable) + " · 1"))
         screen.capture("audio-partial-details")
         screen.clickDescription(R.string.menu_back)
         screen.node(By.res("menu_sound_failures"))
@@ -174,8 +176,8 @@ class SoundLoadingNoticeTest {
             File(screen.pack(), "keySound").writeText("1 1 1 silence.wav\n1 1 2 broken.wav\n1 1 3 long.wav\n1 1 4 decode.wav\n1 1 5 memory.wav\n1 1 6 broken.wav\n")
             val scenario = screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
             val failedLine = if (language == "ko") "소리 4개 준비 실패" else "4 sounds didn't load"
-            val details = if (language == "ko") listOf("너무 길거나 큰 소리", "파일을 읽을 수 없습니다", "재생할 수 없습니다", "기기 메모리 부족")
-                else listOf("Too long or too large", "File cannot be read", "Sound cannot be played", "Insufficient device memory")
+            val details = if (language == "ko") listOf("너무 길거나 큰 소리", "읽을 수 없는 파일", "재생할 수 없는 소리", "기기 메모리 부족")
+                else listOf("Too long or too large", "Can\'t be read", "Can\'t be played", "Not enough memory")
             screen.node(failedMark(failedLine))
             screen.assertIndicatorDrawsNoSentence()
             org.junit.Assert.assertEquals(listOf("silence.wav", "decode.wav", "memory.wav"), decoded.toList())
@@ -186,14 +188,14 @@ class SoundLoadingNoticeTest {
             screen.node(failedMark(failedLine))
             screen.click(By.desc(if (language == "ko") "메뉴, 소리 4개 준비 실패" else "Menu, 4 sounds didn't load"))
             screen.click(By.res("menu_sound_failures"))
-            // Each file is listed with its reason under it, and nothing above them explains. A phone shows
+            // Each reason heads one group with its count; only file names are listed below. A phone shows
             // only part of the list at once, so it is read from the top down.
             screen.node(By.res("menu_sound_failure_list"))
             screen.capture("audio-multiple-details-$language")
             val rows = listOf("broken.wav" to details[1], "long.wav" to details[0], "decode.wav" to details[2], "memory.wav" to details[3])
             for ((name, reason) in rows) {
+                screen.scrollTo(By.text(reason + " · 1"), androidx.test.uiautomator.Direction.DOWN)
                 screen.scrollTo(By.textContains(name), androidx.test.uiautomator.Direction.DOWN)
-                screen.scrollTo(By.text(reason), androidx.test.uiautomator.Direction.DOWN)
             }
             scenario.recreate()
             // The list stays open in the menu across recreation, and Back leads out of it step by step.

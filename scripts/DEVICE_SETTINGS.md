@@ -62,14 +62,18 @@ its exit handler: a folder without `ui-status.txt` holds a run that never finish
 - `device-settings-app.txt`: raw app-process confirmation output.
 - `ui-status.txt`: its first line says whether preparation completed, when it ran,
   and each reset's old/new values; the following lines retain exit code and elapsed
-  time, plus the connected runner's existing test verdict.
+  time, plus the connected runner's existing test verdict. The connected runner also
+  writes `run_verdict`, `test_verdict`, `connected_gradle_exit_code`, `first_failure`
+  and any `cleanup_failure` lines between them (see the
+  [instrumented test inventory](../app/src/androidTest/README.md)).
 - `gradle-ui.txt` and (for the base suite) `instrumentation.txt`: raw test output.
   Connected tests also retain `preflight-build.txt`, `logcat.txt` and
   `test-starts.txt`.
 
 The exit handler records all six values again after success or failure; it
 does not rewrite them or conceal test failures. Termination signals use that same
-handler. Before it reads anything, the handler force-stops Orchestrator, the app and the test
+handler; in the connected runner a further signal while the handler runs is recorded as a
+`cleanup_failure` and does not cut the handler short. Before it reads anything, the handler force-stops Orchestrator, the app and the test
 packages and waits up to 10 seconds until none of their processes, nor an `am instrument` that
 started one, is left on the device: a run stopped by a time limit or a signal ends on the computer,
 but the tests it started keep running on the device and could change settings after the handler

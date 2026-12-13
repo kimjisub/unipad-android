@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Terima</string>
 	<string name="cancel">Batal</string>
 	<string name="warning">Amaran</string>
 	<string name="error">RALAT</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Sunting</string>
 	<string name="ignore">Abaikan</string>
 	<string name="apply">Guna</string>
-	<string name="restart">Mulakan Semula</string>
 	<string name="using">Sedang Digunakan</string>
 	<string name="path">Laluan</string>
 	<string name="quit">Keluar</string>
@@ -36,7 +34,6 @@
 	<string name="general">Umum</string>
 	<string name="notice">Notis</string>
 	<string name="newUniPack">UniPack Baharu</string>
-	<string name="exceptionOccurred">Pengecualian Berlaku</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Sambungkan peranti MIDI</string>
@@ -124,12 +121,6 @@
 	<string name="openSettings">Buka tetapan</string>
 	<string name="guide_download_new">Muat turun pack baru</string>
 	<string name="guide_import_external">Import pack yang dimuat turun</string>
-	<string name="guide_restore_packs">Pulihkan pack yang hilang</string>
-	<string name="guide_empty_title">Mainkan UniPack pertama anda</string>
-	<string name="guide_empty_step_get">Dapatkan pack: ketik %1$s untuk menggunakan Kedai, atau %2$s untuk fail .zip yang sudah anda miliki.</string>
-	<string name="guide_empty_step_play">Ketik pack dalam senarai, kemudian ketik %1$s.</string>
-	<string name="guide_empty_step_pads">Tiada Launchpad? Ketik sahaja pad pada skrin.</string>
-	<string name="guide_empty_link">Panduan bermula</string>
 	<string name="unipack_play">Main</string>
 	<string name="deletePackTitle">Padam \"%1$s\"</string>
 	<string name="deleteFailed">Tidak dapat memadam</string>
@@ -143,11 +134,7 @@
 	<string name="import_pack_structure">Struktur pek</string>
 	<string name="close">Tutup</string>
 	<string name="copied">Disalin ke papan keratan.</string>
-	<string name="skinMemoryErr">Gagal menggunakan skin.\nMulakan semula aplikasi.</string>
-	<string name="skinErr">Gagal menggunakan skin.\nReset skin.</string>
 
-	<string name="outOfMemory">Kehabisan memori..\nKosongkan memori dan cuba lagi.</string>
-	<string name="outOfCPU">Tidak dapat memulakan pack\nkerana spesifikasi telefon…\nCuba lagi.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Buka</string>
@@ -155,11 +142,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Tidak boleh keluar semasa memuat turun pack</string>
-	<string name="UnableToAccessServer">Tidak dapat mengakses pelayan.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Adakah anda mahu mulakan semula aplikasi?</string>
 
 	<string name="theme_import_success">Tema berjaya diimport.</string>
 	<string name="theme_import_failed">Gagal mengimport tema.</string>
@@ -460,4 +445,23 @@
 	<string name="preview_name">Pratonton</string>
 	<string name="preview_playing">Sedang dimainkan</string>
 	<string name="preview_stopped">Berhenti</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Dapatkan pack</string>
+	<string name="first_play_step_open">Buka</string>
+	<string name="first_play_store_title">Pilih lagu yang anda suka</string>
+	<string name="first_play_store_body">Ketik satu dalam senarai untuk mendapatkannya di sini.</string>
+	<string name="first_play_store_net">Sambungan internet diperlukan untuk mendapatkan pack.</string>
+	<string name="first_play_store_hide">Sembunyikan petua</string>
+	<string name="store_listfail_title">Tidak dapat memuatkan senarai pack</string>
+
+	<string name="empty_title">Mainkan lagu dengan mengetik pad</string>
+	<string name="empty_body">Dapatkan pek dari Kedai dan terus bermain. Tidak perlu Launchpad.</string>
+	<string name="empty_primary">Dapatkan pek</string>
+	<string name="empty_file">Buka fail</string>
+	<string name="empty_guide">Panduan</string>
+	<string name="offline_notice">Anda di luar talian. Sambung ke internet untuk mendapatkan pek.</string>
+	<string name="set_restore_title">Pulihkan pek</string>
+	<string name="set_restore_desc">Sambungkan folder sandaran (Documents/Unipad) untuk memulihkan pek</string>
+	<string name="restore_continue">Teruskan</string>
 </resources>

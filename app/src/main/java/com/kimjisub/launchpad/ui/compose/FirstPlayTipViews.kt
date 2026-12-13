@@ -234,7 +234,7 @@ private fun isHangul(codePoint: Int) = Character.UnicodeScript.of(codePoint) == 
 
 /** A text button whose icon lines up with the text above it; the touch area reaches 48dp and past the left edge. */
 @Composable
-private fun TipLink(label: String, icon: ImageVector, color: Color, role: Role, onClick: () -> Unit) {
+internal fun TipLink(label: String, icon: ImageVector, color: Color, role: Role, onClick: () -> Unit) {
 	Row(
 		modifier = Modifier
 			.offset(x = -LINK_SIDE_PADDING)

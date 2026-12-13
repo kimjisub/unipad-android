@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Chấp nhận</string>
 	<string name="cancel">Hủy</string>
 	<string name="warning">Cảnh báo</string>
 	<string name="error">LỖI</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Chỉnh sửa</string>
 	<string name="ignore">Bỏ qua</string>
 	<string name="apply">Áp dụng</string>
-	<string name="restart">Khởi động lại</string>
 	<string name="using">Đang dùng</string>
 	<string name="path">Đường dẫn</string>
 	<string name="quit">Thoát</string>
@@ -36,7 +34,6 @@
 	<string name="general">Chung</string>
 	<string name="notice">Thông báo</string>
 	<string name="newUniPack">UniPack Mới</string>
-	<string name="exceptionOccurred">Đã Xảy Ra Ngoại Lệ</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Kết nối thiết bị MIDI</string>
@@ -124,12 +121,6 @@
 	<string name="openSettings">Mở cài đặt</string>
 	<string name="guide_download_new">Tải pack mới</string>
 	<string name="guide_import_external">Nhập pack đã tải</string>
-	<string name="guide_restore_packs">Khôi phục pack bị mất</string>
-	<string name="guide_empty_title">Chơi UniPack đầu tiên của bạn</string>
-	<string name="guide_empty_step_get">Lấy pack: chạm %1$s để dùng Cửa hàng, hoặc %2$s cho tệp .zip bạn đã có.</string>
-	<string name="guide_empty_step_play">Chạm vào pack trong danh sách, rồi chạm %1$s.</string>
-	<string name="guide_empty_step_pads">Không có Launchpad? Chỉ cần chạm vào các pad trên màn hình.</string>
-	<string name="guide_empty_link">Hướng dẫn bắt đầu</string>
 	<string name="unipack_play">Chơi</string>
 	<string name="deletePackTitle">Xóa \"%1$s\"</string>
 	<string name="deleteFailed">Không xóa được</string>
@@ -143,11 +134,7 @@
 	<string name="import_pack_structure">Cấu trúc pack</string>
 	<string name="close">Đóng</string>
 	<string name="copied">Đã sao chép vào clipboard.</string>
-	<string name="skinMemoryErr">Không thể áp dụng skin.\nKhởi động lại ứng dụng.</string>
-	<string name="skinErr">Không thể áp dụng skin.\nĐặt lại skin.</string>
 
-	<string name="outOfMemory">Hết bộ nhớ..\nGiải phóng bộ nhớ và thử lại.</string>
-	<string name="outOfCPU">Không thể khởi động pack\ndo cấu hình điện thoại…\nThử lại.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Mở</string>
@@ -155,11 +142,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Không thể thoát khi đang tải pack</string>
-	<string name="UnableToAccessServer">Không thể truy cập máy chủ.</string>
 
 	<!--Theme-->
 	<string name="theme">Giao diện</string>
-	<string name="doYouWantToRestartApp">Bạn có muốn khởi động lại ứng dụng không?</string>
 
 	<string name="theme_import_success">Nhập giao diện thành công.</string>
 	<string name="theme_import_failed">Nhập giao diện thất bại.</string>
@@ -460,4 +445,23 @@
 	<string name="preview_name">Nghe thử</string>
 	<string name="preview_playing">Đang phát</string>
 	<string name="preview_stopped">Đã dừng</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Lấy pack</string>
+	<string name="first_play_step_open">Mở</string>
+	<string name="first_play_store_title">Chọn bài bạn thích</string>
+	<string name="first_play_store_body">Chạm vào một bài trong danh sách để tải tại đây.</string>
+	<string name="first_play_store_net">Cần kết nối internet để tải pack.</string>
+	<string name="first_play_store_hide">Ẩn mẹo</string>
+	<string name="store_listfail_title">Không tải được danh sách pack</string>
+
+	<string name="empty_title">Chạm vào pad để chơi nhạc</string>
+	<string name="empty_body">Tải gói từ Cửa hàng và chơi ngay. Không cần Launchpad.</string>
+	<string name="empty_primary">Tải gói</string>
+	<string name="empty_file">Mở tệp</string>
+	<string name="empty_guide">Hướng dẫn</string>
+	<string name="offline_notice">Bạn đang ngoại tuyến. Kết nối internet để tải gói.</string>
+	<string name="set_restore_title">Khôi phục gói</string>
+	<string name="set_restore_desc">Kết nối thư mục sao lưu (Documents/Unipad) để lấy lại các gói</string>
+	<string name="restore_continue">Tiếp tục</string>
 </resources>

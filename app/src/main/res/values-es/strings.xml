@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Aceptar</string>
 	<string name="cancel">Cancelar</string>
 	<string name="warning">Advertencia</string>
 	<string name="error">ERROR</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Editar</string>
 	<string name="ignore">Ignorar</string>
 	<string name="apply">Aplicar</string>
-	<string name="restart">Reiniciar</string>
 	<string name="using">En uso</string>
 	<string name="path">Ruta</string>
 	<string name="quit">Salir</string>
@@ -36,7 +34,6 @@
 	<string name="general">General</string>
 	<string name="notice">Aviso</string>
 	<string name="newUniPack">Nuevo UniPack</string>
-	<string name="exceptionOccurred">Ocurrió una Excepción</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Conectar dispositivo MIDI</string>
@@ -126,12 +123,6 @@
 	<string name="openSettings">Abrir ajustes</string>
 	<string name="guide_download_new">Descargar nuevos packs</string>
 	<string name="guide_import_external">Importar packs descargados</string>
-	<string name="guide_restore_packs">Recuperar packs faltantes</string>
-	<string name="guide_empty_title">Toca tu primer UniPack</string>
-	<string name="guide_empty_step_get">Consigue un pack: toca %1$s para usar la Tienda, o %2$s para un .zip que ya tengas.</string>
-	<string name="guide_empty_step_play">Toca el pack en la lista y luego toca %1$s.</string>
-	<string name="guide_empty_step_pads">¿No tienes Launchpad? Solo toca los pads en la pantalla.</string>
-	<string name="guide_empty_link">Guía de inicio</string>
 	<string name="unipack_play">Reproducir</string>
 	<string name="deletePackTitle">Eliminar «%1$s»</string>
 	<string name="deleteFailed">No se pudo eliminar</string>
@@ -145,11 +136,7 @@
 	<string name="import_pack_structure">Estructura del pack</string>
 	<string name="close">Cerrar</string>
 	<string name="copied">Copiado al portapapeles.</string>
-	<string name="skinMemoryErr">Error al aplicar el skin.\nReiniciar app.</string>
-	<string name="skinErr">Error al aplicar el skin.\nRestablecer skin.</string>
 
-	<string name="outOfMemory">Sin memoria..\nLibera algo de memoria e intenta de nuevo.</string>
-	<string name="outOfCPU">No se pudo iniciar el pack\npor las especificaciones del teléfono…\nIntenta de nuevo.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Abrir</string>
@@ -157,11 +144,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">No se puede salir mientras se descarga el pack</string>
-	<string name="UnableToAccessServer">No se puede acceder al servidor.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">¿Deseas reiniciar la app?</string>
 
 	<string name="theme_import_success">Tema importado exitosamente.</string>
 	<string name="theme_import_failed">Error al importar el tema.</string>
@@ -464,4 +449,23 @@
 	<string name="preview_name">Vista previa</string>
 	<string name="preview_playing">Reproduciendo</string>
 	<string name="preview_stopped">Detenido</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Consigue un pack</string>
+	<string name="first_play_step_open">Abrir</string>
+	<string name="first_play_store_title">Elige una canción que te guste</string>
+	<string name="first_play_store_body">Toca una en la lista para descargarla aquí.</string>
+	<string name="first_play_store_net">Necesitas conexión a internet para descargar packs.</string>
+	<string name="first_play_store_hide">Ocultar consejo</string>
+	<string name="store_listfail_title">No se pudo cargar la lista de packs</string>
+
+	<string name="empty_title">Toca los pads para interpretar canciones</string>
+	<string name="empty_body">Descarga un pack de la tienda y empieza a tocar. No necesitas un Launchpad.</string>
+	<string name="empty_primary">Obtener un pack</string>
+	<string name="empty_file">Abrir un archivo</string>
+	<string name="empty_guide">Guía</string>
+	<string name="offline_notice">No tienes conexión. Conéctate a internet para descargar packs.</string>
+	<string name="set_restore_title">Recuperar packs</string>
+	<string name="set_restore_desc">Conecta tu carpeta de respaldo (Documents/Unipad) para recuperar packs</string>
+	<string name="restore_continue">Continuar</string>
 </resources>

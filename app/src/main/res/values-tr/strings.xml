@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Kabul Et</string>
 	<string name="cancel">İptal</string>
 	<string name="warning">Uyarı</string>
 	<string name="error">HATA</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Düzenle</string>
 	<string name="ignore">Yoksay</string>
 	<string name="apply">Uygula</string>
-	<string name="restart">Yeniden Başlat</string>
 	<string name="using">Kullanılıyor</string>
 	<string name="path">Yol</string>
 	<string name="quit">Çık</string>
@@ -36,7 +34,6 @@
 	<string name="general">Genel</string>
 	<string name="notice">Bildirim</string>
 	<string name="newUniPack">Yeni UniPack</string>
-	<string name="exceptionOccurred">İstisna Oluştu</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI cihazı bağla</string>
@@ -125,12 +122,6 @@
 	<string name="openSettings">Ayarları aç</string>
 	<string name="guide_download_new">Yeni paketler indir</string>
 	<string name="guide_import_external">İndirilen paketleri içe aktar</string>
-	<string name="guide_restore_packs">Kayıp paketleri kurtar</string>
-	<string name="guide_empty_title">İlk UniPack\'inizi çalın</string>
-	<string name="guide_empty_step_get">Paket edinin: Mağazayı kullanmak için %1$s, elinizdeki bir .zip için %2$s öğesine dokunun.</string>
-	<string name="guide_empty_step_play">Listedeki pakete, ardından %1$s öğesine dokunun.</string>
-	<string name="guide_empty_step_pads">Launchpad\'iniz yok mu? Ekrandaki padlere dokunmanız yeterli.</string>
-	<string name="guide_empty_link">Başlangıç kılavuzu</string>
 	<string name="unipack_play">Çal</string>
 	<string name="deletePackTitle">\"%1$s\" öğesini sil</string>
 	<string name="deleteFailed">Silinemedi</string>
@@ -144,11 +135,7 @@
 	<string name="import_pack_structure">Paket yapısı</string>
 	<string name="close">Kapat</string>
 	<string name="copied">Panoya kopyalandı.</string>
-	<string name="skinMemoryErr">Tema uygulanamadı.\nUygulamayı yeniden başlatın.</string>
-	<string name="skinErr">Tema uygulanamadı.\nTemayı sıfırlayın.</string>
 
-	<string name="outOfMemory">Yetersiz bellek..\nBelleği boşaltın ve tekrar deneyin.</string>
-	<string name="outOfCPU">Telefon özellikleri nedeniyle\npak başlatılamadı…\nTekrar deneyin.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Aç</string>
@@ -156,11 +143,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Pak indirilirken çıkılamaz</string>
-	<string name="UnableToAccessServer">Sunucuya erişilemiyor.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Uygulamayı yeniden başlatmak istiyor musunuz?</string>
 
 	<string name="theme_import_success">Tema başarıyla içe aktarıldı.</string>
 	<string name="theme_import_failed">Tema içe aktarılamadı.</string>
@@ -462,4 +447,23 @@
 	<string name="preview_name">Ön dinleme</string>
 	<string name="preview_playing">Çalıyor</string>
 	<string name="preview_stopped">Durduruldu</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Paket al</string>
+	<string name="first_play_step_open">Aç</string>
+	<string name="first_play_store_title">Sevdiğiniz bir şarkı seçin</string>
+	<string name="first_play_store_body">Buraya indirmek için listeden birine dokunun.</string>
+	<string name="first_play_store_net">Paket indirmek için internet bağlantısı gerekir.</string>
+	<string name="first_play_store_hide">İpucunu gizle</string>
+	<string name="store_listfail_title">Paket listesi yüklenemedi</string>
+
+	<string name="empty_title">Padlere dokunarak şarkı çalın</string>
+	<string name="empty_body">Mağazadan bir paket indirip hemen çalın. Launchpad gerekmez.</string>
+	<string name="empty_primary">Paket indir</string>
+	<string name="empty_file">Dosya aç</string>
+	<string name="empty_guide">Kılavuz</string>
+	<string name="offline_notice">Çevrimdışısınız. Paket indirmek için internete bağlanın.</string>
+	<string name="set_restore_title">Paketleri kurtar</string>
+	<string name="set_restore_desc">Paketleri geri getirmek için yedekleme klasörünü (Documents/Unipad) bağlayın</string>
+	<string name="restore_continue">Devam et</string>
 </resources>

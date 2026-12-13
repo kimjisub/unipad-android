@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">လက်ခံသည်</string>
 	<string name="cancel">ပယ်ဖျက်</string>
 	<string name="warning">သတိပေးချက်</string>
 	<string name="error">အမှား</string>
@@ -25,7 +24,6 @@
 	<string name="edit">ပြင်ဆင်</string>
 	<string name="ignore">လျစ်လျူရှု</string>
 	<string name="apply">အသုံးပြု</string>
-	<string name="restart">ပြန်စတင်</string>
 	<string name="using">အသုံးပြုနေသည်</string>
 	<string name="path">လမ်းကြောင်း</string>
 	<string name="quit">ထွက်မည်</string>
@@ -36,7 +34,6 @@
 	<string name="general">အထွေထွေ</string>
 	<string name="notice">အသိပေးချက်</string>
 	<string name="newUniPack">UniPack အသစ်</string>
-	<string name="exceptionOccurred">ခြွင်းချက်ဖြစ်ပွားခဲ့သည်</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI စက် ချိတ်ဆက်ရန်</string>
@@ -116,12 +113,6 @@
 	<string name="openSettings">ဆက်တင်များ ဖွင့်ရန်</string>
 	<string name="guide_download_new">pack အသစ်များ ဒေါင်းလုဒ်လုပ်ရန်</string>
 	<string name="guide_import_external">ဒေါင်းလုဒ်လုပ်ထားသော pack များ တင်သွင်းရန်</string>
-	<string name="guide_restore_packs">ပျောက်ဆုံးနေသော pack များ ပြန်လည်ရယူရန်</string>
-	<string name="guide_empty_title">သင့်ပထမဆုံး UniPack ကို တီးခတ်ပါ</string>
-	<string name="guide_empty_step_get">pack ရယူရန်: စတိုးကို သုံးရန် %1$s ကို နှိပ်ပါ၊ သို့မဟုတ် ရှိပြီးသား .zip အတွက် %2$s ကို နှိပ်ပါ။</string>
-	<string name="guide_empty_step_play">စာရင်းထဲရှိ pack ကို နှိပ်ပြီး %1$s ကို နှိပ်ပါ။</string>
-	<string name="guide_empty_step_pads">Launchpad မရှိဘူးလား? မျက်နှာပြင်ပေါ်ရှိ pad များကို နှိပ်ရုံပါပဲ။</string>
-	<string name="guide_empty_link">စတင်အသုံးပြုနည်း လမ်းညွှန်</string>
 	<string name="unipack_play">ဖွင့်ရန်</string>
 	<string name="deletePackTitle">\"%1$s\" ကို ဖျက်မည်</string>
 	<string name="deleteFailed">ဖျက်၍ မရပါ</string>
@@ -135,11 +126,7 @@
 	<string name="import_pack_structure">Pack ဖွဲ့စည်းပုံ</string>
 	<string name="close">ပိတ်ရန်</string>
 	<string name="copied">ကလစ်ဘုတ်သို့ ကူးယူပြီး။</string>
-	<string name="skinMemoryErr">Skin အသုံးပြုခြင်း မအောင်မြင်ပါ။\nအက်ပ် ပြန်စတင်ပါ။</string>
-	<string name="skinErr">Skin အသုံးပြုခြင်း မအောင်မြင်ပါ။\nSkin ပြန်လည်သတ်မှတ်ပါ။</string>
 
-	<string name="outOfMemory">မမ်မိုရီ ကုန်သွားပါပြီ..\nမမ်မိုရီ ရှင်းလင်းပြီး ထပ်ကြိုးစားပါ။</string>
-	<string name="outOfCPU">ဖုန်းစွမ်းဆောင်ရည်ကြောင့်\npack စတင်၍မရပါ…\nထပ်ကြိုးစားပါ။</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">ဖွင့်</string>
@@ -147,11 +134,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Pack ဒေါင်းလုဒ်ဆွဲနေစဉ် ထွက်၍မရပါ</string>
-	<string name="UnableToAccessServer">ဆာဗာသို့ ချိတ်ဆက်၍မရပါ။</string>
 
 	<!--Theme-->
 	<string name="theme">အပြင်အဆင်</string>
-	<string name="doYouWantToRestartApp">အက်ပ် ပြန်စတင်လိုပါသလား?</string>
 
 	<string name="theme_import_success">အပြင်အဆင် အောင်မြင်စွာ ထည့်သွင်းပြီး။</string>
 	<string name="theme_import_failed">အပြင်အဆင် ထည့်သွင်းခြင်း မအောင်မြင်ပါ။</string>
@@ -452,4 +437,23 @@
 	<string name="preview_name">အစမ်းနားထောင်ရန်</string>
 	<string name="preview_playing">ဖွင့်နေသည်</string>
 	<string name="preview_stopped">ရပ်ထားသည်</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">pack ရယူရန်</string>
+	<string name="first_play_step_open">ဖွင့်ရန်</string>
+	<string name="first_play_store_title">သင်ကြိုက်သော သီချင်းကို ရွေးပါ</string>
+	<string name="first_play_store_body">စာရင်းထဲမှ တစ်ခုကို နှိပ်လျှင် ဤနေရာတွင် ရယူနိုင်ပါသည်။</string>
+	<string name="first_play_store_net">pack များ ရယူရန် အင်တာနက် ချိတ်ဆက်မှု လိုအပ်ပါသည်။</string>
+	<string name="first_play_store_hide">အကြံပြုချက် ဖျောက်ရန်</string>
+	<string name="store_listfail_title">pack စာရင်းကို ဖွင့်၍ မရပါ</string>
+
+	<string name="empty_title">ပက်ဒ်များကို နှိပ်၍ သီချင်းတီးပါ</string>
+	<string name="empty_body">စတိုးမှ ပက်ကေ့ချ်ကို ရယူပြီး ချက်ချင်းတီးနိုင်ပါသည်။ Launchpad မလိုပါ။</string>
+	<string name="empty_primary">ပက်ကေ့ချ် ရယူရန်</string>
+	<string name="empty_file">ဖိုင်ဖွင့်ရန်</string>
+	<string name="empty_guide">လမ်းညွှန်</string>
+	<string name="offline_notice">အင်တာနက် မချိတ်ဆက်ထားပါ။ ပက်ကေ့ချ်ရယူရန် အင်တာနက်ချိတ်ဆက်ပါ။</string>
+	<string name="set_restore_title">ပက်ကေ့ချ်များ ပြန်ယူရန်</string>
+	<string name="set_restore_desc">ပက်ကေ့ချ်များ ပြန်ယူရန် အရန်ဖိုင်တွဲ (Documents/Unipad) ကို ချိတ်ဆက်ပါ</string>
+	<string name="restore_continue">ဆက်ရန်</string>
 </resources>

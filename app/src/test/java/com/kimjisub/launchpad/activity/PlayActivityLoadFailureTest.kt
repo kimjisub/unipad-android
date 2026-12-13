@@ -15,15 +15,11 @@ import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.unmockkStatic
 import io.mockk.verify
-import io.mockk.verifyOrder
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 
-/**
- * A pack that ran out of memory or failed to read closed the play screen with nothing said: the
- * prepared "out of memory" / "error occurred" text was stored where no screen read it.
- */
+/** Failed starts keep recovery on the play screen without a toast or an automatic exit. */
 class PlayActivityLoadFailureTest {
 	private val appContext = mockk<Context>(relaxed = true)
 	private val toast = mockk<Toast>(relaxed = true)
@@ -54,31 +50,12 @@ class PlayActivityLoadFailureTest {
 	}
 
 	@Test
-	fun loadFailure_tellsWhyOverTheListAndCloses() {
-		PlayActivity::class.java.getDeclaredMethod("closeWithNotice", String::class.java)
-			.apply { isAccessible = true }
-			.invoke(activity, "Out of memory")
-
-		verifyOrder {
-			Toast.makeText(appContext, "Out of memory", Toast.LENGTH_LONG)
-			toast.show()
-			activity.finish()
-		}
-		verify { vm.unipackLoading = false }
-	}
-	@Test
-	fun soundFailureMessageSurvivesClosingThePlayScreen() {
-		every { activity.getString(R.string.audio_output_unavailable) } returns "No audio output"
+	fun startFailureStaysOnThePlayScreenWithoutAToast() {
 		val callback = PlayActivity::class.java.getDeclaredField("uiCallback")
 			.apply { isAccessible = true }.get(activity) as PlayActivityViewModel.UiCallback
-
-		callback.finishWithNotice(R.string.audio_output_unavailable)
-
-		verifyOrder {
-			Toast.makeText(appContext, "No audio output", Toast.LENGTH_LONG)
-			toast.show()
-			activity.finish()
-		}
+		callback.showStartFailure(R.string.pack_problem_audio)
+		verify(exactly = 0) { activity.finish() }
+		verify(exactly = 0) { Toast.makeText(any<Context>(), any<CharSequence>(), any()) }
+		verify { vm.unipackLoading = false; vm.packFailureTitle = R.string.pack_problem_audio }
 	}
-
 }

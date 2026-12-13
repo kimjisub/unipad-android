@@ -47,7 +47,7 @@ from upgrade_check import SetupError, app_events, universal_apk
 PROVIDER = 'com.google.firebase.provider.FirebaseInitProvider'
 PACK = 'firebase-off-check'
 # English app strings (app/src/main/res/values/strings.xml).
-UNABLE_TO_ACCESS_SERVER = 'Unable to access server.'
+LIST_FAILED = "Couldn't load the pack list"
 SETTING = 'Setting'
 FIREBASE_STARTED = 'FirebaseInitProvider: FirebaseApp initialization successful'
 CRASHLYTICS_STARTED = 'Initializing Firebase Crashlytics'
@@ -167,10 +167,10 @@ class FirebaseOffCheck:
         self.step('main screen')
         self.screen.tap(store)
         self.wait_activity('.activity.FBStoreActivity')
-        self.screen.wait(lambda root: find(root, text=UNABLE_TO_ACCESS_SERVER), STORE_TIMEOUT,
-                         f'The Store message "{UNABLE_TO_ACCESS_SERVER}"', 'store-message')
+        self.screen.wait(lambda root: find(root, text=LIST_FAILED), STORE_TIMEOUT,
+                         f'The Store message "{LIST_FAILED}"', 'store-message')
         self.screen.capture('2-store')
-        self.step('store', UNABLE_TO_ACCESS_SERVER)
+        self.step('store', LIST_FAILED)
         self.back_to_main('store')
         settings = self.screen.settled(lambda root: find(root, text=SETTING), SCREEN_TIMEOUT, 'The Settings button',
                                        'settings-button')

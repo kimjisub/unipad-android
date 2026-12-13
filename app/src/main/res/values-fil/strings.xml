@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Tanggapin</string>
 	<string name="cancel">Kanselahin</string>
 	<string name="warning">Babala</string>
 	<string name="error">ERROR</string>
@@ -25,7 +24,6 @@
 	<string name="edit">I-edit</string>
 	<string name="ignore">Balewalain</string>
 	<string name="apply">Ilapat</string>
-	<string name="restart">I-restart</string>
 	<string name="using">Ginagamit</string>
 	<string name="path">Path</string>
 	<string name="quit">Lumabas</string>
@@ -36,7 +34,6 @@
 	<string name="general">Pangkalahatan</string>
 	<string name="notice">Abiso</string>
 	<string name="newUniPack">Bagong UniPack</string>
-	<string name="exceptionOccurred">May Naganap na Exception</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Ikonekta ang MIDI device</string>
@@ -114,12 +111,6 @@
 	<string name="openSettings">Buksan ang mga setting</string>
 	<string name="guide_download_new">Mag-download ng bagong packs</string>
 	<string name="guide_import_external">I-import ang na-download na packs</string>
-	<string name="guide_restore_packs">I-recover ang nawawalang packs</string>
-	<string name="guide_empty_title">Laruin ang iyong unang UniPack</string>
-	<string name="guide_empty_step_get">Kumuha ng pack: i-tap ang %1$s para gamitin ang Tindahan, o ang %2$s para sa .zip na mayroon ka na.</string>
-	<string name="guide_empty_step_play">I-tap ang pack sa listahan, pagkatapos ay i-tap ang %1$s.</string>
-	<string name="guide_empty_step_pads">Walang Launchpad? I-tap lang ang mga pad sa screen.</string>
-	<string name="guide_empty_link">Gabay sa pagsisimula</string>
 	<string name="unipack_play">Laruin</string>
 	<string name="deletePackTitle">Tanggalin ang \"%1$s\"</string>
 	<string name="deleteFailed">Hindi matanggal</string>
@@ -133,11 +124,7 @@
 	<string name="import_pack_structure">Istruktura ng pack</string>
 	<string name="close">Isara</string>
 	<string name="copied">Kinopya sa clipboard.</string>
-	<string name="skinMemoryErr">Nabigong i-apply ang skin.\nI-restart ang app.</string>
-	<string name="skinErr">Nabigong i-apply ang skin.\nI-reset ang skin.</string>
 
-	<string name="outOfMemory">Walang sapat na memorya..\nMagpalaya ng memorya at subukan muli.</string>
-	<string name="outOfCPU">Hindi nasimulan ang pack\ndahil sa specs ng telepono…\nSubukan muli.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Buksan</string>
@@ -145,11 +132,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Hindi makakalabas habang nagda-download ng pack</string>
-	<string name="UnableToAccessServer">Hindi ma-access ang server.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Gusto mo bang i-restart ang app?</string>
 
 	<string name="theme_import_success">Matagumpay na na-import ang tema.</string>
 	<string name="theme_import_failed">Nabigong mag-import ng tema.</string>
@@ -451,4 +436,23 @@
 	<string name="preview_name">Silipin</string>
 	<string name="preview_playing">Tumutugtog</string>
 	<string name="preview_stopped">Nakahinto</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Kumuha ng pack</string>
+	<string name="first_play_step_open">Buksan</string>
+	<string name="first_play_store_title">Pumili ng kantang gusto mo</string>
+	<string name="first_play_store_body">I-tap ang isa sa listahan para makuha ito rito.</string>
+	<string name="first_play_store_net">Kailangan ng koneksyon sa internet para makakuha ng packs.</string>
+	<string name="first_play_store_hide">Itago ang tip</string>
+	<string name="store_listfail_title">Hindi ma-load ang listahan ng packs</string>
+
+	<string name="empty_title">Tumugtog ng mga kanta sa pag-tap sa mga pad</string>
+	<string name="empty_body">Kumuha ng pack sa Store at tumugtog agad. Hindi kailangan ng Launchpad.</string>
+	<string name="empty_primary">Kumuha ng pack</string>
+	<string name="empty_file">Magbukas ng file</string>
+	<string name="empty_guide">Gabay</string>
+	<string name="offline_notice">Offline ka. Kumonekta sa internet para makakuha ng mga pack.</string>
+	<string name="set_restore_title">Ibalik ang mga pack</string>
+	<string name="set_restore_desc">Ikonekta ang backup folder (Documents/Unipad) para maibalik ang mga pack</string>
+	<string name="restore_continue">Magpatuloy</string>
 </resources>

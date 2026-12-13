@@ -2,13 +2,18 @@ package com.kimjisub.launchpad.network
 
 import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
 import com.kimjisub.launchpad.network.Networks.FirebaseManager
 import com.kimjisub.launchpad.network.fb.StoreVO
+import com.kimjisub.launchpad.tool.FirebaseServices
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.slot
+import io.mockk.unmockkObject
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -52,5 +57,45 @@ class StoreCatalogTest {
         verify(exactly = 1) { store.attachEventListener(true); count.attachEventListener(true) }
         catalog.detach()
         verify(exactly = 1) { store.attachEventListener(false); count.attachEventListener(false) }
+    }
+
+    @Test
+    fun retryReconnectsWithoutDroppingThePendingList() {
+        val store = mockk<FirebaseManager>(relaxed = true)
+        val count = mockk<FirebaseManager>(relaxed = true)
+        val database = mockk<FirebaseDatabase>(relaxed = true)
+        val listener = mockk<StoreCatalog.Listener>(relaxed = true)
+        mockkObject(FirebaseServices)
+        try {
+            every { FirebaseServices.database() } returns database
+            val catalog = FirebaseStoreCatalog({ store }, { count })
+            catalog.attach(listener)
+            catalog.attach(listener)
+            verifyOrder { database.goOffline(); database.goOnline() }
+            verify(exactly = 1) { store.attachEventListener(true); count.attachEventListener(true) }
+            verify(exactly = 0) { store.attachEventListener(false); count.attachEventListener(false) }
+            catalog.detach()
+            catalog.attach(listener)
+            verify(exactly = 2) { store.attachEventListener(true); count.attachEventListener(true) }
+        } finally {
+            unmockkObject(FirebaseServices)
+        }
+    }
+
+    @Test
+    fun retryWithoutFirebaseKeepsThePendingListAndDoesNotCrash() {
+        val store = mockk<FirebaseManager>(relaxed = true)
+        val count = mockk<FirebaseManager>(relaxed = true)
+        val listener = mockk<StoreCatalog.Listener>(relaxed = true)
+        mockkObject(FirebaseServices)
+        try {
+            every { FirebaseServices.database() } returns null
+            val catalog = FirebaseStoreCatalog({ store }, { count })
+            catalog.attach(listener)
+            catalog.attach(listener)
+            verify(exactly = 1) { store.attachEventListener(true); count.attachEventListener(true) }
+        } finally {
+            unmockkObject(FirebaseServices)
+        }
     }
 }

@@ -20,7 +20,7 @@ class FirstPlayTipTest {
 	}
 
 	private val store = MemoryStore()
-	private val guide = FirstPlayGuide(store, tipsOffered = true).apply {
+	private val guide = FirstPlayGuide(store).apply {
 		recordLaunch { false }
 		settle(0)
 	}
@@ -32,6 +32,35 @@ class FirstPlayTipTest {
 			Pad(4, 1),
 			FirstPlayTip.nearestReadyPad(8, 8) { x, y -> Pad(x, y) in ready },
 		)
+	}
+
+	/** Chain 1 of the default recommended pack, by 0-based (row, column): sounds, and the pads that also light. */
+	private val packSounds = setOf(Pad(0, 0), Pad(0, 1), Pad(1, 0), Pad(2, 7), Pad(3, 0), Pad(3, 4), Pad(3, 5), Pad(3, 6), Pad(4, 7))
+	private val packLights = setOf(Pad(0, 1), Pad(2, 7), Pad(3, 4), Pad(3, 5), Pad(3, 6), Pad(4, 7))
+
+	@Test fun aReadyPadThatLightsComesBeforeANearerSilentOne() {
+		assertEquals(
+			"Row 1 column 2 lights; row 4 column 1 is nearer but shows nothing on a muted phone",
+			Pad(0, 1),
+			FirstPlayTip.nearestReadyPad(8, 8, lights = { x, y -> Pad(x, y) in packLights }) { x, y -> Pad(x, y) in packSounds },
+		)
+	}
+
+	@Test fun withoutAnyLightTheNearestReadyPadStaysTheChoice() {
+		assertEquals(
+			Pad(3, 0),
+			FirstPlayTip.nearestReadyPad(8, 8, lights = { _, _ -> false }) { x, y -> Pad(x, y) in packSounds },
+		)
+	}
+
+	@Test fun aLightWithoutASoundIsNeverOutlined() {
+		val ready = setOf(Pad(5, 6))
+		val lights = setOf(Pad(3, 0), Pad(4, 1))
+		assertEquals(
+			Pad(5, 6),
+			FirstPlayTip.nearestReadyPad(8, 8, lights = { x, y -> Pad(x, y) in lights }) { x, y -> Pad(x, y) in ready },
+		)
+		assertNull(FirstPlayTip.nearestReadyPad(8, 8, lights = { x, y -> Pad(x, y) in lights }) { _, _ -> false })
 	}
 
 	@Test fun noReadyPadMeansNoOutline() {
@@ -61,7 +90,7 @@ class FirstPlayTipTest {
 	}
 
 	@Test fun anExistingUserGetsNoTip() {
-		val existing = FirstPlayGuide(MemoryStore(), tipsOffered = true).apply { recordLaunch { true } }
+		val existing = FirstPlayGuide(MemoryStore()).apply { recordLaunch { true } }
 		val tip = FirstPlayTip(existing)
 		tip.start { Pad(0, 0) }
 		assertFalse(tip.visible)

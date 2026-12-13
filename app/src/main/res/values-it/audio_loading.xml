@@ -4,7 +4,7 @@
     <string name="audio_load_reason_limit">Troppo lungo o grande</string>
     <string name="audio_load_reason_unreadable">Impossibile leggere il file</string>
     <string name="audio_load_reason_decode">Impossibile riprodurre il suono</string>
-    <string name="audio_load_reason_memory">Memoria del dispositivo insufficiente</string>
+    <string name="audio_load_reason_memory">Memoria RAM insufficiente</string>
     <string name="sound_prep_progress_spoken">Caricamento suoni, %1$d%%</string>
     <string name="sound_prep_pressed">Suono in caricamento\nRiprova tra un attimo</string>
     <string name="sound_prep_release">Suono pronto\nRilascia e premi di nuovo</string>

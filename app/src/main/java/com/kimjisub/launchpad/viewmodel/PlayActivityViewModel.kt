@@ -42,6 +42,7 @@ import com.kimjisub.launchpad.unipack.runner.ChainObserver
 import com.kimjisub.launchpad.unipack.runner.LedChangeQueue
 import com.kimjisub.launchpad.unipack.runner.LedRunner
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
+import com.kimjisub.launchpad.unipack.struct.LedAnimation
 import com.kimjisub.launchpad.unipack.struct.Sound
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -165,7 +166,7 @@ class PlayActivityViewModel(
 		fun setLedChain(c: Int)
 		fun updateTraceLogOverlay()
 		fun showToast(resId: Int)
-		fun finishWithNotice(resId: Int)
+		fun showStartFailure(resId: Int)
 		fun copyToClipboard(text: String)
 		fun setChainViewVisibility(index: Int, visibility: Int)
 		fun startGuideAnimation(x: Int, y: Int, targetWallTimeMs: Long)
@@ -219,11 +220,25 @@ class PlayActivityViewModel(
 	var optionViewVisible by mutableStateOf(true)
 	val firstPlayTip = FirstPlayTip(firstPlayGuide)
 
+	/**
+	 * The first-pad tip is drawn: it is still owed, and nothing else is showing which pad to press. The
+	 * section challenge and the practice modes light their own next pad, so the tip waits, still owed,
+	 * until they are closed; a direct press that requests a sound meanwhile still ends it.
+	 */
+	val firstPlayTipOnScreen: Boolean
+		get() = firstPlayTip.visible && !challenge.active && playMode != PlayMode.GuidePlay && playMode != PlayMode.StepPractice
+
+	/** The tip's words were drawn: counted as shown only while the tip is on the screen. */
+	fun firstPlayTipTextDrawn() {
+		if (firstPlayTipOnScreen) firstPlayTip.textDrawn()
+	}
+
 	/** "No sound?" help, from the first-pad tip or the menu's "Playing help" row. */
 	var soundHelpVisible by mutableStateOf(false)
 	var isOptionWindowVisible by mutableStateOf(false)
 
 	// Unipack loading state
+	var packFailureTitle by mutableStateOf<Int?>(null)
 	var unipackLoading by mutableStateOf(true)
 	var loadingPhase by mutableStateOf("")
 	var loadingPhaseIndex by mutableIntStateOf(0)
@@ -298,7 +313,7 @@ class PlayActivityViewModel(
 		private set
 
 	/** What the menu panel shows: the menu itself, or the sounds that failed and the retry inside it. */
-	enum class MenuPage { MAIN, SOUND_FAILURES, RETRY_CONFIRM }
+	enum class MenuPage { MAIN, PACK_ISSUES, SOUND_FAILURES, RETRY_CONFIRM }
 	var menuPage by mutableStateOf(MenuPage.MAIN)
 
 	/** Opens the menu at the list of sounds that failed, as the indicator's red mark does. */
@@ -311,8 +326,11 @@ class PlayActivityViewModel(
 	 * The audio output could not be opened again while the pack was open, so nothing can sound: every
 	 * sound and held input was let go and auto play stopped. Cleared once the output opens again.
 	 */
-	var audioOutputLost by mutableStateOf(false)
-		private set
+	private var engineOutputLost by mutableStateOf(false)
+	private var audioFocusDenied by mutableStateOf(false)
+	val audioOutputLost: Boolean get() = engineOutputLost
+	/** A denied focus request uses the same mark, but a fresh pad or Play press can request it again. */
+	val playbackAudioUnavailable: Boolean get() = engineOutputLost || audioFocusDenied
 
 	/** "All sounds are ready" for screen readers: once for the sounds this view model prepares. */
 	val soundReadyNotice = SoundReadyNotice()
@@ -429,6 +447,7 @@ class PlayActivityViewModel(
 	var requestAudioFocus: (() -> Boolean)? = null
 
 	val audioFocusPolicy = AudioFocusPolicy(object : AudioFocusPolicy.Target {
+		override fun onFocusGained() { audioFocusDenied = false }
 		override fun pauseAutoPlay() {
 			challenge.pause()
 			suspendAutoPlay()
@@ -451,9 +470,9 @@ class PlayActivityViewModel(
 
 	private fun acquirePlaybackAudio(): Boolean {
 		val allowed = requestAudioFocus?.invoke() ?: audioFocusPolicy.hasFocus
+		audioFocusDenied = !allowed
 		if (!allowed) {
 			interruptPlayback()
-			uiCallback?.showToast(string.playback_audio_unavailable)
 		}
 		return allowed
 	}
@@ -673,7 +692,7 @@ class PlayActivityViewModel(
 
 				override fun onOutputChanged(available: Boolean) {
 					viewModelScope.launch {
-						audioOutputLost = !available
+						engineOutputLost = !available
 						// Auto play does not start again by itself when the output returns.
 						if (!available) suspendForLostOutput()
 						// The menu's mode key goes dark while no mode can start, and lights again after.
@@ -708,12 +727,15 @@ class PlayActivityViewModel(
 						progress.applyNow()
 						soundLoadingActive = false
 						soundResultsSettled = true
-						uiCallback?.finishWithNotice(
-							when (throwable) {
-								is SoundRunner.AudioOutputUnavailableException -> string.audio_output_unavailable
-								else -> string.outOfCPU
-							}
-						)
+						val title = when (throwable) {
+								is SoundRunner.AudioOutputUnavailableException -> string.pack_problem_audio
+								is OutOfMemoryError -> string.pack_problem_memory
+								else -> string.pack_problem_start
+						}
+						packFailureTitle = title
+						enable = false
+						interruptPlayback()
+						uiCallback?.showStartFailure(title)
 					}
 				}
 			})
@@ -746,9 +768,27 @@ class PlayActivityViewModel(
 		}
 	}
 
-	/** A pad whose next sound on the current chain is loaded, for the first-pad tip's outline. */
+	/**
+	 * A pad whose next sound on the current chain is loaded, for the first-pad tip's outline; one whose
+	 * next press also turns on a light of the pack first, so the press shows on a muted phone.
+	 */
 	private fun readySoundPad(): FirstPlayTip.Pad? =
-		FirstPlayTip.nearestReadyPad(unipack.buttonX, unipack.buttonY, ::soundReady)
+		FirstPlayTip.nearestReadyPad(unipack.buttonX, unipack.buttonY, lights = ::pressLights, ready = ::soundReady)
+
+	/**
+	 * The next press of (x, y) on the current chain plays a pack light that turns a pad of the on-screen
+	 * grid on in a colour that shows; a light only for the round buttons or the logo, or one in black or
+	 * transparent, does not count. It only looks, moving no queue; a light queue caught mid-turn by a
+	 * press counts as no light.
+	 */
+	private fun pressLights(x: Int, y: Int): Boolean = runCatching {
+		val next: LedAnimation? = unipack.ledAnimationTable?.getOrNull(chain.value)?.getOrNull(x)?.getOrNull(y)?.firstOrNull()
+		next?.ledEvents?.any { event ->
+			event is LedAnimation.LedEvent.On &&
+				event.x in 0 until unipack.buttonX && event.y in 0 until unipack.buttonY &&
+				event.color ushr 24 != 0 && event.color and 0xFFFFFF != 0
+		} == true
+	}.getOrDefault(false)
 
 	/** Pressing (x, y) now hands a loaded sound to the audio engine (see [SoundRunner.soundOn]). */
 	private fun soundReady(x: Int, y: Int): Boolean =

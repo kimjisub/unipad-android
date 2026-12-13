@@ -22,6 +22,7 @@ import com.kimjisub.launchpad.activity.FBStoreActivity
 import com.kimjisub.launchpad.api.file.FileApi
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.restore
+import com.kimjisub.launchpad.unipack.UniPackFolder
 import com.kimjisub.launchpad.network.FirebaseStoreCatalog
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.fb.StoreVO
@@ -96,8 +97,39 @@ class ServerCertificateDeviceTest {
         assertThrows(SSLHandshakeException::class.java) {
             FileApi.service.download("${server.url}pack").execute()
         }
+        // The client can fail before the server processes its TLS alert. Join the server's
+        // workers with the same cleanup used after every test before reading their observations.
+        server.close()
         assertEquals("a request reached the untrusted server", emptyList<String>(), server.requests)
         assertTrue("the server saw no refused handshake", server.refusedHandshakes.get() > 0)
+    }
+
+    /** Uses the real download, archive validation and installation path, not just a TLS handshake. */
+    @Test
+    fun storeInstallsAPackFromTheRealServer() {
+        launchDownload(PACK_URL, "OMFG - Hello")
+        val row = hasTestTag("store_pack_$id")
+        val downloadedText = hasText(context.getString(R.string.downloaded))
+        val failedText = hasText(context.getString(R.string.failed))
+        val downloaded = (row and downloadedText) or (downloadedText and hasAnyAncestor(row))
+        val failed = (row and failedText) or (failedText and hasAnyAncestor(row))
+        try {
+            compose.waitUntil(120000) {
+                compose.onAllNodes(downloaded or failed)
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+        } finally {
+            capture("store-pack-result")
+        }
+        compose.onNode(downloaded).assertIsDisplayed()
+        val folder = File(workspace, id)
+        assertTrue("the downloaded pack was not saved", File(folder, "info").isFile)
+        assertTrue("the downloaded sounds were not saved", File(folder, "sounds").walkTopDown().any { it.isFile && it.length() > 0 })
+        val pack = UniPackFolder(folder).load().loadDetail()
+        assertFalse("the downloaded pack could not be read: ${pack.errorDetail}", pack.criticalError)
+        assertEquals("OMFG - Hello", pack.title)
+        assertEquals(Lifecycle.State.RESUMED, screen!!.state)
+        println("Installed $PACK_URL: ${folder.walkTopDown().count { it.isFile }} files, title=${pack.title}")
     }
 
     /** Proves the refusal above comes from the certificate check, not from a broken test server. */
@@ -120,13 +152,33 @@ class ServerCertificateDeviceTest {
 
     @Test
     fun storeDownloadFromAnUntrustedServerFailsWithoutCrashing() {
+        launchDownload("${server.url}pack")
+
+        // The list row, not the detail panel, reports the result of a download.
+        val failedText = hasText(context.getString(R.string.failed))
+        val row = hasTestTag("store_pack_$id")
+        val failed = (row and failedText) or (failedText and hasAnyAncestor(row))
+        val shown = runCatching {
+            compose.waitUntil(30000) {
+                compose.onAllNodes(failed).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() ||
+                    File(workspace, id).isDirectory
+            }
+        }.isSuccess
+        capture("store-untrusted-server")
+        assertEquals("a request reached the untrusted server", emptyList<String>(), server.requests)
+        assertFalse("a pack was installed from the untrusted server", File(workspace, id).exists())
+        assertTrue("the store did not report the download as failed", shown)
+        assertEquals(Lifecycle.State.RESUMED, screen!!.state)
+    }
+
+    private fun launchDownload(url: String, title: String = TITLE) {
         // Only the catalogue is replaced; the download goes through the app's own client.
         val code = id
         override = module {
             factory<StoreCatalog> {
                 object : StoreCatalog {
                     override fun attach(listener: StoreCatalog.Listener) {
-                        listener.onAdded(StoreVO(code = code, title = TITLE, producerName = "Device test", URL = "${server.url}pack"), code)
+                        listener.onAdded(StoreVO(code = code, title = title, producerName = "Device test", URL = url), code)
                         listener.onCount(1)
                     }
                     override fun detach() {}
@@ -147,22 +199,6 @@ class ServerCertificateDeviceTest {
         }
         compose.onNode(hasContentDescription(context.getString(R.string.download)) and hasAnyAncestor(hasTestTag("store_detail")))
             .assertIsDisplayed().performClick()
-
-        // The list row, not the detail panel, reports the result of a download.
-        val failedText = hasText(context.getString(R.string.failed))
-        val row = hasTestTag("store_pack_$id")
-        val failed = (row and failedText) or (failedText and hasAnyAncestor(row))
-        val shown = runCatching {
-            compose.waitUntil(30000) {
-                compose.onAllNodes(failed).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() ||
-                    File(workspace, id).isDirectory
-            }
-        }.isSuccess
-        capture("store-untrusted-server")
-        assertEquals("a request reached the untrusted server", emptyList<String>(), server.requests)
-        assertFalse("a pack was installed from the untrusted server", File(workspace, id).exists())
-        assertTrue("the store did not report the download as failed", shown)
-        assertEquals(Lifecycle.State.RESUMED, screen!!.state)
     }
 
     private fun capture(name: String) {
@@ -226,5 +262,6 @@ class ServerCertificateDeviceTest {
 
     private companion object {
         const val TITLE = "Certificate fixture"
+        const val PACK_URL = "https://unipack.unipad.io/store/_hello.zip"
     }
 }
