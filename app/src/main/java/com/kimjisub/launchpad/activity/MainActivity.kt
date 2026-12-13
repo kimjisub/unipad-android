@@ -695,7 +695,7 @@ class MainActivity : BaseActivity() {
 				override fun onImportComplete(folder: File, unipack: UniPack, byteSize: Long) {
 					importResult = when (unipack.errorDetail) {
 						null -> ImportResult.Success(folder, unipack, byteSize)
-						else -> ImportResult.Warning(unipack.errorDetail.orEmpty())
+						else -> ImportResult.Warning(resources.getQuantityString(R.plurals.pack_issue_lines, unipack.issueLineCount, unipack.issueLineCount))
 					}
 					importingState = false
 					// Warning packs are kept too and must appear without another resume.

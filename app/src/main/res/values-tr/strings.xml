@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Kabul Et</string>
 	<string name="cancel">İptal</string>
 	<string name="warning">Uyarı</string>
 	<string name="error">HATA</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Düzenle</string>
 	<string name="ignore">Yoksay</string>
 	<string name="apply">Uygula</string>
-	<string name="restart">Yeniden Başlat</string>
 	<string name="using">Kullanılıyor</string>
 	<string name="path">Yol</string>
 	<string name="quit">Çık</string>
@@ -36,7 +34,6 @@
 	<string name="general">Genel</string>
 	<string name="notice">Bildirim</string>
 	<string name="newUniPack">Yeni UniPack</string>
-	<string name="exceptionOccurred">İstisna Oluştu</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI cihazı bağla</string>
@@ -138,11 +135,7 @@
 	<string name="import_pack_structure">Paket yapısı</string>
 	<string name="close">Kapat</string>
 	<string name="copied">Panoya kopyalandı.</string>
-	<string name="skinMemoryErr">Tema uygulanamadı.\nUygulamayı yeniden başlatın.</string>
-	<string name="skinErr">Tema uygulanamadı.\nTemayı sıfırlayın.</string>
 
-	<string name="outOfMemory">Yetersiz bellek..\nBelleği boşaltın ve tekrar deneyin.</string>
-	<string name="outOfCPU">Telefon özellikleri nedeniyle\npak başlatılamadı…\nTekrar deneyin.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Aç</string>
@@ -153,7 +146,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Uygulamayı yeniden başlatmak istiyor musunuz?</string>
 
 	<string name="theme_import_success">Tema başarıyla içe aktarıldı.</string>
 	<string name="theme_import_failed">Tema içe aktarılamadı.</string>

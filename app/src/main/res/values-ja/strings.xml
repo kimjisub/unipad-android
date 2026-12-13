@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">承諾</string>
 	<string name="cancel">キャンセル</string>
 	<string name="warning">警告</string>
 	<string name="error">エラー</string>
@@ -25,7 +24,6 @@
 	<string name="edit">編集</string>
 	<string name="ignore">無視</string>
 	<string name="apply">適用</string>
-	<string name="restart">再起動</string>
 	<string name="using">使用中</string>
 	<string name="path">パス</string>
 	<string name="quit">終了</string>
@@ -36,7 +34,6 @@
 	<string name="general">一般</string>
 	<string name="notice">お知らせ</string>
 	<string name="newUniPack">新しいUniPack</string>
-	<string name="exceptionOccurred">例外が発生しました</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDIデバイスを接続</string>
@@ -137,11 +134,7 @@
 	<string name="import_pack_structure">パックの構成</string>
 	<string name="close">閉じる</string>
 	<string name="copied">クリップボードにコピーしました。</string>
-	<string name="skinMemoryErr">スキンの適用に失敗しました。\nアプリを再起動します。</string>
-	<string name="skinErr">スキンの適用に失敗しました。\nスキンをリセットします。</string>
 
-	<string name="outOfMemory">メモリ不足です。\nメモリを解放してから再試行してください。</string>
-	<string name="outOfCPU">端末のスペックにより\nパックを開始できませんでした…\nもう一度お試しください。</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">開く</string>
@@ -152,7 +145,6 @@
 
 	<!--Theme-->
 	<string name="theme">テーマ</string>
-	<string name="doYouWantToRestartApp">アプリを再起動しますか？</string>
 
 	<string name="theme_import_success">テーマのインポートに成功しました。</string>
 	<string name="theme_import_failed">テーマのインポートに失敗しました。</string>

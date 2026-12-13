@@ -7,6 +7,7 @@ import androidx.core.graphics.drawable.toBitmap
 import kotlinx.coroutines.delay
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
@@ -34,7 +35,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 import android.widget.RelativeLayout
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
@@ -203,12 +203,21 @@ import com.kimjisub.launchpad.tool.PlayLayout
 import com.kimjisub.launchpad.tool.TraceLogText
 import com.kimjisub.launchpad.ui.compose.PlayModeOption
 import com.kimjisub.launchpad.ui.compose.PlayModeSelector
+import com.kimjisub.launchpad.ui.compose.PackProblemAction
+import com.kimjisub.launchpad.ui.compose.PackFailureContent
+import com.kimjisub.launchpad.tool.splitties.browse
+import com.kimjisub.launchpad.manager.WorkspaceManager
+import com.kimjisub.launchpad.unipack.UniPack
+import com.kimjisub.launchpad.unipack.PackIssue
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextDecoration
 import com.kimjisub.launchpad.ui.compose.PressOverlayIconButton
 import com.kimjisub.launchpad.ui.compose.PressOverlayTextButton
 import com.kimjisub.launchpad.ui.compose.WithoutRipple
 import com.kimjisub.launchpad.ui.compose.focusRing
 import com.kimjisub.launchpad.ui.theme.PlayPalette
 import com.kimjisub.launchpad.ui.theme.Red
+import com.kimjisub.launchpad.ui.theme.White
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.AutoPlaySoundNotice
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.MenuPage
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -244,8 +253,21 @@ class PlayActivity : BaseActivity() {
 	private lateinit var vm: PlayActivityViewModel
 
 	// Dialog state
-	private var unipackErrorDialog by mutableStateOf<Pair<String, String>?>(null) // title, message
-	private var unipackErrorIsCritical by mutableStateOf(false)
+	private var confirmPackDelete by mutableStateOf(false)
+	private var deletingPack by mutableStateOf(false)
+	private val deletion: PackDeletion<UniPack> by lazy {
+		PackDeletion(
+			scope = lifecycleScope, io = Dispatchers.IO,
+			delete = {
+				try { ws.deleteUnipack(it) == WorkspaceManager.DeleteResult.DELETED }
+				catch (e: Exception) { Log.err("Pack deletion failed", e); false }
+			},
+			onBusyChange = { busy ->
+				deletingPack = busy
+				if (!busy) { confirmPackDelete = false; if (deletion.failed == null) finish() }
+			},
+		)
+	}
 	private var showRestartDialog by mutableStateOf(false)
 	private var autoPlayChangeDialog by mutableStateOf<Boolean?>(null)
 
@@ -280,7 +302,7 @@ class PlayActivity : BaseActivity() {
 		get() = vm.isOptionWindowVisible && indicatorAbove && indicatorDrawn
 	/** The menu button marks a lost output: the indicator's box has no room or is under the open menu. */
 	private val outputLostOnMenuButton: Boolean
-		get() = vm.audioOutputLost && (!indicatorDrawn || indicatorUnderMenu)
+		get() = vm.playbackAudioUnavailable && (!indicatorDrawn || indicatorUnderMenu)
 	/** What the play screen's announcer tells screen readers; null for nothing. */
 	private var announcerText by mutableStateOf<String?>(null)
 	/**
@@ -422,8 +444,8 @@ class PlayActivity : BaseActivity() {
 			showNotice(getString(resId), from)
 		}
 
-		override fun finishWithNotice(resId: Int) {
-			closeWithNotice(getString(resId))
+		override fun showStartFailure(resId: Int) {
+			this@PlayActivity.showStartFailure(resId)
 		}
 
 		override fun copyToClipboard(text: String) {
@@ -483,7 +505,7 @@ class PlayActivity : BaseActivity() {
 		vm.requestAudioFocus = { audioFocus.request() }
 		vm.uiCallback = uiCallback
 		// The pads, chains and lights stay usable even when no sound of the pack could be prepared.
-		vm.enable = true
+		vm.enable = vm.packFailureTitle == null
 		reportScreenLayout()
 		addOnConfigurationChangedListener { reportScreenLayout(configuration = it) }
 		addOnMultiWindowModeChangedListener {
@@ -501,19 +523,24 @@ class PlayActivity : BaseActivity() {
 		setContent {
 			PlayTheme {
 				BackHandler(enabled = true) {
-					if (vm.challenge.active) {
+					if (vm.packFailureTitle != null) {
+						finish()
+					} else if (vm.challenge.active) {
 						vm.challenge.back()
 					} else if (vm.isOptionWindowVisible) {
 						when (vm.menuPage) {
 							MenuPage.RETRY_CONFIRM -> vm.menuPage = MenuPage.SOUND_FAILURES
-							MenuPage.SOUND_FAILURES -> vm.menuPage = MenuPage.MAIN
+							MenuPage.PACK_ISSUES, MenuPage.SOUND_FAILURES -> vm.menuPage = MenuPage.MAIN
 							MenuPage.MAIN -> vm.toggleOptionWindow(false)
 						}
 					} else {
 						vm.toggleOptionWindow(true)
 					}
 				}
-				PlayScreen()
+				val failureTitle = vm.packFailureTitle
+				if (failureTitle == null) PlayScreen()
+				else PackFailureContent(failureTitle, failureTitle == string.pack_problem_cannot_open,
+					onList = { finish() }, onRetry = ::reloadSounds, onDelete = { confirmPackDelete = true })
 				if (vm.soundHelpVisible) SoundHelpDialog(onDismiss = { vm.soundHelpVisible = false })
 				autoPlayChangeDialog?.let { restore ->
 					AppAlertDialog(
@@ -535,17 +562,19 @@ class PlayActivity : BaseActivity() {
 				}
 
 
-				unipackErrorDialog?.let { (title, message) ->
+				if (confirmPackDelete || deletion.failed != null) {
 					AppAlertDialog(
-						onDismissRequest = {},
-						title = { Text(title) },
-						text = { Text(message) },
+						onDismissRequest = { if (!deletingPack) { confirmPackDelete = false; deletion.dismiss() } },
+						title = { Text(if (deletion.failed != null) stringResource(string.deleteFailed)
+							else stringResource(string.deletePackTitle, vm.unipack.displayTitle)) },
 						confirmButton = {
-							PressOverlayTextButton(onClick = {
-								unipackErrorDialog = null
-								if (unipackErrorIsCritical) finish()
-							}) {
-								Text(stringResource(if (unipackErrorIsCritical) string.quit else string.accept))
+							PressOverlayTextButton(enabled = !deletingPack, onClick = { deleteBrokenPack() }) {
+								Text(stringResource(if (deletion.failed != null) string.update_retry else string.delete), color = Red)
+							}
+						},
+						dismissButton = {
+							PressOverlayTextButton(enabled = !deletingPack, onClick = { confirmPackDelete = false; deletion.dismiss() }) {
+								Text(stringResource(string.cancel), color = White)
 							}
 						},
 					)
@@ -554,22 +583,18 @@ class PlayActivity : BaseActivity() {
 				if (showRestartDialog) {
 					AppAlertDialog(
 						onDismissRequest = {},
-						title = { Text(stringResource(string.doYouWantToRestartApp)) },
+						title = { Text(stringResource(string.pack_problem_memory)) },
 						confirmButton = {
-							PressOverlayTextButton(onClick = {
+							PackProblemAction(string.pack_problem_restart, true, {
 								showRestartDialog = false
 								restartApp(this@PlayActivity)
-							}) {
-								Text(stringResource(string.restart))
-							}
+							}, "theme_memory_restart")
 						},
 						dismissButton = {
-							PressOverlayTextButton(onClick = {
+							PackProblemAction(string.close, false, {
 								showRestartDialog = false
 								finish()
-							}) {
-								Text(stringResource(string.cancel))
-							}
+							}, "theme_memory_close")
 						},
 					)
 				}
@@ -581,30 +606,24 @@ class PlayActivity : BaseActivity() {
 			// Disk reads and up to ten BitmapFactory.decodeFile calls: off the main thread, with the
 			// Snackbar/dialog fallbacks still applied on main.
 			initTheme()
+			if (showRestartDialog) { vm.unipackLoading = false; return@launch }
 
 			try {
 				val unipack = vm.loadUnipackOnce(path).await()
-				if (unipack.errorDetail != null) {
-					unipackErrorIsCritical = unipack.criticalError
-					unipackErrorDialog = Pair(
-						if (unipack.criticalError) getString(string.error) else getString(string.warning),
-						unipack.errorDetail.orEmpty(),
-					)
-				}
 				if (!unipack.criticalError) {
-					start()
+					if (vm.packFailureTitle == null) start()
 				} else {
-					vm.unipackLoading = false
+					showStartFailure(string.pack_problem_cannot_open)
 				}
 			} catch (e: CancellationException) {
 				// A recreated activity shares the same activity token, so finish() here would close it too.
 				throw e
 			} catch (e: OutOfMemoryError) {
 				Log.err("UniPack load failed (OOM)", e)
-				closeWithNotice(getString(string.outOfMemory))
+				showStartFailure(string.pack_problem_memory)
 			} catch (e: Exception) {
 				Log.err("UniPack load failed", e)
-				closeWithNotice("${getString(string.exceptionOccurred)}\n${e.message}")
+				showStartFailure(string.pack_problem_start)
 			}
 		}
 	}
@@ -619,11 +638,17 @@ class PlayActivity : BaseActivity() {
 		UniPadTheme { WithoutRipple(content) }
 	}
 
-	/** The play screen closes; the application's toast keeps the reason on screen over the pack list. */
-	private fun closeWithNotice(message: String) {
+	private fun showStartFailure(title: Int) {
 		vm.unipackLoading = false
-		Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
-		finish()
+		vm.enable = false
+		vm.interruptPlayback()
+		vm.packFailureTitle = title
+	}
+
+	private fun deleteBrokenPack() {
+		if (deletingPack) return
+		confirmPackDelete = true
+		deletion.start(vm.unipack)
 	}
 
 	private fun start() {
@@ -696,12 +721,10 @@ class PlayActivity : BaseActivity() {
 			throw e
 		} catch (e: OutOfMemoryError) {
 			Log.err("Theme OOM: $themeId", e)
-			showNotice("${getString(string.skinMemoryErr)}\n$themeId")
 			showRestartDialog = true
 			null
 		} catch (e: Exception) {
 			Log.err("Theme load failed: $themeId", e)
-			showNotice("${getString(string.skinErr)}\n$themeId")
 			p.selectedTheme = getPackageName()
 			// fullLoad, or the fallback carries no playbg/btn/chain drawables and the play screen
 			// renders black instead of the default skin (unipad-android#72).
@@ -768,7 +791,7 @@ class PlayActivity : BaseActivity() {
 		val report = vm.soundLoadReport
 		val failed = report?.failures?.size ?: 0
 		val loading = vm.soundLoadingActive
-		val outputLost = vm.audioOutputLost
+		val outputLost = vm.playbackAudioUnavailable
 		val autoPlayNotice = vm.autoPlaySoundNotice?.let {
 			stringResource(
 				when (it) {
@@ -812,7 +835,8 @@ class PlayActivity : BaseActivity() {
 		// Screen readers hear a line when the kind of state changes, never each new percent or count:
 		// only the announcer is a live region, and neither the progress nor the mark is inside it.
 		val announcement = guidance ?: readyText.takeIf { readyNotice.speaking }
-		val problem = outputLost || (report != null && failed > 0)
+		val unread = vm.unipack.issueLineCount
+		val problem = outputLost || failed > 0 || unread > 0
 		// A lost output is both told and marked. So that a screen reader meets it at one stop, the mark is
 		// not read itself: the announcer lies over it and opens the menu as the mark does. The open menu and
 		// the section challenge cover the mark, so the announcer then waits in its corner instead.
@@ -882,7 +906,8 @@ class PlayActivity : BaseActivity() {
 					}
 					if (problem) {
 						val description = if (outputLost) outputLostState
-						else pluralStringResource(R.plurals.sound_prep_failed, failed, failed)
+						else if (failed > 0) pluralStringResource(R.plurals.sound_prep_failed, failed, failed)
+						else pluralStringResource(R.plurals.pack_issue_lines, unread, unread)
 						// The lost output is told at the top of the menu, the failed sounds in their own list.
 						Box(
 							Modifier
@@ -952,7 +977,10 @@ class PlayActivity : BaseActivity() {
 
 	/** The indicator's red mark: a lost output opens the menu, which tells it at its top; failed sounds open their list. */
 	private fun openSoundProblem() {
-		if (vm.audioOutputLost) {
+		if (vm.playbackAudioUnavailable) {
+			vm.menuPage = MenuPage.MAIN
+			vm.toggleOptionWindow(true)
+		} else if (vm.unipack.issues.isNotEmpty()) {
 			vm.menuPage = MenuPage.MAIN
 			vm.toggleOptionWindow(true)
 		} else {
@@ -1064,7 +1092,7 @@ class PlayActivity : BaseActivity() {
 							)
 							// A lost output the indicator has no room for keeps the menu button and its "!" on
 							// screen through "Hide UI", as the indicator itself stays in a wider window.
-							val chromeShown = vm.optionViewVisible || (vm.audioOutputLost && !indicatorDrawn)
+							val chromeShown = vm.optionViewVisible || ((vm.playbackAudioUnavailable || vm.unipack.issues.isNotEmpty() || vm.soundLoadReport?.failures?.isNotEmpty() == true) && !indicatorDrawn)
 							if (!vm.isOptionWindowVisible && chromeShown && !vm.challenge.active) {
 								ChromeColumn()
 							} else {
@@ -1361,19 +1389,21 @@ class PlayActivity : BaseActivity() {
 			// Sounds that failed keep a "!" on the menu, where their list and the retry are. So does a lost
 			// output while the indicator has no room to mark it; the menu tells it at its top in any case.
 			val failed = vm.soundLoadReport?.failures?.size ?: 0
+			val unread = vm.unipack.issueLineCount
 			val outputLostState = stringResource(string.sound_output_unavailable_state)
 			PressOverlayIconButton(onClick = { vm.toggleOptionWindow(true) }, modifier = Modifier.focusRing(CircleShape).size(36.dp)) {
 				Box {
 					Icon(
 						imageVector = Icons.Default.Menu,
 						contentDescription = if (failed > 0) pluralStringResource(R.plurals.cd_menu_sounds_failed, failed, failed)
+						else if (unread > 0) stringResource(string.menu) + ", " + pluralStringResource(R.plurals.pack_issue_lines, unread, unread)
 						else stringResource(string.menu),
 						tint = Color.White.copy(alpha = 0.85f),
 						modifier = Modifier
 							.size(22.dp)
 							.semantics { if (outputLostOnMenuButton) stateDescription = outputLostState },
 					)
-					if (failed > 0 || outputLostOnMenuButton) {
+					if (failed > 0 || unread > 0 || outputLostOnMenuButton) {
 						Text(
 							"!",
 							color = Red,
@@ -1406,7 +1436,7 @@ class PlayActivity : BaseActivity() {
 					// Dimmed in auto play while the sounds it uses are still being prepared; pressing it then
 					// only tells screen readers why. The practice modes never wait for sounds.
 					val waiting = vm.autoPlayWaitingForSounds
-					val outputLost = vm.audioOutputLost
+					val outputLost = vm.playbackAudioUnavailable
 					val sounds = vm.autoPlaySounds?.takeIf { vm.playMode == PlayMode.AutoPlay }
 					Icon(
 						imageVector = if (vm.isAutoPlayPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -1471,11 +1501,14 @@ class PlayActivity : BaseActivity() {
 			PlayPalette.readableOn(PlayPalette.danger, backdrops, PlayPalette.MIN_GRAPHIC_CONTRAST)
 		}
 		val sectionColor = panelText.secondary
+		val problemGroupColor = remember(backdrops) {
+			PlayPalette.readableOn(PlayPalette.problemGroupOnLight, backdrops, PlayPalette.MIN_TEXT_CONTRAST)
+		}
 		var infoExpanded by remember { mutableStateOf(false) }
 		val report = vm.soundLoadReport?.takeIf { it.failures.isNotEmpty() }
 		// The failure list scrolls by itself, lazily, as a pack may list very many files. The menu keeps
 		// its own position while one of its pages is open, so going back returns to where it was.
-		val subPage = report != null && vm.menuPage != MenuPage.MAIN
+		val subPage = vm.menuPage == MenuPage.PACK_ISSUES || (report != null && vm.menuPage != MenuPage.MAIN)
 		val mainScroll = rememberScrollState()
 		// A notice with no room beside the menu lies over its bottom. While it shows, the rows get that much more room
 		// below them and move up by it, so the row just pressed, and every row after scrolling, stays above the notice.
@@ -1552,8 +1585,9 @@ class PlayActivity : BaseActivity() {
 				},
 		) {
 			when {
+				vm.menuPage == MenuPage.PACK_ISSUES -> PackIssuesPage(textColor, tint, problemGroupColor)
 				report != null && vm.menuPage == MenuPage.SOUND_FAILURES ->
-					SoundFailuresPage(report, textColor, sectionColor, tint, accentColor)
+					SoundFailuresPage(report, textColor, problemGroupColor, tint)
 				report != null && vm.menuPage == MenuPage.RETRY_CONFIRM ->
 					RetryConfirmPage(textColor, tint, accentColor)
 				else -> {
@@ -1577,6 +1611,7 @@ class PlayActivity : BaseActivity() {
 				Spacer(modifier = Modifier.height(8.dp))
 				OutputLostRow(textColor, accentColor)
 				SoundFailuresRow(textColor, sectionColor)
+				PackIssuesRow(textColor, sectionColor)
 
 				// Collapsible Unipack info (reduces viewport usage so primary controls stay near top)
 				Column(
@@ -1669,7 +1704,7 @@ class PlayActivity : BaseActivity() {
 	 */
 	@Composable
 	private fun OutputLostRow(textColor: Color, accentColor: Color) {
-		if (!vm.audioOutputLost) return
+		if (!vm.playbackAudioUnavailable) return
 		Row(
 			modifier = Modifier
 				.fillMaxWidth()
@@ -1705,28 +1740,76 @@ class PlayActivity : BaseActivity() {
 	/** The menu's first row while some sounds failed: it opens their list in the panel. */
 	@Composable
 	private fun SoundFailuresRow(textColor: Color, secondaryColor: Color) {
-		val failed = vm.soundLoadReport?.failures?.size ?: 0
-		if (failed == 0) return
+		val count = vm.soundLoadReport?.failures?.size ?: 0
+		if (count == 0) return
+		ProblemMenuRow(pluralStringResource(R.plurals.sound_prep_failed, count, count), textColor, secondaryColor, "menu_sound_failures") {
+			vm.menuPage = MenuPage.SOUND_FAILURES
+		}
+	}
+
+	@Composable
+	private fun PackIssuesRow(textColor: Color, secondaryColor: Color) {
+		val count = vm.unipack.issueLineCount
+		if (count == 0) return
+		ProblemMenuRow(pluralStringResource(R.plurals.pack_issue_lines, count, count), textColor, secondaryColor, "menu_pack_issues") {
+			vm.menuPage = MenuPage.PACK_ISSUES
+		}
+	}
+
+	@Composable
+	private fun ProblemMenuRow(label: String, textColor: Color, secondaryColor: Color, tag: String, onClick: () -> Unit) {
 		Row(
-			modifier = Modifier
-				.fillMaxWidth()
-				.heightIn(min = 48.dp)
-				.focusRing()
-				.clickable(role = Role.Button) { vm.menuPage = MenuPage.SOUND_FAILURES }
-				.testTag("menu_sound_failures")
-				.semantics { testTagsAsResourceId = true }
-				.padding(horizontal = 24.dp, vertical = 8.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(12.dp),
+			Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRing().clickable(role = Role.Button, onClick = onClick)
+				.testTag(tag).semantics { testTagsAsResourceId = true }.padding(horizontal = 24.dp, vertical = 12.dp),
+			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
 		) {
 			Text("!", color = Red, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
-			Text(
-				pluralStringResource(R.plurals.sound_prep_failed, failed, failed),
-				color = textColor,
-				fontSize = 14.sp,
-				modifier = Modifier.weight(1f),
-			)
+			Text(label, color = textColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
 			Text("→", color = secondaryColor, fontSize = 13.sp, modifier = Modifier.clearAndSetSemantics {})
+		}
+	}
+
+	@Composable
+	private fun ColumnScope.PackIssuesPage(textColor: Color, tint: Color, sectionColor: Color) {
+		val issues = vm.unipack.issues
+		val count = vm.unipack.issueLineCount
+		MenuSubPageHeader(pluralStringResource(R.plurals.pack_issue_lines, count, count), textColor, tint) {
+			vm.menuPage = MenuPage.MAIN
+		}
+		LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("menu_pack_issue_list").semantics { testTagsAsResourceId = true },
+			contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+			for ((group, lines) in issues.groupBy { it.file to it.reason }) {
+				item {
+					val reason = when (group.second) {
+						PackIssue.Reason.FORMAT -> stringResource(string.pack_issue_format, group.first.displayName)
+						PackIssue.Reason.MISSING_SOUND -> stringResource(string.pack_issue_missing_sound)
+						PackIssue.Reason.MISSING_FILE -> stringResource(string.pack_issue_missing_file)
+						PackIssue.Reason.MISSING_VALUE -> stringResource(string.pack_issue_missing_value)
+					}
+					Text(stringResource(string.pack_issue_group, reason, lines.size), color = sectionColor, fontSize = 12.sp,
+						modifier = Modifier.semantics { heading() })
+				}
+				items(lines) { issue ->
+					Column {
+						if (issue.file == com.kimjisub.launchpad.unipack.PackFile.KEY_LED && issue.lineNumber != null)
+							Text(issue.fileName, color = sectionColor, fontSize = 12.sp)
+						val spokenLine = listOfNotNull(issue.lineNumber?.let { getString(string.pack_issue_line_number, it) },
+							issue.line.ifEmpty { issue.fileName }).joinToString(", ")
+						Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = spokenLine }, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+							Text(issue.lineNumber?.toString() ?: "—", color = sectionColor, fontSize = 12.sp,
+								modifier = Modifier.widthIn(min = 32.dp).clearAndSetSemantics {})
+							Text(issue.line.ifEmpty { issue.fileName }, color = textColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
+						}
+					}
+				}
+			}
+		}
+		val file = issues.map { it.file }.distinct().singleOrNull()
+		PressOverlayTextButton(onClick = { browse("https://unipad.io/docs/unipack" + (file?.guidePath?.let { "/$it" } ?: "")) },
+			modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp).align(Alignment.CenterHorizontally).focusRing().testTag("pack_issue_guide")) {
+			Text(stringResource(string.pack_issue_guide), color = textColor, textDecoration = TextDecoration.Underline)
+			Spacer(Modifier.width(4.dp))
+			Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = textColor, modifier = Modifier.size(14.dp))
 		}
 	}
 
@@ -1772,9 +1855,9 @@ class PlayActivity : BaseActivity() {
 		textColor: Color,
 		secondaryColor: Color,
 		tint: Color,
-		accentColor: Color,
 	) {
 		val failed = report.failures.size
+		val groups = remember(report) { report.failures.groupBy { it.reason } }
 		MenuSubPageHeader(pluralStringResource(R.plurals.sound_prep_failed, failed, failed), textColor, tint) {
 			vm.menuPage = MenuPage.MAIN
 		}
@@ -1787,25 +1870,24 @@ class PlayActivity : BaseActivity() {
 			contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
-			items(report.failures) { failure ->
-				val reason = when (failure.reason) {
+			for ((reason, failures) in groups) {
+				val reasonId = when (reason) {
 					SoundRunner.FailureReason.LIMIT -> string.audio_load_reason_limit
 					SoundRunner.FailureReason.UNREADABLE -> string.audio_load_reason_unreadable
 					SoundRunner.FailureReason.DECODE -> string.audio_load_reason_decode
 					SoundRunner.FailureReason.MEMORY -> string.audio_load_reason_memory
 				}
-				Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
-					Text(failure.originalName, color = textColor, fontSize = 14.sp)
-					Text(stringResource(reason), color = secondaryColor, fontSize = 12.sp)
+				item {
+					Text(stringResource(string.pack_issue_group, stringResource(reasonId), failures.size),
+						color = secondaryColor, fontSize = 12.sp, modifier = Modifier.semantics { heading() })
 				}
+				items(failures) { failure -> Text(failure.originalName, color = textColor, fontSize = 14.sp) }
 			}
+
 		}
-		PressOverlayTextButton(
-			onClick = { vm.menuPage = MenuPage.RETRY_CONFIRM },
-			modifier = Modifier.padding(horizontal = 12.dp).focusRing().testTag("menu_sound_retry"),
-		) {
-			Text(stringResource(string.audio_load_retry), color = accentColor)
-		}
+		PackProblemAction(string.audio_load_retry, false, { vm.menuPage = MenuPage.RETRY_CONFIRM }, "menu_sound_retry",
+			modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+			backgroundColor = textColor, contentColor = PlayPalette.panelContentOn(textColor))
 	}
 
 	/** Loading the sounds again stops playback, so it is asked once more in the same panel. */

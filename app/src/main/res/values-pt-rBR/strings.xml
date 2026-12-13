@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Aceitar</string>
 	<string name="cancel">Cancelar</string>
 	<string name="warning">Aviso</string>
 	<string name="error">ERRO</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Editar</string>
 	<string name="ignore">Ignorar</string>
 	<string name="apply">Aplicar</string>
-	<string name="restart">Reiniciar</string>
 	<string name="using">Em uso</string>
 	<string name="path">Caminho</string>
 	<string name="quit">Sair</string>
@@ -36,7 +34,6 @@
 	<string name="general">Geral</string>
 	<string name="notice">Aviso</string>
 	<string name="newUniPack">Novo UniPack</string>
-	<string name="exceptionOccurred">Ocorreu uma Exceção</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Conectar dispositivo MIDI</string>
@@ -139,11 +136,7 @@
 	<string name="import_pack_structure">Estrutura do pack</string>
 	<string name="close">Fechar</string>
 	<string name="copied">Copiado para a área de transferência.</string>
-	<string name="skinMemoryErr">Falha ao aplicar o skin.\nReiniciar app.</string>
-	<string name="skinErr">Falha ao aplicar o skin.\nRedefinir skin.</string>
 
-	<string name="outOfMemory">Sem memória..\nLibere memória e tente novamente.</string>
-	<string name="outOfCPU">Não foi possível iniciar o pack\npor causa das especificações do telefone…\nTente novamente.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Abrir</string>
@@ -154,7 +147,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Deseja reiniciar o app?</string>
 
 	<string name="theme_import_success">Tema importado com sucesso.</string>
 	<string name="theme_import_failed">Falha ao importar tema.</string>

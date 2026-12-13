@@ -156,6 +156,60 @@ class AudioOutputInterruptionTest : PlaybackScreenTest() {
         }
     }
 
+    @Test fun screenResumeClearsDeniedFocusEnglish() = screenResumeClearsDeniedFocus("en")
+
+    @Test fun screenResumeClearsDeniedFocusKorean() = screenResumeClearsDeniedFocus("ko")
+
+    private fun screenResumeClearsDeniedFocus(language: String) {
+        val originalLanguage = com.kimjisub.launchpad.AppLanguage.get()
+        com.kimjisub.launchpad.AppLanguage.set(language)
+        try {
+            prepare()
+            val scenario = screen.openPlay()
+            val vm = screen.vm()
+            val requestFocus = screen.onMain { vm.requestAudioFocus }
+            try {
+                screen.onMain { vm.switchPlayMode(PlayMode.AutoPlay) }
+                screen.await("Autoplay did not start") { audio.plays.size == 3 }
+                screen.onMain {
+                    vm.interruptPlayback()
+                    vm.requestAudioFocus = { false }
+                    vm.autoPlayResume()
+                    assertTrue(vm.playbackAudioUnavailable)
+                }
+                // The announcer lies over the drawn red mark and reads its state, so the mark itself is left out of the tree.
+                val lostMark = androidx.test.uiautomator.By.res("play_indicator_announcer").desc(screen.text(R.string.sound_output_unavailable_state))
+                screen.node(lostMark)
+                screen.capture("focus-denied-$language")
+                val plays = audio.plays.size
+                val progress = screen.onMain { vm.autoPlayRunner!!.progress }
+                // onResume requests system focus directly, rather than through the explicit-input hook.
+                scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+                scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+                screen.await("Play did not return with focus") { screen.ready() && screen.onMain { vm.audioFocusPolicy.hasFocus } }
+                screen.capture("focus-restored-$language")
+                screen.options()
+                screen.capture("focus-restored-menu-$language")
+                assertFalse("Recovered output must remove the menu's failure row", screen.has(androidx.test.uiautomator.By.res("menu_output_lost")))
+                screen.onMain {
+                    assertFalse(vm.playbackAudioUnavailable)
+                    assertFalse(vm.isAutoPlayPlaying)
+                    assertTrue(vm.autoPlayRunner!!.suspended)
+                    assertEquals(progress, vm.autoPlayRunner!!.progress)
+                    vm.toggleOptionWindow(false)
+                }
+                assertEquals("Returning focus must not resume the song", plays, audio.plays.size)
+                screen.node(androidx.test.uiautomator.By.desc(screen.text(R.string.cd_autoplay_play)))
+                screen.await("Options did not close") { !screen.has(androidx.test.uiautomator.By.res("play_options")) }
+                // The open menu hides the box, so it is read only once the menu has closed and the box could fade back.
+                assertFalse("Recovered output kept the red mark", screen.within(1500) { screen.has(lostMark) || screen.has(androidx.test.uiautomator.By.res("play_indicator")) })
+                pressPad(2)
+                screen.onMain { assertFalse(vm.playbackAudioUnavailable) }
+                screen.capture("focus-restored-pad-$language")
+            } finally { screen.onMain { vm.requestAudioFocus = requestFocus } }
+        } finally { screen.close(); com.kimjisub.launchpad.AppLanguage.set(originalLanguage) }
+    }
+
     @Test fun unrelatedEventsAndLateDeliveryOutsideScreenDoNothing() {
         prepare()
         val scenario = screen.openPlay()

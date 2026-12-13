@@ -3,7 +3,7 @@
     <string name="audio_load_retry">Réessayer</string>
     <string name="audio_load_reason_limit">Trop long ou trop volumineux</string>
     <string name="audio_load_reason_unreadable">Fichier illisible</string>
-    <string name="audio_load_reason_decode">Son impossible à lire</string>
+    <string name="audio_load_reason_decode">Impossible de lire le son</string>
     <string name="audio_load_reason_memory">Mémoire de l’appareil insuffisante</string>
     <string name="sound_prep_progress_spoken">Chargement des sons, %1$d %%</string>
     <string name="sound_prep_pressed">Son en cours de chargement\nRéessayez dans un instant</string>
