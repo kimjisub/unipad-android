@@ -22,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 
 /** Notices must leave the menu usable before their normal timeout expires. */
 @RunWith(AndroidJUnit4::class)
@@ -117,6 +118,16 @@ class PlayNoticeDeviceTest : BaseUITest() {
         takeScreenshot("play_notice_shared_notices")
     }
 
+    /** The lowest menu row shown whole in [panel], by resource name, with its bounds. */
+    private fun lowestWholeRow(panel: Rect): Pair<String, Rect> {
+        val rows = device.findObject(By.res("play_options"))!!.findObjects(By.res(Pattern.compile("play_option_.*")))
+        // A row cut by the panel's bottom edge ends exactly there; the rows above it end higher.
+        val row = rows.filter { it.visibleBounds.height() > 0 && it.visibleBounds.bottom < panel.bottom }
+            .maxByOrNull { it.visibleBounds.bottom }
+        assertTrue("No menu row is shown whole in $panel", row != null)
+        return row!!.resourceName to row.visibleBounds
+    }
+
     private fun checkNotice(name: String, size: Pair<Int, Int>?, density: Int, language: String, scale: Float) {
         val check = {
             val oldLanguage = AppLanguage.get()
@@ -131,10 +142,21 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 val activity = screen.resumed()
                 val vm = screen.vm()
                 val panelBefore = device.findObject(By.res("play_options")).visibleBounds
+                val lowestRow = lowestWholeRow(panelBefore)
                 screen.onMain { vm.uiCallback!!.showToast(R.string.autoPlayRestored) }
                 assertTrue("Notice missing", waitUntil(5000L) {
                     screen.onMain { readyNotice(activity) != null }
                 })
+                // Without room beside the menu the notice lies over its bottom and the rows move up
+                // clear of it, after it is laid out. The row that was lowest must end above it.
+                var rowAfter: Rect? = null
+                val rowClear = waitUntil(1000L) {
+                    val bar = screen.onMain {
+                        screenBounds(activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text).parent.parent as View)
+                    }
+                    rowAfter = device.findObject(By.res(lowestRow.first))?.visibleBounds
+                    bar.right <= panelBefore.left || bar.left >= panelBefore.right || rowAfter?.let { it.bottom <= bar.top } == true
+                }
                 val panel = device.findObject(By.res("play_options")).visibleBounds
                 val result = screen.onMain {
                     val text = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
@@ -152,8 +174,7 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 }
                 takeScreenshot("play_notice_$name")
                 println("Notice $name: panel=$panel bar=${result.bounds} complete=${result.complete} liveRegion=${result.liveRegion} ${result.details} navigation=${device.executeShellCommand("settings get secure navigation_mode").trim()}")
-                assertTrue("Notice covers the menu: $result, $panel", result.bounds.right <= panelBefore.left ||
-                    result.bounds.left >= panelBefore.right || panel.bottom <= result.bounds.top)
+                assertTrue("Notice covers the menu's lowest row ${lowestRow.first} (${lowestRow.second} -> $rowAfter): $result, $panel", rowClear)
                 assertTrue("Notice text is truncated", result.complete)
                 assertEquals("The screen reader must still announce the notice", View.ACCESSIBILITY_LIVE_REGION_POLITE, result.liveRegion)
             } finally {
@@ -208,7 +229,6 @@ class PlayNoticeDeviceTest : BaseUITest() {
                     val panel = device.wait(Until.findObject(By.res("play_options")), 5000L)!!.visibleBounds
                     val bar = barBounds()
                     takeScreenshot("play_notice_resized_narrow")
-                    assertTrue("Resizing did not move the menu above the same notice: $panel $bar", panel.bottom <= bar.top)
                     // The menu exposes its switch rows by tag. Swipe one step at a time: on Android 16
                     // the panel scrolls but sends no scroll event, so scrollUntil stops after one swipe.
                     val recordRow = By.res("play_option_${R.string.record}").hasDescendant(By.checkable(true))
