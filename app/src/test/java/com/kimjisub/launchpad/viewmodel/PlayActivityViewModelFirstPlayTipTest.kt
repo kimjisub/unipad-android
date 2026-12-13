@@ -8,6 +8,11 @@ import com.kimjisub.launchpad.audio.OboeAudioEngine
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.challenge.ListedSection
+import com.kimjisub.launchpad.unipack.challenge.SectionCatalog
+import com.kimjisub.launchpad.unipack.challenge.SectionFingerprint
+import com.kimjisub.launchpad.unipack.challenge.SectionInspector
+import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import com.kimjisub.launchpad.viewmodel.FirstPlayTip.Pad
 import io.mockk.every
@@ -65,9 +70,18 @@ class PlayActivityViewModelFirstPlayTipTest {
 
 	private lateinit var guide: FirstPlayGuide
 
-	/** A pack whose chain 1 has a sound on pad (4, 0) (row 5, column 1) and chain 2 on (1, 6); its other pads are silent. */
-	private fun open(newInstall: Boolean = true) {
-		guide = FirstPlayGuide(MemoryStore(), tipsOffered = true).apply {
+	/**
+	 * A pack whose chain 1 has a sound on pad (4, 0) (row 5, column 1) and chain 2 on (1, 6); its other
+	 * pads are silent. With [listedSection] its auto play's one press is offered as a section challenge.
+	 * [moreSounds] adds keySound lines and [lights] keyLED files (name to text).
+	 */
+	private fun open(
+		newInstall: Boolean = true,
+		listedSection: Boolean = false,
+		moreSounds: String = "",
+		lights: Map<String, String> = emptyMap(),
+	) {
+		guide = FirstPlayGuide(MemoryStore()).apply {
 			recordLaunch { !newInstall }
 			settle(0)
 		}
@@ -78,10 +92,16 @@ class PlayActivityViewModelFirstPlayTipTest {
 		File(folder, "info").writeText("title=Tip\nproducerName=Test\nbuttonX=8\nbuttonY=8\nchain=3\nsquareButton=true\n")
 		File(folder, "sounds").mkdir()
 		File(folder, "sounds/a.wav").writeText("")
-		File(folder, "keySound").writeText("1 5 1 a.wav\n2 2 7 a.wav\n")
+		File(folder, "keySound").writeText("1 5 1 a.wav\n2 2 7 a.wav\n$moreSounds")
+		if (lights.isNotEmpty()) {
+			val keyLed = File(folder, "keyLED").apply { mkdir() }
+			for ((name, text) in lights) File(keyLed, name).writeText(text)
+		}
 		// Keep a pending pad and an unread trailing delay while switching practice modes.
 		File(folder, "autoPlay").writeText("delay 60000\non 5 1\noff 5 1\ndelay 60000\n")
-		vm = PlayActivityViewModel(mockk<UnipackRepository>(relaxed = true), UsageAnalytics { _, _ -> }, engine, firstPlayGuide = guide)
+		val sections = SectionCatalog(if (listedSection) listOf(listing(folder)) else emptyList())
+		vm = PlayActivityViewModel(mockk<UnipackRepository>(relaxed = true), UsageAnalytics { _, _ -> }, engine,
+			firstPlayGuide = guide, sections = sections)
 		vm.unipack = UniPackFolder(folder).load().loadDetail()
 		vm.initState()
 		vm.setupCheckBoxListeners()
@@ -95,6 +115,14 @@ class PlayActivityViewModelFirstPlayTipTest {
 		main.runAll()
 		assertEquals(1, vm.unipack.soundGet(0, 4, 0)?.id)
 		vm.screenVisible = true
+	}
+
+	private fun listing(folder: File): ListedSection {
+		val pack = UniPackFolder(folder).load().loadDetail()
+		val press = pack.autoPlayTable!!.elements.indexOfFirst { it is AutoPlay.Element.On }
+		val section = (SectionInspector.inspect(pack, press, press) as SectionInspector.Result.Accepted).section
+		return ListedSection(1, section.chain, section.start, section.end, section.targets.size,
+			SectionFingerprint(SectionFingerprint.layout(pack, section), SectionFingerprint.sounds(pack, section)))
 	}
 
 	@After fun tearDown() {
@@ -201,6 +229,7 @@ class PlayActivityViewModelFirstPlayTipTest {
 			main.runAll()
 			assertEquals(mode, vm.playMode)
 			assertTrue("$mode is practice, not auto play", vm.firstPlayTip.visible)
+			assertFalse("$mode lights its own next pad, so the tip waits", vm.firstPlayTipOnScreen)
 			assertTrue(guide.running)
 		}
 		press(4, 0)
@@ -228,5 +257,135 @@ class PlayActivityViewModelFirstPlayTipTest {
 		assertTrue(vm.firstPlayTip.visible)
 		assertNull("A chain without a loaded sound gets the general wording", vm.firstPlayTip.target)
 		assertEquals("Following the person's chain, the tip never changes it", 2, vm.chain.value)
+	}
+
+	private val light = "o 3 4 a 5\nd 100\nf 3 4\n"
+
+	@Test fun theOutlineGoesToAReadyPadThatLightsBeforeANearerSilentOne() {
+		open(
+			moreSounds = "1 3 4 a.wav\n1 3 4 a.wav\n",
+			lights = mapOf("1 3 4 1 a" to light, "1 3 4 1 b" to light),
+		)
+		assertTrue(vm.firstPlayTip.visible)
+		assertEquals("Row 3 column 4 lights; row 5 column 1 is nearer but silent to the eye", Pad(2, 3), vm.firstPlayTip.target)
+		assertEquals("Looking for a light turns no light queue", 0, vm.unipack.ledGet(0, 2, 3)?.num)
+		assertEquals("Looking for a light turns no sound queue", 0, vm.unipack.soundGet(0, 2, 3)?.num)
+		assertEquals(0, engine.plays)
+		press(2, 3)
+		assertEquals(1, engine.plays)
+		assertFalse(vm.firstPlayTip.visible)
+		assertTrue(guide.directPressCounted)
+	}
+
+	@Test fun aLightOnASilentPadOrALightThatTurnsNothingOnKeepsTheNearestSoundPad() {
+		open(
+			moreSounds = "1 3 4 a.wav\n",
+			lights = mapOf("1 1 1" to light, "1 3 4" to "d 100\n"),
+		)
+		assertEquals(Pad(4, 0), vm.firstPlayTip.target)
+	}
+
+	@Test fun aLightThatShowsNothingOnTheGridDoesNotCountButOneOnAnotherPadDoes() {
+		open(
+			moreSounds = "1 3 1 a.wav\n1 3 2 a.wav\n1 3 3 a.wav\n1 3 4 a.wav\n1 6 8 a.wav\n",
+			lights = mapOf(
+				"1 3 1" to "o * 1 a 5\no l a 5\nd 100\nf * 1\nf l\n",
+				"1 3 2" to "o 3 2 000000\nd 100\nf 3 2\n",
+				"1 3 3" to "o 3 3 a 0\nd 100\nf 3 3\n",
+				"1 3 4" to "o 9 4 a 5\nd 100\nf 9 4\n",
+				"1 6 8" to "o 1 1 a 5\nd 100\nf 1 1\n",
+			),
+		)
+		assertEquals(
+			"Round button and logo, black, transparent and off-grid lights show no pad; row 6 column 8 lights row 1 column 1",
+			Pad(5, 7), vm.firstPlayTip.target,
+		)
+	}
+
+	@Test fun lightsOnlyOnSomeChainsCountOnTheirOwnChainAndFollowAChainChange() {
+		open(
+			moreSounds = "1 3 4 a.wav\n2 6 2 a.wav\n",
+			lights = mapOf("2 3 4" to light, "2 2 7" to light),
+		)
+		assertEquals("Chain 1 has no light of its own: the nearest sound pad", Pad(4, 0), vm.firstPlayTip.target)
+		vm.selectChain(1)
+		main.runAll()
+		assertEquals("Chain 2's lit pad before its nearer silent one", Pad(1, 6), vm.firstPlayTip.target)
+		vm.selectChain(2)
+		main.runAll()
+		assertNull(vm.firstPlayTip.target)
+		vm.selectChain(0)
+		main.runAll()
+		assertEquals(Pad(4, 0), vm.firstPlayTip.target)
+	}
+
+	@Test fun theTipIsOnTheScreenAndCountedAsShownInFreePlay() {
+		open()
+		assertTrue(vm.firstPlayTipOnScreen)
+		vm.firstPlayTipTextDrawn()
+		assertFalse(guide.playTipDue)
+	}
+
+	@Test fun anExistingUsersTipIsNeverOnTheScreen() {
+		open(newInstall = false)
+		assertFalse(vm.firstPlayTipOnScreen)
+		for (mode in listOf(PlayMode.StepPractice, PlayMode.None)) {
+			vm.switchPlayMode(mode)
+			main.runAll()
+			assertFalse(vm.firstPlayTipOnScreen)
+		}
+	}
+
+	@Test fun stepPracticeHidesTheTipWithoutCountingItAndTurningItOffBringsItBack() = practiceHidesTheTip(PlayMode.StepPractice)
+
+	@Test fun guidePlayHidesTheTipWithoutCountingItAndTurningItOffBringsItBack() = practiceHidesTheTip(PlayMode.GuidePlay)
+
+	private fun practiceHidesTheTip(mode: PlayMode) {
+		open()
+		vm.switchPlayMode(mode)
+		main.runAll()
+		assertEquals(mode, vm.playMode)
+		assertTrue(vm.firstPlayTip.visible)
+		assertFalse("$mode hides the words and the outline", vm.firstPlayTipOnScreen)
+		// A layout pass reporting the words while hidden must not use up the tip.
+		vm.firstPlayTipTextDrawn()
+		assertTrue("$mode must not count the tip as shown", guide.playTipDue)
+		assertTrue(guide.running)
+
+		vm.switchPlayMode(PlayMode.None)
+		main.runAll()
+		assertTrue("Turning $mode off shows the tip again", vm.firstPlayTipOnScreen)
+		assertEquals(Pad(4, 0), vm.firstPlayTip.target)
+		vm.firstPlayTipTextDrawn()
+		assertFalse("Drawn in free play, it is counted as shown", guide.playTipDue)
+	}
+
+	@Test fun aTipShownBeforePracticeStaysCountedAndComesBackAfterIt() {
+		open()
+		vm.firstPlayTipTextDrawn()
+		vm.switchPlayMode(PlayMode.StepPractice)
+		main.runAll()
+		assertFalse(vm.firstPlayTipOnScreen)
+		vm.switchPlayMode(PlayMode.None)
+		main.runAll()
+		assertTrue("Still owed on this screen until the first press", vm.firstPlayTipOnScreen)
+		assertFalse(guide.playTipDue)
+	}
+
+	@Test fun theSectionChallengeStillHidesTheTipWithoutCountingIt() {
+		open(listedSection = true)
+		assertTrue(vm.firstPlayTipOnScreen)
+		val deadline = System.nanoTime() + 5_000_000_000L
+		while (vm.challenge.offered == null && System.nanoTime() < deadline) {
+			main.runAll()
+			Thread.sleep(5)
+		}
+		vm.challenge.open()
+		main.runAll()
+		assertTrue(vm.challenge.active)
+		assertFalse(vm.firstPlayTipOnScreen)
+		vm.firstPlayTipTextDrawn()
+		assertTrue(guide.playTipDue)
+		assertTrue(vm.firstPlayTip.visible)
 	}
 }

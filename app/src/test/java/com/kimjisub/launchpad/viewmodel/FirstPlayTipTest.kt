@@ -20,7 +20,7 @@ class FirstPlayTipTest {
 	}
 
 	private val store = MemoryStore()
-	private val guide = FirstPlayGuide(store, tipsOffered = true).apply {
+	private val guide = FirstPlayGuide(store).apply {
 		recordLaunch { false }
 		settle(0)
 	}
@@ -90,7 +90,7 @@ class FirstPlayTipTest {
 	}
 
 	@Test fun anExistingUserGetsNoTip() {
-		val existing = FirstPlayGuide(MemoryStore(), tipsOffered = true).apply { recordLaunch { true } }
+		val existing = FirstPlayGuide(MemoryStore()).apply { recordLaunch { true } }
 		val tip = FirstPlayTip(existing)
 		tip.start { Pad(0, 0) }
 		assertFalse(tip.visible)

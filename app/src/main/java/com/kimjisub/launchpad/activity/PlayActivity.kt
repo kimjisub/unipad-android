@@ -175,7 +175,6 @@ import com.kimjisub.launchpad.audio.AudioFocusController
 import com.kimjisub.launchpad.audio.AudioOutputReceiver
 import com.kimjisub.launchpad.manager.ChannelManager
 import com.kimjisub.launchpad.manager.ChannelManager.Channel
-import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.IThemeResources
 import com.kimjisub.launchpad.manager.DefaultThemeResources
 import com.kimjisub.launchpad.manager.loadTheme
@@ -500,7 +499,7 @@ class PlayActivity : BaseActivity() {
 
 		vm = ViewModelProvider(
 			this,
-			PlayActivityViewModel.Factory(unipackRepo, usageAnalytics, playCrashKeys, getKoin().getOrNull<SoundRunner.Engine>() ?: SoundRunner.OboeEngine, firstPlayGuide.takeIf { FirstPlayGuide.offered }, getKoin().get())
+			PlayActivityViewModel.Factory(unipackRepo, usageAnalytics, playCrashKeys, getKoin().getOrNull<SoundRunner.Engine>() ?: SoundRunner.OboeEngine, firstPlayGuide, getKoin().get())
 		)[PlayActivityViewModel::class.java]
 		vm.bindPreferences(p)
 		vm.requestAudioFocus = { audioFocus.request() }
@@ -1654,13 +1653,9 @@ class PlayActivity : BaseActivity() {
 					}
 				}
 
-				if (FirstPlayGuide.offered) {
-					Spacer(modifier = Modifier.height(8.dp))
-					PlayingHelpRow(textColor, sectionColor, tint)
-					Spacer(modifier = Modifier.height(8.dp))
-				} else {
-					Spacer(modifier = Modifier.height(16.dp))
-				}
+				Spacer(modifier = Modifier.height(8.dp))
+				PlayingHelpRow(textColor, sectionColor, tint)
+				Spacer(modifier = Modifier.height(8.dp))
 
 				if (vm.challenge.offered != null) ChallengeRow(autoMappingColors, textColor)
 				Spacer(Modifier.onPlaced { controlsTop = it.positionInParent().y.roundToInt() })
