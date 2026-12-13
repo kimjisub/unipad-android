@@ -428,7 +428,16 @@ class StoreGuideTest {
         val retry = reachable(case, R.string.update_retry, panel, density)
         val import = reachable(case, R.string.import_unipack, panel, density)
         screen.capture("store-failed-list-$case")
-        if (stacked) assertTrue("$case: the actions are no longer one above the other: $retry, $import", import.top >= retry.bottom)
+        if (stacked) {
+            assertTrue("$case: the actions are no longer one above the other: $retry, $import", import.top >= retry.bottom)
+        } else {
+            // The short place puts the two actions side by side; read both where they are now, after
+            // any scrolling that brought the second one in.
+            val nowRetry = actionBounds(R.string.update_retry)
+            val nowImport = actionBounds(R.string.import_unipack)
+            assertTrue("$case: the actions are not side by side: $nowRetry, $nowImport",
+                nowRetry != null && nowImport != null && nowRetry.top == nowImport.top && !Rect.intersects(nowRetry, nowImport))
+        }
 
         val stops = ScreenReaderOrder.read()
         println("store_failed_list $case reading order: $stops")
@@ -445,35 +454,55 @@ class StoreGuideTest {
         }
         screen.awaitActivity(MainActivity::class.java)
         val again = reachable(case, R.string.update_retry, panel, density)
+        val asked = network.catalog.attaches
         screen.device.click(again.centerX(), again.centerY())
-        screen.await("$case: Try again did not read the list again") { !screen.has(By.res("store_unreachable")) }
+        screen.await("$case: Try again did not ask for the list again") { network.catalog.attaches > asked }
+        screen.await("$case: Try again did not leave the failure") { !screen.has(By.res("store_unreachable")) }
     }
 
     /**
      * Scrolls the failure's place until the button named [label] is wholly in it, clear of the panel,
      * and returns where it is. The button is the pressable node that carries the name.
+     *
+     * A node's visible bounds are already cut at the edge of the scrolling place, so a button partly
+     * out of view still reports a rectangle inside it, and at the largest text size the part left can
+     * be 48 dp or more. A cut rectangle ends on the place's edge; a whole button never does, because the
+     * place keeps a margin round its content. So the button must sit strictly inside the place.
      */
     private fun reachable(case: String, label: Int, panel: Rect, density: Float): Rect {
         val name = screen.text(label)
         var last: Rect? = null
+        var lastArea: Rect? = null
         repeat(6) {
             val area = screen.node(By.res("store_unreachable")).visibleBounds
-            var button = screen.device.findObject(By.text(name))
-            while (button != null && !button.isClickable) button = button.parent
-            val bounds = button?.visibleBounds
+            val bounds = actionBounds(label)
             last = bounds
+            lastArea = area
             if (bounds != null && bounds.height() >= 48 * density - 1 && bounds.width() >= 48 * density - 1 &&
-                area.contains(bounds) && !Rect.intersects(bounds, panel)
+                bounds.top > area.top && bounds.bottom < area.bottom && bounds.left > area.left && bounds.right < area.right &&
+                !Rect.intersects(bounds, panel)
             ) {
-                println("store_failed_list $case \"$name\" bounds=$bounds dp=${"%.1f".format(bounds.width() / density)}x${"%.1f".format(bounds.height() / density)}")
+                println("store_failed_list $case \"$name\" bounds=$bounds dp=${dp(bounds, density)} area=$area")
                 return bounds
             }
             screen.device.findObject(By.scrollable(true).hasAncestor(By.res("store_unreachable")))?.scroll(Direction.DOWN, 0.8f)
                 ?: screen.device.findObject(By.res("store_unreachable").scrollable(true))?.scroll(Direction.DOWN, 0.8f)
         }
         screen.capture("missing-reachable-$case")
-        throw AssertionError("$case: \"$name\" is not wholly on screen at 48 dp or more, even after scrolling: $last (panel $panel)")
+        throw AssertionError(
+            "$case: \"$name\" is not wholly on screen at 48 dp or more, even after scrolling: $last " +
+                "(${last?.let { dp(it, density) }} dp seen) in $lastArea (panel $panel)",
+        )
     }
+
+    /** Where the pressable node carrying the name [label] is shown now, or null when it is not on screen. */
+    private fun actionBounds(label: Int): Rect? {
+        var button = screen.device.findObject(By.text(screen.text(label)))
+        while (button != null && !button.isClickable) button = button.parent
+        return button?.visibleBounds
+    }
+
+    private fun dp(bounds: Rect, density: Float) = "%.1fx%.1f".format(bounds.width() / density, bounds.height() / density)
 
     /** Back first visits parent folders; stop cancelling as soon as the picker is gone. */
     private fun closeFilePicker() =

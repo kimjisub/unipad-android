@@ -794,6 +794,14 @@ an empty library, normal Store entry without a tip, hiding the tip, choosing a p
 playing the downloaded pack with the first-pad tip, and opening the file picker after a list failure.
 It also imports a ZIP through a document provider while the failed Store tab stays selected, retries,
 and checks that the imported pack is marked downloaded and opens with its sounds loaded.
+`StoreGuideTest.failedListKeepsBothActionsReachableAtTheRequiredSizes` fails the list on a
+640×360 dp phone (Korean and English, font scale 1.0 and 2.0, with and without the tip) and on a
+914×411 dp phone (a tablet checks its own size instead): Try again and Import UniPack must each sit
+wholly inside the failure's place, scrolling if needed, clear of the panel under it and at least
+48 dp on both sides. A bounds rectangle that ends on the place's edge was cut by it and does not
+pass. The two actions sit side by side on the small phone and one above the other elsewhere; the
+screen reader reads the title, then both actions as buttons; Import UniPack opens the file picker
+and Try again asks the catalogue again and leaves the failure.
 `StorePackPanelLayoutTest` measures the guide title and list-failure line at 200% font size in the
 narrow panel, including every spaced language, and checks that Hide tip remains reachable.
 The step rail belongs only to the guide, and the store's pack information and round action button
