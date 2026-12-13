@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
@@ -31,6 +32,7 @@ import com.kimjisub.launchpad.service.BackgroundPlayService
 import com.kimjisub.launchpad.splitscreen.stackIds
 import com.kimjisub.launchpad.splitscreen.stackOfTask
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
+import com.kimjisub.launchpad.viewmodel.PlayMode
 import org.junit.After
 import org.junit.Before
 import org.junit.Assert.assertEquals
@@ -60,6 +62,7 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 	private val fixture by lazy { VirtualMidiFixture(screen.context) }
 	private val fingers by lazy { Fingers(screen) }
 	private var connection: VirtualMidiConnection? = null
+	private lateinit var scenario: ActivityScenario<PlayActivity>
 	private lateinit var play: PlayActivity
 	private lateinit var vm: PlayActivityViewModel
 	private var resized = false
@@ -196,6 +199,31 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			assertBackgroundPlayEnded("tapping Stop in the notification shade")
 		} finally {
 			screen.device.executeShellCommand("cmd statusbar collapse")
+		}
+	}
+
+	/**
+	 * A window over the play screen (a permission or system dialog) pauses it without hiding it. Auto
+	 * play stops as on any switch away, and waits for Play after returning; nothing stays running.
+	 */
+	@Test fun aWindowOverThePlayScreenStopsAutoPlay() {
+		File(screen.pack(), "autoPlay").writeText("on 1 1\ndelay 60000\n")
+		openWithVirtualDevice()
+		screen.onMain { vm.switchPlayMode(PlayMode.AutoPlay) }
+		screen.await("Auto play did not start") { screen.onMain { vm.isAutoPlayPlaying } }
+		// ActivityScenario pauses the screen under a floating window of its own, as a dialog would.
+		scenario.moveToState(Lifecycle.State.STARTED)
+		screen.await("The window over the play screen did not pause it") {
+			screen.onMain { play.lifecycle.currentState == Lifecycle.State.STARTED }
+		}
+		screen.await("A window over the play screen left auto play running") { screen.onMain { !vm.isAutoPlayPlaying } }
+		scenario.moveToState(Lifecycle.State.RESUMED)
+		screen.await("The play screen did not return") { screen.onMain { play.lifecycle.currentState == Lifecycle.State.RESUMED } }
+		screen.await("Returning left the playback service") { !serviceRunning() && playNotifications().isEmpty() }
+		SystemClock.sleep(1_000)
+		screen.onMain {
+			assertFalse("Coming back must wait for Play", vm.isAutoPlayPlaying)
+			assertTrue("Coming back keeps the chosen auto play", vm.playMode == PlayMode.AutoPlay)
 		}
 	}
 
@@ -560,7 +588,7 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 
 	private fun openWithVirtualDevice() {
 		loopTopLeftPad()
-		screen.openPlay()
+		scenario = screen.openPlay()
 		screen.onMain { screen.vm().scbFeedbackLight.setChecked(true) }
 		play = screen.resumed() as PlayActivity
 		vm = screen.vm()

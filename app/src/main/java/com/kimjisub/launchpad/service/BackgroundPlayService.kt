@@ -26,6 +26,8 @@ import com.kimjisub.launchpad.tool.Log
  * start shows the notification first, as Android requires of each start of a foreground service,
  * and the service then stops at once if nothing asks for it any more, so a start that arrives after
  * the screen already let go leaves nothing behind. Being one Android service it never runs twice.
+ * Each instance ends only the session it showed, so an earlier instance being destroyed late never
+ * ends a session asked for after it.
  *
  * Main thread only.
  */
@@ -34,18 +36,19 @@ class BackgroundPlayService : Service() {
 	class Request(val session: Long, val title: String, val onStopped: (session: Long) -> Unit)
 
 	private var lastStartId = 0
+	// The session this instance's notification shows.
+	private var shownSession: Long? = null
 
 	override fun onBind(intent: Intent?): IBinder? = null
 
 	override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
 		lastStartId = startId
 		if (intent?.action == ACTION_STOP) {
-			val stopped = request?.takeIf { it.session == intent.getLongExtra(EXTRA_SESSION, NO_SESSION) }
 			finish()
-			stopped?.let { request = null; it.onStopped(it.session) }
+			requests.end(intent.getLongExtra(EXTRA_SESSION, NO_SESSION))
 			return START_NOT_STICKY
 		}
-		val shown = request
+		val shown = requests.current
 		try {
 			val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0
 			ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(shown), type)
@@ -53,36 +56,20 @@ class BackgroundPlayService : Service() {
 			// Android 12+ refuse a foreground service in some states, and a user can forbid it.
 			Log.err("Background play could not show its notification", e)
 			stopSelf(startId)
-			if (shown != null && request === shown) {
-				request = null
-				shown.onStopped(shown.session)
-			}
+			shown?.let { requests.end(it.session) }
 			return START_NOT_STICKY
 		}
+		shownSession = shown?.session
 		running = this
 		if (shown == null) finish()
 		return START_NOT_STICKY
-	}
-
-	// The play screen's task was removed from Recents: the screen goes with it.
-	override fun onTaskRemoved(rootIntent: Intent?) {
-		super.onTaskRemoved(rootIntent)
-		endRequest()
-		finish()
 	}
 
 	override fun onDestroy() {
 		super.onDestroy()
 		if (running === this) running = null
 		// Stopped from outside (the system's task manager): the screen must stop playing too.
-		endRequest()
-	}
-
-	private fun endRequest() {
-		request?.let {
-			request = null
-			it.onStopped(it.session)
-		}
+		shownSession?.let { requests.end(it) }
 	}
 
 	/** Leaves the foreground and stops, unless a later start is still on its way. */
@@ -118,7 +105,7 @@ class BackgroundPlayService : Service() {
 		private const val NO_SESSION = -1L
 		internal const val NOTIFICATION_ID = 0x504c4159
 
-		private var request: Request? = null
+		private val requests = PlayRequests()
 		private var running: BackgroundPlayService? = null
 
 		/** Whether the service is running; for tests. */
@@ -126,23 +113,45 @@ class BackgroundPlayService : Service() {
 
 		/** Starts or updates the service for [request]; false when Android refused the start. */
 		fun start(context: Context, request: Request): Boolean {
-			this.request = request
+			requests.ask(request)
 			return try {
 				ContextCompat.startForegroundService(context, Intent(context, BackgroundPlayService::class.java))
 				true
 			} catch (e: RuntimeException) {
 				// Android 12+ refuse a start from the background; the screen then stops as before.
 				Log.err("Background play could not start", e)
-				if (this.request === request) this.request = null
+				requests.letGo(request.session)
 				false
 			}
 		}
 
 		/** Lets go of [session]: the service stops unless a later session asked for it since. */
 		fun stop(session: Long) {
-			if (request?.session != session) return
-			request = null
-			running?.finish()
+			if (requests.letGo(session)) running?.finish()
 		}
+	}
+}
+
+/** The one session the play screen asks the service to keep, and the ends of each session. */
+internal class PlayRequests {
+	var current: BackgroundPlayService.Request? = null
+		private set
+
+	fun ask(request: BackgroundPlayService.Request) {
+		current = request
+	}
+
+	/** The screen lets go of [session]; true when it was still the one asked for. */
+	fun letGo(session: Long): Boolean {
+		if (current?.session != session) return false
+		current = null
+		return true
+	}
+
+	/** [session] stopped by itself; tells its screen once, and only while it is still asked for. */
+	fun end(session: Long) {
+		val ended = current?.takeIf { it.session == session } ?: return
+		current = null
+		ended.onStopped(session)
 	}
 }

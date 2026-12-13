@@ -386,10 +386,12 @@ class PlayActivity : BaseActivity() {
 		hidden = object : ControllerInputHold.Hidden {
 			override fun allowed() = MidiConnection.virtualTransportAttached
 
-			// Not for a screen being recreated, nor before the pack and its sounds are set up.
+			// Not for a screen being recreated, nor before the pack and its sounds are set up. Auto play
+			// stops as on any switch away, also when a window over the screen only pauses it.
 			override fun begin(): Boolean {
 				if (isChangingConfigurations || !vm.uiLoaded || !backgroundPlay.begin()) return false
 				vm.playingHidden = true
+				vm.pauseAutoPlayWhileHidden()
 				return true
 			}
 
@@ -2543,7 +2545,7 @@ class PlayActivity : BaseActivity() {
 		super.onStop()
 		inputHold.onStop()
 		vm.screenVisible = false
-		if (inputHold.playingHidden) vm.pauseAutoPlayWhileHidden() else closeOutput()
+		if (!inputHold.playingHidden) closeOutput()
 	}
 
 	private fun closeOutput() {
