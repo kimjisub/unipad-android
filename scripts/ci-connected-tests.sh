@@ -171,7 +171,7 @@ finish() {
   fi
   adb -s "$ANDROID_SERIAL" logcat -d -v threadtime > "$RESULTS"/logcat.txt 2>&1 || true
   copy_captures
-  # Gradle can succeed without installing the app, so the reports decide.
+  # Gradle can succeed without installing the app, so the reports decide; a Gradle failure keeps its code.
   check=0
   python3 "$CHECKER" --gradle-output "$RESULTS"/gradle-ui.txt --test-starts "$RESULTS"/test-starts.txt ${SELECTION[@]+"${SELECTION[@]}"} "${MODULES[@]}" \
     > "$RESULTS"/ui-check.txt 2>&1 || check=$?
