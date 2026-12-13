@@ -39,6 +39,7 @@ class SystemWindowStateTest {
             Triple("draw pending", activities(), windows(drawState = "DRAW_PENDING")),
             Triple("window gone", activities(), windows(home = false)),
             Triple("new resources not sent yet", activities(), windows(assets = 5)),
+            Triple("display frozen for a rotation", activities(), windows(displayFrozen = true)),
         )) {
             val home = SystemWindowState.home(HOME, activities, windows)
             assertTrue("$name: ${home.detail}", home.inFront)
@@ -135,7 +136,13 @@ class SystemWindowStateTest {
             |  mFocusedApp=$focusedApp
             |""".trimMargin()
 
-        fun windows(drawState: String = "HAS_DRAWN", home: Boolean = true, dialog: String = "", assets: Int = 4) = buildString {
+        fun windows(
+            drawState: String = "HAS_DRAWN",
+            home: Boolean = true,
+            dialog: String = "",
+            assets: Int = 4,
+            displayFrozen: Boolean = false,
+        ) = buildString {
             appendLine("WINDOW MANAGER WINDOWS (dumpsys window windows)")
             appendLine("  Window #0 Window{2641eac u0 ScreenDecorOverlayBottom}:")
             appendLine("    mOwnerUid=10179 showForAllUsers=true package=com.android.systemui appop=NONE")
@@ -154,6 +161,7 @@ class SystemWindowStateTest {
             appendLine()
             appendLine("  mGlobalConfiguration={1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h914dp 420dpi nrml long port finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 2400) mRotation=ROTATION_0} as.$assets s.70 fontWeightAdjustment=0}")
             appendLine("  mHasPermanentDpad=false")
+            appendLine("  mDisplayFrozen=$displayFrozen windows=0 client=false apps=0  mRotation=0  mLastOrientation=-1")
         }
     }
 }

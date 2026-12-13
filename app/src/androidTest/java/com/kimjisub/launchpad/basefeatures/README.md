@@ -529,9 +529,12 @@ seconds, and opening the main screen meanwhile made the system time out pausing 
 show its "isn't responding" dialog, which then held the input focus the main screen's readiness
 check waits for. So, while the home app is in front, a navigation overlay change first waits for it
 to settle from any earlier change and afterwards until it has the new resources, is resumed with no
-relaunch pending, has drawn its window and holds focus (`SystemWindowState`, read from
-`dumpsys activity activities` and `dumpsys window windows`). This waits on the system, not on the
-app, and leaves every check of the app's screens as it was. When the system's "isn't responding"
+relaunch pending, has drawn its window and holds focus, with the display no longer frozen for a
+rotation (`SystemWindowState`, read from `dumpsys activity activities` and `dumpsys window windows`).
+On an Android 12 One UI phone the home app read as drawn while the display was still frozen turning
+back to portrait from the closed reverse-landscape screen; the next landscape screen started then
+had its window laid out at 0x0 and never resized, which left the screen black. This waits on the
+system, not on the app, and leaves every check of the app's screens as it was. When the system's "isn't responding"
 dialog is on screen, the failure of that wait, of the navigation bar wait and of the screen readiness
 check names the process it is for; the dialog is never answered or closed.
 `midiSelectRotatesAfterReopeningFromReverseLandscape` repeats that sequence ten times;
