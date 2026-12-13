@@ -3,6 +3,10 @@ package com.kimjisub.launchpad.analytics
 import com.kimjisub.launchpad.tool.PackInstallTestEnv
 import net.lingala.zip4j.ZipFile
 import okhttp3.OkHttpClient
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
+import okio.Buffer
 import okhttp3.Request
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -15,9 +19,8 @@ import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.net.ProtocolException
-import java.net.ServerSocket
+import java.net.Proxy
 import java.util.zip.ZipException
-import kotlin.concurrent.thread
 import net.lingala.zip4j.exception.ZipException as Zip4jException
 import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.EncryptionMethod
@@ -186,27 +189,26 @@ class UsageErrorClassificationTest {
 		assertEquals(UsageErrorType.UNKNOWN, UsageErrorType.classify(IllegalStateException("boom"), FailureStage.NETWORK))
 	}
 
-	/** A server that promises a longer body than it sends, then hangs up, read by OkHttp as the app reads a pack. */
+	/** The same interrupted HTTP body the downloader reads, without a host proxy or a hand-written server. */
 	@Test
 	fun aRealConnectionCutMidBodyIsANetworkFailureOnlyInTheNetworkStage() {
-		ServerSocket(0).use { server ->
-			val serving = thread(isDaemon = true) {
-				server.accept().use { socket ->
-					socket.getInputStream().bufferedReader().let { reader -> while (reader.readLine()?.isNotEmpty() == true) continue }
-					socket.getOutputStream().apply {
-						write("HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nabc".toByteArray())
-						flush()
-					}
-				}
+		MockWebServer().use { server ->
+			server.enqueue(
+				MockResponse.Builder().code(200).body(Buffer().write(ByteArray(1000)))
+					.onResponseBody(SocketEffect.ShutdownConnection).build()
+			)
+			server.start()
+			val request = Request.Builder().url(server.url("/pack.zip")).build()
+			val client = OkHttpClient.Builder().proxy(Proxy.NO_PROXY).build()
+
+			client.newCall(request).execute().use { response ->
+				assertEquals("The test must read the interrupted response", 200, response.code)
+				assertEquals(1000L, response.body.contentLength())
+				val error = thrownBy { response.body.bytes() }
+				assertNotNull(error.message)
+				assertEquals("${error.javaClass.name}: ${error.message}", UsageErrorType.NETWORK, UsageErrorType.classify(error, FailureStage.NETWORK))
+				assertEquals(UsageErrorType.FILE_ACCESS, UsageErrorType.classify(error, FailureStage.FILE))
 			}
-			val request = Request.Builder().url("http://127.0.0.1:${server.localPort}/pack.zip").build()
-
-			val error = thrownBy { OkHttpClient().newCall(request).execute().use { it.body.bytes() } }
-			serving.join(5_000)
-
-			assertNotNull(error.message)
-			assertEquals("${error.javaClass.name}: ${error.message}", UsageErrorType.NETWORK, UsageErrorType.classify(error, FailureStage.NETWORK))
-			assertEquals(UsageErrorType.FILE_ACCESS, UsageErrorType.classify(error, FailureStage.FILE))
 		}
 	}
 
