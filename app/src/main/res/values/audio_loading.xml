@@ -2,9 +2,9 @@
 <resources>
     <string name="audio_load_retry">Try again</string>
     <string name="audio_load_reason_limit">Too long or too large</string>
-    <string name="audio_load_reason_unreadable">File cannot be read</string>
-    <string name="audio_load_reason_decode">Sound cannot be played</string>
-    <string name="audio_load_reason_memory">Insufficient device memory</string>
+    <string name="audio_load_reason_unreadable">Can\'t be read</string>
+    <string name="audio_load_reason_decode">Can\'t be played</string>
+    <string name="audio_load_reason_memory">Not enough memory</string>
     <!-- The play indicator in the top-left corner while sounds are prepared; the pads stay usable. It shows the percentage only. -->
     <string name="sound_prep_progress_short" translatable="false">%1$d%%</string>
     <!-- Screen-reader text only, from here to the play button's: told when the state changes, never drawn. -->

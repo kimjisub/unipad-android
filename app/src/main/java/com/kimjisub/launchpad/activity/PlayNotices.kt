@@ -6,19 +6,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import com.google.android.material.snackbar.Snackbar
 
 /** Keeps the existing Material notice, including its timeout and accessibility announcements. */
 internal class PlayNotices(private val root: ViewGroup) {
 
-    var menuBottomPadding by mutableIntStateOf(0)
-        private set
-
     private var menuWidth = 0
-    private var menuBottomInset = 0
     private class Notice(val bar: Snackbar) {
         private val margins = bar.view.layoutParams as ViewGroup.MarginLayoutParams
         val originalMargins = Rect(margins.leftMargin, margins.topMargin, margins.rightMargin, margins.bottomMargin)
@@ -44,13 +37,8 @@ internal class PlayNotices(private val root: ViewGroup) {
         update()
     }
 
-    fun setMenuBottomInset(inset: Int) {
-        if (menuBottomInset == inset) return
-        menuBottomInset = inset
-        update()
-    }
-
-    fun show(message: CharSequence) {
+    /** [prepare] runs on the new bar before it is shown, so callers can follow where it sits. */
+    fun show(message: CharSequence, prepare: (Snackbar) -> Unit = {}) {
         val next = Snackbar.make(root, message, Snackbar.LENGTH_SHORT)
         val text = next.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
         text.maxLines = Int.MAX_VALUE
@@ -71,6 +59,7 @@ internal class PlayNotices(private val root: ViewGroup) {
             }
         })
         update()
+        prepare(next)
         next.show()
         // Several rapid messages can replace a queued bar before it was ever displayed.
         notices.removeAll { !it.bar.isShownOrQueued }
@@ -86,10 +75,9 @@ internal class PlayNotices(private val root: ViewGroup) {
         val metrics = root.resources.displayMetrics
         // A wrapped notice still reads well at 240dp. A 640x360dp phone with three-button
         // navigation and a cutout leaves about 273dp beside the 280dp menu, so a wider minimum
-        // would push that common screen into the narrow fallback, which hides the menu's last rows.
+        // would put that common screen's notice back over the menu.
         val minimumWidth = (MINIMUM_WIDTH_DP * metrics.density * root.resources.configuration.fontScale.coerceAtLeast(1f)).toInt()
         val onLeft = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        var bottomPadding = 0
         for (entry in notices) {
             val originalMargins = entry.originalMargins
             val view = entry.bar.view
@@ -100,7 +88,8 @@ internal class PlayNotices(private val root: ViewGroup) {
             val rightInset = (params.rightMargin - originalMargins.right - if (entry.appliedOnLeft) 0 else entry.appliedMenuWidth).coerceAtLeast(0)
             val otherInset = if (onLeft) rightInset else leftInset
             val available = root.width - menuWidth - otherInset - originalMargins.left - originalMargins.right
-            val besideMenu = menuWidth > 0 && available >= minimumWidth
+            // On tablets the notice has a minimum width of its own, so it needs at least that much room as well.
+            val besideMenu = menuWidth > 0 && available >= maxOf(minimumWidth, view.minimumWidth)
             // The measured panel includes its safe end inset; Material already adds that inset.
             val reserved = if (besideMenu) (menuWidth - if (onLeft) leftInset else rightInset).coerceAtLeast(0) else 0
             val gravity = if (besideMenu) Gravity.BOTTOM or Gravity.START else entry.originalGravity
@@ -120,13 +109,7 @@ internal class PlayNotices(private val root: ViewGroup) {
                 if (frame != null && gravity != null) frame.gravity = gravity
                 view.layoutParams = params
             }
-            // The panel already keeps clear of system bars. Reserving the full notice height (and
-            // its bottom margin) also keeps the last scrollable row above a multi-line notice.
-            if (menuWidth > 0 && !besideMenu) {
-                bottomPadding = maxOf(bottomPadding, view.height + params.bottomMargin - menuBottomInset)
-            }
         }
-        menuBottomPadding = bottomPadding
     }
 
     private companion object {
@@ -138,6 +121,5 @@ internal class PlayNotices(private val root: ViewGroup) {
         root.removeCallbacks(postedUpdate)
         notices.forEach { it.bar.dismiss() }
         notices.clear()
-        menuBottomPadding = 0
     }
 }

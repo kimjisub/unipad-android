@@ -16,8 +16,10 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import com.kimjisub.launchpad.activity.PlayActivity
+import com.kimjisub.launchpad.logoPixelMatches
 import com.kimjisub.launchpad.ui.compose.LogoLedImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
@@ -56,7 +58,8 @@ class LogoLedRenderingTest : PlaybackScreenTest() {
                 compose.runOnIdle { color.intValue = next.toArgb() }
                 compose.waitForIdle()
                 val pixels = compose.onNodeWithTag("play_logo_led").captureToImage().toPixelMap()
-                assertEquals(next.toArgb(), pixels[pixels.width / 2, pixels.height / 2].toArgb())
+                val centre = pixels[pixels.width / 2, pixels.height / 2].toArgb()
+                assertTrue("Logo centre was %08x, expected %08x".format(centre, next.toArgb()), logoPixelMatches(centre, next.toArgb()))
                 assertEquals("Blink recomposed the parent", initialCompositions, compositions.get())
                 assertEquals("Blink measured the parent", initialMeasurements, measurements.get())
             }

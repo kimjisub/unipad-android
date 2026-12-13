@@ -98,7 +98,7 @@ class PlayNoticeDeviceTest : BaseUITest() {
         val panel = device.findObject(By.res("play_options")).visibleBounds
         for (message in listOf(R.string.autoMappingSaved, R.string.autoMappingFailed,
             R.string.autoPlayRestored, R.string.autoPlayRestoreFailed, R.string.copied,
-            R.string.traceLogClear, R.string.playback_audio_unavailable)) {
+            R.string.traceLogClear)) {
             val expected = str(message)
             screen.onMain { vm.uiCallback!!.showToast(message) }
             assertTrue("Notice missing: $expected", waitUntil(5000L) {

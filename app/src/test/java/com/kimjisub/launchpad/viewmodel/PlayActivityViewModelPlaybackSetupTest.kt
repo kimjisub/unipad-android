@@ -135,7 +135,7 @@ class PlayActivityViewModelPlaybackSetupTest {
         assertEquals("A closed menu opens at its first page", PlayActivityViewModel.MenuPage.MAIN, vm.menuPage)
         assertTrue(vm.enable)
         assertFalse(vm.soundLoadingActive)
-        verify(exactly = 0) { vm.uiCallback?.finishWithNotice(any()) }
+        verify(exactly = 0) { vm.uiCallback?.showStartFailure(any()) }
     }
 
     @Test fun unplayablePackStillAcceptsPadsAndKeepsItsLightRunner() {
@@ -152,7 +152,7 @@ class PlayActivityViewModelPlaybackSetupTest {
         assertTrue("Sound failure must preserve pack lights", vm.ledRunner?.active == true)
         vm.padTouch(0, 0, true)
         vm.padTouch(0, 0, false)
-        verify(exactly = 0) { vm.uiCallback?.finishWithNotice(any()) }
+        verify(exactly = 0) { vm.uiCallback?.showStartFailure(any()) }
     }
 
     private fun controller(): MidiController {

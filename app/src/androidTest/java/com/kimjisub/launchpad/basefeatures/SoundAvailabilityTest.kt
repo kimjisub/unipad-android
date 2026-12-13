@@ -2,6 +2,7 @@ package com.kimjisub.launchpad.basefeatures
 
 import android.os.SystemClock
 import androidx.test.uiautomator.By
+import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.activity.PlayActivity
@@ -37,6 +38,7 @@ class SoundAvailabilityTest {
 
     @Before fun setUp() {
         screen = FeatureScreen()
+        ActivityReadiness.wakeForTest(screen.device)
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
         screen.install()

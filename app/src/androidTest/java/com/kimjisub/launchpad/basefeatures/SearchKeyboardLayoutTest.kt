@@ -77,13 +77,15 @@ class SearchKeyboardLayoutTest : PlaybackScreenTest() {
             // below, stay reachable above it.
             val control = compose.onNode(hasContentDescription(screen.text(R.string.transfer_search)) and hasClickAction())
                 .fetchSemanticsNode()
-            assertTrue("Search button must remain above the keyboard", control.boundsInWindow.bottom + windowTop <= keyboardTop)
+            val prefix = "search-import-font-${fontScale.replace('.', '-')}"
+            screen.capture("$prefix-before-drag")
+            println("font=$fontScale searchVisible=${control.boundsInWindow} searchSize=${control.size} windowTop=$windowTop keyboardTop=$keyboardTop")
+            assertTrue("Search button must remain above the keyboard: ${control.boundsInWindow} windowTop=$windowTop keyboardTop=$keyboardTop",
+                control.boundsInWindow.bottom + windowTop <= keyboardTop)
             assertEquals("Search button must remain fully visible", control.size.height.toFloat(), control.boundsInWindow.height, 1f)
             val label = screen.text(R.string.guide_import_external)
             val target = By.clickable(true).hasDescendant(By.text(label))
             val buttonMatcher = hasText(label) and hasClickAction()
-            val prefix = "search-import-font-${fontScale.replace('.', '-')}"
-            screen.capture("$prefix-before-drag")
             var previousBounds: android.graphics.Rect? = null
             for (drag in 1..20) {
                 val field = screen.node(By.focused(true)).visibleBounds

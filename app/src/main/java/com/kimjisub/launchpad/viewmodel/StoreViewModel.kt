@@ -57,6 +57,7 @@ class StoreViewModel(
 	private val downloadSource by lazy { StoreDownloadSource() }
 	val storeItems = mutableStateListOf<StoreItemState>()
 	private var downloadList: List<UniPackItem> = emptyList()
+	private var libraryReadRequest = 0
 	private var opened = false
 	private var timeout: Job? = null
 
@@ -98,39 +99,49 @@ class StoreViewModel(
 		}
 		// Store entries that arrive before this finishes are marked again once it has.
 		readLibrary()
-		catalog.attach(object : StoreCatalog.Listener {
-			override fun onAdded(pack: StoreVO, key: String) {
-				catalogState = CatalogState.LOADED
-				val isDownloaded = downloadList.any { it.unipack.id == pack.code }
-				if (storeItems.any { it.key == key }) return
-				storeItems.add(0, StoreItemState(pack, isDownloaded, key))
-			}
+		catalog.attach(catalogListener)
+	}
 
-			override fun onChanged(pack: StoreVO) {
-				val code = pack.code ?: return
-				val item = storeItems.firstOrNull { it.storeVO.code == code } ?: return
-				item.storeVO = pack
-			}
+	/** A file import or deletion changed the library; an unopened store needs no scan yet. */
+	fun onLibraryChanged() {
+		if (opened) readLibrary()
+	}
 
-			override fun onCount(count: Long) {
-				p.prevStoreCount = count
-			}
+	private val catalogListener = object : StoreCatalog.Listener {
+		override fun onAdded(pack: StoreVO, key: String) {
+			catalogState = CatalogState.LOADED
+			val isDownloaded = downloadList.any { it.unipack.id == pack.code }
+			if (storeItems.any { it.key == key }) return
+			storeItems.add(0, StoreItemState(pack, isDownloaded, key))
+		}
 
-			override fun onFailed() {
-				if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
-			}
-		})
+		override fun onChanged(pack: StoreVO) {
+			val code = pack.code ?: return
+			val item = storeItems.firstOrNull { it.storeVO.code == code } ?: return
+			item.storeVO = pack
+		}
+
+		override fun onCount(count: Long) {
+			p.prevStoreCount = count
+		}
+
+		override fun onFailed() {
+			if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
+		}
 	}
 
 	/**
 	 * Reads which store packs are in the library and marks each entry downloaded or not. A pack
 	 * installed while the folders were being read is read again rather than marked from the old list.
+	 * Only the latest requested scan can update the entries and the cached library list.
 	 */
 	private fun readLibrary() {
+		val request = ++libraryReadRequest
 		val installs = installedCount
 		viewModelScope.launch(Dispatchers.IO) {
 			val list = ws.getUnipacks()
 			withContext(Dispatchers.Main) {
+				if (request != libraryReadRequest) return@withContext
 				if (installedCount != installs) return@withContext readLibrary()
 				downloadList = list
 				for (item in storeItems) {
@@ -148,9 +159,13 @@ class StoreViewModel(
 	fun retry() {
 		if (!opened) return open()
 		timeout?.cancel()
-		catalog.detach()
-		opened = false
-		open()
+		catalogState = CatalogState.LOADING
+		readLibrary()
+		catalog.attach(catalogListener)
+		timeout = viewModelScope.launch {
+			delay(CATALOG_TIMEOUT_MS)
+			if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
+		}
 	}
 
 	/** Chooses [target], or clears the choice when it is already chosen or null. */

@@ -63,6 +63,7 @@ class ThemePreviewLayoutTest {
         val previousRotation = device.executeShellCommand("wm user-rotation").trim()
         val previousFixed = device.executeShellCommand("wm fixed-to-user-rotation").trim()
         var scenario: ActivityScenario<ThemeActivity>? = null
+        var failure: Throwable? = null
         try {
             prefs.selectedTheme = context.packageName
             if (pose != null) {
@@ -72,7 +73,7 @@ class ThemePreviewLayoutTest {
             }
             if (rotation != null) {
                 device.executeShellCommand("wm fixed-to-user-rotation enabled")
-                device.executeShellCommand("wm user-rotation lock $rotation")
+                DisplaySettings.keepUserRotation(device, "lock $rotation")
             }
             scenario = ActivityScenario.launch(ThemeActivity::class.java)
             compose.waitUntil(timeoutMillis = 10000) {
@@ -87,14 +88,26 @@ class ThemePreviewLayoutTest {
             val capture = "theme-preview-${pose ?: "default"}-${rotation ?: "auto"}.png"
             assertTrue("Could not save theme preview", TestCaptures.screenshot(device, capture))
             assertPreviewFits()
+        } catch (t: Throwable) {
+            failure = t
+            throw t
         } finally {
             prefs.restore(PreferenceManager::selectedTheme, originalTheme)
             scenario?.close()
-            if (rotation != null) {
-                device.executeShellCommand("wm user-rotation ${previousRotation.takeIf { it.matches(Regex("free|lock [0-3]")) } ?: "free"}")
-                device.executeShellCommand("wm fixed-to-user-rotation ${previousFixed.takeIf { it in listOf("default", "enabled", "disabled") } ?: "default"}")
+            try {
+                if (rotation != null) {
+                    try {
+                        DisplaySettings.keepUserRotation(device, previousRotation.takeIf { it.matches(Regex("free|lock [0-3]")) } ?: "free")
+                    } finally {
+                        device.executeShellCommand("wm fixed-to-user-rotation ${previousFixed.takeIf { it in listOf("default", "enabled", "disabled") } ?: "default"}")
+                    }
+                }
+            } catch (t: Throwable) {
+                // A rotation that could not be put back is reported with the preview's own failure, never in its place.
+                failure?.addSuppressed(t) ?: throw t
+            } finally {
+                if (pose != null) device.executeShellCommand("cmd device_state state reset")
             }
-            if (pose != null) device.executeShellCommand("cmd device_state state reset")
         }
     }
 

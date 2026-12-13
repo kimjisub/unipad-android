@@ -105,7 +105,8 @@ class PreferenceManager(
 		}
 
 	companion object {
-		private const val PREF_NAME = "data"
+		/** The settings file; device tests that put a setting back commit this same file. */
+		internal const val PREF_NAME = "data"
 		private const val KEY_LAUNCHPAD_CONNECT_METHOD = "LaunchpadConnectMethod"
 		private const val KEY_SELECTED_THEME = "SelectedTheme"
 		private const val KEY_PREV_STORE_COUNT = "PrevStoreCount"

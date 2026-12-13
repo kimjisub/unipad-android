@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">Bu paket açılamıyor</string>
+    <string name="pack_problem_list">Paket listesi</string>
+    <string name="pack_problem_memory">Yeterli bellek yok</string>
+    <string name="pack_problem_start">Bu paket başlatılamadı</string>
+    <string name="pack_problem_audio">Ses açılamıyor</string>
+    <string name="pack_problem_open_again">Yeniden aç</string>
+    <string name="pack_problem_restart">Uygulamayı yeniden başlat</string>
+    <string name="pack_issue_format">Yanlış biçimdeki %1$s satırları</string>
+    <string name="pack_issue_missing_sound">Ses dosyası bulunamadı</string>
+    <string name="pack_issue_missing_file">Dosya bulunamadı</string>
+    <string name="pack_issue_missing_value">Eksik değer</string>
+    <string name="pack_issue_guide">UniPack nasıl yapılır</string>
+    <string name="pack_issue_line_number">Satır %1$d</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="one">%1$d satır okunamadı</item>
+        <item quantity="other">%1$d satır okunamadı</item>
+    </plurals>
+</resources>

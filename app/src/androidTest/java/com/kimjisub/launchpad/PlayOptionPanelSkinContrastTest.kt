@@ -223,8 +223,7 @@ class PlayOptionPanelSkinContrastTest : BaseUITest() {
         val visible = device.wait(Until.findObject(selector), 3000L)
         if (visible != null && !visible.visibleBounds.isEmpty) return visible to false
         for (direction in listOf(Direction.UP, Direction.DOWN)) {
-            val panel = device.findObject(By.res("play_options")) ?: break
-            val found = panel.scrollUntil(direction, Until.findObject(selector))
+            val found = scrollUntilFound(By.res("play_options"), direction, selector)
             if (found != null && !found.visibleBounds.isEmpty) {
                 Thread.sleep(PANEL_SETTLE_MS)
                 return device.wait(Until.findObject(selector), 3000L) to true

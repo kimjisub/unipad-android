@@ -92,8 +92,11 @@ class AccessibilityClickTest {
     @Test fun rotatingAndReplacingPickerReacquiresBeforeOneAcceptedClick() {
         val screen = FeatureScreen()
         try {
+            screen.assertDedicatedWorkspace()
+            screen.cleanPacks()
+            ActivityReadiness.wakeForTest(screen.device)
             screen.launch(MainActivity::class.java)
-            screen.clickText(R.string.guide_import_external)
+            screen.clickText(R.string.empty_file)
             val picker = "com.google.android.documentsui"
             val selector = By.pkg(picker).clazz("android.widget.ImageButton")
                 .hasAncestor(By.res(picker, "toolbar"))
@@ -102,7 +105,7 @@ class AccessibilityClickTest {
             // Replace the picker while rotated so the first lookup has the original, invalid window.
             screen.device.pressBack()
             screen.awaitActivity(MainActivity::class.java)
-            screen.clickText(R.string.guide_import_external)
+            screen.clickText(R.string.empty_file)
             screen.node(selector)
             var queries = 0
             var accepted = 0
@@ -131,8 +134,11 @@ class AccessibilityClickTest {
         val screen = FeatureScreen()
         val picker = "com.google.android.documentsui"
         try {
+            screen.assertDedicatedWorkspace()
+            screen.cleanPacks()
+            ActivityReadiness.wakeForTest(screen.device)
             screen.launch(MainActivity::class.java)
-            screen.clickText(R.string.guide_import_external)
+            screen.clickText(R.string.empty_file)
             val selector = By.pkg(picker).clazz("android.widget.ImageButton")
                 .hasAncestor(By.res(picker, "toolbar"))
             // Keep the raw node: replacement happens after UiObject2's freshness check.
@@ -141,7 +147,7 @@ class AccessibilityClickTest {
             screen.device.pressBack()
             screen.awaitActivity(MainActivity::class.java)
             screen.device.setOrientationNatural()
-            screen.clickText(R.string.guide_import_external)
+            screen.clickText(R.string.empty_file)
             screen.node(selector)
             assertFalse("The replaced window must reject the action",
                 oldNode.performAction(AccessibilityNodeInfo.ACTION_CLICK))

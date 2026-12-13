@@ -24,7 +24,7 @@ class MidiSelectRotationTest {
         checkFixture("0" to "0", AssertionError("Deliberate screen test failure"))
 
     @Test fun largeTextScreenTestKeepsRotation() = checkFixture("0" to "0") {
-        koreanSmallWindowAndLargeTextKeepEveryAnswerReadable()
+        koreanSmallWindowAndLargeTextKeepActionsReachable()
     }
 
     private fun checkFixture(

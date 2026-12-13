@@ -185,6 +185,7 @@ class StoreDownloadProgressDeviceTest {
     }
 
     private fun openDetail(packServer: PackServer) {
+        ActivityReadiness.wakeForTest(device)
         server = packServer
         val http = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build().also { client = it }
         val service = Retrofit.Builder().baseUrl(packServer.url).client(http).build().create(FileApi.FileService::class.java)

@@ -50,9 +50,8 @@ class ConfirmDialogStringsTest {
 		val NEW = listOf(
 			"deletePackTitle", "delete", "cancel",
 			"deleteFailed", "update_retry", "update_close",
-			"doYouWantToRestartApp", "restart",
 			"storagePermissionTitle", "openSettings", "update_later",
 		)
-		val REMOVED = listOf("doYouWantToDeleteUniPack", "requireRestart", "permissionRequire", "permissionDenied")
+		val REMOVED = listOf("doYouWantToDeleteUniPack", "requireRestart", "doYouWantToRestartApp", "restart", "permissionRequire", "permissionDenied")
 	}
 }

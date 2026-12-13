@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Accepter</string>
 	<string name="cancel">Annuler</string>
 	<string name="warning">Avertissement</string>
 	<string name="error">ERREUR</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Modifier</string>
 	<string name="ignore">Ignorer</string>
 	<string name="apply">Appliquer</string>
-	<string name="restart">Redémarrer</string>
 	<string name="using">En cours d\'utilisation</string>
 	<string name="path">Chemin</string>
 	<string name="quit">Quitter</string>
@@ -36,7 +34,6 @@
 	<string name="general">Général</string>
 	<string name="notice">Avis</string>
 	<string name="newUniPack">Nouveau UniPack</string>
-	<string name="exceptionOccurred">Exception survenue</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Connecter un appareil MIDI</string>
@@ -126,12 +123,6 @@
 	<string name="openSettings">Ouvrir les paramètres</string>
 	<string name="guide_download_new">Télécharger de nouveaux packs</string>
 	<string name="guide_import_external">Importer les packs téléchargés</string>
-	<string name="guide_restore_packs">Récupérer les packs manquants</string>
-	<string name="guide_empty_title">Jouez votre premier UniPack</string>
-	<string name="guide_empty_step_get">Obtenir un pack : touchez %1$s pour utiliser la Boutique, ou %2$s pour un .zip que vous avez déjà.</string>
-	<string name="guide_empty_step_play">Touchez le pack dans la liste, puis touchez %1$s.</string>
-	<string name="guide_empty_step_pads">Pas de Launchpad ? Touchez simplement les pads à l\'écran.</string>
-	<string name="guide_empty_link">Guide de démarrage</string>
 	<string name="unipack_play">Jouer</string>
 	<string name="deletePackTitle">Supprimer « %1$s »</string>
 	<string name="deleteFailed">Impossible de supprimer</string>
@@ -145,11 +136,7 @@
 	<string name="import_pack_structure">Structure d\'un pack</string>
 	<string name="close">Fermer</string>
 	<string name="copied">Copié dans le presse-papiers.</string>
-	<string name="skinMemoryErr">Impossible d\'appliquer le skin.\nRedémarrer l\'application.</string>
-	<string name="skinErr">Impossible d\'appliquer le skin.\nRéinitialiser le skin.</string>
 
-	<string name="outOfMemory">Mémoire insuffisante..\nLibérez de la mémoire et réessayez.</string>
-	<string name="outOfCPU">Impossible de lancer le pack\nen raison des spécifications du téléphone…\nRéessayez.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Ouvrir</string>
@@ -157,11 +144,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Impossible de quitter pendant le téléchargement du pack</string>
-	<string name="UnableToAccessServer">Impossible d\'accéder au serveur.</string>
 
 	<!--Theme-->
 	<string name="theme">Thème</string>
-	<string name="doYouWantToRestartApp">Voulez-vous redémarrer l\'application ?</string>
 
 	<string name="theme_import_success">Thème importé avec succès.</string>
 	<string name="theme_import_failed">Échec de l\'importation du thème.</string>
@@ -464,4 +449,23 @@
 	<string name="preview_name">Aperçu</string>
 	<string name="preview_playing">Lecture en cours</string>
 	<string name="preview_stopped">Arrêté</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Obtenir un pack</string>
+	<string name="first_play_step_open">Ouvrir</string>
+	<string name="first_play_store_title">Choisissez un morceau qui vous plaît</string>
+	<string name="first_play_store_body">Touchez-en un dans la liste pour l\'obtenir ici.</string>
+	<string name="first_play_store_net">Une connexion Internet est nécessaire pour obtenir des packs.</string>
+	<string name="first_play_store_hide">Masquer l\'astuce</string>
+	<string name="store_listfail_title">Impossible de charger la liste des packs</string>
+
+	<string name="empty_title">Jouez des morceaux en touchant les pads</string>
+	<string name="empty_body">Téléchargez un pack dans la boutique et jouez aussitôt. Pas besoin de Launchpad.</string>
+	<string name="empty_primary">Obtenir un pack</string>
+	<string name="empty_file">Ouvrir un fichier</string>
+	<string name="empty_guide">Guide détaillé</string>
+	<string name="offline_notice">Vous êtes hors ligne. Connectez-vous à Internet pour télécharger des packs.</string>
+	<string name="set_restore_title">Récupérer des packs</string>
+	<string name="set_restore_desc">Connectez votre dossier de sauvegarde (Documents/Unipad) pour récupérer des packs</string>
+	<string name="restore_continue">Continuer</string>
 </resources>
