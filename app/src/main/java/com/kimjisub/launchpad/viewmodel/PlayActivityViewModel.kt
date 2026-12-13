@@ -220,6 +220,19 @@ class PlayActivityViewModel(
 	var optionViewVisible by mutableStateOf(true)
 	val firstPlayTip = FirstPlayTip(firstPlayGuide)
 
+	/**
+	 * The first-pad tip is drawn: it is still owed, and nothing else is showing which pad to press. The
+	 * section challenge and the practice modes light their own next pad, so the tip waits, still owed,
+	 * until they are closed; a direct press that requests a sound meanwhile still ends it.
+	 */
+	val firstPlayTipOnScreen: Boolean
+		get() = firstPlayTip.visible && !challenge.active && playMode != PlayMode.GuidePlay && playMode != PlayMode.StepPractice
+
+	/** The tip's words were drawn: counted as shown only while the tip is on the screen. */
+	fun firstPlayTipTextDrawn() {
+		if (firstPlayTipOnScreen) firstPlayTip.textDrawn()
+	}
+
 	/** "No sound?" help, from the first-pad tip or the menu's "Playing help" row. */
 	var soundHelpVisible by mutableStateOf(false)
 	var isOptionWindowVisible by mutableStateOf(false)
