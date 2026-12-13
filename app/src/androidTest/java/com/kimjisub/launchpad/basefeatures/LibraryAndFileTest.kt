@@ -19,6 +19,7 @@ import com.kimjisub.launchpad.LegacyStorage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import java.io.File
+import java.util.Locale
 import java.util.regex.Pattern
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.db.AppDatabase
@@ -188,7 +189,11 @@ class LibraryAndFileTest {
         }
     }
 
-    /** Match the provider's title in each configured language, including its cached old language. */
+    /**
+     * Match the provider's title in each configured language and its untranslated default. The
+     * provider can keep a title from a language used earlier: a Galaxy Note10 set to Korean alone
+     * showed "Downloads" beside Korean labels after an earlier run had added English.
+     */
     private fun downloadsRootTitles(): Pattern {
         val testContext = screen.instrumentation.context
         val provider = requireNotNull(testContext.packageManager.resolveContentProvider(
@@ -198,8 +203,8 @@ class LibraryAndFileTest {
         check(title != 0) { "Downloads provider has no root title resource" }
         val configuration = Resources.getSystem().configuration
         val locales = configuration.locales
-        val titles = (0 until locales.size()).map { index ->
-            val localized = Configuration(configuration).apply { setLocale(locales[index]) }
+        val titles = ((0 until locales.size()).map { locales[it] } + Locale.ROOT).map { locale ->
+            val localized = Configuration(configuration).apply { setLocale(locale) }
             context.createConfigurationContext(localized).getString(title)
         }.distinct()
         println("DocumentsUI Downloads titles: $titles")
