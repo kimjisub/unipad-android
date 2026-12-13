@@ -129,7 +129,7 @@ class StoreGuideTest {
         }
         openStoreFromTheEmptyList()
         screen.node(By.text(STORE_TITLE)).click()
-        screen.clickDescription(R.string.download)
+        screen.clickWhenStationary(By.desc(screen.text(R.string.download)))
         screen.node(By.text(screen.text(R.string.downloaded)))
         assertFalse("steps stayed after downloading", screen.has(By.text(screen.text(R.string.first_play_step_open))))
         screen.capture("store-guide-downloaded")
@@ -302,7 +302,7 @@ class StoreGuideTest {
         network.invalidDownload = true
         openStoreFromTheEmptyList()
         screen.node(By.text(STORE_TITLE)).click()
-        screen.clickDescription(R.string.download)
+        screen.clickWhenStationary(By.desc(screen.text(R.string.download)))
         screen.node(By.text(screen.text(R.string.failed)))
         screen.clickDescription(R.string.import_unipack)
         try {
@@ -317,7 +317,7 @@ class StoreGuideTest {
         network.downloadRelease = CountDownLatch(1)
         openStoreFromTheEmptyList()
         screen.node(By.text(STORE_TITLE)).click()
-        screen.clickDescription(R.string.download)
+        screen.clickWhenStationary(By.desc(screen.text(R.string.download)))
         assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
         screen.clickDescription(R.string.main_tab_library)
         assertFalse(screen.has(By.text(screen.text(R.string.first_play_store_title))))
