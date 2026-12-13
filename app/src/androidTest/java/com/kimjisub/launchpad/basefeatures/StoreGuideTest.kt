@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.content.Intent
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -23,6 +24,7 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ScreenReaderOrder
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.manager.FirstPlayGuide
@@ -371,6 +373,136 @@ class StoreGuideTest {
             AppLanguage.set(oldLanguage)
         }
     }
+
+    /**
+     * A failed list on a small phone keeps both of its actions reachable, with or without the tip under
+     * it and at the largest text size, each at least 48 dp, named for screen readers and working.
+     * The larger phone keeps them one above the other.
+     */
+    @Test fun failedListKeepsBothActionsReachableAtTheRequiredSizes() {
+        val oldLanguage = AppLanguage.get()
+        val oldScale = screen.device.executeShellCommand("settings get system font_scale").trim()
+        val oldRotation = screen.device.executeShellCommand("settings get system accelerometer_rotation").trim()
+        try {
+            screen.device.executeShellCommand("settings put system accelerometer_rotation 1")
+            if (screen.context.resources.configuration.smallestScreenWidthDp >= 600) {
+                checkFailedList("tablet", "ko", 1f, tip = true, stacked = true)
+                return
+            }
+            DisplaySettings.withPhoneDisplay(screen.device, 1080 to 2400, 420) {
+                checkFailedList("914x411", "ko", 1f, tip = true, stacked = true)
+            }
+            DisplaySettings.withPhoneDisplay(screen.device, 720 to 1280, 320) {
+                for (tip in listOf(true, false)) for (scale in listOf(1f, 2f)) for (language in listOf("ko", "en")) {
+                    checkFailedList("640x360", language, scale, tip, stacked = false)
+                }
+            }
+        } finally {
+            screen.close()
+            mainOpen = false
+            screen.device.executeShellCommand(if (oldScale == "null") "settings delete system font_scale" else "settings put system font_scale $oldScale")
+            screen.device.executeShellCommand(if (oldRotation == "null") "settings delete system accelerometer_rotation" else "settings put system accelerometer_rotation $oldRotation")
+            AppLanguage.set(oldLanguage)
+        }
+    }
+
+    private fun checkFailedList(size: String, language: String, scale: Float, tip: Boolean, stacked: Boolean) {
+        val case = "$size-$language-$scale-${if (tip) "tip" else "no-tip"}"
+        screen.close()
+        mainOpen = false
+        AppLanguage.set(language)
+        screen.device.executeShellCommand("settings put system font_scale $scale")
+        assertTrue(guidePrefs.edit().putBoolean("ended", !tip).putBoolean("store_tip_shown", !tip).putBoolean("play_tip_shown", !tip).commit())
+        network.catalog.silent = true
+        screen.launch(MainActivity::class.java)
+        mainOpen = true
+        val getPack = By.res("empty_get_pack")
+        repeat(5) {
+            if (!screen.has(getPack)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
+                .maxByOrNull { it.visibleBounds.centerX() }?.scroll(Direction.DOWN, 0.8f)
+        }
+        screen.click(getPack)
+        assertTrue("$case: the list failure never showed", screen.within(LIST_FAILURE_MS) { screen.has(By.res("store_unreachable")) })
+        val panel = screen.node(By.res(if (tip) "store_guide" else "store_summary")).visibleBounds
+        val density = screen.context.resources.displayMetrics.density
+        val retry = reachable(case, R.string.update_retry, panel, density)
+        val import = reachable(case, R.string.import_unipack, panel, density)
+        screen.capture("store-failed-list-$case")
+        if (stacked) {
+            assertTrue("$case: the actions are no longer one above the other: $retry, $import", import.top >= retry.bottom)
+        } else {
+            // The short place puts the two actions side by side; read both where they are now, after
+            // any scrolling that brought the second one in.
+            val nowRetry = actionBounds(R.string.update_retry)
+            val nowImport = actionBounds(R.string.import_unipack)
+            assertTrue("$case: the actions are not side by side: $nowRetry, $nowImport",
+                nowRetry != null && nowImport != null && nowRetry.top == nowImport.top && !Rect.intersects(nowRetry, nowImport))
+        }
+
+        val stops = ScreenReaderOrder.read()
+        println("store_failed_list $case reading order: $stops")
+        val names = listOf(R.string.store_listfail_title, R.string.update_retry, R.string.import_unipack).map(screen::text)
+        val at = names.map { name -> stops.indexOfFirst { it.name == name } }
+        assertTrue("$case: the screen reader does not read ${names.zip(at)} in this order: $stops", at.all { it >= 0 } && at == at.sorted())
+        assertTrue("$case: an action is not offered as one: $stops", at.drop(1).all { stops[it].actionable })
+
+        screen.device.click(import.centerX(), import.centerY())
+        try {
+            screen.node(By.pkg(PICKER))
+        } finally {
+            closeFilePicker()
+        }
+        screen.awaitActivity(MainActivity::class.java)
+        val again = reachable(case, R.string.update_retry, panel, density)
+        val asked = network.catalog.attaches
+        screen.device.click(again.centerX(), again.centerY())
+        screen.await("$case: Try again did not ask for the list again") { network.catalog.attaches > asked }
+        screen.await("$case: Try again did not leave the failure") { !screen.has(By.res("store_unreachable")) }
+    }
+
+    /**
+     * Scrolls the failure's place until the button named [label] is wholly in it, clear of the panel,
+     * and returns where it is. The button is the pressable node that carries the name.
+     *
+     * A node's visible bounds are already cut at the edge of the scrolling place, so a button partly
+     * out of view still reports a rectangle inside it, and at the largest text size the part left can
+     * be 48 dp or more. A cut rectangle ends on the place's edge; a whole button never does, because the
+     * place keeps a margin round its content. So the button must sit strictly inside the place.
+     */
+    private fun reachable(case: String, label: Int, panel: Rect, density: Float): Rect {
+        val name = screen.text(label)
+        var last: Rect? = null
+        var lastArea: Rect? = null
+        repeat(6) {
+            val area = screen.node(By.res("store_unreachable")).visibleBounds
+            val bounds = actionBounds(label)
+            last = bounds
+            lastArea = area
+            if (bounds != null && bounds.height() >= 48 * density - 1 && bounds.width() >= 48 * density - 1 &&
+                bounds.top > area.top && bounds.bottom < area.bottom && bounds.left > area.left && bounds.right < area.right &&
+                !Rect.intersects(bounds, panel)
+            ) {
+                println("store_failed_list $case \"$name\" bounds=$bounds dp=${dp(bounds, density)} area=$area")
+                return bounds
+            }
+            screen.device.findObject(By.scrollable(true).hasAncestor(By.res("store_unreachable")))?.scroll(Direction.DOWN, 0.8f)
+                ?: screen.device.findObject(By.res("store_unreachable").scrollable(true))?.scroll(Direction.DOWN, 0.8f)
+        }
+        screen.capture("missing-reachable-$case")
+        throw AssertionError(
+            "$case: \"$name\" is not wholly on screen at 48 dp or more, even after scrolling: $last " +
+                "(${last?.let { dp(it, density) }} dp seen) in $lastArea (panel $panel)",
+        )
+    }
+
+    /** Where the pressable node carrying the name [label] is shown now, or null when it is not on screen. */
+    private fun actionBounds(label: Int): Rect? {
+        var button = screen.device.findObject(By.text(screen.text(label)))
+        while (button != null && !button.isClickable) button = button.parent
+        return button?.visibleBounds
+    }
+
+    private fun dp(bounds: Rect, density: Float) = "%.1fx%.1f".format(bounds.width() / density, bounds.height() / density)
 
     /** Back first visits parent folders; stop cancelling as soon as the picker is gone. */
     private fun closeFilePicker() =
