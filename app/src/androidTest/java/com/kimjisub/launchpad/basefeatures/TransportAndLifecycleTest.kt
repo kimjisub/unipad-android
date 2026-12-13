@@ -158,10 +158,9 @@ class TransportAndLifecycleTest : PlaybackScreenTest() {
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         screen.await("Pack did not load") { screen.ready() }
         if (screen.onMain { screen.vm().unipack.errorDetail != null }) {
-            screen.node(By.text(screen.text(R.string.accept)))
+            screen.node(By.res("play_indicator_problem"))
             screen.capture("missing-chain-warning")
-            screen.clickText(R.string.accept)
-            assertTrue(screen.device.wait(Until.gone(By.text(screen.text(R.string.accept))), 5000))
+
         }
         val lastChain = screen.onMain { screen.vm().unipack.chain } - 1
         screen.chooseOption(R.string.stepPractice)

@@ -3,8 +3,8 @@
     <string name="audio_load_retry">Erneut versuchen</string>
     <string name="audio_load_reason_limit">Zu lang oder zu groß</string>
     <string name="audio_load_reason_unreadable">Datei kann nicht gelesen werden</string>
-    <string name="audio_load_reason_decode">Sound kann nicht abgespielt werden</string>
-    <string name="audio_load_reason_memory">Nicht genügend Gerätespeicher</string>
+    <string name="audio_load_reason_decode">Ton kann nicht abgespielt werden</string>
+    <string name="audio_load_reason_memory">Nicht genug Arbeitsspeicher</string>
     <string name="sound_prep_progress_spoken">Sounds werden geladen, %1$d %%</string>
     <string name="sound_prep_pressed">Sound wird noch geladen\nVersuche es gleich noch einmal</string>
     <string name="sound_prep_release">Sound bereit\nLoslassen und erneut drücken</string>

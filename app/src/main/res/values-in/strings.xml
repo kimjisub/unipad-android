@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Terima</string>
 	<string name="cancel">Batal</string>
 	<string name="warning">Peringatan</string>
 	<string name="error">KESALAHAN</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Sunting</string>
 	<string name="ignore">Abaikan</string>
 	<string name="apply">Terapkan</string>
-	<string name="restart">Mulai Ulang</string>
 	<string name="using">Digunakan</string>
 	<string name="path">Jalur</string>
 	<string name="quit">Keluar</string>
@@ -36,7 +34,6 @@
 	<string name="general">Umum</string>
 	<string name="notice">Pemberitahuan</string>
 	<string name="newUniPack">UniPack Baru</string>
-	<string name="exceptionOccurred">Terjadi Pengecualian</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Hubungkan perangkat MIDI</string>
@@ -137,11 +134,7 @@
 	<string name="import_pack_structure">Struktur pack</string>
 	<string name="close">Tutup</string>
 	<string name="copied">Disalin ke clipboard.</string>
-	<string name="skinMemoryErr">Gagal menerapkan skin.\nMulai ulang aplikasi.</string>
-	<string name="skinErr">Gagal menerapkan skin.\nReset skin.</string>
 
-	<string name="outOfMemory">Kehabisan memori..\nKosongkan memori dan coba lagi.</string>
-	<string name="outOfCPU">Tidak bisa memulai pack\nkarena spesifikasi ponsel…\nCoba lagi.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Buka</string>
@@ -152,7 +145,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Apakah Anda ingin memulai ulang aplikasi?</string>
 
 	<string name="theme_import_success">Tema berhasil diimpor.</string>
 	<string name="theme_import_failed">Gagal mengimpor tema.</string>

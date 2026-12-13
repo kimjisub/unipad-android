@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Chấp nhận</string>
 	<string name="cancel">Hủy</string>
 	<string name="warning">Cảnh báo</string>
 	<string name="error">LỖI</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Chỉnh sửa</string>
 	<string name="ignore">Bỏ qua</string>
 	<string name="apply">Áp dụng</string>
-	<string name="restart">Khởi động lại</string>
 	<string name="using">Đang dùng</string>
 	<string name="path">Đường dẫn</string>
 	<string name="quit">Thoát</string>
@@ -36,7 +34,6 @@
 	<string name="general">Chung</string>
 	<string name="notice">Thông báo</string>
 	<string name="newUniPack">UniPack Mới</string>
-	<string name="exceptionOccurred">Đã Xảy Ra Ngoại Lệ</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Kết nối thiết bị MIDI</string>
@@ -137,11 +134,7 @@
 	<string name="import_pack_structure">Cấu trúc pack</string>
 	<string name="close">Đóng</string>
 	<string name="copied">Đã sao chép vào clipboard.</string>
-	<string name="skinMemoryErr">Không thể áp dụng skin.\nKhởi động lại ứng dụng.</string>
-	<string name="skinErr">Không thể áp dụng skin.\nĐặt lại skin.</string>
 
-	<string name="outOfMemory">Hết bộ nhớ..\nGiải phóng bộ nhớ và thử lại.</string>
-	<string name="outOfCPU">Không thể khởi động pack\ndo cấu hình điện thoại…\nThử lại.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Mở</string>
@@ -152,7 +145,6 @@
 
 	<!--Theme-->
 	<string name="theme">Giao diện</string>
-	<string name="doYouWantToRestartApp">Bạn có muốn khởi động lại ứng dụng không?</string>
 
 	<string name="theme_import_success">Nhập giao diện thành công.</string>
 	<string name="theme_import_failed">Nhập giao diện thất bại.</string>

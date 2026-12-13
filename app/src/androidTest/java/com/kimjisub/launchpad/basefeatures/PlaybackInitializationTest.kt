@@ -89,8 +89,8 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         assertTrue("A notice opened over the pads", !screen.has(By.text(screen.text(R.string.warning))))
         screen.click(By.desc(screen.plural(R.plurals.cd_menu_sounds_failed, report.failures.size)))
         screen.click(By.res("menu_sound_failures"))
-        report.failures.map { it.reason }.distinct().forEach { reason ->
-            screen.node(By.text(screen.text(failureReason(reason))))
+        report.failures.groupBy { it.reason }.forEach { (reason, files) ->
+            screen.node(By.text(screen.text(failureReason(reason)) + " · " + files.size))
         }
         screen.node(By.text(screen.text(R.string.audio_load_retry)))
         assertTrue("Pads must stay usable without sound", screen.onMain { screen.vm().enable })
@@ -140,4 +140,33 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         assertEquals("Attaching must not restart the animation order", 0xff0000ff.toInt(),
             screen.onMain { screen.vm().channelManager.get(0, 0)?.color })
     }
+
+    @Test fun unplayableSoundsKeepManualAndAutoPlayLights() {
+        val root = screen.pack()
+        File(root, "sounds").listFiles().orEmpty().filter { it.isFile }.forEach { it.writeBytes(byteArrayOf()) }
+        File(root, "keySound").writeText("1 1 1 silence.wav\n")
+        File(root, "keyLED/1 1 1 1").writeText("on 1 1 FF0000\ndelay 60000\noff 1 1\n")
+        File(root, "autoPlay").writeText("on 1 1\ndelay 60000\noff 1 1\n")
+        screen.launch(PlayActivity::class.java) { putExtra("path", root.path) }
+        screen.await("The failed sounds did not settle") {
+            screen.onMain { screen.vm().uiLoaded && !screen.vm().soundLoadingActive && screen.vm().soundLoadReport?.allFailed == true }
+        }
+        assertTrue("Pads must stay usable without sound", screen.onMain { screen.vm().enable })
+        screen.tapPad(0)
+        screen.await("A silent manual press did not light the pad") {
+            screen.onMain { screen.vm().channelManager.get(0, 0)?.color == 0xffff0000.toInt() }
+        }
+        assertTrue("No sound may be requested", audio.plays.isEmpty())
+        screen.capturePads("all-failed-manual-light", setOf(0))
+        screen.onMain { screen.vm().scbLed.setChecked(false); screen.vm().scbFeedbackLight.setChecked(true) }
+        screen.await("The old pad light did not clear") { screen.onMain { screen.vm().channelManager.get(0, 0)?.color != 0xffff0000.toInt() } }
+        screen.onMain { screen.vm().switchPlayMode(PlayMode.AutoPlay) }
+        screen.await("Silent auto play did not light the first pad") {
+            screen.onMain { screen.vm().isAutoPlayPlaying && screen.vm().channelManager.get(0, 0)?.color == 0xffff0000.toInt() }
+        }
+        assertTrue("No sound may be requested by auto play", audio.plays.isEmpty())
+        assertEquals(Channel.LED, screen.onMain { screen.vm().channelManager.get(0, 0)?.channel })
+        screen.capturePads("all-failed-autoplay-light", setOf(0))
+    }
+
 }

@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.basefeatures
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import com.kimjisub.launchpad.TestCaptures
+import com.kimjisub.launchpad.logoPixelMatchCount
 import com.kimjisub.launchpad.manager.LaunchpadColor
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.restore
@@ -71,7 +72,8 @@ class LogoLedOffThemeTest : PlaybackScreenTest() {
     }
 
     /**
-     * Records a mismatch unless the rendered logo shows [expected] within 10 s. A state change reaches
+     * Records a mismatch unless the rendered logo shows [expected] (each RGB channel within 1, see
+     * [logoPixelMatchCount]) within 10 s. A state change reaches
      * the screen only with a later frame, and idle waits do not wait for that frame: on Android 13 the
      * screenshot after turning the LED option off was taken 2 to 4 ms after the reset, before any
      * frame. So the pixels are read until they match, and a logo that never matches still fails.
@@ -88,7 +90,7 @@ class LogoLedOffThemeTest : PlaybackScreenTest() {
                     colors.merge(bitmap.getPixel(x, y), 1, Int::plus)
                 }
                 seen = colors
-                (colors[expected] ?: 0) >= 4
+                logoPixelMatchCount(colors, expected) >= 4
             } finally { bitmap.recycle() }
         }
         if (!shown) {

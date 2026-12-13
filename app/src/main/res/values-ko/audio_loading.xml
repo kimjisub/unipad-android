@@ -2,8 +2,8 @@
 <resources>
     <string name="audio_load_retry">다시 시도</string>
     <string name="audio_load_reason_limit">너무 길거나 큰 소리</string>
-    <string name="audio_load_reason_unreadable">파일을 읽을 수 없습니다</string>
-    <string name="audio_load_reason_decode">재생할 수 없습니다</string>
+    <string name="audio_load_reason_unreadable">읽을 수 없는 파일</string>
+    <string name="audio_load_reason_decode">재생할 수 없는 소리</string>
     <string name="audio_load_reason_memory">기기 메모리 부족</string>
     <string name="sound_prep_progress_spoken">소리 준비 중 %1$d%%</string>
     <string name="sound_prep_pressed">준비 중인 소리예요\n잠시 뒤 다시 눌러 주세요</string>

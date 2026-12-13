@@ -48,10 +48,14 @@ class FakeNetwork(zip: ByteArray) {
     class FakeCatalog : StoreCatalog {
         var attached = false
             private set
+        /** How many times the list was asked for, so a retry can be told from a list left open. */
+        @Volatile var attaches = 0
+            private set
         /** The list never arrives. */
         var silent = false
         override fun attach(listener: StoreCatalog.Listener) {
             attached = true
+            attaches++
             if (silent) return
             listener.onAdded(StoreVO(
                 code = FeatureScreen.STORE_ID, title = "Offline Store Fixture", producerName = "Synthetic",

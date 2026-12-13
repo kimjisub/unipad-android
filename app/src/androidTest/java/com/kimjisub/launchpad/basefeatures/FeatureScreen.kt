@@ -31,6 +31,7 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import com.kimjisub.design.view.PadView
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
@@ -208,6 +209,35 @@ class FeatureScreen {
         capture("missing-click-node-${SystemClock.uptimeMillis()}")
         throw AssertionError("Could not click $selector")
     }
+    /** A panel can expose its controls before its transition places them at their final coordinates. */
+    fun clickWhenStationary(selector: BySelector) = withResponsiveInput {
+        val deadline = SystemClock.elapsedRealtime() + 10000
+        var previous: Rect? = null
+        var stationarySince = 0L
+        do {
+            try {
+                val button = freshNode(selector)
+                val current = button?.visibleBounds
+                val now = SystemClock.elapsedRealtime()
+                if (button == null || !button.isEnabled || current == null || current.isEmpty) {
+                    previous = null
+                } else if (current != previous) {
+                    previous = Rect(current)
+                    stationarySince = now
+                } else if (now - stationarySince >= 250) {
+                    println("stationary_click $selector bounds=$current stable_ms=${now - stationarySince}")
+                    button.click()
+                    return@withResponsiveInput
+                }
+            } catch (_: StaleObjectException) {
+                // A replaced node must establish its position again before a touch is injected.
+                previous = null
+            }
+            SystemClock.sleep(25)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        capture("moving-click-node-${SystemClock.uptimeMillis()}")
+        throw AssertionError("Could not click stationary $selector (last bounds $previous)")
+    }
     /** Reacquire stale nodes only before ACTION_CLICK; after acceptance no node is read again. */
     fun accessibilityClick(selector: BySelector, label: String) = withResponsiveInput {
         try {
@@ -235,14 +265,14 @@ class FeatureScreen {
         }
     }
     /** Back first goes up a folder; leave only while the system document picker is still in front. */
-    fun dismissDocumentPicker() {
+    fun dismissDocumentPicker(maxBackPresses: Int = 6, disappearanceTimeoutMs: Long = 1000) {
         val picker = By.pkg(Pattern.compile(".*documentsui"))
-        repeat(6) {
+        repeat(maxBackPresses) {
             if (!has(picker)) return
             device.pressBack()
-            device.waitForIdle(1000)
+            if (device.wait(Until.gone(picker), disappearanceTimeoutMs)) return
         }
-        assertFalse("Document picker stayed open", has(picker))
+        assertFalse("Document picker stayed open after $maxBackPresses Back presses", has(picker))
     }
     /** Whether [selector] is on screen now; unlike [UiDevice.hasObject] it waits at most 0.5 s for idle and reads a fresh tree. */
     fun has(selector: BySelector): Boolean = freshNode(selector) != null
@@ -303,7 +333,10 @@ class FeatureScreen {
         node(By.text(applied)).click()
         await(message) { !has(apply) }
     }
-    fun clickDescription(id: Int) = click(By.desc(text(id)))
+    /** Menu keeps its name while appending the current problem count for screen readers. */
+    private fun descriptionSelector(id: Int): BySelector = if (id == R.string.menu)
+        By.desc(Pattern.compile(Pattern.quote(text(id)) + "(,.*)?")) else By.desc(text(id))
+    fun clickDescription(id: Int) = click(descriptionSelector(id))
     fun awaitActivity(type: Class<out Activity>, language: String? = null) {
         ActivityReadiness.await(context, device, 10000, type, language)
     }
@@ -410,7 +443,7 @@ class FeatureScreen {
     fun openPlay(folder: File = pack()): ActivityScenario<PlayActivity> {
         val scenario = launch(PlayActivity::class.java) { putExtra("path", folder.path) }
         await("Pack/audio loading did not finish") { onMain { !vm().unipackLoading && !vm().soundLoadingActive && vm().uiLoaded } }
-        node(By.desc(text(R.string.menu)))
+        node(descriptionSelector(R.string.menu))
         return scenario
     }
     /** Package visibility can hide Home from the target app and make UiDevice resolve Settings instead. */

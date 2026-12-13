@@ -49,15 +49,10 @@ TEST_START = re.compile(r"\bTestRunner\s*: started: (.+)\(([^()]+)\)\s*$")
 TEST_IGNORED = re.compile(r"\bTestRunner\s*: ignored: (.+)\(([^()]+)\)\s*$")
 
 
-# Keep this list narrow: an assumption is allowed only for the named platform-language checks.
+# Keep this list narrow: an assumption is allowed only for the named platform-language check.
 LOCALE_API_REASON = "Requires API 33: LocaleManager.applicationLocales"
 API_SKIPS = {
     "com.kimjisub.launchpad.basefeatures.AppearanceAndInsetsTest#languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin": (33, LOCALE_API_REASON),
-    **{f"com.kimjisub.launchpad.basefeatures.AudioOutputFailureTest#{name}": (33, LOCALE_API_REASON)
-       for name in ("outputStartupFailureShowsEnglishNoticeAndClosesPlayback",
-                    "outputStartupFailureShowsKoreanNoticeAndClosesPlayback",
-                    "decodingFailureShowsEnglishReasonsAndKeepsRetry",
-                    "decodingFailureShowsKoreanReasonsAndKeepsRetry")},
 }
 
 

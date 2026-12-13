@@ -74,7 +74,7 @@ class MidiConnectionModeCableTest {
 		every { usbManager.deviceList } returns HashMap()
 		midiManager = mockk(relaxed = true)
 		val prefs = mockk<SharedPreferences>(relaxed = true)
-		every { prefs.getBoolean(any(), any()) } returns false
+		every { prefs.getBoolean(any(), any()) } answers { secondArg<Boolean>() }
 		context = mockk(relaxed = true)
 		every { context.applicationContext } returns context
 		every { context.getSystemService(Context.MIDI_SERVICE) } returns midiManager
@@ -213,6 +213,78 @@ class MidiConnectionModeCableTest {
 		}
 	}
 
+	@Test fun proMk3_defaultListener_keepsLightsBehindBothModeMessages() {
+		val pad = attachThroughMidiService(FakePad(PRO_MK3))
+		verify(timeout = TIMEOUT_MS) { pad.connection.claimInterface(any(), true) }
+		val modeStarted = CountDownLatch(1)
+		val releaseMode = CountDownLatch(1)
+		val lightWritten = CountDownLatch(1)
+		pad.beforeWrite = { bytes ->
+			if (bytes.firstOrNull()?.and(0x0F) == 4) {
+				modeStarted.countDown()
+				check(releaseMode.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+			}
+			if (bytes.chunked(4).any { it == listOf(9, 0x90, 81, 37) }) lightWritten.countDown()
+		}
+		// Public defaults can replace the session listener; normal USB setup passes it explicitly.
+		MidiConnection.setDriverListener()
+		val (messages, cable) = MidiConnection.driver.getInitSysEx()!!
+		try {
+			MidiConnection.driver.sendRawSignals(messages, cable)
+			assertTrue("default listener started its mode write", modeStarted.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+			MidiConnection.driver.sendPadLed(0, 0, 37)
+			assertFalse("default listener bypassed the writer", lightWritten.await(200, TimeUnit.MILLISECONDS))
+			messages.forEach { it.fill(0) }
+		} finally {
+			releaseMode.countDown()
+		}
+		assertTrue("default listener resumed lights", lightWritten.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+		assertEquals("both copied mode messages precede lights", listOf(0, 0), pad.modeCables())
+	}
+
+	@Test fun secondPad_immediateUsbFallback_keepsRedrawBehindInitialization() = assertSecondPadRedraw(delayed = false, midiSucceeds = false)
+	@Test fun secondPad_delayedMidiFallback_keepsRedrawBehindInitialization() = assertSecondPadRedraw(delayed = true, midiSucceeds = false)
+	@Test fun secondPad_delayedMidiSuccess_doesNotQueueLightsBeforeClaim() = assertSecondPadRedraw(delayed = true, midiSucceeds = true)
+
+	private fun assertSecondPadRedraw(delayed: Boolean, midiSucceeds: Boolean) {
+		val previousDual = MidiConnection.dualPadModeEnabled
+		val previousController = MidiConnection.controller
+		MidiConnection.dualPadModeEnabled = true
+		try {
+			val first = attach(FakePad(X))
+			first.awaitModeMessages(2)
+			val second = FakePad(PRO_MK3)
+			val lightWritten = CountDownLatch(2)
+			val beforeMode = Collections.synchronizedList(mutableListOf<String>())
+			second.beforeWrite = { bytes ->
+				val lightPackets = bytes.chunked(4).count { it == listOf(9, 0x90, 81, 37) || it == listOf(4, 0xF0, 0x7D, 37) }
+				if (lightPackets > 0) {
+					if (!second.claimed || (!midiSucceeds && second.modeCables().size != 2)) beforeMode.add(bytes.toString())
+					repeat(lightPackets) { lightWritten.countDown() }
+				}
+			}
+			val controller = mockk<MidiController>(relaxed = true)
+			every { controller.onAttach() } answers {
+				MidiConnection.driver.sendPadLed(0, 0, 37)
+				MidiConnection.driverForSession(PRO_MK3.productId)?.sendSysExInOrder(
+					byteArrayOf(0xF0.toByte(), 0x7D, 37, 0xF7.toByte()),
+				)
+			}
+			MidiConnection.controller = controller
+			if (delayed) {
+				val callback = prepareMidiService(second)
+				attach(second)
+				assertEquals("no USB writes while MIDI service is pending", emptyList<Int>(), second.modeCables())
+				callback.captured.onDeviceOpened(if (midiSucceeds) second.midiDevice else null)
+			} else attach(second)
+			assertTrue("second pad redraw completed", lightWritten.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+			assertEquals("all lights follow claim and initial mode", emptyList<String>(), beforeMode.toList())
+		} finally {
+			MidiConnection.controller = previousController
+			MidiConnection.dualPadModeEnabled = previousDual
+		}
+	}
+
 	private fun assertUsbFallbackCable(model: Model, expectedCable: Int) {
 		val pad = attach(FakePad(model))
 		pad.awaitModeMessages(2)
@@ -247,6 +319,14 @@ class MidiConnectionModeCableTest {
 	/** The MIDI service lists the pad with one input port per cable and opens it at once. */
 	@Suppress("DEPRECATION")
 	private fun attachThroughMidiService(pad: FakePad): FakePad {
+		val opened = prepareMidiService(pad)
+		val info = midiManager.devices.single()
+		every { midiManager.openDevice(info, capture(opened), any()) } answers { opened.captured.onDeviceOpened(pad.midiDevice) }
+		return attach(pad)
+	}
+
+	@Suppress("DEPRECATION")
+	private fun prepareMidiService(pad: FakePad): io.mockk.CapturingSlot<MidiManager.OnDeviceOpenedListener> {
 		val info = mockk<MidiDeviceInfo>(relaxed = true)
 		val properties = mockk<Bundle>(relaxed = true)
 		every { properties.getParcelable<UsbDevice>(MidiDeviceInfo.PROPERTY_USB_DEVICE) } returns pad.device
@@ -261,8 +341,8 @@ class MidiConnectionModeCableTest {
 		every { info.ports } returns ports.toTypedArray()
 		midiManager.stubDeviceList() returns arrayOf(info)
 		val opened = slot<MidiManager.OnDeviceOpenedListener>()
-		every { midiManager.openDevice(info, capture(opened), any()) } answers { opened.captured.onDeviceOpened(pad.midiDevice) }
-		return attach(pad)
+		every { midiManager.openDevice(info, capture(opened), any()) } returns Unit
+		return opened
 	}
 
 	private fun intent(action: String?, device: UsbDevice?): Intent {
@@ -285,6 +365,7 @@ class MidiConnectionModeCableTest {
 		private val packets = Collections.synchronizedList(mutableListOf<List<Int>>())
 		private val portMessages = Collections.synchronizedList(mutableListOf<Pair<Int, List<Int>>>())
 		@Volatile private var unplugged = false
+		@Volatile var claimed = false
 		@Volatile var beforeWrite: ((List<Int>) -> Unit)? = null
 
 		init {
@@ -305,7 +386,7 @@ class MidiConnectionModeCableTest {
 			every { device.interfaceCount } returns 1
 			every { device.getInterface(0) } returns usbInterface
 
-			every { connection.claimInterface(any(), any()) } returns true
+			every { connection.claimInterface(any(), any()) } answers { claimed = true; true }
 			every { connection.bulkTransfer(endpointIn, any(), any<Int>(), any<Int>()) } answers {
 				if (!unplugged) Thread.sleep(IDLE_READ_MS)
 				-1

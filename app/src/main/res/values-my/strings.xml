@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">လက်ခံသည်</string>
 	<string name="cancel">ပယ်ဖျက်</string>
 	<string name="warning">သတိပေးချက်</string>
 	<string name="error">အမှား</string>
@@ -25,7 +24,6 @@
 	<string name="edit">ပြင်ဆင်</string>
 	<string name="ignore">လျစ်လျူရှု</string>
 	<string name="apply">အသုံးပြု</string>
-	<string name="restart">ပြန်စတင်</string>
 	<string name="using">အသုံးပြုနေသည်</string>
 	<string name="path">လမ်းကြောင်း</string>
 	<string name="quit">ထွက်မည်</string>
@@ -36,7 +34,6 @@
 	<string name="general">အထွေထွေ</string>
 	<string name="notice">အသိပေးချက်</string>
 	<string name="newUniPack">UniPack အသစ်</string>
-	<string name="exceptionOccurred">ခြွင်းချက်ဖြစ်ပွားခဲ့သည်</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI စက် ချိတ်ဆက်ရန်</string>
@@ -129,11 +126,7 @@
 	<string name="import_pack_structure">Pack ဖွဲ့စည်းပုံ</string>
 	<string name="close">ပိတ်ရန်</string>
 	<string name="copied">ကလစ်ဘုတ်သို့ ကူးယူပြီး။</string>
-	<string name="skinMemoryErr">Skin အသုံးပြုခြင်း မအောင်မြင်ပါ။\nအက်ပ် ပြန်စတင်ပါ။</string>
-	<string name="skinErr">Skin အသုံးပြုခြင်း မအောင်မြင်ပါ။\nSkin ပြန်လည်သတ်မှတ်ပါ။</string>
 
-	<string name="outOfMemory">မမ်မိုရီ ကုန်သွားပါပြီ..\nမမ်မိုရီ ရှင်းလင်းပြီး ထပ်ကြိုးစားပါ။</string>
-	<string name="outOfCPU">ဖုန်းစွမ်းဆောင်ရည်ကြောင့်\npack စတင်၍မရပါ…\nထပ်ကြိုးစားပါ။</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">ဖွင့်</string>
@@ -144,7 +137,6 @@
 
 	<!--Theme-->
 	<string name="theme">အပြင်အဆင်</string>
-	<string name="doYouWantToRestartApp">အက်ပ် ပြန်စတင်လိုပါသလား?</string>
 
 	<string name="theme_import_success">အပြင်အဆင် အောင်မြင်စွာ ထည့်သွင်းပြီး။</string>
 	<string name="theme_import_failed">အပြင်အဆင် ထည့်သွင်းခြင်း မအောင်မြင်ပါ။</string>

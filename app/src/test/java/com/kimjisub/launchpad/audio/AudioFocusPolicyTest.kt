@@ -14,6 +14,8 @@ class AudioFocusPolicyTest {
 
 	private class FakeTarget(var isAutoPlayPlaying: Boolean) : AudioFocusPolicy.Target {
 		val events = mutableListOf<String>()
+		var gains = 0
+		override fun onFocusGained() { gains++ }
 		override fun silence() { events += "silence" }
 		override fun pauseAutoPlay() { events += "pause"; isAutoPlayPlaying = false }
 	}
@@ -36,6 +38,7 @@ class AudioFocusPolicyTest {
 
 		policy.onFocusChange(AUDIOFOCUS_GAIN)
 		assertTrue(policy.hasFocus)
+		assertEquals(1, target.gains)
 		assertEquals(listOf("pause", "silence"), target.events)
 		assertFalse(target.isAutoPlayPlaying)
 	}

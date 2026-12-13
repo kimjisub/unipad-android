@@ -67,13 +67,13 @@ Android version number; the result checker also accepts it as `--device-api`.
 
 All declared tests must still appear in the JUnit XML. The checker prints discovered, executed,
 passed, failed, errored and skipped counts; executed excludes skips, and passed excludes skips,
-failures and errors. Only these named skips are allowed below API 33. Every other skip, missing
+failures and errors. Only this named skip is allowed below API 33. Every other skip, missing
 result, duplicate result or failure still fails the run. Without a device API, all skips fail.
-Run these cases on an API 33+ phone when one is available; an emulator compatibility check does
+Run this case on an API 33+ phone when one is available; an emulator compatibility check does
 not replace that phone check.
 
 The connected XML reporter can write a JUnit assumption as a failure. The checker recognizes
-only the exact platform-locale assumption for the names and device APIs below. It reports the
+only the exact platform-locale assumption for the name and device APIs below. It reports the
 original XML failure count alongside the separate skip count. Any other exception, including
 an additional cleanup failure, remains a failure.
 The connected runner preserves every nonzero Gradle exit as a failed run, even when the XML
@@ -84,12 +84,9 @@ Missing or inconsistent XML totals also keep the run failed.
 | Test | Below API 33 | Reason |
 |---|---|---|
 | `AppearanceAndInsetsTest.languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin` | Skipped | Changes `LocaleManager.applicationLocales`, added in API 33, and verifies recreated Settings and skin rendering. |
-| `AudioOutputFailureTest.outputStartupFailureShowsEnglishNoticeAndClosesPlayback` | Skipped | Sets the app language through `LocaleManager.applicationLocales` before checking the exact English notice. |
-| `AudioOutputFailureTest.outputStartupFailureShowsKoreanNoticeAndClosesPlayback` | Skipped | Sets the app language through `LocaleManager.applicationLocales` before checking the exact Korean notice. |
-| `AudioOutputFailureTest.decodingFailureShowsEnglishReasonsAndKeepsRetry` | Skipped | Sets the app language through `LocaleManager.applicationLocales` before checking English failure reasons. |
-| `AudioOutputFailureTest.decodingFailureShowsKoreanReasonsAndKeepsRetry` | Skipped | Sets the app language through `LocaleManager.applicationLocales` before checking Korean failure reasons. |
 
-`BaseFeaturesSuite` includes the first case. Run the four `AudioOutputFailureTest` cases separately:
+`BaseFeaturesSuite` includes this case. `AudioOutputFailureTest` is not in the suite; its four cases set
+the app language through AppCompat below API 33 and run on Android 12 without skips. Run them separately:
 
 ```bash
 export CONNECTED_TEST_DEVICE_API=$(adb -s "$ANDROID_SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">Не удалось открыть пак</string>
+    <string name="pack_problem_list">Список паков</string>
+    <string name="pack_problem_memory">Недостаточно памяти</string>
+    <string name="pack_problem_start">Не удалось запустить пак</string>
+    <string name="pack_problem_audio">Не удалось включить звук</string>
+    <string name="pack_problem_open_again">Открыть снова</string>
+    <string name="pack_problem_restart">Перезапустить приложение</string>
+    <string name="pack_issue_format">Строки в %1$s с неверным форматом</string>
+    <string name="pack_issue_missing_sound">Звуковой файл не найден</string>
+    <string name="pack_issue_missing_file">Файл не найден</string>
+    <string name="pack_issue_missing_value">Значение отсутствует</string>
+    <string name="pack_issue_guide">Как создать UniPack</string>
+    <string name="pack_issue_line_number">Строка %1$d</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="one">Не прочитано строк: %1$d</item>
+        <item quantity="few">Не прочитано строк: %1$d</item>
+        <item quantity="many">Не прочитано строк: %1$d</item>
+        <item quantity="other">Не прочитано строк: %1$d</item>
+    </plurals>
+</resources>

@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Принять</string>
 	<string name="cancel">Отмена</string>
 	<string name="warning">Предупреждение</string>
 	<string name="error">ОШИБКА</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Редактировать</string>
 	<string name="ignore">Игнорировать</string>
 	<string name="apply">Применить</string>
-	<string name="restart">Перезапустить</string>
 	<string name="using">Используется</string>
 	<string name="path">Путь</string>
 	<string name="quit">Выйти</string>
@@ -36,7 +34,6 @@
 	<string name="general">Общие</string>
 	<string name="notice">Уведомление</string>
 	<string name="newUniPack">Новый UniPack</string>
-	<string name="exceptionOccurred">Произошло исключение</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Подключить MIDI-устройство</string>
@@ -140,11 +137,7 @@
 	<string name="import_pack_structure">Структура пака</string>
 	<string name="close">Закрыть</string>
 	<string name="copied">Скопировано в буфер обмена.</string>
-	<string name="skinMemoryErr">Не удалось применить скин.\nПерезапустите приложение.</string>
-	<string name="skinErr">Не удалось применить скин.\nСбросить скин.</string>
 
-	<string name="outOfMemory">Недостаточно памяти..\nОсвободите память и повторите.</string>
-	<string name="outOfCPU">Не удалось запустить пак\nиз-за характеристик телефона…\nПопробуйте снова.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Открыть</string>
@@ -155,7 +148,6 @@
 
 	<!--Theme-->
 	<string name="theme">Тема</string>
-	<string name="doYouWantToRestartApp">Хотите перезапустить приложение?</string>
 
 	<string name="theme_import_success">Тема успешно импортирована.</string>
 	<string name="theme_import_failed">Не удалось импортировать тему.</string>

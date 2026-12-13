@@ -112,7 +112,7 @@ object ScreenReaderOrder {
 
     private fun hasOwnSpeech(node: AccessibilityNodeInfo) = ownName(node) != null || state(node) != null
 
-    private fun spokenName(node: AccessibilityNodeInfo): String {
+    internal fun spokenName(node: AccessibilityNodeInfo): String {
         val parts = mutableListOf<CharSequence>()
         ownName(node)?.let { parts += it } ?: collectDescendantSpeech(node, parts)
         state(node)?.let { parts += it }

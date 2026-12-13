@@ -13,8 +13,12 @@ import com.kimjisub.launchpad.unipack.struct.Sound
 
 abstract class UniPack {
 	private val errors = mutableListOf<String>()
+	private val recordedIssues = mutableListOf<PackIssue>()
+	val issues: List<PackIssue> get() = synchronized(errors) { recordedIssues.toList() }
+	/** Multiple diagnostics can refer to one input line; the menu counts that line only once. */
+	val issueLineCount: Int get() = issues.distinctBy { Triple(it.file, it.fileName, it.lineNumber ?: it.line) }.size
 	val errorDetail: String?
-		get() = if (errors.isEmpty()) null else errors.joinToString("\n")
+		get() = synchronized(errors) { if (errors.isEmpty()) null else errors.joinToString("\n") }
 	var criticalError = false
 		internal set
 
@@ -210,8 +214,16 @@ abstract class UniPack {
 	// etc
 
 
-	fun addErr(content: String) {
-		errors.add(content)
+	fun addErr(content: String, issue: PackIssue? = null) {
+		synchronized(errors) {
+			errors.add(content)
+			if (issue != null) recordedIssues.add(issue)
+		}
+	}
+
+	/** Refresh the displayed input for a reread, while retaining every original diagnostic. */
+	protected fun clearIssues(file: PackFile) {
+		synchronized(errors) { recordedIssues.removeAll { it.file == file } }
 	}
 
 	fun infoToString(context: Context): String {
