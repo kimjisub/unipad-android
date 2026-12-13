@@ -10,7 +10,8 @@ package com.kimjisub.launchpad.midi.controller
  *   later keep it resumed but unfocused. This ends when [keepWhileUnfocused] stops being true.
  * - Hidden (that app full screen, Home, lock), while [hidden] keeps playing out of sight. It begins
  *   as the screen pauses, while still visible, as Android requires of the service it starts; on
- *   Android 7–9 a screen paused beside the other app is still in sight, so it begins at the stop.
+ *   Android 7–9 a screen paused beside the other app is still in sight, so it begins at the stop,
+ *   or when the split ends.
  *   It ends when the screen is shown again, the device goes, or [endHidden] is called.
  * A screen that is closing is never held: the screen shown next takes the device before this one
  * would stop.
@@ -127,6 +128,10 @@ internal class ControllerInputHold(
 			return
 		}
 		if (held) {
+			// Android 7–9 end the split for the paused screen before it stops behind the other app:
+			// it begins playing out of sight while still in sight. A resume right after ends it.
+			if (started && !resumed && pausesBesideOtherApp) beginPlayingHidden()
+			if (playingHidden) return
 			held = false
 			target.release()
 		}

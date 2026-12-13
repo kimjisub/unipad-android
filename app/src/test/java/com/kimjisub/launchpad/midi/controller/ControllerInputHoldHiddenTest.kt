@@ -160,6 +160,49 @@ class ControllerInputHoldHiddenTest {
 		assertFalse("release" in calls)
 	}
 
+	// Android 9 reports the split ending to the paused screen before it stops behind the other app.
+	@Test fun android7To9TheOtherAppGoingFullScreenKeepsPlaying() {
+		pausesBeside = true
+		multiWindow = true
+		front()
+		hold.onFocusChanged(false)
+		hold.onPause(finishing = false)
+		multiWindow = false
+		hold.reevaluate()
+		hold.onStop()
+		assertEquals(1, calls.count { it == "begin" })
+		assertTrue(hold.playingHidden)
+		assertTrue(hold.receiving)
+		assertFalse("release" in calls)
+	}
+
+	@Test fun android7To9LeavingSplitScreenFullScreenItselfEndsWhatBegan() {
+		pausesBeside = true
+		multiWindow = true
+		front()
+		hold.onFocusChanged(false)
+		hold.onPause(finishing = false)
+		multiWindow = false
+		hold.reevaluate()
+		hold.onResume()
+		assertFalse(hold.playingHidden)
+		assertEquals(listOf("begin", "end"), calls.filter { it == "begin" || it.startsWith("end") })
+	}
+
+	@Test fun android7To9LeavingSplitScreenWithAServiceThatCannotStartLetsGo() {
+		pausesBeside = true
+		multiWindow = true
+		serviceStarts = false
+		front()
+		hold.onFocusChanged(false)
+		hold.onPause(finishing = false)
+		multiWindow = false
+		hold.reevaluate()
+		hold.onStop()
+		assertFalse(hold.receiving)
+		assertEquals(1, calls.count { it == "release" })
+	}
+
 	@Test fun android10BesideTheOtherAppBeginsAtThePause() {
 		multiWindow = true
 		front()
