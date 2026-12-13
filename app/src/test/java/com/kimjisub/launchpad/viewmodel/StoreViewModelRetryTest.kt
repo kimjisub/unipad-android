@@ -7,6 +7,7 @@ import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.fb.StoreVO
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -27,7 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
-/** Retry starts the loading state again without losing a slow, pending catalogue. */
+/** Retry and library changes refresh saved packs without losing the pending catalogue or downloads. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class StoreViewModelRetryTest {
     private val scheduler = TestCoroutineScheduler()
@@ -135,6 +136,105 @@ class StoreViewModelRetryTest {
         assertEquals(1, vm.storeItems.size)
         assertEquals(2, catalog.attached)
         assertEquals(0, catalog.detached)
+    }
+
+    @Test fun libraryChangeBeforeOpeningDoesNotReadOrSubscribe() {
+        vm.onLibraryChanged()
+        scheduler.runCurrent()
+        coVerify(exactly = 0) { workspace.getUnipacks() }
+        assertEquals(0, catalog.attached)
+        vm.open()
+        assertEquals(1, catalog.attached)
+    }
+
+    @Test fun importMarksAnEntryAlreadyOnScreenWithoutRetry() {
+        val reads = controlledReads()
+        vm.open()
+        finishRead(nextRead(reads), emptyList())
+        catalog.listener.onAdded(StoreVO(code = "imported"), "imported")
+        val item = vm.storeItems.single()
+        vm.toggle(item)
+        vm.onLibraryChanged()
+        finishRead(nextRead(reads), listOf(importedPack()))
+        assertTrue(item.downloaded)
+        assertTrue(item.isToggle)
+        assertEquals(1, catalog.attached)
+    }
+
+    @Test fun importBeforeALateCatalogMarksTheArrivingEntry() {
+        val reads = controlledReads()
+        vm.open()
+        finishRead(nextRead(reads), emptyList())
+        scheduler.advanceTimeBy(15001)
+        assertEquals(StoreViewModel.CatalogState.FAILED, vm.catalogState)
+        vm.onLibraryChanged()
+        finishRead(nextRead(reads), listOf(importedPack()))
+        catalog.listener.onAdded(StoreVO(code = "imported"), "imported")
+        assertTrue(vm.storeItems.single().downloaded)
+        assertEquals(StoreViewModel.CatalogState.LOADED, vm.catalogState)
+        assertEquals(1, catalog.attached)
+    }
+
+    @Test fun catalogArrivingDuringImportRefreshIsMarkedWhenReadFinishes() {
+        val reads = controlledReads()
+        vm.open()
+        finishRead(nextRead(reads), emptyList())
+        catalog.listener.onFailed()
+        vm.onLibraryChanged()
+        val refresh = nextRead(reads)
+        catalog.listener.onAdded(StoreVO(code = "imported"), "imported")
+        assertFalse(vm.storeItems.single().downloaded)
+        finishRead(refresh, listOf(importedPack()))
+        assertTrue(vm.storeItems.single().downloaded)
+        assertEquals(1, catalog.attached)
+    }
+
+    @Test fun anOlderScanCannotUndoAnImportRefresh() {
+        val reads = controlledReads()
+        vm.open()
+        val oldRead = nextRead(reads)
+        vm.onLibraryChanged()
+        finishRead(nextRead(reads), listOf(importedPack()))
+        finishRead(oldRead, emptyList())
+        catalog.listener.onAdded(StoreVO(code = "imported"), "imported")
+        assertTrue(vm.storeItems.single().downloaded)
+    }
+
+    @Test fun importRefreshPreservesAnotherDownloadAndItsSelection() {
+        val reads = controlledReads()
+        vm.open()
+        finishRead(nextRead(reads), emptyList())
+        catalog.listener.onAdded(StoreVO(code = "imported"), "imported")
+        catalog.listener.onAdded(StoreVO(code = "downloading"), "downloading")
+        val item = vm.storeItems.first()
+        vm.toggle(item)
+        item.downloading = true
+        item.playText = "42%"
+        item.downloadFraction = 0.42f
+        vm.onLibraryChanged()
+        finishRead(nextRead(reads), listOf(importedPack()))
+        assertTrue(vm.storeItems.last().downloaded)
+        assertTrue(item.downloading)
+        assertFalse(item.downloaded)
+        assertTrue(item.isToggle)
+        assertEquals("42%", item.playText)
+        assertEquals(0.42f, item.downloadFraction)
+        assertEquals(1, catalog.attached)
+    }
+
+    @Test fun deletionFinishingAfterTheStoreOpensClearsDownloaded() {
+        val reads = controlledReads()
+        vm.open()
+        finishRead(nextRead(reads), listOf(importedPack()))
+        catalog.listener.onAdded(StoreVO(code = "imported"), "imported")
+        val item = vm.storeItems.single()
+        item.playText = "Downloaded"
+        assertTrue(item.downloaded)
+        vm.onLibraryChanged()
+        finishRead(nextRead(reads), emptyList())
+        assertFalse(item.downloaded)
+        assertEquals("", item.playText)
+        assertEquals(1, catalog.attached)
     }
 
     private data class Read(val result: CompletableDeferred<List<UniPackItem>>, val job: Job)

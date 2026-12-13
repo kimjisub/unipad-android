@@ -102,6 +102,11 @@ class StoreViewModel(
 		catalog.attach(catalogListener)
 	}
 
+	/** A file import or deletion changed the library; an unopened store needs no scan yet. */
+	fun onLibraryChanged() {
+		if (opened) readLibrary()
+	}
+
 	private val catalogListener = object : StoreCatalog.Listener {
 		override fun onAdded(pack: StoreVO, key: String) {
 			catalogState = CatalogState.LOADED
