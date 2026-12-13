@@ -134,9 +134,7 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
             assertEquals("import moved the store row", boundsBefore, boundsAfter)
             capture("file-import-$outcome-after")
             assertTrue("import changed the selected tab", exists(hasTestTag("main_tab_store") and isSelected()))
-            compose.waitUntil(5000) {
-                exists(hasTestTag("store_pack_$code") and hasText(str(R.string.downloaded), substring = true))
-            }
+            compose.waitUntil(5000) { rowSays(str(R.string.downloaded), code) }
             capture("file-import-$outcome-downloaded")
         } finally {
             context.contentResolver.call(uri, "release", null, null)
@@ -337,9 +335,12 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
         takeScreenshot("store_tab_$name")
     }
 
-    /** The row of the store pack shows [text] on its second line. */
-    private fun rowSays(text: String): Boolean =
-        compose.onAllNodes(hasTestTag("store_pack_$id") and hasText(text, substring = true))
+    /**
+     * The row of the store pack [code] shows [text] on its second line. The text belongs to a child
+     * of the tagged row, so this reads the merged tree, unlike [exists].
+     */
+    private fun rowSays(text: String, code: String = id): Boolean =
+        compose.onAllNodes(hasTestTag("store_pack_$code") and hasText(text, substring = true))
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
 
     /** The store tab ring's share, or null without a ring or while it spins (the pack is being unpacked). */
