@@ -60,8 +60,13 @@ so no other test reports are queued. The test's default path checks that automat
 The real Store list and one real download are checked on the release candidate instead, by
 `scripts/release_store_check.py`.
 
-`scripts/ci-connected-tests.sh` saves `accelerometer_rotation` and `user_rotation` as found,
-without normalizing them. Its exit handler restores both after instrumentation has stopped,
+`scripts/ci-connected-tests.sh` saves `accelerometer_rotation` and `user_rotation` as found.
+Auto-rotate, or a lock to the natural rotation, is kept for the run. A lock to any other rotation
+(a phone left in reverse landscape, `user_rotation` 3 with auto-rotate off) is moved to the natural
+rotation before the tests start (`rotation_prepared` in `device-settings.json` and the summary
+line): below Android 13 a display size or density change re-locks it there, so the display tests
+refuse it, and from it the landscape side-bar checks could not turn the display. A lock that does
+not read back as natural stops the run. Its exit handler restores both after instrumentation has stopped,
 including when a test fails; absent settings are deleted again. When a time limit or a signal
 stops the run, Gradle ends but the instrumentation it started keeps running on the device and
 could write the rotation again later, so the handler first force-stops Orchestrator, the app and
@@ -159,18 +164,17 @@ saves the time from the window receiving each touch to the MIDI send call as
 times are the emulator's. The check with a real phone and computer is
 [docs/computer-pad-usb-check.md](../../../docs/computer-pad-usb-check.md).
 
-## Run on an API 35 emulator
+## Run on a borrowed device
 
-Use JDK 21 and the Android SDK. Start a freshly wiped API 35 emulator that nothing else is using
-on a fixed port, so its serial is known, and wait until it has finished booting. The commands below
-write that serial (`emulator-5580` here) as `<serial>`:
+Use JDK 21 and the Android SDK. Borrow a test device, preferably a real phone, and set
+`ANDROID_SERIAL` to the serial printed by the lending tool. In the commands below, replace
+`<serial>` with that same value. Use emulators only for OS compatibility checks or screen shapes
+unavailable on phones. Do not create, wipe or stop a shared device yourself; use your
+lending tool to borrow and return it.
 
-```bash
-"$ANDROID_HOME/emulator/emulator" -avd <your-api-35-avd> -port 5580 -wipe-data -no-snapshot-load &
-export ANDROID_SERIAL=emulator-5580
-adb -s "$ANDROID_SERIAL" wait-for-device
-until [ "$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
-```
+For the base-feature subset on Android 12+, use the [base-feature commands and explicit skip
+list](java/com/kimjisub/launchpad/basefeatures/README.md#run-only-this-suite). The older
+`run-base-features.sh` entry still requires API 33+.
 
 The browser fallback check requires an installed and enabled browser that handles
 `https://play.google.com/store/apps/details` links. It also runs on devices with the Play Store:
@@ -246,11 +250,12 @@ only its first class; run several focused classes through `scripts/ci-connected-
 above. The complete-suite command deliberately has no selector. Archive the XML and raw runner output
 between runs because the next invocation overwrites them. Gradle tasks marked `SKIPPED` are not
 skipped JUnit tests; use the test report totals. Do not add `@Ignore`, assumptions, class exclusion
-filters, or weaker assertions to make a failing screen test green.
+filters, or weaker assertions to hide a failing screen test. The base-feature API-specific
+assumptions listed in its README remain separate skips and never count as passes.
 
 Reports for each module: `<module>/build/reports/androidTests/connected/debug/index.html`.
 Raw results and logcats: `<module>/build/outputs/androidTest-results/connected/debug/`.
-Screenshots are kept in the shell-owned `/data/local/tmp/unipad_tests` on the emulator,
+Screenshots are kept in the shell-owned `/data/local/tmp/unipad_tests` on the borrowed device,
 which survives uninstalling both the target and test applications. `BaseUITest` uses the root;
 feature screens use `basefeatures-captures/`, readiness failures use
 `activity-readiness-captures/`, Store cancellation uses `store-cancel-captures/<prefix>/` and Store download progress uses
@@ -260,13 +265,13 @@ empty it stops) and copies it to `<results>/captures/` when it ends, pass or fai
 `<results>/captures-pull.txt` says what was copied. Each run replaces `<results>/captures/`, so give
 every batch of a split run its own `CI_RESULTS_DIR`. Without that script, clear the root
 before each run and pull it with `adb -s <serial> pull /data/local/tmp/unipad_tests` after
-the complete run and before stopping the emulator. The capture helper stages files in app-writable external storage, copies
+the complete run and before returning the device. The capture helper stages files in app-writable external storage, copies
 them as shell and removes the staging file; it checks that each preserved file is nonempty
 and has the same byte count as its source. Android 11 keeps the app's external folder closed
 to the shell, so the helper opens that folder for traversal and the staged file for reading
-before the copy. Keep the emulator offline so app startup cannot
-send test traffic;
-the catalogue fixture does not disable other application network clients.
+before the copy. The catalogue fixture does not disable other application network clients.
+If a check requires an offline device, save and restore its network settings and use a
+transport that survives disconnection. Keep the connection used by wireless ADB available.
 
 After Gradle has uninstalled the debug app, check these files from that run still exist:
 
@@ -278,11 +283,7 @@ for capture in settings-english-language-row file-import-result store-downloaded
 done
 ```
 
-Only after these checks, restore the original network state and stop the emulator:
-
-```bash
-adb -s <serial> emu kill
-```
+After these checks, restore the original network state and return the borrowed device.
 
 Debug verification configures without `keystore.properties`; never copy real signing
 credentials. Release signing still requires a real local key and is outside this verification. Pull requests run `.github/workflows/unit-tests.yml`; use its fake Firebase fixture
@@ -500,9 +501,9 @@ and `first_failure` quotes what Gradle reported without guessing why, adding whe
 could not be fully saved. A cleanup failure fails a passing run but never replaces an earlier cause
 or exit code; a stop signal that arrives while the run is finishing is recorded as a
 `cleanup_failure` and the remaining cleanup and `ui-status.txt` still follow. Below API 30 some tests are filtered by `@SdkSuppress`,
-which fails the test count check, and below API 33 the
-[base feature tests](java/com/kimjisub/launchpad/basefeatures/README.md) fail on purpose, so a run
-of the whole suite needs an API 33+ device; on older devices pass the classes or methods that run there.
+which fails the test count check. The [base feature tests](java/com/kimjisub/launchpad/basefeatures/README.md)
+run on API 31+ with one named platform-language skip below API 33 (pass the device SDK as
+`CONNECTED_TEST_DEVICE_API`); for other suites on older devices pass the classes or methods that run there.
 
 The former FAB method names now describe Import, reconnect and the Main navigation buttons.
 The renames are in [#130](https://github.com/kimjisub/unipad-android/pull/130), so earlier failure
@@ -599,7 +600,7 @@ claimed here as audio or hardware proof.
 | `DisplaySettingsTest` | Display override waits require the written user rotation preference to read back, along with the applied size, density and completed layout, within the same 10-second deadline. Window dimensions follow the actual activity rotation: a landscape activity may stay landscape while the restored user preference is portrait. Checks reject an old rotation preference even when the window is already settled, and a real-device nested override preserves existing size, density and user rotation settings even when its block throws. `restoresPortraitUserLockWhileTheActivityStillRequiresLandscape` keeps a landscape activity open while restoring a portrait user lock. Below API 35, where `DisplaySettings.with` refuses to lock rotation because the navigation bar rebuilt by a density change overwrites the lock, these two device checks instead restore nested size and density overrides through `withPhoneDisplay` when its block throws while keeping the rotation setting found, check that `withPhoneDisplay` refuses a rotation locked to 1 and leaves it locked, and confirm the refusal leaves size, density and rotation unchanged. Two parsing checks use an API 31 emulator's window dump, where display 0's configuration precedes its `Display:` line and names the rotation `mRotation`, and reject another display's configuration. `AppearanceAndInsetsTest` uses the same scope for phone side bars and tablet bottom bars; both the preference and window configuration settle before navigation overlays change. Below API 35 neither scope locks the rotation: the tablet bottom bars keep the rotation found, and on a display that needs phone dimensions for a side bar (a naturally landscape tablet, or one wider than 480 dp) only the size and density change and the screen's own landscape requests turn the display, without the per-assertion `wm user-rotation lock` used from API 35. A written user rotation must also still read as written 500 ms after its last write: Android 15 puts back a rotation it saved while a fixed-orientation home screen was in front once that screen leaves, so a rotation it replaces is written again, three writes in all, before the wait fails with that reason, and with the home screen in front the rotation is written behind a blank test screen (`RotationNeutralActivity`) and the home screen brought back only for free rotation or a lock to the natural rotation; for another lock the blank screen stays in front until the next activity opens, preventing the fixed-orientation home screen and navigation bar from locking the display back to 0. A read-back that differs within 300 ms of the shell write itself is read again rather than written over (time spent returning to the home screen counts toward those 300 ms), since right after a density change the first read-back can still be the old value; a timeout names the last value read and the number of writes. Eight checks run that wait on a fake clock: `aLateReadBackRightAfterAWriteIsReadAgainNotWrittenOver` (a read-back 145 ms late gets one write), `aRotationAndroidKeepsReplacingIsWrittenAgainOnlyAfterTheReadLagAndThenFails` (rewrites come at least 300 ms apart and the third replaced write fails), `aRotationAndroidReplacedOnceIsWrittenAgainAndKept` (two writes), `aReplacementAfterTheHomeScreenReturnsIsWrittenAgainAtOnce` (a replacement after the read lag is rewritten at the first read that sees it), `aSlowLayoutReadDoesNotHideAReplacementDuringTheHold` (a slow layout query does not hide a replacement during the hold), `aRotationReplacedDuringALayoutReadIsReadAgainBeforeAcceptingIt` (the rotation preference is read again after a layout query, including a replacement while that query runs), `runningOutOfTimeNamesTheLastReadAndTheWrites`, and `withoutALayoutCheckTheWindowsAreReadOnlyForAFailure` (the keep below reads the window dump only for a failure message). Layout is polled throughout the hold as in display setup before the read-lag wait was added, and the rotation preference is read again after each layout query before it can pass. Tests that turn the display under their own screen (`AppearanceAndInsetsTest`, `ThemePreviewLayoutTest`, `OrientationOverride.show`) write through `DisplaySettings.keepUserRotation`: the same write, read-back wait, rewrites and 500 ms keep check, without waiting for the window layout to complete, since those tests wait for what they check themselves. `rotationLockTheHomeScreenWouldUndoStaysBehindTheBlankScreen` locks rotation 1 from the home screen, checks for two seconds that the blank screen stays in front and the lock reads `lock 1`, and that restoring `lock 0` brings the home screen back; `blankScreenAndHomeRotationsReadFromTheDump` checks how the blank screen is recognised in the activity dump in both record forms. `rotationLockWrittenOnTheHomeScreenSurvivesOpeningAnApp` leaves a save of rotation 0 behind (locked while an app showed, then home, then free), locks rotation 1 on the home screen and checks it still reads `lock 1` for a second after an app opens; below API 35 it checks the refusal instead. |
 | `SavedSettingsTest` | `restore` (in `SavedSettings.kt`), which every test uses to put back an app setting it changed, leaves the restored value in the settings file itself when it returns, 20 writes in a row: the setters save with `apply()`, whose write can be lost when the orchestrator ends the test process right after, and the next test then starts from the value left behind. |
 | `SystemWaitTest` | When the waits in `DisplayOverlays` give up (`SystemWait`): a read the device took 17.7 seconds to answer counts two seconds of the ten, as in the restore that failed on a busy Android 13 emulator; a state that stays the same gives up after ten seconds of answered reads, and slow reads still count two seconds each; a change in the state starts the ten seconds again; a state that keeps changing gives up at five minutes. |
-| `SystemWindowStateTest` | Reading the system's own windows for the waits in `DisplayOverlays`: a home app that is resumed, drawn, focused and has the current resources counts as settled; a pending relaunch, an undrawn window, older resources or the system's "isn't responding" dialog do not, and the dialog is named only when it is visible and owned by the system. `thisDevicesHomeScreenReadsAsSettled` presses Home and reads the device's real output. |
+| `SystemWindowStateTest` | Reading the system's own windows for the waits in `DisplayOverlays`: a home app that is resumed, drawn, focused and has the current resources counts as settled; a pending relaunch, an undrawn window, older resources, a display still frozen for a rotation or the system's "isn't responding" dialog do not, and the dialog is named only when it is visible and owned by the system. `thisDevicesHomeScreenReadsAsSettled` presses Home and reads the device's real output. |
 
 | design `ExampleInstrumentedTest.useAppContext` | Design module instrumentation uses the expected target package. |
 
@@ -655,7 +656,7 @@ and cancels only notifications carrying its unique ZIP name. It never uses the l
 plays sound, launches an activity, or contacts a pack server. Failure and cancellation preservation
 remain covered separately by `UniPackInstallOverlapTest`; this device test covers two successes.
 
-Start an emulator that nothing else is using and set `ANDROID_SERIAL` to its serial:
+Borrow a device (a phone first) and set `ANDROID_SERIAL` to its serial:
 
 ```bash
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
@@ -673,7 +674,7 @@ avoids Gradle uninstalling existing app data. `adb` exits zero even for a JUnit 
 
 For the before/after comparison, export parent `c7bb0af67578be3cea90ea812499a0f81aa336e3`
 of fix merge `5a8bca8d5d6b3ac90786ef49857e86b52a3980af` into a separate temporary directory,
-copy this exact test there, build both APKs, and run the same command on the same emulator.
+copy this exact test there, build both APKs, and run the same command on the same borrowed device.
 That source selects the output path in each constructor before creating the folder, so this
 schedule deterministically completes both imports into the same folder and fails the distinct
 folder assertion; the final hashes also show the second pack replacing the first. Record the
@@ -704,6 +705,8 @@ Not an instrumented test: release builds are not debuggable, so `scripts/upgrade
 installs the published build and the candidate over each other on a rooted emulator and
 compares packs, database rows and settings before and after. See [its usage, scenarios and
 evidence](../../../scripts/UPGRADE_CHECK.md).
+Use that emulator helper for OS compatibility checks; verify upgrade behavior on a borrowed
+phone separately. The helper's root requirement does not make an emulator a phone functional gate.
 
 ### Release candidate without Firebase, and its bytecode and manifest
 
@@ -711,6 +714,8 @@ Also outside the instrumented suite, run on the release candidate:
 `scripts/firebase_off_check.py` disables Firebase's start-up provider on a rented, rooted
 emulator and walks the main screen, Store, Settings and a play screen without a crash, then
 checks Firebase starts once enabled again ([usage](../../../scripts/FIREBASE_OFF_CHECK.md)).
+That rooted emulator check is for OS compatibility; it does not replace functional checks
+on a borrowed phone.
 `scripts/check_release_bundle.py` compares the candidate with the published build without a
 device: diagnostic keys kept after R8, no system media player construction, and permission,
 feature, query and receiver changes in the merged manifest
@@ -739,7 +744,8 @@ screen as landscape only while its app area, after the display cutout and naviga
 than tall, so the compact landscape layout uses a 720x960 display: at 720x840 an Android 12 phone
 with a 77 px cutout band left 667x720 (333x336 dp), a portrait configuration on a landscape display.
 This test runs on API 29 on its own (verified on the Android 10 emulator); the rest of the base
-feature suite still needs API 33+.
+feature suite runs on API 31+. Only API 31-32 skips its platform-language case; API 33+ runs it.
+See the explicit skip list in the base-feature README.
 
 ### Scroll position through resizing
 
@@ -784,8 +790,9 @@ signal and outgoing intents; `PackWebsiteDeviceTest` checks the same path for pa
 For an offline Chrome capture of the real theme button, pass the instrumentation argument
 `captureBrowserLinks=true`; without it the test intercepts the outgoing intent without opening
 an external app. The capture waits for Chrome's address bar, so dismiss Chrome's first-run and
-notice screens (for example "Enhanced ad privacy in Chrome") before the run. Save the emulator's network state, disable its Wi-Fi and mobile data before a
-normal-launch comparison, and restore that state after capturing both addresses.
+notice screens (for example "Enhanced ad privacy in Chrome") before the run. Save the borrowed
+device's network state before an offline normal-launch comparison and restore it after capturing
+both addresses. Use a transport that survives disconnection; do not drop wireless ADB.
 
 ### Store first-play guide
 

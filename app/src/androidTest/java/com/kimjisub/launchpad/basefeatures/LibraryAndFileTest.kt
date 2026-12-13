@@ -1,5 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.StrictMode
 import android.os.SystemClock
 import java.util.concurrent.CountDownLatch
@@ -17,6 +19,8 @@ import com.kimjisub.launchpad.LegacyStorage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import java.io.File
+import java.util.Locale
+import java.util.regex.Pattern
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.db.AppDatabase
 import org.junit.After
@@ -67,8 +71,12 @@ class LibraryAndFileTest {
             // Long enough for the screen to be drawn while the read waits.
             SystemClock.sleep(1500)
             screen.capture("empty-library-first-read")
-            assertTrue("Settings must stay available while the library is being read",
-                screen.device.hasObject(By.res("main_tab_settings")))
+            // The shared tab rail is already available; neither library content panel is ready yet.
+            screen.node(By.desc(screen.text(R.string.setting)))
+            assertFalse("The empty library panel showed before the library was read",
+                screen.device.hasObject(By.res("main_left_panel")))
+            assertFalse("The pack information panel showed before the library was read",
+                screen.device.hasObject(By.res("main_info_panel")))
             assertFalse("The getting-started screen showed before the library was read",
                 screen.device.hasObject(By.text(screen.text(R.string.empty_file))))
             hold.countDown()
@@ -108,7 +116,6 @@ class LibraryAndFileTest {
     }
 
     @Test fun filePickerImportsZipShowsResultAndOpensImportedPack() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         screen.install()
         val bytes = screen.zip()
         screen.cleanPacks()
@@ -140,7 +147,8 @@ class LibraryAndFileTest {
             try {
                 screen.launch(MainActivity::class.java)
                 screen.clickText(R.string.empty_file)
-                // These are system picker labels; the dedicated emulator's system language is English.
+                // The provider can retain its root title from before the system language changed.
+                val downloads = downloadsRootTitles()
                 val picker = "com.google.android.documentsui"
                 // Always navigate to the known destination. A previous picker can remember Downloads,
                 // while its replacement initially shows Recent; neither idle nor an old title proves it.
@@ -152,8 +160,8 @@ class LibraryAndFileTest {
                 println("DocumentsUI roots opened: rotation=${screen.device.displayRotation}")
                 screen.capture("file-picker-roots")
                 ActivityReadiness.captureState(screen.context, screen.device, "basefeatures-captures", "file-picker-roots")
-                screen.click(By.text("Downloads").hasAncestor(By.res(picker, "roots_list")))
-                screen.node(By.text("Downloads").hasAncestor(By.res(picker, "toolbar")))
+                screen.click(By.text(downloads).hasAncestor(By.res(picker, "roots_list")))
+                screen.node(By.text(downloads).hasAncestor(By.res(picker, "toolbar")))
                 screen.capture("file-picker-downloads")
                 ActivityReadiness.captureState(screen.context, screen.device, "basefeatures-captures", "file-picker-downloads")
                 // Select explicitly: a delayed injected tap can become a long press and leave
@@ -179,6 +187,28 @@ class LibraryAndFileTest {
         } finally {
             resolver.delete(uri, null, null)
         }
+    }
+
+    /**
+     * Match the provider's title in each configured language and its untranslated default. The
+     * provider can keep a title from a language used earlier: a Galaxy Note10 set to Korean alone
+     * showed "Downloads" beside Korean labels after an earlier run had added English.
+     */
+    private fun downloadsRootTitles(): Pattern {
+        val testContext = screen.instrumentation.context
+        val provider = requireNotNull(testContext.packageManager.resolveContentProvider(
+            "com.android.providers.downloads.documents", 0)) { "Downloads provider is missing" }
+        val context = testContext.createPackageContext(provider.packageName, 0)
+        val title = context.resources.getIdentifier("root_downloads", "string", provider.packageName)
+        check(title != 0) { "Downloads provider has no root title resource" }
+        val configuration = Resources.getSystem().configuration
+        val locales = configuration.locales
+        val titles = ((0 until locales.size()).map { locales[it] } + Locale.ROOT).map { locale ->
+            val localized = Configuration(configuration).apply { setLocale(locale) }
+            context.createConfigurationContext(localized).getString(title)
+        }.distinct()
+        println("DocumentsUI Downloads titles: $titles")
+        return Pattern.compile(titles.joinToString("|") { Pattern.quote(it) })
     }
 
     @Test fun deletePackRemovesFilesHistoryAndBookmarkReinstallStartsFresh() {

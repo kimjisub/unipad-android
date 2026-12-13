@@ -34,6 +34,7 @@ import kotlin.math.roundToInt
  */
 object DisplayOverlays {
     private const val NAVIGATION = "com.android.internal.systemui.navbar."
+    private const val SAMSUNG_GESTURES = "navigation_bar_gesture_while_hidden"
     private const val CUTOUT = "com.android.internal.display.cutout.emulation."
     const val THREE_BUTTON_NAVIGATION = NAVIGATION + "threebutton"
     const val GESTURAL_NAVIGATION = NAVIGATION + "gestural"
@@ -46,12 +47,19 @@ object DisplayOverlays {
     private const val TASKBAR_MIN_SMALLEST_WIDTH_DP = 600
     private const val TAG = "DisplayOverlays"
     private val CAN_LOOK_UP_OVERLAYS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+    private val SAMSUNG_LEGACY_NAVIGATION = Build.VERSION.SDK_INT in 31..32 &&
+        Build.MANUFACTURER.equals("samsung", ignoreCase = true)
     private const val EXTRA_NAVIGATION_BAR = "ITYPE_EXTRA_NAVIGATION_BAR"
     private val NAVIGATION_BAR_SOURCE =
         Regex("""InsetsSource [^\n]*type=(ITYPE_NAVIGATION_BAR|$EXTRA_NAVIGATION_BAR|navigationBars) frame=\[(-?\d+),(-?\d+)]\[(-?\d+),(-?\d+)][^\n]*""")
 
     fun <T> with(device: UiDevice, vararg overlays: String, block: () -> T): T {
         val previous = overlays.map(::categoryOf).associateWith { enabledIn(device, it) }
+        // Samsung's Android 12 SystemUI also uses this preference to choose navigation mode.
+        // Changing only the framework overlay changes its dimensions but leaves button mode on.
+        val previousSamsungGestures = if (SAMSUNG_LEGACY_NAVIGATION && NAVIGATION in previous
+        ) device.executeShellCommand("settings get global $SAMSUNG_GESTURES").trim()
+            .takeIf { it == "0" || it == "1" } else null
         val waits = NAVIGATION in previous && CAN_LOOK_UP_OVERLAYS
         val awaitApplied = { step: String ->
             if (waits) {
@@ -62,6 +70,11 @@ object DisplayOverlays {
         var failure: Throwable? = null
         try {
             awaitApplied("before switching to ${overlays.joinToString()}")
+            // One UI must select the mode before it receives the framework's matching resources.
+            if (previousSamsungGestures != null) {
+                val gestures = if (GESTURAL_NAVIGATION in overlays) "1" else "0"
+                device.executeShellCommand("settings put global $SAMSUNG_GESTURES $gestures")
+            }
             overlays.forEach {
                 val result = device.executeShellCommand("cmd overlay enable-exclusive --category $it")
                 check(result.isBlank()) { "Could not enable $it: $result" }
@@ -72,6 +85,9 @@ object DisplayOverlays {
             failure = t
             throw t
         } finally {
+            if (previousSamsungGestures != null) {
+                device.executeShellCommand("settings put global $SAMSUNG_GESTURES $previousSamsungGestures")
+            }
             previous.forEach { (category, overlay) ->
                 if (overlay != null) device.executeShellCommand("cmd overlay enable-exclusive --category $overlay")
                 else enabledIn(device, category)?.let { device.executeShellCommand("cmd overlay disable $it") }
@@ -114,7 +130,14 @@ object DisplayOverlays {
         val wait = SystemWait(SystemClock.elapsedRealtime(), APPLY_TIMEOUT_MS, APPLY_LIMIT_MS, READ_STALL_MS)
         while (true) {
             val readStart = SystemClock.elapsedRealtime()
-            val reported = device.executeShellCommand("settings get secure navigation_mode").trim()
+            // One UI keeps the AOSP secure preference at 0 even with its gesture bar visible.
+            val reported = if (SAMSUNG_LEGACY_NAVIGATION) {
+                when (device.executeShellCommand("settings get global $SAMSUNG_GESTURES").trim()) {
+                    "1" -> "2"
+                    "0" -> "0"
+                    else -> device.executeShellCommand("settings get secure navigation_mode").trim()
+                }
+            } else device.executeShellCommand("settings get secure navigation_mode").trim()
             // On an Android 13 tablet the ITYPE_NAVIGATION_BAR source stays empty and the taskbar is
             // reported as ITYPE_EXTRA_NAVIGATION_BAR, which apps receive as their navigation bar inset.
             val sources = NAVIGATION_BAR_SOURCE.findAll(device.executeShellCommand("dumpsys window displays")).toList()

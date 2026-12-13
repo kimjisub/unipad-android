@@ -3,52 +3,116 @@
 This is a deterministic **debug-build integration suite**, separate from the legacy UI tests.
 It taps real screens and feeds the real pack parser, importer, runners, database and MIDI driver.
 It does not contact production pack servers, increment real download statistics or play audio
-through the host speaker. Nothing is skipped to get a passing result.
+through the host speaker. Version-specific skips are reported separately from passes.
 
 ## Run only this suite
 
-Use a dedicated, disposable app installation on API 33 or newer with the system language set to
-English and no screen-lock PIN. The suite refuses an installation containing non-fixture packs.
-It only removes its named fixture folders/rows; it does not clear the whole database or app data.
+Borrow a test device, preferably a real phone, with a dedicated, disposable app installation,
+English system language and no screen-lock PIN. Use Android 12 (API 31) or newer for this suite.
+Use emulators only for OS compatibility checks or screen shapes unavailable on phones.
+The suite refuses an installation containing non-fixture packs. It only removes its named fixture
+folders/rows; it does not clear the whole database or app data.
 
-Start a freshly wiped emulator that nothing else is using on a fixed port, so its serial is known,
-wait until it has finished booting, then turn its network off:
+Use your environment's device-lending tool to borrow and return the device and run protected
+native suites. The example below uses a `devices.py`-compatible command supplied by that
+environment; it is not included in this repository. Set `DEVICES_TOOL` to its path.
 
 ```bash
-"$ANDROID_HOME/emulator/emulator" -avd <your-api-33-or-newer-avd> -port 5580 -wipe-data -no-snapshot-load &
-# Every command names this emulator; never touch another device.
-export ANDROID_SERIAL=emulator-5580
-adb -s "$ANDROID_SERIAL" wait-for-device
-until [ "$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
-adb -s "$ANDROID_SERIAL" shell cmd connectivity airplane-mode enable
-adb -s "$ANDROID_SERIAL" shell svc wifi disable
-adb -s "$ANDROID_SERIAL" shell svc data disable
-
-# One command builds, installs and runs only BaseFeaturesSuite, failing on JUnit failures.
-./scripts/run-base-features.sh "$ANDROID_SERIAL"
-
-# Three consecutive full runs, without resetting the installation between runs.
-for run in 1 2 3; do ./scripts/run-base-features.sh "$ANDROID_SERIAL" || break; done
-
-adb -s "$ANDROID_SERIAL" shell cmd connectivity airplane-mode disable
-adb -s "$ANDROID_SERIAL" shell svc wifi enable
-adb -s "$ANDROID_SERIAL" shell svc data enable
-adb -s "$ANDROID_SERIAL" emu kill
+export DEVICES_TOOL=/path/to/devices.py
+python3 "$DEVICES_TOOL" up-android 12
+export ANDROID_SERIAL='<serial-printed-by-the-lending-tool>'
+python3 "$DEVICES_TOOL" lease "$ANDROID_SERIAL"
+export DEVICE_GENERATION='<generation-from-the-lease>'
 ```
 
-For Gradle/Orchestrator, keep `ANDROID_SERIAL` set to this emulator (without it, Gradle runs on every
-connected device):
+For an OS compatibility check, borrow the selected boundary version instead (for example,
+`up-android 17 --purpose compatibility`). Functional checks use a phone. The catalogue and downloads
+use test doubles. Keep the network connection needed for wireless ADB; do not disable that
+connection while the phone is lent. If your transport permits an offline device, save its network
+settings first and restore those settings before returning it.
+
+Run the classes listed in `BaseFeaturesSuite`. This Python entry passes a list of selectors in
+both Bash and Zsh, refuses an empty class list and propagates the runner's exit code:
 
 ```bash
-./gradlew :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=com.kimjisub.launchpad.basefeatures.BaseFeaturesSuite \
-  -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+python3 - <<'PYTHON'
+import importlib.util
+import os
+from pathlib import Path
+import subprocess
+spec = importlib.util.spec_from_file_location("results", "scripts/check_connected_results.py")
+results = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(results)
+suite = Path("app/src/androidTest/java/com/kimjisub/launchpad/basefeatures/BaseFeaturesSuite.kt").read_text()
+listed = results.SUITE_CLASSES.search(suite)
+assert listed, "Missing suite class list"
+names = results.CLASS_LITERAL.findall(listed.group(1))
+assert names, "Empty suite class list"
+classes = [name if "." in name else "com.kimjisub.launchpad.basefeatures." + name for name in names]
+serial = os.environ["ANDROID_SERIAL"]
+api = subprocess.check_output(["adb", "-s", serial, "shell", "getprop", "ro.build.version.sdk"], text=True).strip()
+env = dict(os.environ, CONNECTED_TEST_DEVICE_API=api)
+raise SystemExit(subprocess.call([
+    "python3", os.environ["DEVICES_TOOL"], "native", serial,
+    "--generation", os.environ["DEVICE_GENERATION"], "--", "scripts/ci-connected-tests.sh", *classes,
+], env=env))
+PYTHON
+```
+
+The connected runner excludes aggregate suites during discovery, checks every selected test
+result and saves captures. `CONNECTED_TEST_DEVICE_API` is the device's actual SDK level, not its
+Android version number; the result checker also accepts it as `--device-api`.
+
+### Version-specific skips
+
+All declared tests must still appear in the JUnit XML. The checker prints discovered, executed,
+passed, failed, errored and skipped counts; executed excludes skips, and passed excludes skips,
+failures and errors. Only this named skip is allowed below API 33. Every other skip, missing
+result, duplicate result or failure still fails the run. Without a device API, all skips fail.
+Run this case on an API 33+ phone when one is available; an emulator compatibility check does
+not replace that phone check.
+
+The connected XML reporter can write a JUnit assumption as a failure. The checker recognizes
+only the exact platform-locale assumption for the name and device APIs below. It reports the
+original XML failure count alongside the separate skip count. Any other exception, including
+an additional cleanup failure, remains a failure.
+The connected runner preserves every nonzero Gradle exit as a failed run, even when the XML
+contains only allowed assumptions. It records the original `connected_gradle_exit_code` in
+`ui-status.txt`. Failed device restoration also fails the run.
+Missing or inconsistent XML totals also keep the run failed.
+
+| Test | Below API 33 | Reason |
+|---|---|---|
+| `AppearanceAndInsetsTest.languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin` | Skipped | Changes `LocaleManager.applicationLocales`, added in API 33, and verifies recreated Settings and skin rendering. |
+
+`BaseFeaturesSuite` includes this case. `AudioOutputFailureTest` is not in the suite; its four cases set
+the app language through AppCompat below API 33 and run on Android 12 without skips. Run them separately:
+
+```bash
+export CONNECTED_TEST_DEVICE_API=$(adb -s "$ANDROID_SERIAL" shell getprop ro.build.version.sdk | tr -d '\r')
+python3 "$DEVICES_TOOL" native "$ANDROID_SERIAL" --generation "$DEVICE_GENERATION" -- \
+  scripts/ci-connected-tests.sh com.kimjisub.launchpad.basefeatures.AudioOutputFailureTest
+```
+
+ZIP import uses `MediaStore.Downloads` (API 29), so it runs on
+Android 12; rotation, insets and lifecycle checks also run there without API 33 assumptions.
+
+### API 33+ suite and process recovery
+
+`scripts/run-base-features.sh` still requires API 33+ and rejects skips. Use it only on such a
+borrowed device with airplane mode enabled; it also runs the separate process-death recovery
+check described below. Use a transport that stays connected in airplane mode. It is
+not the Android 12 entry point.
+
+```bash
+python3 "$DEVICES_TOOL" native "$ANDROID_SERIAL" --generation "$DEVICE_GENERATION" -- \
+  scripts/run-base-features.sh "$ANDROID_SERIAL"
 ```
 
 The shell runner uses an explicit serial for every device action and checks the JUnit footer:
 `adb shell am instrument` alone can exit zero after a failed test. The footer must count exactly
 the `@Test` methods declared by the classes `BaseFeaturesSuite` lists
-(`scripts/check_connected_results.py --suite`), and no test may be skipped.
+(`scripts/check_connected_results.py --suite`), and this additional runner permits no skips.
 The suite includes every `MidiAppConnectionTest` case; read the current expected count with
 `python3 scripts/check_connected_results.py --suite <BaseFeaturesSuite.kt> app`.
 That class name is fully qualified in the suite so the source counter can resolve it outside
@@ -65,11 +129,15 @@ and `scripts/run-base-features.sh` empty that folder before the tests start and 
 `<results>/captures/` when they end, failed or not; `captures-pull.txt` records the copy.
 Without that script, clear the shell-owned folder before a new run to avoid mistaking older
 captures for new ones, and pull it with `adb -s <serial> pull /data/local/tmp/unipad_tests`
-before stopping the emulator.
+before returning the borrowed device with `python3 "$DEVICES_TOOL" down`.
 `MidiAppConnectionTest` saves its screens there too, as `midi-apps-<step>.png`.
 Readiness failure screenshots, activity state and hierarchy are kept under the same root.
 
 ## Screen transition synchronization
+
+Below API 33, the main-search keyboard layout cases invoke the displayed button's
+accessibility action to avoid stale injected touch coordinates after navigation restoration.
+They still require the real keyboard and drag the content above it.
 
 `FeatureScreen` retains the 10-second node, scroll and state deadlines. On API 34+,
 queries clear `UiAutomation`'s accessibility cache before reading the current window;
@@ -93,8 +161,13 @@ The language/skin check waits for the initial Settings window to be laid out and
 and for the requested locale to reach a ready Settings window before scrolling. It still
 checks Korean and English text, fresh-screen scroll position, the requested skin preference after the Apply handler runs and
 rendered pad pixels. The ZIP check always opens the real picker drawer, selects Downloads
-inside that drawer and confirms the Downloads toolbar before selecting the ZIP. It still
-checks the result text, pack title, Play now action and imported pack id; a result dialog
+inside that drawer and confirms the Downloads toolbar before selecting the ZIP. Root titles
+come from the download provider's resources in the configured device languages and its
+untranslated default: the provider can retain an earlier translation after a system language
+change (a Korean-only Galaxy Note10 still showed "Downloads" after English had been removed). Both lookups stay scoped
+to the picker drawer or toolbar. The Store guide uses the tagged Get a pack button, since
+the progress step can have the same text. A failed-list check saves its screen, hierarchy
+and catalogue attachment state before asserting. The ZIP check still checks the result text, pack title, Play now action and imported pack id; a result dialog
 owns focus, so MainActivity focus is not a prerequisite for inspecting that dialog.
 The picker accessibility action has one 10-second lookup budget. It reacquires a stale
 node before acceptance, including a rejected action whose node no longer refreshes.
@@ -121,7 +194,7 @@ sink; this suite does not change that file.
 | 4. AutoPlay start/pause/stop, practice hints | `AutoPlayRunnerTest`, `PlayActivityTest.testPlayActivityAutoPlayControls` | `autoplayStartsPausesResumesAndStopsThroughScreenControls`, `guideAndStepPracticeShowHintsAndStepWaitsForPadInput`, `stepPracticeContinuesPastAMoveToAChainThePackLacks`, `stepPracticeFollowsHintsAcrossChainsAndEndsOnlyAfterTheLastPad`, `stepPracticeFollowsALongSongOverEightChainsToItsLastPad` | Partial: automatic controls, frozen/resumed progress, sound requests, guide light, practice waiting/advancing, a pad whose sound moves to a chain the pack lacks, and a whole step practice: a short four-pad sequence over two chains is followed by pressing each hinted pad and the hinted chain button. Practice does not move on a press on the wrong chain or an unhinted pad, and only the last pad ends it (mode off, runner stopped, controls gone). A whole song on an 8x8 pack with eight chains (`LongPracticeSong`: 651 autoPlay commands, 140 steps with chords and `touch` notes, nine chain moves up, down and back) is stepped through to its last pad: every hint matches the song's next group, each move waits for its chain button, practice ends only after the last pad, and the app process neither restarts nor reports an error state. The song is written by the test, not a recorded pack, and its sounds are silent. |
 | 5. MIDI discovery, input, output | `MidiConnectionLifecycleTest`, driver tests, logo/velocity tests | `virtualLaunchpadIsDiscoveredPadInputPlaysAndKeyLedSendsPackets`, `virtualLaunchpadReconnectsWhilePlayingAndRestoresInputAndLights`, all nine `MidiAppConnectionTest` cases, `LaunchpadMainScreenTest.launchpadTopKeysChooseAPackAndOpenIt` | Partial: synthetic app-layer connection/banner, real Launchpad S decoder, pad/chain input, sound request, encoded LED on/off output, detach and reattach while the same play screen stays open; a new connection requests sound and sends LED on/off packets while the detached driver stays inert. The first connection drains its own LED on/off cycle before detaching, and the second connection requires an off packet after its new on packet. The apps-on-this-phone tab also discovers test services through Android's real MIDI service, opens only the selected ports, carries pad input and light output, preserves a connection across screen recreation, handles a stopped service, input-only and busy light ports, and refuses an app connection while a USB connection is held, then connects on retry once it is released. Korean help, a narrow window and large text are covered. USB enumeration/permission, cable/electrical behavior and third-party app compatibility require separate checks. |
 | 6. Store/download, delete/history/bookmark | `StoreTest` uses an offline `StoreCatalog`; `UniPackDownloadPathTest`, `MainActivityTest.testUnipackDeletion`, `UnipackRepositoryDeleteTest` | `offlineCatalogDownloadUpdatesResultAndLibrary`, `deletePackRemovesFilesHistoryAndBookmarkReinstallStartsFresh`, `deleteConfirmationIgnoresRightAndMiddleClicksButNotLeftClicks` | Automatic fake catalog → ZIP → downloaded state/library; delete removes files and only its record, reinstall starts without history/bookmark; injected right/middle mouse clicks on the confirmation do not delete, a left click still acts. The real Store list and one real download on the release candidate: `scripts/release_store_check.py` (see below). |
-| 7. Language, skin, rotation, bars/cutout, keyboard | `SettingsTest.testInfoRowsFollowDeviceLanguage`, `ThemeTest`, `PlayActivityTest.testPlayScreenStaysClearOfSystemBarsAndCutout`, `StoreTest.testStoreLastRowClearOfSystemBars` | `languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin`, `rotationKeepsPackAndChainAndPadsStayClearOfBarsAndCutout`, `mainScreenButtonsStayClearOfSideNavigationBarAndCutout`, `settingsScreenStaysClearOfSideNavigationBarAndCutout`, `themeScreenStaysClearOfSideNavigationBarAndCutout`, `transferScreenStaysClearOfSideNavigationBarAndCutout`, `midiSelectScreenStaysClearOfSideNavigationBarAndCutout`, `midiSelectRotatesAfterReopeningFromReverseLandscape`, `midiSelectRotatesWithExistingNavigationSettings`, `settingsScreenEndsAboveTabletNavigationBar`, `themeScreenEndsAboveTabletNavigationBar`, `transferScreenEndsAboveTabletNavigationBar`, `midiSelectScreenEndsAboveTabletNavigationBar`, `emptyLibraryGuideStaysClearOfGestureNavigation`, `mainScreenSearchKeyboardCoversLeftPanelWithoutSqueezingIt`, `mainScreenSearchResultsScrollAboveKeyboard`, `mainScreenNoSearchResultsScrollAboveKeyboard`, `transferScreenSearchResultsScrollAboveKeyboardOnTablet` | Partial: per-app English/Korean settings, apply/persist/render skin, both landscape rotations, pack/chain preservation, bounds vs actual system insets. The play, main, settings (both categories), theme, transfer and MIDI device screen tests turn on three-button navigation and a punch-hole cutout themselves (`DisplayOverlays`, restored afterwards) and check every control on screen lies clear of the side bar and the cutout in both landscape rotations. The MIDI device screen is also reopened ten times after the main screen's reverse-landscape check, once switching those overlays each time and once under the device's own settings. The tablet tests turn on three-button navigation and lower the display density until the smallest width is 720 dp and lock the display in landscape (`wm density`, `wm user-rotation`, restored afterwards), so the bar, or the taskbar holding its buttons, runs along the bottom in landscape; they drag every list on the settings (both categories), theme, transfer (30 packs) and MIDI device screens to its end and check every control then lies above the bar. The empty library test turns on gesture navigation and the largest font size (2.0, restored afterwards; the app draws it at its 1.3 cap), scrolls the guide to its end and checks its buttons stay above the gesture handle. The search keyboard covers the main screen's left panel without resizing it; dragging the results in the strip left above the keyboard brings the last row, and the "no results" clear button, above it. On the tablet-sized transfer screen a search matching ten of the packs likewise leaves the last match draggable above the keyboard. On a landscape phone that keyboard reaches up to the transfer screen's search field and leaves none of its list in view, which this suite does not change. The main and transfer windows explicitly draw edge-to-edge and request `adjustResize`. Below API 30 they hide the status bar when created and whenever their window regains focus, without `FLAG_FULLSCREEN`, which otherwise blocks the keyboard insets needed by Compose. Their lists reserve the keyboard space while the panels remain full height. The four keyboard tests and `SearchKeyboardLayoutTest` can also run separately below API 33 (verified on API 29); they do not require the language/Downloads APIs used by the complete suite. `SearchWindowReturnTest` checks the status bar remains hidden after returning from settings, playing and the system file picker on the main screen, and after the file picker or a dialog on the transfer screen. It reads the actual system status-bar window below API 30. The keyboard tests share the actual keyboard window boundary, independent of the insets received by the app. `SearchKeyboardLayoutTest` also requires the complete import button to remain reachable by physical drags at font scales 1.0 and 2.0, checks the search actions, dismissal/reopening and closing search, and restores an originally unset font scale. The play rotation test also requires both overlays to reach each rotated window before checking all 64 pads and visible chain buttons, retaining the loaded pack and chain, then tapping a pad. Other form factors still need repeated device configurations. |
+| 7. Language, skin, rotation, bars/cutout, keyboard | `SettingsTest.testInfoRowsFollowDeviceLanguage`, `ThemeTest`, `PlayActivityTest.testPlayScreenStaysClearOfSystemBarsAndCutout`, `StoreTest.testStoreLastRowClearOfSystemBars` | `languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin`, `rotationKeepsPackAndChainAndPadsStayClearOfBarsAndCutout`, `mainScreenButtonsStayClearOfSideNavigationBarAndCutout`, `settingsScreenStaysClearOfSideNavigationBarAndCutout`, `themeScreenStaysClearOfSideNavigationBarAndCutout`, `transferScreenStaysClearOfSideNavigationBarAndCutout`, `midiSelectScreenStaysClearOfSideNavigationBarAndCutout`, `midiSelectRotatesAfterReopeningFromReverseLandscape`, `midiSelectRotatesWithExistingNavigationSettings`, `settingsScreenEndsAboveTabletNavigationBar`, `themeScreenEndsAboveTabletNavigationBar`, `transferScreenEndsAboveTabletNavigationBar`, `midiSelectScreenEndsAboveTabletNavigationBar`, `emptyLibraryGuideStaysClearOfGestureNavigation`, `mainScreenSearchKeyboardCoversLeftPanelWithoutSqueezingIt`, `mainScreenSearchResultsScrollAboveKeyboard`, `mainScreenNoSearchResultsScrollAboveKeyboard`, `transferScreenSearchResultsScrollAboveKeyboardOnTablet` | Partial: per-app English/Korean settings, apply/persist/render skin, both landscape rotations, pack/chain preservation, bounds vs actual system insets. The play, main, settings (both categories), theme, transfer and MIDI device screen tests turn on three-button navigation and a punch-hole cutout themselves (`DisplayOverlays`, restored afterwards) and check every control on screen lies clear of the side bar and the cutout in both landscape rotations. The MIDI device screen is also reopened ten times after the main screen's reverse-landscape check, once switching those overlays each time and once under the device's own settings. The tablet tests turn on three-button navigation and lower the display density until the smallest width is 720 dp and lock the display in landscape (`wm density`, `wm user-rotation`, restored afterwards), so the bar, or the taskbar holding its buttons, runs along the bottom in landscape; they drag every list on the settings (both categories), theme, transfer (30 packs) and MIDI device screens to its end and check every control then lies above the bar. The empty library test turns on gesture navigation and the largest font size (2.0, restored afterwards; the app draws it at its 1.3 cap), scrolls the guide to its end and checks its buttons stay above the gesture handle. The search keyboard covers the main screen's left panel without resizing it; dragging the results in the strip left above the keyboard brings the last row, and the "no results" clear button, above it. On the tablet-sized transfer screen a search matching ten of the packs likewise leaves the last match draggable above the keyboard. On a landscape phone that keyboard reaches up to the transfer screen's search field and leaves none of its list in view, which this suite does not change. The main and transfer windows explicitly draw edge-to-edge and request `adjustResize`. Below API 30 they hide the status bar when created and whenever their window regains focus, without `FLAG_FULLSCREEN`, which otherwise blocks the keyboard insets needed by Compose. Their lists reserve the keyboard space while the panels remain full height. The four keyboard tests and `SearchKeyboardLayoutTest` can also run separately below API 33 (verified on API 29); they do not require the platform language API. `SearchWindowReturnTest` checks the status bar remains hidden after returning from settings, playing and the system file picker on the main screen, and after the file picker or a dialog on the transfer screen. It reads the actual system status-bar window below API 30. The keyboard tests share the actual keyboard window boundary, independent of the insets received by the app. `SearchKeyboardLayoutTest` also requires the complete import button to remain reachable by physical drags at font scales 1.0 and 2.0, checks the search actions, dismissal/reopening and closing search, and restores an originally unset font scale. The play rotation test also requires both overlays to reach each rotated window before checking all 64 pads and visible chain buttons, retaining the loaded pack and chain, then tapping a pad. Other form factors still need repeated device configurations. |
 | 8. Background/lock/return while playing | `AudioFocusPolicyTest` covers focus policy; transfer lifecycle test covers a different screen | `playingSurvivesHomeAndScreenLockWithoutLosingPackOrChain`, `playingReturnsAfterBackgroundActivityDestruction` | Partial: Home, screen off/on, silence on leave, same activity/viewmodel/process/chain and a new sound request after returning. The additional destruction test sends play behind Home, clears the stopped activity's `ViewModelStore` and requests `Activity.recreate()`, then waits for the old activity to be destroyed. Clearing the store explicitly prevents configuration recreation from retaining the loaded viewmodel. Returning through its recent-apps card must create a different activity and viewmodel, reload a different pack object from the saved intent path, lay out all 64 pads with nonempty bounds and request the expected sound again. The instrumented process stays alive; the old viewmodel and loaded pack do not survive this return. This models loss of activity-scoped state with public lifecycle APIs and does not change device-wide developer settings. `ProcessRecoveryDriver` additionally kills the stopped app process and verifies cold startup and saved-state restoration through Recents; see the process-death section below. OEM eviction decisions and lock/power policies still need separate checks. |
 
 The held-pad layout checks wait for the accessibility window to match the new view bounds after
@@ -357,7 +430,8 @@ bounds to return before the next test starts.
 | Held pad while the play screen pauses, Slide Mode off and on (API 35 only) | Pass; no system cancel, the play screen released the pad |
 | Held pad while Home hides the play screen, Slide Mode off and on (API 35 only) | Pass; the system cancelled the touch |
 
-All three classes are in `BaseFeaturesSuite`. To run only one of them on the emulator:
+All three classes are in `BaseFeaturesSuite`. To run only one on the borrowed device
+(a phone for functional checks, a boundary-version emulator for compatibility):
 
 ```bash
 ANDROID_SERIAL="$ANDROID_SERIAL" ./gradlew :app:connectedDebugAndroidTest \
@@ -405,11 +479,17 @@ Android 13 could keep the gesture bar under a three-button overlay, or leave the
 width while the system window had already been narrowed. With three-button navigation chosen once
 by hand in the device's Settings app, rotating the same screens without switching overlays passed
 on Android 13 and 14, so this came from the test's own overlay switching, not from the app.
+On Samsung Android 12 phones, the navigation fixture also saves and restores
+`navigation_bar_gesture_while_hidden`: selecting an AOSP overlay alone changes bar resources
+without selecting Samsung's gesture mode. The same mode and rendered-inset checks still apply.
+Tablet-density checks below API 33 use the existing size-and-density helper; API 33+ keeps its
+window-configuration wait.
+
 `DisplayOverlays` therefore waits, after enabling and after restoring a navigation overlay, until
 the reported navigation mode and the bar's thickness match what the enabled overlays define. It
 reads those with `cmd overlay lookup` and `dumpsys window displays`. Android 10 has no `lookup`,
-so there a navigation overlay is switched without waiting, as before; of the tests that switch one,
-only `transferScreenSearchResultsScrollAboveKeyboardOnTablet` runs below API 33. Switching only the
+so there a navigation overlay is switched without waiting. Android 12 runs the navigation
+overlay checks with the same read-back wait as newer versions. Switching only the
 cutout (the play screen's window-change tests, which run on every version) does not wait.
 On tablets from Android 12L, three-button navigation uses `taskbar_frame_height`. A transient
 gesture taskbar advertises `ANIMATE_RESIZING` and uses the home app's
@@ -449,9 +529,12 @@ seconds, and opening the main screen meanwhile made the system time out pausing 
 show its "isn't responding" dialog, which then held the input focus the main screen's readiness
 check waits for. So, while the home app is in front, a navigation overlay change first waits for it
 to settle from any earlier change and afterwards until it has the new resources, is resumed with no
-relaunch pending, has drawn its window and holds focus (`SystemWindowState`, read from
-`dumpsys activity activities` and `dumpsys window windows`). This waits on the system, not on the
-app, and leaves every check of the app's screens as it was. When the system's "isn't responding"
+relaunch pending, has drawn its window and holds focus, with the display no longer frozen for a
+rotation (`SystemWindowState`, read from `dumpsys activity activities` and `dumpsys window windows`).
+On an Android 12 One UI phone the home app read as drawn while the display was still frozen turning
+back to portrait from the closed reverse-landscape screen; the next landscape screen started then
+had its window laid out at 0x0 and never resized, which left the screen black. This waits on the
+system, not on the app, and leaves every check of the app's screens as it was. When the system's "isn't responding"
 dialog is on screen, the failure of that wait, of the navigation bar wait and of the screen readiness
 check names the process it is for; the dialog is never answered or closed.
 `midiSelectRotatesAfterReopeningFromReverseLandscape` repeats that sequence ten times;
@@ -476,7 +559,9 @@ The empty-library guide scroll starts in the middle of its viewport so the
 system cannot consume it as a swipe-up navigation gesture after a navigation-mode change and rotation.
 Like the tablet checks, it waits until the rendered rows stop moving rather than trusting a missing
 Compose scroll event. It still checks the same buttons against the actual system insets. If a run is
-killed in between, put the emulator back before returning it:
+killed in between, restore the recorded settings before returning the device. The example
+below is for a compatibility emulator that originally used these defaults; on a phone,
+restore its saved values rather than resetting its display or navigation preferences:
 
 ```bash
 adb -s "$ANDROID_SERIAL" shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural
@@ -570,6 +655,10 @@ library lists it, and its database record starts with no bookmark, no plays and 
 date. It refuses a debuggable build, and a pack already in the library or database, before
 changing anything on the device.
 
+This legacy helper requires a rooted device. Use an emulator run only for OS compatibility;
+it does not replace checking the candidate's Store actions on a borrowed phone. The helper
+has not been adapted to unrooted phones by the base-feature changes above.
+
 Each run adds one to the downloaded pack's public download count, so run it once per candidate,
 on a fresh installation (the library is not scrolled to find the new pack). Packs without a code,
 packs shown with the same title and producer as another, and packs the app would fetch through the
@@ -597,7 +686,7 @@ saved as `store-list-unsettled`.
 ```bash
 bundletool build-apks --mode=universal --bundle=app-release.aab --output=candidate.apks
 unzip -o candidate.apks universal.apk
-python3 devices.py up android --fresh                     # prints DEVICE
+python3 devices.py up-android 17 --purpose compatibility   # prints DEVICE
 GENERATION=$(python3 devices.py lease DEVICE | python3 -c 'import json,sys; print(json.load(sys.stdin)["generation"])')
 python3 devices.py ui DEVICE --generation "$GENERATION" -- install com.kimjisub.launchpad "$PWD/universal.apk"
 python3 scripts/release_store_check.py --serial DEVICE --generation "$GENERATION" \
@@ -611,10 +700,9 @@ python3 devices.py down
   chain selection, LED on/off and detach/reconnect on the exact candidate.
 - Audible output/latency: perform a silent-safe headphone check, including sample timing and recovery
   after background/focus loss. A recorded play request proves only that the app asked to play.
-- API 24–32: the complete suite's platform language/Downloads APIs require API 33+. The standalone
-  search keyboard tests are checked separately on API 29; other cases and existing unit tests still
-  apply; run candidate startup/import/playback on oldest supported real OS versions. No `@Ignore`
-  or conditional pass hides this limitation.
+- API 24-30: this suite is intended for API 31+. Run the compatible focused checks and
+  candidate startup/import/playback separately on older supported OS versions. API 31-32
+  runs all suite cases except the explicitly reported platform-language assumption above.
 - OEM process eviction, long locks, low-memory conditions, tablets and cutouts: run separate candidate
   checks on those devices/configurations. The rotation test asserts only insets actually present on
   the device under test; a rectangular emulator cannot prove behavior around a notch.
@@ -627,7 +715,7 @@ python3 devices.py down
 second instrumentation entry targeting the **test APK itself**, not UniPad. Its process survives
 `am kill com.kimjisub.launchpad.dev`, so it can press Recents, select the retained task and verify
 cold application startup and restoration without starting another target instrumentation.
-Run on a clean, offline API 33+ emulator in English, with no screen-lock PIN.
+Run on a borrowed, offline API 33+ phone in English, with no screen-lock PIN.
 
 `ProcessRecoverySetup` first prepares the existing `TestUniPack` silent fixture in normal target
 instrumentation. The independent driver is Java using platform accessibility/input APIs only:
