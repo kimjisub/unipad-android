@@ -444,7 +444,9 @@
     <string name="midi_apps_lost_detail">%1$s 연결이 끊겼어요. 그 앱을 열고 ‘다시 찾기’를 누른 뒤 다시 고르세요.</string>
     <string name="midi_apps_usb_in_use">USB 장치가 연결되어 있어요. 이 휴대폰의 앱을 쓰려면 먼저 USB 장치를 분리하세요.</string>
     <string name="midi_help_apps_play">이 휴대폰의 다른 앱으로 연주하려면?</string>
-    <string name="midi_help_apps_play_body">1. 런치패드 에뮬레이터 같은 상대 앱을 열어 실행해 두세요.\n2. 여기 ‘이 휴대폰의 앱’에서 그 장치를 고르고 포트와 기종을 확인한 뒤 ‘연결’을 누르세요.\n3. 두 앱을 분할 화면으로 나란히 띄우고(최근 앱 화면에서 앱 아이콘을 눌러 분할 화면 선택) UniPad에서 팩을 여세요.\n• UniPad 연주 화면이 보이는 동안에는 다른 창에서 누른 패드도 계속 연주돼요. 홈, 화면 잠금, 다른 전체 화면 앱에서는 소리가 멈춰요.\n• 분할 화면은 휴대폰과 상대 앱이 모두 지원해야 해요. 어느 한쪽이 지원하지 않으면 나란히 놓고 계속 연주할 수 없어요.</string>
+    <string name="background_play_channel">화면 밖 연주</string>
+    <string name="background_play_stop">정지</string>
+    <string name="midi_help_apps_play_body">1. 런치패드 에뮬레이터 같은 상대 앱을 열어 실행해 두세요.\n2. 여기 ‘이 휴대폰의 앱’에서 그 장치를 고르고 포트와 기종을 확인한 뒤 ‘연결’을 누르세요.\n3. UniPad에서 팩을 연 뒤 상대 앱으로 돌아가세요. 전체 화면이든 분할 화면이든 그 앱에서 누른 패드가 UniPad에서 연주돼요.</string>
     <string name="midi_help_apps_missing">목록에 앱이 없어요</string>
     <string name="midi_help_apps_missing_body">• 상대 앱을 먼저 여세요. 실행 중일 때만 MIDI 장치를 제공하는 앱도 있어요.\n• ‘다시 찾기’를 누르세요. UniPad는 요청할 때만 목록을 읽어요.\n• 블루투스·네트워크 MIDI 장치는 여기 나오지 않아요.</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
