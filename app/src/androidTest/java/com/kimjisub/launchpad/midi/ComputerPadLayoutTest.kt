@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.midi
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.view.View
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -135,15 +136,18 @@ class ComputerPadLayoutTest {
 	}
 
 	/** Sizes stay inside a portrait phone window, which would otherwise clamp them. */
-	@Test fun aPhoneSizedWindowHasNoLockAndButtonsAreAtLeast48dp() {
-		show(400, 700)
+	@Test fun aPhoneSizedWindowHasNoLockAndButtonsAreAtLeast48dp() = onUprightPhone {
+		show(PHONE_WIDTH, PHONE_HEIGHT)
+		assertWindowSize(PHONE_WIDTH, PHONE_HEIGHT)
 		compose.onNodeWithTag(ComputerPadTags.TOO_SMALL).assertDoesNotExist()
 		compose.onNode(hasText(context.getString(R.string.computer_pad_search_again)) and hasClickAction()).assertHeightIsAtLeast(48.dp)
 		compose.onNode(hasText(context.getString(R.string.computer_pad_help)) and hasClickAction()).assertHeightIsAtLeast(48.dp)
+		capture("phone_window_text10")
 	}
 
-	@Test fun doubleSizedTextScrollsTheGuideButNotThePads() {
-		show(400, 700, fontScale = 2f)
+	@Test fun doubleSizedTextScrollsTheGuideButNotThePads() = onUprightPhone {
+		show(PHONE_WIDTH, PHONE_HEIGHT, fontScale = 2f)
+		assertWindowSize(PHONE_WIDTH, PHONE_HEIGHT)
 		compose.onNodeWithTag(ComputerPadTags.TOO_SMALL).assertDoesNotExist()
 		val grid = compose.onNodeWithTag(ComputerPadTags.GRID).fetchSemanticsNode().boundsInRoot
 		assertTrue("the pads must keep their place: $grid", grid.top >= 0f && grid.width > 0f)
@@ -151,6 +155,38 @@ class ComputerPadLayoutTest {
 		compose.onNode(hasText(context.getString(R.string.computer_pad_help)) and hasClickAction()).assertIsDisplayed()
 		compose.onNodeWithText(context.getString(R.string.computer_pad_preview)).performScrollTo().assertIsDisplayed()
 		assertEquals(grid, compose.onNodeWithTag(ComputerPadTags.GRID).fetchSemanticsNode().boundsInRoot)
+		capture("phone_window_text20")
+	}
+
+	/**
+	 * Runs [block] where a [PHONE_WIDTH] x [PHONE_HEIGHT] window fits. A phone on its side, or one
+	 * narrower than 400 dp, would clamp the window and lock the pads, so there it runs upright on a
+	 * 540 x 1200 dp phone display. A screen that already has the room (a tablet, which does not turn
+	 * for the app) is used as it is.
+	 */
+	private fun onUprightPhone(block: () -> Unit) {
+		var room = 0f to 0f
+		scenario.onActivity {
+			val content = it.findViewById<View>(android.R.id.content)
+			val density = it.resources.displayMetrics.density
+			room = content.width / density to content.height / density
+		}
+		println("ComputerPadLayoutTest screen room ${room.first} x ${room.second} dp")
+		if (room.first >= PHONE_WIDTH && room.second >= PHONE_HEIGHT) return block()
+		val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+		DisplaySettings.withPhoneDisplay(device, 1080 to 2400, 320) {
+			turn(landscape = false)
+			block()
+		}
+	}
+
+	/** The window the screen was given is the requested size, not clamped by the activity's own window. */
+	private fun assertWindowSize(width: Int, height: Int) {
+		val bounds = compose.onNodeWithTag(WINDOW).fetchSemanticsNode().boundsInRoot
+		val density = context.resources.displayMetrics.density
+		println("ComputerPadLayoutTest window ${bounds.width / density} x ${bounds.height / density} dp (density $density), requested $width x $height dp")
+		assertEquals("window width", width * density, bounds.width, 1f)
+		assertEquals("window height", height * density, bounds.height, 1f)
 	}
 
 	/**
@@ -245,6 +281,8 @@ class ComputerPadLayoutTest {
 
 	private companion object {
 		const val WINDOW = "short_window"
+		const val PHONE_WIDTH = 400
+		const val PHONE_HEIGHT = 700
 		val SHORT_WINDOWS = listOf(
 			// Upright phone split top and bottom: a nearly square half, wider than tall.
 			ShortWindow("upright_half", landscape = false, width = 411, height = 400),

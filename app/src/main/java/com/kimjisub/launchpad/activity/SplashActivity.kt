@@ -2,9 +2,13 @@ package com.kimjisub.launchpad.activity
 
 import android.Manifest.permission
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -36,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.kimjisub.launchpad.BuildConfig
+import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.theme.Gray1
 import com.kimjisub.launchpad.R
@@ -85,14 +90,21 @@ class SplashActivity : BaseActivity() {
 			if (showPermissionDialog) {
 				AppAlertDialog(
 					onDismissRequest = {},
-					title = { Text(stringResource(string.permissionRequire)) },
-					text = { Text(stringResource(string.permissionDenied)) },
+					title = { Text(stringResource(string.storagePermissionTitle)) },
 					confirmButton = {
+						TextButton(onClick = {
+							showPermissionDialog = false
+							openAppSettings()
+						}) {
+							Text(stringResource(string.openSettings))
+						}
+					},
+					dismissButton = {
 						TextButton(onClick = {
 							showPermissionDialog = false
 							proceedToMain()
 						}) {
-							Text(stringResource(android.R.string.ok))
+							Text(stringResource(string.update_later))
 						}
 					},
 				)
@@ -127,6 +139,18 @@ class SplashActivity : BaseActivity() {
 
 	private fun showPermissionRationaleDialog() {
 		showPermissionDialog = true
+	}
+
+	/** This app's page in the system settings, where storage access is turned on; coming back goes on to the main screen. */
+	private fun openAppSettings() {
+		val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+		try {
+			startActivity(intent)
+			permissionsDone = true
+		} catch (e: ActivityNotFoundException) {
+			Log.err("No app settings screen", e)
+			proceedToMain()
+		}
 	}
 
 	private fun proceedToMain() {

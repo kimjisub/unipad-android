@@ -13,6 +13,7 @@ import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import java.util.regex.Pattern
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
@@ -172,7 +173,7 @@ class PerformanceChoicesTest : PlaybackScreenTest() {
             screen.await("Clear did not remove traces while recording was off") { screen.onMain { vm.traceLogSequence.all { it.isEmpty() } } }
             assertFalse("Clear must preserve recording off", screen.onMain { vm.scbTraceLog.checked })
             screen.capture("trace-menu-after-clear")
-        } finally { prefs.traceLogClassic = old }
+        } finally { prefs.restore(PreferenceManager::traceLogClassic, old) }
     }
 
     @Test fun openingPacksKeepsLoweredSystemVolumeAndPackLightDefaults() {

@@ -97,7 +97,7 @@ class AutoPlayRunnerSeekTest {
 			override fun onRemoveGuide() { guideRemovals.incrementAndGet() }
 			override fun chainButsRefresh() {}
 			override fun onProgressUpdate(progress: Int) {}
-			override fun onEnd() { ended.countDown() }
+			override fun onEnd(runGeneration: Long) { ended.countDown() }
 		}
 		runner = AutoPlayRunner(pack, listener, ChainObserver().apply { range = 0..1 })
 		runner.practiceGuide = practice

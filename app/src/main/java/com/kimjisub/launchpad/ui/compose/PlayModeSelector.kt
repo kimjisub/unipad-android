@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -33,13 +35,22 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-class PlayModeOption(val label: String, val color: Color, val selected: Boolean, val onSelect: () -> Unit)
+/** A mode that cannot be chosen now carries [unavailableReason]: it is dimmed, says why, and does nothing when pressed. */
+class PlayModeOption(
+	val label: String,
+	val color: Color,
+	val selected: Boolean,
+	val unavailableReason: String? = null,
+	val onSelect: () -> Unit,
+)
 
 object PlayModeSelectorTags {
 	const val SELECTOR = "play_mode_selector"
 }
 
 private val OuterPadding = 3.dp
+// As dim as the play button while it cannot start.
+private const val UNAVAILABLE_ALPHA = 0.4f
 private val Gap = 2.dp
 private const val SIDE_BY_SIDE_MAX_LINES = 2
 
@@ -86,13 +97,14 @@ private fun Option(option: PlayModeOption, textColor: Color, modifier: Modifier,
 		modifier = modifier
 			.background(if (option.selected) option.color else Color.Transparent, RoundedCornerShape(8.dp))
 			.focusRing()
-			.selectable(selected = option.selected, role = Role.Button, onClick = option.onSelect)
+			.selectable(selected = option.selected, enabled = option.unavailableReason == null, role = Role.Button, onClick = option.onSelect)
+			.semantics { option.unavailableReason?.let { stateDescription = it } }
 			.padding(vertical = 10.dp),
 		contentAlignment = Alignment.Center,
 	) {
 		Text(
 			text = option.label,
-			color = if (option.selected) Color.Black else textColor,
+			color = if (option.selected) Color.Black else if (option.unavailableReason != null) textColor.copy(alpha = UNAVAILABLE_ALPHA) else textColor,
 			style = labelStyle,
 			fontWeight = if (option.selected) FontWeight.Bold else FontWeight.Normal,
 			maxLines = maxLines,

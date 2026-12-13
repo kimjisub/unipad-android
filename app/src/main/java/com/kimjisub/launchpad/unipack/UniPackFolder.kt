@@ -72,6 +72,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	private companion object {
 		const val MAX_GRID_SIZE = 64
 		val ROUND_TOKENS = setOf("*", "mc")
+		val INFO_KEYS = setOf("title", "producerName", "buttonX", "buttonY", "chain")
 		const val LOGO_TOKEN = "l"
 		const val WORMHOLE_DELAY_MS = 100L
 		val AUTO_TOKENS = setOf("auto", "a")
@@ -118,6 +119,17 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 			5 -> listOf(split[3], split[4])
 			else -> emptyList()
 		}
+	}
+
+	private var issueSource = PackIssue(PackFile.INFO)
+	private val infoSources = mutableMapOf<String, PackIssue>()
+
+	private fun report(message: String, reason: PackIssue.Reason = PackIssue.Reason.FORMAT) {
+		addErr(message, issueSource.copy(reason = reason))
+	}
+
+	private fun reportInfo(message: String, key: String, reason: PackIssue.Reason = PackIssue.Reason.FORMAT) {
+		addErr(message, infoSources[key]?.copy(reason = reason) ?: PackIssue(PackFile.INFO, line = key, reason = PackIssue.Reason.MISSING_VALUE))
 	}
 
 	private var infoFile: File? = null
@@ -167,6 +179,17 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		return this
 	}
 
+	/**
+	 * Reads what a preview needs, the sound table and auto play, without the lights. A pack read this
+	 * way is the preview's own copy; the play screen reads its pack again in full.
+	 */
+	fun loadForPreview(): UniPackFolder {
+		load()
+		if (!criticalError) keySound()
+		if (!criticalError) autoPlay()
+		return this
+	}
+
 	override fun toString(): String {
 		return "UniPackFolder(folderName=${rootFolder.name})"
 	}
@@ -189,13 +212,17 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 			}
 		}
 
-		if (infoFile == null) addErr("info doesn't exist")
-		if (keySoundFile == null) addErr("keySound doesn't exist")
+		if (infoFile == null) addErr("info doesn't exist", PackIssue(PackFile.INFO, reason = PackIssue.Reason.MISSING_FILE))
+		if (keySoundFile == null) addErr("keySound doesn't exist", PackIssue(PackFile.KEY_SOUND, reason = PackIssue.Reason.MISSING_FILE))
 		if (infoFile == null && keySoundFile == null) addErr("It does not seem to be UniPack.")
 
 		if (infoFile == null || keySoundFile == null)
 			criticalError = true
 	}
+
+	/** True when info or keySound is missing, so the folder is not a UniPack at all. */
+	val coreFilesMissing: Boolean
+		get() = infoFile == null || keySoundFile == null
 
 	override fun delete(): Boolean {
 		FileManager.deleteDirectory(rootFolder)
@@ -207,11 +234,14 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	}
 
 	private fun info() {
+		clearIssues(PackFile.INFO)
+		issueSource = PackIssue(PackFile.INFO)
+		infoSources.clear()
 		val file = infoFile ?: return
 		val inputStream = try {
 			FileInputStream(file)
 		} catch (e: FileNotFoundException) {
-			addErr("info : file was not found")
+			report("info : file was not found", PackIssue.Reason.MISSING_FILE)
 			criticalError = true
 			return
 		}
@@ -219,13 +249,17 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		var buttonYValue: String? = null
 		var chainValue: String? = null
 		BufferedReader(bomAwareReader(inputStream)).use { reader ->
+			var lineNumber = 0
 			while (true) {
-				val s = reader.readLine()?.trimLine() ?: break
+				val raw = reader.readLine() ?: break
+				issueSource = issueSource.copy(lineNumber = ++lineNumber, line = raw)
+				val s = raw.trimLine()
 				// A line without "=" (often a wrapped title or description) is skipped without a
 				// warning, as on iOS and the web (info.mdx).
 				val separator = s.indexOf('=')
 				if (separator < 0) continue
 				val key = s.substring(0, separator).trim()
+				if (key in INFO_KEYS) infoSources[key] = issueSource
 				val value = s.substring(separator + 1).trim()
 				when (key) {
 					"title" -> title = value
@@ -243,23 +277,23 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		// Repeated keys use the last written value, including a last value that is not a number.
 		val parsedChain = chainValue?.let(::packIntOrNull)
 		chain = parsedChain ?: 0
-		if (chainValue != null && parsedChain == null) addErr("info : chain is not a number")
+		if (chainValue != null && parsedChain == null) reportInfo("info : chain is not a number", "chain")
 		buttonX = gridX ?: 0
 		buttonY = gridY ?: 0
-		if (title.isEmpty()) addErr("info : title was missing")
-		if (producerName.isEmpty()) addErr("info : producerName was missing")
-		if (gridX == 0) addErr("info : buttonX was missing")
-		if (gridY == 0) addErr("info : buttonY was missing")
+		if (title.isEmpty()) reportInfo("info : title was missing", "title", PackIssue.Reason.MISSING_VALUE)
+		if (producerName.isEmpty()) reportInfo("info : producerName was missing", "producerName", PackIssue.Reason.MISSING_VALUE)
+		if (gridX == 0) reportInfo("info : buttonX was missing", "buttonX", PackIssue.Reason.MISSING_VALUE)
+		if (gridY == 0) reportInfo("info : buttonY was missing", "buttonY", PackIssue.Reason.MISSING_VALUE)
 		if (gridX == null || gridY == null) criticalError = true
-		if (chainValue == null) addErr("info : chain was missing")
+		if (chainValue == null) reportInfo("info : chain was missing", "chain", PackIssue.Reason.MISSING_VALUE)
 		if (chain !in 1..24) {
-			addErr("info : chain out of range")
+			reportInfo("info : chain out of range", "chain")
 			criticalError = true
 		}
 		// Same bound as iOS: a negative value threw NegativeArraySizeException in the table
 		// allocation and a huge one allocated chain * x * y cells.
 		if (buttonX !in 0..MAX_GRID_SIZE || buttonY !in 0..MAX_GRID_SIZE) {
-			addErr("info : buttonX/buttonY out of range")
+			reportInfo("info : buttonX/buttonY out of range", "buttonX")
 			criticalError = true
 		}
 	}
@@ -271,16 +305,18 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	 */
 	private fun gridSize(key: String, value: String?): Int? {
 		if (value == null) {
-			addErr("info : $key was missing")
+			reportInfo("info : $key was missing", key, PackIssue.Reason.MISSING_VALUE)
 			return null
 		}
 		return packIntOrNull(value) ?: run {
-			addErr("info : $key is not a number")
+			reportInfo("info : $key is not a number", key)
 			null
 		}
 	}
 
 	private fun keySound() {
+		clearIssues(PackFile.KEY_SOUND)
+		issueSource = PackIssue(PackFile.KEY_SOUND)
 		val keySoundFile = keySoundFile ?: return
 		val soundFiles = soundsDirs.takeIf { it.isNotEmpty() }?.let(::SoundFileIndex)
 		val table = Array(chain) {
@@ -293,13 +329,16 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		val inputStream = try {
 			FileInputStream(keySoundFile)
 		} catch (e: FileNotFoundException) {
-			addErr("keySound : file was not found")
+			report("keySound : file was not found", PackIssue.Reason.MISSING_FILE)
 			criticalError = true
 			return
 		}
 		BufferedReader(bomAwareReader(inputStream)).use { reader ->
+			var lineNumber = 0
 			while (true) {
-				val s = reader.readLine()?.trimLine() ?: break
+				val raw = reader.readLine() ?: break
+				issueSource = issueSource.copy(lineNumber = ++lineNumber, line = raw)
+				val s = raw.trimLine()
 				if (s.isEmpty()) continue
 				val split = s.trim().split(TOKEN_SPLIT).toTypedArray()
 				var c: Int
@@ -320,33 +359,33 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 						wormhole = zeroBased(split[5])
 					}
 				} catch (e: NumberFormatException) {
-					addErr("keySound : [$s] format is incorrect")
+					report("keySound : [$s] format is incorrect")
 					continue
 				} catch (e: IndexOutOfBoundsException) {
-					addErr("keySound : [$s] format is incorrect")
+					report("keySound : [$s] format is incorrect")
 					continue
 				}
 				// A chain the pack lacks moves to the nearest chain it has, as on iOS and the web. Kept raw,
 				// it became autoPlay's current chain and practice mode lit a button past the round button table.
 				if (wormhole != Sound.NO_WORMHOLE && wormhole !in 0 until chain) {
-					addErr("keySound : [$s] wormhole is incorrect")
+					report("keySound : [$s] wormhole is incorrect")
 					wormhole = wormhole.coerceIn(0, chain - 1)
 				}
 				if (c < 0 || c >= chain)
-					addErr("keySound : [$s] chain is incorrect")
+					report("keySound : [$s] chain is incorrect")
 				else if (x < 0 || x >= buttonX)
-					addErr("keySound : [$s] x is incorrect")
-				else if (y < 0 || y >= buttonY) addErr(
+					report("keySound : [$s] x is incorrect")
+				else if (y < 0 || y >= buttonY) report(
 					"keySound : [$s] y is incorrect"
 				) else {
 					try {
 						if (soundFiles == null) {
-							addErr("keySound : [$s] sounds directory not found")
+							report("keySound : [$s] sounds directory not found", PackIssue.Reason.MISSING_SOUND)
 							continue
 						}
 						val soundFile = soundFiles.find(soundURL)
 						if (soundFile == null) {
-							addErr("keySound : [$s] sound was not found")
+							report("keySound : [$s] sound was not found", PackIssue.Reason.MISSING_SOUND)
 							continue
 						}
 						val sound = Sound(soundFile, loop, wormhole, originalName = soundFiles.originalName(soundFile))
@@ -357,7 +396,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 						soundCount++
 					} catch (e: Exception) {
 						Log.err("keySound parse error: [$s]", e)
-						addErr("keySound : [$s] sound was not found")
+						report("keySound : [$s] sound was not found", PackIssue.Reason.MISSING_SOUND)
 						continue
 					}
 				}
@@ -366,6 +405,8 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	}
 
 	private fun keyLed() {
+		clearIssues(PackFile.KEY_LED)
+		issueSource = PackIssue(PackFile.KEY_LED)
 		val keyLedDir = keyLedDir ?: return
 		val table = Array(chain) {
 			Array(buttonX) {
@@ -379,6 +420,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 			for ((originalName, file) in fileList) {
 				if (file.isFile) {
 					val fileName: String = originalName.trim()
+					issueSource = PackIssue(PackFile.KEY_LED, fileName = originalName, line = originalName)
 					val split1 = fileName.trim().split(TOKEN_SPLIT).toTypedArray()
 					var c: Int
 					var x: Int
@@ -391,35 +433,38 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 						y = zeroBased(split1[2])
 						if (split1.size >= 4) loop = packInt(split1[3])
 						if (c < 0 || c >= chain) {
-							addErr("keyLed : [$fileName] chain is incorrect")
+							report("keyLed : [$fileName] chain is incorrect")
 							continue
 						} else if (x < 0 || x >= buttonX) {
-							addErr("keyLed : [$fileName] x is incorrect")
+							report("keyLed : [$fileName] x is incorrect")
 							continue
 						} else if (y < 0 || y >= buttonY) {
-							addErr("keyLed : [$fileName] y is incorrect")
+							report("keyLed : [$fileName] y is incorrect")
 							continue
 						} else if (loop < 0) {
-							addErr("keyLed : [$fileName] loop is incorrect")
+							report("keyLed : [$fileName] loop is incorrect")
 							continue
 						}
 					} catch (e: NumberFormatException) {
-						addErr("keyLed : [$fileName] format is incorrect")
+						report("keyLed : [$fileName] format is incorrect")
 						continue
 					} catch (e: IndexOutOfBoundsException) {
-						addErr("keyLed : [$fileName] format is incorrect")
+						report("keyLed : [$fileName] format is incorrect")
 						continue
 					}
 					val ledList = ArrayList<LedAnimation.LedEvent>()
 					val inputStream = try {
 						FileInputStream(file)
 					} catch (e: FileNotFoundException) {
-						addErr("keyLed : [$fileName] file was not found")
+						report("keyLed : [$fileName] file was not found", PackIssue.Reason.MISSING_FILE)
 						continue
 					}
 					BufferedReader(bomAwareReader(inputStream)).use { reader ->
+						var lineNumber = 0
 						loop@ while (true) {
-							val s = reader.readLine()?.trimLine() ?: break
+							val raw = reader.readLine() ?: break
+							issueSource = issueSource.copy(lineNumber = ++lineNumber, line = raw)
+							val s = raw.trimLine()
 							if (s.isEmpty()) continue@loop
 							val split2 = s.trim().split(TOKEN_SPLIT).toTypedArray()
 							var option: String
@@ -437,7 +482,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 										if (xToken in ROUND_TOKENS) {
 											// Round/chain LED: o * {y} ... or o mc {y} ...
 											if (split2.size !in 4..5) {
-												addErr("keyLed : [$fileName].[$s] format is incorrect")
+												report("keyLed : [$fileName].[$s] format is incorrect")
 												continue@loop
 											}
 											ledX = -1
@@ -460,7 +505,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 												else rgbColor(colorTokens[0])
 											}
 											else -> {
-												addErr("keyLed : [$fileName].[$s] format is incorrect")
+												report("keyLed : [$fileName].[$s] format is incorrect")
 												continue@loop
 											}
 										}
@@ -487,15 +532,15 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 										continue@loop
 									}
 									else -> {
-										addErr("keyLed : [$fileName].[$s] format is incorrect")
+										report("keyLed : [$fileName].[$s] format is incorrect")
 										continue@loop
 									}
 								}
 							} catch (e: NumberFormatException) {
-								addErr("keyLed : [$fileName].[$s] format is incorrect")
+								report("keyLed : [$fileName].[$s] format is incorrect")
 								continue
 							} catch (e: IndexOutOfBoundsException) {
-								addErr("keyLed : [$fileName].[$s] format is incorrect")
+								report("keyLed : [$fileName].[$s] format is incorrect")
 								continue
 							}
 							when (option) {
@@ -524,7 +569,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 					)
 					ledTableCount++
 				} else if (!file.isDirectory) {
-					addErr("keyLed : ${file.name} is not file")
+					addErr("keyLed : ${file.name} is not file", PackIssue(PackFile.KEY_LED, fileName = originalName, line = originalName, reason = PackIssue.Reason.MISSING_FILE))
 				}
 			}
 		}
@@ -535,6 +580,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	}
 
 	private fun autoPlay() {
+		clearIssues(PackFile.AUTO_PLAY)
 		val autoPlayFile = autoPlayFile ?: return
 		val autoPlay = AutoPlay(ArrayList())
 		// Published only when reading stops, even partway through: reloadAutoPlay runs off the main
@@ -547,6 +593,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	}
 
 	private fun readAutoPlay(autoPlayFile: File, autoPlay: AutoPlay) {
+		issueSource = PackIssue(PackFile.AUTO_PLAY)
 		val map = Array(buttonX) { IntArray(buttonY) }
 		var currChain = 0
 
@@ -593,12 +640,15 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		val inputStream = try {
 			FileInputStream(autoPlayFile)
 		} catch (e: FileNotFoundException) {
-			addErr("autoPlay : file was not found")
+			report("autoPlay : file was not found", PackIssue.Reason.MISSING_FILE)
 			return
 		}
 		BufferedReader(bomAwareReader(inputStream)).use { reader ->
+			var lineNumber = 0
 			loop@ while (true) {
-				val s = reader.readLine()?.trimLine() ?: break
+				val raw = reader.readLine() ?: break
+				issueSource = issueSource.copy(lineNumber = ++lineNumber, line = raw)
+				val s = raw.trimLine()
 				if (s.isEmpty()) continue@loop
 				val split = s.trim().split(TOKEN_SPLIT).toTypedArray()
 				var option: String
@@ -613,11 +663,11 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 							x = zeroBased(split[1])
 							y = zeroBased(split[2])
 							if (x < 0 || x >= buttonX) {
-								addErr("autoPlay : [$s] x is incorrect")
+								report("autoPlay : [$s] x is incorrect")
 								continue@loop
 							}
 							if (y < 0 || y >= buttonY) {
-								addErr("autoPlay : [$s] y is incorrect")
+								report("autoPlay : [$s] y is incorrect")
 								continue@loop
 							}
 						}
@@ -626,10 +676,10 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 							x = zeroBased(split[1])
 							y = zeroBased(split[2])
 							if (x < 0 || x >= buttonX) {
-								addErr("autoPlay : [$s] x is incorrect")
+								report("autoPlay : [$s] x is incorrect")
 								continue@loop
 							} else if (y < 0 || y >= buttonY) {
-								addErr("autoPlay : [$s] y is incorrect")
+								report("autoPlay : [$s] y is incorrect")
 								continue@loop
 							}
 						}
@@ -638,10 +688,10 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 							x = zeroBased(split[1])
 							y = zeroBased(split[2])
 							if (x < 0 || x >= buttonX) {
-								addErr("autoPlay : [$s] x is incorrect")
+								report("autoPlay : [$s] x is incorrect")
 								continue@loop
 							} else if (y < 0 || y >= buttonY) {
-								addErr("autoPlay : [$s] y is incorrect")
+								report("autoPlay : [$s] y is incorrect")
 								continue@loop
 							}
 						}
@@ -649,22 +699,22 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 						"chain", "c" -> {
 							chain = zeroBased(split[1])
 							if (chain < 0 || chain >= this.chain) {
-								addErr("autoPlay : [$s] chain is incorrect")
+								report("autoPlay : [$s] chain is incorrect")
 								continue@loop
 							}
 						}
 
 						"delay", "d" -> delay = packInt(split[1])
 						else -> {
-							addErr("autoPlay : [$s] format is incorrect")
+							report("autoPlay : [$s] format is incorrect")
 							continue@loop
 						}
 					}
 				} catch (e: NumberFormatException) {
-					addErr("autoPlay : [$s] format is incorrect")
+					report("autoPlay : [$s] format is incorrect")
 					continue
 				} catch (e: IndexOutOfBoundsException) {
-					addErr("autoPlay : [$s] format is incorrect")
+					report("autoPlay : [$s] format is incorrect")
 					continue
 				}
 				when (option) {

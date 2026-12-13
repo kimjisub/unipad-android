@@ -1,5 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
+import com.kimjisub.launchpad.ActivityReadiness
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -9,6 +11,7 @@ import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.FBStoreActivity
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import org.junit.Assert.*
 import org.junit.Test
@@ -30,10 +33,15 @@ class StoreDownloadTest {
         val oldCount = prefs.prevStoreCount
         loadKoinModules(network.module)
         try {
+            // A real phone can sleep while its test waits for the build turn.
+            ActivityReadiness.wakeForTest(screen.device)
             screen.launch(MainActivity::class.java)
-            screen.clickText(R.string.guide_download_new)
+            // The launcher can still be rotating when Main's first empty layout appears.
+            // Wait for native controls to match the actual layout before injecting a touch.
+            screen.controlsWhereLaidOut()
+            screen.click(By.res("empty_get_pack"))
             screen.node(By.text("Offline Store Fixture")).click()
-            screen.clickText(R.string.download)
+            screen.clickDescription(R.string.download)
             if (android.os.Build.VERSION.SDK_INT >= 33 && !notificationsAllowed(screen)) allowNotifications(screen)
             screen.node(By.text(screen.text(R.string.downloaded)))
             val folder = File(screen.workspace, FeatureScreen.STORE_ID)
@@ -44,15 +52,18 @@ class StoreDownloadTest {
             assertEquals(1L, prefs.prevStoreCount)
             screen.capture("store-downloaded")
             screen.device.pressBack()
-            screen.node(By.text(screen.text(R.string.STP_downloadedCount)))
+            screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
             screen.device.pressBack()
             screen.node(By.text(FeatureScreen.TITLE))
             screen.capture("store-pack-in-library")
-            assertFalse("Store listener was retained after leaving", network.catalog.attached)
+            // Tabs retain the catalogue so a download can continue outside the store.
+            assertTrue("The main screen lost its store listener", network.catalog.attached)
+            screen.close()
+            assertFalse("Store listener was retained after closing the main screen", network.catalog.attached)
         } finally {
             screen.close()
             unloadKoinModules(network.module)
-            prefs.prevStoreCount = oldCount
+            prefs.restore(PreferenceManager::prevStoreCount, oldCount)
         }
     }
 

@@ -12,7 +12,6 @@ import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.activity.MainActivity
-import com.kimjisub.launchpad.activity.SettingsActivity
 import com.kimjisub.launchpad.activity.TransferActivity
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,7 +24,8 @@ class SearchWindowReturnTest : PlaybackScreenTest() {
     @Test fun mainStatusBarStaysHiddenAfterSettings() {
         openMain()
         screen.clickDescription(R.string.setting)
-        screen.awaitActivity(SettingsActivity::class.java)
+        // The settings are a tab of the main screen now; their storage category shows they are open.
+        screen.node(By.text(screen.text(R.string.settings_storage)))
         screen.device.pressBack()
         assertStatusBarHidden("main-after-settings", MainActivity::class.java)
     }

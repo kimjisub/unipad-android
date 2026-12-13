@@ -16,7 +16,9 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.TransferActivity
+import com.kimjisub.launchpad.activity.cappedFontScale
 import com.kimjisub.launchpad.manager.FileManager
+import com.kimjisub.launchpad.manager.PackFileNames
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.tool.SafMigrationHelper
@@ -29,6 +31,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -65,6 +68,29 @@ class BackupFolderTest : BaseUITest() {
         device.executeShellCommand("rm -rf $BACKUP_DIR")
     }
 
+    /**
+     * With no Documents/Unipad, Connect makes it before the picker opens in Documents, so the
+     * folder to choose is already listed there and no instructions are needed.
+     */
+    @Test
+    fun connectMakesTheMissingFolderBeforeThePickerOpens() {
+        device.executeShellCommand("rm -rf $BACKUP_DIR")
+        launchToMainScreen()
+        openStorageSettings()
+        checkBackupSettings {
+            clickWhenShown(scrollToText(str(R.string.backup_grant_access)))
+            assertTrue("Folder picker did not open", device.wait(Until.hasObject(By.pkg(DOCUMENTS_UI)), FILE_PICKER_TIMEOUT))
+            assertEquals("Documents/Unipad was not made", BACKUP_DIR, device.executeShellCommand("ls -d $BACKUP_DIR").trim())
+            takeScreenshot("backup_picker_lists_made_folder")
+
+            // A child placed now, after the app made the folder, proves the picker enters it.
+            device.executeShellCommand("mkdir -p $BACKUP_DIR/$BACKED_UP_PACK")
+            pickInFolderPicker(BACKUP_FOLDER_NAME)
+            assertConnectedBackupFolder()
+            clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_later))), WAIT_MS))
+        }
+    }
+
     /** A saved folder whose permission is gone (deleted in a Files app) is asked for again. */
     @Test
     fun settingsAsksForTheFolderAgainWhenItsPermissionIsGone() {
@@ -95,9 +121,10 @@ class BackupFolderTest : BaseUITest() {
             // The known child used to verify picker entry also triggers the recovery offer.
             val recoveryTitle = By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_title))
             assertNotNull("Recovery offer is not shown", device.wait(Until.findObject(recoveryTitle), WAIT_MS))
-            assertTrue(
+            assertEquals(
                 "Recovery offer does not count the backed-up pack",
-                device.hasObject(By.pkg(PACKAGE_NAME).text(AppLanguage.localized(context).getString(R.string.backup_recovery_message, 1))),
+                counted(R.string.workspace_unipack_count, 1),
+                recoveryOfferCount(),
             )
             takeScreenshot("backup_settings_recovery_notice")
             clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_later))), WAIT_MS))
@@ -134,18 +161,20 @@ class BackupFolderTest : BaseUITest() {
         launchToMainScreen()
         openStorageSettings()
         checkBackupSettings {
-            clickWhenShown(scrollToText(str(R.string.backup_grant_access)))
+            clickWhenShown(scrollToText(str(R.string.set_restore_title)))
+            clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.restore_continue))), WAIT_MS))
             pickInFolderPicker(BACKUP_FOLDER_NAME)
 
             val recoveryTitle = By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_title))
             assertNotNull("Recovery offer is not shown", device.wait(Until.findObject(recoveryTitle), WAIT_MS))
             assertEquals(
                 "Recovery offer counts what a killed export left",
-                counted(R.string.backup_recovery_message, 1),
-                device.findObject(By.pkg(PACKAGE_NAME).text(anyCount(R.string.backup_recovery_message)))?.text,
+                counted(R.string.workspace_unipack_count, 1),
+                recoveryOfferCount(),
             )
             clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_later))), WAIT_MS))
             assertTrue("Recovery offer did not close", device.wait(Until.gone(recoveryTitle), WAIT_MS))
+            assertNull("The recovery entry stayed after connecting", scrollToText(str(R.string.set_restore_title)))
             assertTrue("Backup folder count is not 1", waitUntil(WAIT_MS) { backupFolderCount() == counted(R.string.workspace_unipack_count, 1) })
 
             device.executeShellCommand("rm -rf $BACKUP_DIR/$BACKED_UP_PACK")
@@ -166,6 +195,16 @@ class BackupFolderTest : BaseUITest() {
     /** [resId]'s text with any count in its one `%d`. */
     private fun anyCount(resId: Int): Pattern =
         Pattern.compile(counted(resId, COUNT_MARK).split(COUNT_MARK.toString()).joinToString("\\d+") { Pattern.quote(it) })
+
+    /**
+     * The count the recovery offer shows, read inside the offer's own window: Settings behind it
+     * shows the same kind of count under the backup folder's row.
+     */
+    private fun recoveryOfferCount(): String? {
+        var root = device.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_title))) ?: return null
+        while (true) root = root.parent ?: break
+        return root.findObject(By.text(anyCount(R.string.workspace_unipack_count)))?.text
+    }
 
     /** The pack count shown under the backup folder's row in Settings. */
     private fun backupFolderCount(): String? = try {
@@ -351,6 +390,103 @@ class BackupFolderTest : BaseUITest() {
         }
     }
 
+    /**
+     * The app's screens draw text above 1.3x at 1.3x and recreate themselves when the system setting
+     * crosses that cap. A user who leaves a restore to raise the font size must not lose it: the
+     * screen is not recreated until the restore has finished and its result has been read (it follows
+     * the system setting meanwhile, as before the cap), every pack arrives whole, and the next screen
+     * opened draws at the cap.
+     */
+    @Test
+    fun aRestoreGoesOnWhenTheFontSizeIsRaisedPastTheCap() {
+        val originalScale = device.executeShellCommand("settings get system font_scale").trim()
+        ActivityScenario.launch<TransferActivity>(restoreIntent()).use {
+            clickWhenShown(device.wait(Until.findObject(grantAccessButton()), WAIT_MS))
+            pickInFolderPicker(BACKUP_FOLDER_NAME)
+        }
+        val folder = requireNotNull(DocumentFile.fromTreeUri(context, prefs.backupSafUri!!.toUri()))
+        val workspace = WorkspaceManager(context).availableWorkspaces.first().file
+        val names = List(HELD_PACKS) { "zz_font_restore_$it" }
+        try {
+            setSystemFontScale(1f)
+            val packs = names.map { name ->
+                File(workspace, name).apply {
+                    check(mkdirs())
+                    File(this, "info").writeText("title=$name")
+                    File(this, "sounds").mkdir()
+                    repeat(HELD_PACK_FILES) { File(this, "sounds/$it.wav").writeBytes(ByteArray(HELD_FILE_BYTES)) }
+                }
+            }
+            val backedUp = runBlocking { SafMigrationHelper(context).transferFileToSaf(packs, folder, true) { _, _, _ -> } }
+            assertEquals(HELD_PACKS, backedUp.transferred)
+
+            ActivityScenario.launch<TransferActivity>(restoreIntent()).use { scenario ->
+                clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.workspace_app_storage))), WAIT_MS))
+                clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_start))), WAIT_MS))
+                assertNotNull("The restore did not start",
+                    device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_pauses_when_away))), WAIT_MS))
+                val running = screenOf(scenario)
+
+                // As a user leaving for the system settings: the restore pauses while the font size goes up.
+                scenario.moveToState(Lifecycle.State.CREATED)
+                setSystemFontScale(2f)
+                Thread.sleep(SETTLE_MS)
+                val restoredWhileAway = names.count { File(workspace, "$it/sounds/${HELD_PACK_FILES - 1}.wav").isFile }
+                assertTrue("The restore finished before the font size changed", restoredWhileAway < HELD_PACKS)
+                scenario.moveToState(Lifecycle.State.RESUMED)
+
+                assertNotNull("The screen does not say the restore is continuing",
+                    device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_resumed_after_away))), WAIT_MS))
+                assertSame("The screen was recreated while the restore ran", running, screenOf(scenario))
+                takeScreenshot("restore_continuing_after_font_size_raised")
+                assertNotNull("The restore did not finish after the font size was raised",
+                    device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_done))), HELD_FINISH_MS))
+                // The result stays readable: the change is held back while it is shown.
+                Thread.sleep(SETTLE_MS)
+                assertSame("The result screen was replaced", running, screenOf(scenario))
+                assertTrue("The result was replaced",
+                    device.hasObject(By.pkg(PACKAGE_NAME).text(str(R.string.transfer_done))))
+                var fontScale = 0f
+                scenario.onActivity { fontScale = it.resources.configuration.fontScale }
+                // Held back, the screen follows the system setting as it always has until it can be recreated.
+                assertEquals("The held screen did not take the system setting", 2f, fontScale, 0.01f)
+                takeScreenshot("restore_result_after_font_size_raised")
+            }
+
+            names.forEach { name ->
+                assertEquals("$name is incomplete", HELD_PACK_FILES, File(workspace, "$name/sounds").list()?.size)
+            }
+            assertEquals("A partial copy was left", emptyList<String>(),
+                workspace.listFiles()!!.filter { it.name.startsWith(".unipad-staging") }.flatMap { filesUnder(it) })
+
+            ActivityScenario.launch<TransferActivity>(restoreIntent()).use { scenario ->
+                var fontScale = 0f
+                scenario.onActivity { fontScale = it.resources.configuration.fontScale }
+                assertEquals("The next screen does not draw at the cap", cappedFontScale(2f), fontScale, 0.01f)
+            }
+        } finally {
+            device.executeShellCommand(if (originalScale == "null") "settings delete system font_scale"
+                else "settings put system font_scale $originalScale")
+            names.forEach { FileManager.deleteDirectory(File(workspace, it)) }
+            FileManager.deleteDirectory(File(workspace, BACKED_UP_PACK))
+        }
+    }
+
+    private fun screenOf(scenario: ActivityScenario<TransferActivity>): TransferActivity {
+        var screen: TransferActivity? = null
+        scenario.onActivity { screen = it }
+        return screen!!
+    }
+
+    private fun setSystemFontScale(scale: Float) {
+        device.executeShellCommand("settings put system font_scale $scale")
+        val deadline = android.os.SystemClock.uptimeMillis() + WAIT_MS
+        while (kotlin.math.abs(context.resources.configuration.fontScale - scale) > 0.001f) {
+            check(android.os.SystemClock.uptimeMillis() < deadline) { "System font scale $scale did not reach the app" }
+            Thread.sleep(50)
+        }
+    }
+
     private fun keepsScreenOn(scenario: ActivityScenario<TransferActivity>): Boolean {
         var on = false
         scenario.onActivity { on = it.window.attributes.flags and WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0 }
@@ -383,6 +519,15 @@ class BackupFolderTest : BaseUITest() {
                 for ((path, text) in ORIGINAL_NAMES_PACK) File(installed, path).apply { parentFile!!.mkdirs(); writeText(text) }
                 assertEquals("Internal storage keeps every original name apart", ORIGINAL_NAMES_PACK.keys,
                     installed.walkTopDown().filter { it.isFile }.map { it.relativeTo(installed).path }.toSet())
+                val original = UniPackFolder(installed).load().loadDetail()
+                assertNull(original.errorDetail)
+                val expectedLedVelocities = original.ledAnimationTable!![0][0][0]!!.map {
+                    (it.ledEvents.first() as LedAnimation.LedEvent.On).velocity
+                }
+                assertEquals("The source must contain each animation once", listOf(5, 6), expectedLedVelocities.sorted())
+                println("Original names before api=${Build.VERSION.SDK_INT} zip=$zip led=$expectedLedVelocities " +
+                    "keyLED=${PackFileNames.children(File(installed, "keyLED")).map { it.name }} " +
+                    "mapping=${PackFileNames.names(File(installed, "keyLED"))}")
                 val exported = runBlocking {
                     if (zip) helper.transferFileToSafZip(listOf(installed), folder, true) { _, _, _ -> }
                     else helper.transferFileToSaf(listOf(installed), folder, true) { _, _, _ -> }
@@ -393,6 +538,29 @@ class BackupFolderTest : BaseUITest() {
                 assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), exported)
                 assertFalse("The move kept its source", installed.exists())
 
+                if (zip) {
+                    val archive = File(internal, "backup.zip")
+                    context.contentResolver.openInputStream(backup.uri)!!.use { input ->
+                        archive.outputStream().use { input.copyTo(it) }
+                    }
+                    try {
+                        ZipFile(archive).use { zipped ->
+                            val ledEntries = zipped.fileHeaders.filter { it.fileName.startsWith("$name/keyLED/") }
+                            println("Original names backup zip=true keyLED=${ledEntries.map { it.fileName }}")
+                            val mapping = ledEntries.singleOrNull { it.fileName.endsWith("/${PackFileNames.MANIFEST}") }
+                            println("Original names backup zip=true mapping=" +
+                                (mapping?.let { zipped.getInputStream(it).bufferedReader().use { reader -> reader.readText() } }
+                                    ?: "none (original entry names)"))
+                        }
+                    } finally {
+                        archive.delete()
+                    }
+                } else {
+                    val ledFolder = requireNotNull(backup.findFile("keyLED"))
+                    println("Original names backup zip=false keyLED=${ledFolder.listFiles().map { it.name }} " +
+                        "mapping=${readText(requireNotNull(ledFolder.findFile(PackFileNames.MANIFEST)))}")
+                }
+
                 val workspace = File(internal, "restored-$name").apply { check(mkdir()) }
                 val restored = runBlocking {
                     if (zip) helper.transferSafZipToFile(listOf(backup), workspace, true) { _, _, _ -> }
@@ -400,25 +568,14 @@ class BackupFolderTest : BaseUITest() {
                 }
                 assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), restored)
                 val pack = File(workspace, name).also { FileManager.removeDoubleFolder(it.path) }
-                assertOriginalNamesPack(pack)
+                println("Original names restored api=${Build.VERSION.SDK_INT} zip=$zip result=$restored " +
+                    "keyLED=${PackFileNames.children(File(pack, "keyLED")).map { it.name }} " +
+                    "mapping=${PackFileNames.names(File(pack, "keyLED"))}")
+                assertOriginalNamesPack(pack, expectedLedVelocities)
             }
         } finally {
             FileManager.deleteDirectory(internal)
         }
-    }
-
-    private fun assertOriginalNamesPack(root: File) {
-        val pack = UniPackFolder(root)
-        pack.load().loadDetail()
-        assertNull(pack.errorDetail)
-        assertEquals(listOf("lower", "upper", "composed", "decomposed"), (0..3).map {
-            pack.soundTable!![0][0][it]!!.first().file.readText()
-        })
-        assertEquals(listOf(5, 6), pack.ledAnimationTable!![0][0][0]!!.map {
-            (it.ledEvents.first() as LedAnimation.LedEvent.On).velocity
-        })
-        assertEquals("delay 10\n", pack.autoPlayFile!!.readText())
-        assertEquals(1, root.walkTopDown().count { it.isFile && it.readText() == "delay 20\n" })
     }
 
     private fun readText(document: DocumentFile): String =
@@ -484,7 +641,9 @@ class BackupFolderTest : BaseUITest() {
 
     private fun scrollTo(selector: BySelector): UiObject2? {
         device.wait(Until.findObject(selector), SHORT_WAIT_MS)?.let { return it }
-        val content = device.wait(Until.findObject(By.scrollable(true).pkg(PACKAGE_NAME)), WAIT_MS) ?: return null
+        // The tab bar and the settings categories on the left scroll too; the content is the rightmost.
+        device.wait(Until.hasObject(By.scrollable(true).pkg(PACKAGE_NAME)), WAIT_MS)
+        val content = device.findObjects(By.scrollable(true).pkg(PACKAGE_NAME)).maxByOrNull { it.visibleBounds.left } ?: return null
         return content.scrollUntil(Direction.DOWN, Until.findObject(selector))
     }
 
@@ -608,7 +767,7 @@ class BackupFolderTest : BaseUITest() {
 
     private fun forgetBackupFolder() {
         releaseHeldPermissions()
-        prefs.backupSafUri = null
+        prefs.restore(PreferenceManager::backupSafUri, null)
     }
 
     private companion object {

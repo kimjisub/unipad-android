@@ -78,4 +78,9 @@ Java_com_kimjisub_launchpad_audio_OboeAudioEngine_nativeStopAllVoices(JNIEnv*, j
     if (sEngine) sEngine->stopAllVoices();
 }
 
+JNIEXPORT jint JNICALL
+Java_com_kimjisub_launchpad_audio_OboeAudioEngine_nativeOutputToken(JNIEnv*, jobject) {
+    return sEngine ? sEngine->outputToken() : 0;
+}
+
 } // extern "C"

@@ -1,24 +1,20 @@
 <resources>
 	<string name="languageCode">vi</string>
 	<string name="language">Tiếng Việt</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Chấp nhận</string>
 	<string name="cancel">Hủy</string>
 	<string name="warning">Cảnh báo</string>
 	<string name="error">LỖI</string>
 	<string name="errOccur">Đã xảy ra lỗi.</string>
-	<string name="wait_a_sec">Chờ một chút…</string>
 	<string name="importing">Đang nhập</string>
 	<string name="loading">Đang tải</string>
 	<string name="loading_phase_info">Đang đọc thông tin…</string>
 	<string name="loading_phase_keysound">Đang tải âm thanh…</string>
 	<string name="loading_phase_keyled">Đang tải LED…</string>
 	<string name="loading_phase_autoplay">Đang tải tự động phát…</string>
-	<string name="loading_phase_audio">Đang tải audio…</string>
 	<string name="download">Tải xuống</string>
 	<string name="downloadWaiting">Chờ Tải xuống</string>
 	<string name="downloaded">Đã tải xuống</string>
@@ -28,7 +24,6 @@
 	<string name="edit">Chỉnh sửa</string>
 	<string name="ignore">Bỏ qua</string>
 	<string name="apply">Áp dụng</string>
-	<string name="restart">Khởi động lại</string>
 	<string name="using">Đang dùng</string>
 	<string name="path">Đường dẫn</string>
 	<string name="quit">Thoát</string>
@@ -39,12 +34,12 @@
 	<string name="general">Chung</string>
 	<string name="notice">Thông báo</string>
 	<string name="newUniPack">UniPack Mới</string>
-	<string name="exceptionOccurred">Đã Xảy Ra Ngoại Lệ</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Kết nối thiết bị MIDI</string>
 	<string name="import_unipack">Nhập UniPack</string>
 	<string name="store">Cửa hàng</string>
+	<string name="main_tab_library">Thư viện</string>
 
 	<!--Setting-->
 	<string name="setting">Cài đặt</string>
@@ -60,7 +55,6 @@
 	<!--Community-->
 	<string name="community">Cộng đồng</string>
 	<string name="officialHomepage">Trang chủ Chính thức</string>
-	<string name="officialHomepage_">Trang chủ Chính thức UniPad</string>
 	<string name="officialFacebook">Facebook Chính thức</string>
 	<string name="officialFacebook_">Hỗ trợ Kỹ thuật</string>
 	<string name="facebookCommunity">Cộng đồng Facebook</string>
@@ -68,7 +62,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Tiếng Hàn</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk tới Dev. kimjisub</string>
 	<string name="kakaotalk_">Ngoài Hỗ trợ Kỹ thuật</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -82,7 +75,7 @@
 	<string name="fileSize">Kích thước File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Tự động phát</string>
 	<string name="guidePlay">Hướng dẫn</string>
 	<string name="stepPractice">Từng bước</string>
@@ -108,46 +101,40 @@
 	<!--Version-->
 	<string name="update_check">Kiểm tra cập nhật</string>
 	<string name="update_offer_title">Đã có phiên bản mới</string>
-	<string name="update_offer_body">Tải ngay hoặc để sau. Chọn thời điểm cài đặt sau khi bạn chơi xong.</string>
 	<string name="update_download">Tải phiên bản mới</string>
 	<string name="update_later">Để sau</string>
 	<string name="update_downloading_title">Đang tải phiên bản mới</string>
 	<string name="update_ready_title">Phiên bản mới đã sẵn sàng</string>
-	<string name="update_ready_body">Cài đặt sẽ khởi động lại ứng dụng. Bạn sẽ quay về danh sách pack.</string>
 	<string name="update_install">Cài đặt và khởi động lại</string>
 	<string name="update_none">Hiện không có bản cập nhật nào.</string>
-	<string name="update_check_failed">Không thể kiểm tra cập nhật. Hãy kiểm tra kết nối rồi thử lại.</string>
-	<string name="update_check_again">Kiểm tra lại</string>
+	<string name="update_check_failed_title">Không thể kiểm tra cập nhật</string>
 	<string name="update_close">Đóng</string>
-	<string name="update_failed">Không thể hoàn tất cập nhật. Bạn có thể thử lại sau.</string>
+	<string name="update_failed_title">Cập nhật không thành công</string>
 	<string name="update_retry">Thử lại</string>
 	<string name="update_check_in_store">Kiểm tra trong cửa hàng</string>
-	<string name="update_unsupported">Trên thiết bị này, vui lòng kiểm tra cập nhật trong cửa hàng.</string>
-	<string name="update_store_notice">Đang kiểm tra trên Google Play. Cập nhật ứng dụng có thể đóng UniPad.</string>
+	<string name="update_in_app_unavailable">Không thể cập nhật trong ứng dụng</string>
+	<string name="update_store_ask">Mở Google Play?</string>
 	<string name="update_store_open">Mở cửa hàng</string>
-	<string name="update_store_unavailable">Không thể mở cửa hàng. Vui lòng kiểm tra lại sau.</string>
+	<string name="update_store_open_failed">Không thể mở cửa hàng</string>
 
-	<string name="permissionRequire">Cần quyền truy cập bộ nhớ ngoài để lưu file dự án.\nXin cấp quyền cho đặc quyền này.</string>
-	<string name="permissionDenied">Ứng dụng cần quyền truy cập bộ nhớ ngoài.\nVui lòng bật quyền trong [Cài đặt] > [Quyền]</string>
+	<string name="storagePermissionTitle">Cần quyền truy cập bộ nhớ để lưu gói</string>
+	<string name="openSettings">Mở cài đặt</string>
 	<string name="guide_download_new">Tải pack mới</string>
 	<string name="guide_import_external">Nhập pack đã tải</string>
-	<string name="guide_restore_packs">Khôi phục pack bị mất</string>
-	<string name="guide_empty_title">Chơi UniPack đầu tiên của bạn</string>
-	<string name="guide_empty_step_get">Lấy pack: chạm %1$s để dùng Cửa hàng, hoặc %2$s cho tệp .zip bạn đã có.</string>
-	<string name="guide_empty_step_play">Chạm vào pack trong danh sách, rồi chạm %1$s.</string>
-	<string name="guide_empty_step_pads">Không có Launchpad? Chỉ cần chạm vào các pad trên màn hình.</string>
-	<string name="guide_empty_link">Hướng dẫn bắt đầu</string>
 	<string name="unipack_play">Chơi</string>
-	<string name="doYouWantToDeleteUniPack">Bạn có muốn xóa dự án này không?</string>
+	<string name="deletePackTitle">Xóa \"%1$s\"</string>
+	<string name="deleteFailed">Không xóa được</string>
 	<string name="importComplete">Đã nhập pack!</string>
 	<string name="importPlayNow">Chơi ngay</string>
 	<string name="importFailed">Nhập thất bại</string>
+	<string name="import_not_zip">Không phải tệp zip</string>
+	<string name="import_not_unipack">Không phải UniPack</string>
+	<string name="import_cannot_open">Không mở được tệp này</string>
+	<string name="import_pick_another">Chọn tệp khác</string>
+	<string name="import_pack_structure">Cấu trúc pack</string>
+	<string name="close">Đóng</string>
 	<string name="copied">Đã sao chép vào clipboard.</string>
-	<string name="skinMemoryErr">Không thể áp dụng skin.\nKhởi động lại ứng dụng.</string>
-	<string name="skinErr">Không thể áp dụng skin.\nĐặt lại skin.</string>
 
-	<string name="outOfMemory">Hết bộ nhớ..\nGiải phóng bộ nhớ và thử lại.</string>
-	<string name="outOfCPU">Không thể khởi động pack\ndo cấu hình điện thoại…\nThử lại.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Mở</string>
@@ -155,12 +142,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Không thể thoát khi đang tải pack</string>
-	<string name="UnableToAccessServer">Không thể truy cập máy chủ.</string>
 
 	<!--Theme-->
 	<string name="theme">Giao diện</string>
-	<string name="requireRestart">Cần khởi động lại ứng dụng.</string>
-	<string name="doYouWantToRestartApp">Bạn có muốn khởi động lại ứng dụng không?</string>
 
 	<string name="theme_import_success">Nhập giao diện thành công.</string>
 	<string name="theme_import_failed">Nhập giao diện thất bại.</string>
@@ -169,10 +153,7 @@
 	<string name="theme_delete_confirm">Xóa \"%s\"?</string>
 	<string name="theme_add_title">Thêm Giao Diện</string>
 	<string name="theme_add_zip">Nhập file ZIP</string>
-	<string name="theme_add_zip_desc">Nhập file giao diện .zip từ thiết bị của bạn.</string>
 	<string name="theme_add_create">Tạo giao diện riêng</string>
-	<string name="theme_add_create_desc">Tìm hiểu cách tạo giao diện tùy chỉnh.</string>
-	<string name="theme_apk_deprecated">Giao diện dạng APK không còn được hỗ trợ. Vui lòng sử dụng giao diện ZIP thay thế.</string>
 	<string name="theme_type_builtin">Tích hợp</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -183,7 +164,6 @@
 	<string name="settings_storage">Bộ nhớ</string>
 	<string name="settings_theme">Giao diện</string>
 	<string name="settings_storage_download">Bộ nhớ Tải xuống</string>
-	<string name="settings_developer">Nhà phát triển</string>
 	<string name="settings_app">Ứng dụng</string>
 	<string name="settings_user">Người dùng</string>
 	<string name="settings_device">Thiết bị</string>
@@ -209,7 +189,7 @@
 	<string name="MPP_padSize">Kích thước Pad</string>
 	<string name="MPP_chain">Chuỗi</string>
 	<string name="MPP_soundFiles">File Âm thanh</string>
-	<string name="MPP_ledEvents">Sự kiện Led</string>
+	<string name="MPP_ledEvents">Sự kiện LED</string>
 	<string name="MPP_fileSize">Kích thước File</string>
 	<string name="MPP_playCount">Số lần Chơi</string>
 	<string name="MPP_downloadedDate">Ngày Tải xuống</string>
@@ -229,6 +209,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Trang web</string>
 	<string name="cd_bookmark">Đánh dấu</string>
+	<string name="cd_more">Tùy chọn khác</string>
 	<string name="cd_delete">Xóa</string>
 	<string name="cd_logo">Logo UniPad</string>
 	<string name="cd_autoplay_prev">Trước</string>
@@ -246,8 +227,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">Bộ nhớ riêng của ứng dụng. Không cần quyền. Xóa khi gỡ ứng dụng.</string>
-	<string name="workspace_desc_documents_android10">Thư mục Tài liệu chia sẻ. Chỉ có trên Android 10.</string>
-	<string name="workspace_desc_external_sd">Bộ nhớ thẻ SD ngoài. Có thể chuyển giữa các thiết bị.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Sao lưu)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -274,7 +253,6 @@
 	<string name="transfer_result_failed">Thất bại</string>
 	<string name="transfer_done">Hoàn tất</string>
 	<string name="transfer_no_items">Chưa chọn UniPack nào</string>
-	<string name="transfer_select_source">Chọn nguồn</string>
 	<string name="transfer_format_label">Định dạng</string>
 	<string name="transfer_format_folder">Thư mục</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -291,31 +269,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">Sao lưu</string>
-	<string name="backup_description">Kết nối với thư mục Documents/Unipad</string>
 	<string name="backup_grant_access">Kết nối thư mục sao lưu</string>
 	<string name="backup_revoke">Ngắt kết nối thư mục sao lưu</string>
 	<string name="backup_invalid_folder">Vui lòng chọn thư mục Documents/Unipad</string>
 	<string name="backup_permission_refused">UniPad không thể giữ quyền truy cập thư mục này. Hãy chọn lại Documents/Unipad.</string>
 	<string name="picker_unavailable">Không có ứng dụng nào trên thiết bị này có thể chọn tệp hoặc thư mục.</string>
 	<string name="backup_backup_button">Sao lưu</string>
-	<string name="backup_backup_description">Sao chép UniPacks vào thư mục sao lưu</string>
 	<string name="backup_restore_button">Khôi phục</string>
-	<string name="backup_restore_description">Sao chép UniPacks từ thư mục sao lưu</string>
-	<string name="backup_guide_title">Kết nối thư mục sao lưu</string>
-	<string name="backup_guide_description">Kết nối thư mục Documents/Unipad để sao lưu hoặc khôi phục UniPacks của bạn.\nThư mục này vẫn tồn tại ngay cả khi gỡ ứng dụng.</string>
-	<string name="backup_guide_step1">1. Trình chọn thư mục sẽ mở</string>
-	<string name="backup_guide_step2">2. Nếu Documents/Unipad tồn tại, hãy chọn nó</string>
-	<string name="backup_guide_step3">3. Nếu không, tạo thư mục "Unipad" trong Documents và chọn nó</string>
-	<string name="backup_guide_continue">Tiếp tục</string>
 	<string name="backup_recovery_title">Tìm thấy UniPacks</string>
-	<string name="backup_recovery_message">Tìm thấy %d UniPacks trong thư mục sao lưu.\nBạn có muốn khôi phục không?</string>
 	<string name="backup_recovery_restore">Khôi phục</string>
 	<string name="backup_recovery_later">Để sau</string>
 	<string name="settings_play">Chơi nhạc</string>
 	<string name="trace_log_classic">Hiện số thứ tự trên pad</string>
-	<string name="trace_log_classic_desc">Khi bật Ghi dấu vết lúc chơi, hiển thị thứ tự chạm bằng số trên từng pad thay vì đường kẻ và chấm</string>
 	<string name="slide_mode">Trượt qua các pad</string>
-	<string name="slide_mode_desc">Kéo ngón tay sang một pad sẽ phát pad đó và dừng pad vừa rời khỏi</string>
 	<string name="no_app_for_link">Không có ứng dụng nào trên thiết bị này mở được liên kết này.</string>
 	<string name="trace_display_style">Kiểu hiển thị dấu vết</string>
 	<string name="trace_numbers">Số</string>
@@ -419,5 +385,83 @@
 	<string name="first_play_menu_help">Trợ giúp khi chơi</string>
 	<string name="first_play_menu_help_desc">Khi không có âm thanh</string>
 	<string name="first_play_set_title">Hiện lại mẹo chơi lần đầu</string>
-	<string name="first_play_set_desc">Hiện lại các mẹo một lần nữa: trong Cửa hàng nếu bạn chưa có pack, và lần tới khi bạn mở một pack</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">Thử thách một đoạn</string>
+	<string name="challenge_section_name">Đoạn %1$d</string>
+	<string name="challenge_select_title">Một đoạn theo nhịp của bạn</string>
+	<string name="challenge_select_detail">%1$s · %2$s · Dễ</string>
+	<string name="challenge_select_text">Trò chơi sẽ chờ đến khi bạn nhấn đúng pad.</string>
+	<string name="challenge_prepare">Chuẩn bị</string>
+	<string name="challenge_back_to_free_play">Quay lại chơi tự do</string>
+	<string name="challenge_back_short">Quay lại</string>
+	<string name="challenge_preparing_title">Đang chuẩn bị âm thanh</string>
+	<string name="challenge_preparing_text">Bạn có thể nhấn “Bắt đầu” khi chuẩn bị xong.</string>
+	<string name="challenge_start">Bắt đầu</string>
+	<string name="challenge_ready_title">Sẵn sàng bắt đầu</string>
+	<string name="challenge_ready_text">Số 1 trong khung nét liền là mục tiêu hiện tại, số 2 trong khung nét đứt là mục tiêu tiếp theo. Đây không phải vị trí pad hay số chuỗi. Không có giới hạn thời gian và không tính điểm.</string>
+	<string name="challenge_progress">Xong %1$d / %2$d</string>
+	<string name="challenge_progress_short">Xong %1$d/%2$d</string>
+	<string name="challenge_current_target">Mục tiêu hiện tại:</string>
+	<string name="challenge_press_text">Nhấn số 1 trong khung nét liền.</string>
+	<string name="challenge_pause">Tạm dừng</string>
+	<string name="challenge_target_short_before">Mục tiêu</string>
+	<string name="challenge_target_short_after">· nét liền</string>
+	<string name="challenge_pause_short">Dừng</string>
+	<string name="challenge_paused_title">Đã tạm dừng</string>
+	<string name="challenge_paused_text">Nhấn “Tiếp tục” để chờ ở mục tiêu tiếp theo.</string>
+	<string name="challenge_continue">Tiếp tục</string>
+	<string name="challenge_start_over">Làm lại từ đầu</string>
+	<string name="challenge_lost_title">Đã tạm dừng vì phần chuẩn bị bị gián đoạn</string>
+	<string name="challenge_lost_text">Hãy kiểm tra lại âm thanh và dữ liệu của đoạn.</string>
+	<string name="challenge_prepare_again">Chuẩn bị lại</string>
+	<string name="challenge_preparing_again_text">Trò chơi sẽ không tự bắt đầu khi chuẩn bị xong.</string>
+	<string name="challenge_ready_again_title">Bạn có thể bắt đầu lại</string>
+	<string name="challenge_ready_again_text">Lần chơi trước đã dừng vì phần chuẩn bị bị gián đoạn.</string>
+	<string name="challenge_start_from_beginning">Bắt đầu từ đầu</string>
+	<string name="challenge_failed_title">Không thể chuẩn bị trò chơi</string>
+	<string name="challenge_failed_text">Hãy chuẩn bị lại hoặc quay lại chơi tự do.</string>
+	<string name="challenge_failed_retry">Thử lại</string>
+	<string name="challenge_damaged_title">Không thể chuẩn bị vì dữ liệu trò chơi bị hỏng</string>
+	<string name="challenge_damaged_text">Bạn vẫn có thể chơi tự do với pack mở được.</string>
+	<string name="challenge_none_title">Pack này không có trò chơi được chuẩn bị sẵn</string>
+	<string name="challenge_none_text">Bạn có thể chơi tự do.</string>
+	<string name="challenge_unconfirmed_title">Không thể xác nhận âm thanh</string>
+	<string name="challenge_unconfirmed_text">Vui lòng chuẩn bị lại.</string>
+	<string name="challenge_completed_title">Đã xong một đoạn</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="other">Bạn đã chơi hết %1$d mục tiêu theo nhịp của mình.</item>
+	</plurals>
+	<string name="challenge_try_again">Chơi lại</string>
+	<string name="challenge_retry_title">Chuẩn bị để chơi lại</string>
+	<string name="challenge_retry_text">Chơi lại cùng đoạn này từ đầu.</string>
+	<string name="challenge_chain_title">Quay lại chơi tự do?</string>
+	<string name="challenge_chain_text">Muốn đổi chuỗi, bạn phải thoát trò chơi.</string>
+	<string name="challenge_keep_playing">Tiếp tục chơi</string>
+	<string name="challenge_gone_title">Không thể mở pack ban đầu</string>
+	<string name="challenge_gone_text">Hãy chọn một pack khác trong danh sách.</string>
+	<string name="challenge_go_to_list">Đến danh sách pack</string>
+	<string name="challenge_target_description">Mục tiêu hiện tại, hàng %1$d, cột %2$d, xong %3$d trên %4$d</string>
+	<string name="preview_name">Nghe thử</string>
+	<string name="preview_playing">Đang phát</string>
+	<string name="preview_stopped">Đã dừng</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Lấy pack</string>
+	<string name="first_play_step_open">Mở</string>
+	<string name="first_play_store_title">Chọn bài bạn thích</string>
+	<string name="first_play_store_body">Chạm vào một bài trong danh sách để tải tại đây.</string>
+	<string name="first_play_store_net">Cần kết nối internet để tải pack.</string>
+	<string name="first_play_store_hide">Ẩn mẹo</string>
+	<string name="store_listfail_title">Không tải được danh sách pack</string>
+
+	<string name="empty_title">Chạm vào pad để chơi nhạc</string>
+	<string name="empty_body">Tải gói từ Cửa hàng và chơi ngay. Không cần Launchpad.</string>
+	<string name="empty_primary">Tải gói</string>
+	<string name="empty_file">Mở tệp</string>
+	<string name="empty_guide">Hướng dẫn</string>
+	<string name="offline_notice">Bạn đang ngoại tuyến. Kết nối internet để tải gói.</string>
+	<string name="set_restore_title">Khôi phục gói</string>
+	<string name="set_restore_desc">Kết nối thư mục sao lưu (Documents/Unipad) để lấy lại các gói</string>
+	<string name="restore_continue">Tiếp tục</string>
 </resources>

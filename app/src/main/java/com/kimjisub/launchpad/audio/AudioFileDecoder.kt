@@ -32,6 +32,9 @@ import java.util.concurrent.ConcurrentHashMap
  * input, or never ends it, goes back to one frame per input, and that file gets all its attempts unpacked.
  * Any other error of a packed decode only makes that file start over unpacked.
  *
+ * A 16-bit PCM WAVE file never reaches a decoder: [readPcm16Wave] reads its samples, which are exactly
+ * what the decoder would copy through, without the decoder's setup and release on every file.
+ *
  * Its only state is that verdict per decoder, safe to share, so one instance serves every loading thread.
  */
 internal class AudioFileDecoder(
@@ -39,6 +42,8 @@ internal class AudioFileDecoder(
 	private val createCodec: (String) -> MediaCodec = MediaCodec::createDecoderByType,
 	private val pause: (Long) -> Unit = Thread::sleep,
 	private val sdkInt: Int = android.os.Build.VERSION.SDK_INT,
+	// A 16-bit PCM WAVE file is read as it is ([readPcm16Wave]); false sends it to the decoder too.
+	private val readsWaveDirectly: Boolean = true,
 ) {
 
 	/**
@@ -48,6 +53,7 @@ internal class AudioFileDecoder(
 	 * attempt that produced the result only, so an abandoned attempt is never counted twice.
 	 */
 	fun decode(file: File, interrupted: () -> Boolean, onAllocation: ((Int, Int) -> Unit)? = null): DecodedAudio? {
+		if (readsWaveDirectly) readPcm16Wave(file, interrupted, onAllocation)?.let { return it }
 		var attempt = 1
 		var mayPack = true
 		while (true) {

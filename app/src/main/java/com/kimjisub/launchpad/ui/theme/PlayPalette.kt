@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.luminance
  * user-customizable via theme packs.
  */
 object PlayPalette {
+	/** Problem-group headings and line numbers on the built-in light menu. */
+	val problemGroupOnLight = Color(0xFF4B5260)
+
 	/** Primary accent for the Play screen (progress, active state highlights). */
 	val accent = Color(0xFFE8A44A)
 

@@ -53,7 +53,8 @@ bool AudioEngine::openStreamLocked() {
     }
 
     const int sampleRate = stream_->getSampleRate();
-    if (sampleRate != outputSampleRate_.exchange(sampleRate)) {
+    const bool rateChanged = sampleRate != outputSampleRate_.exchange(sampleRate);
+    if (rateChanged) {
         // A new device may run at another rate (Bluetooth 44.1 kHz vs speaker 48 kHz); voices
         // that survive a reopen would otherwise play at the wrong pitch.
         std::lock_guard<std::mutex> lock(voiceMutex_);
@@ -74,6 +75,10 @@ bool AudioEngine::openStreamLocked() {
         return false;
     }
 
+    const int32_t deviceId = stream_->getDeviceId();
+    if (rateChanged || deviceId != deviceId_) route_.fetch_add(1);
+    deviceId_ = deviceId;
+    open_ = true;
     LOGI("Audio engine started successfully");
     return true;
 }
@@ -86,6 +91,8 @@ void AudioEngine::onErrorAfterClose(oboe::AudioStream* stream, oboe::Result erro
     // stop() or a newer start() may have run while Oboe was closing this stream; only the
     // stream we still own is replaced.
     if (stopping_.load() || stream_.get() != stream) return;
+    open_ = false;
+    route_.fetch_add(1);
     stream_.reset();
     if (openStreamLocked()) {
         LOGI("Reopened stream after disconnect");
@@ -101,6 +108,7 @@ void AudioEngine::stopLocked() {
     // Flag first so a callback that is already scheduled returns Stop instead of touching
     // the voices while the stream is torn down.
     stopping_ = true;
+    open_ = false;
     auto stream = stream_;
     stream_.reset();
     if (stream) {

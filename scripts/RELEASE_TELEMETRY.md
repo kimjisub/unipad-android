@@ -57,7 +57,10 @@ kept, and the reserved `telemetry-observer` pack is populated from the existing
 audio-output fixture (sound files go in `sounds/`, owned by the app). This pack
 and the installation stay on the emulator. Before launching the app, the command
 sets `files/` and the fixture tree to the app owner, removes group/other access
-and restores app-specific SELinux labels, including when `files/` did not exist.
+and gives them the SELinux label of the app's data folder, including when `files/` did
+not exist, then reads every label back; one that differs stops the run (a file pushed
+after the app was reinstalled can keep the earlier install's categories, and the app
+cannot open it).
 The JSON includes `ls -ldZ` output for `files/` and `files/UniPack`. Use a fresh rental for an isolated
 observation. The app is stopped before debug Analytics is enabled, then launched,
 and its pack row, Play control and pad are located in the screen hierarchy.

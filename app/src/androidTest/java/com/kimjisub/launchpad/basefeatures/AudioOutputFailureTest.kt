@@ -1,16 +1,17 @@
 package com.kimjisub.launchpad.basefeatures
 
-import android.app.LocaleManager
-import android.os.LocaleList
-import android.view.accessibility.AccessibilityEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.kimjisub.launchpad.TestCaptures
+import androidx.test.uiautomator.By
+import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ActivityReadiness
+import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.audio.OboeAudioEngine
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,10 +21,8 @@ import org.koin.core.module.Module
 import org.koin.dsl.module
 import java.util.Locale
 import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 
 /** Injects engine failures; it does not simulate or establish a real phone-call failure. */
 @RunWith(AndroidJUnit4::class)
@@ -32,14 +31,12 @@ class AudioOutputFailureTest {
     private lateinit var doubles: Module
     private val startGate = CountDownLatch(1)
     @Volatile private var failDuringDecode = false
-    private lateinit var localeManager: LocaleManager
-    private lateinit var originalLocales: LocaleList
+    private var originalLanguage = ""
 
     @Before fun setUp() {
         screen = FeatureScreen()
-        check(android.os.Build.VERSION.SDK_INT >= 33) { "This suite requires API 33+" }
-        localeManager = screen.context.getSystemService(LocaleManager::class.java)
-        originalLocales = localeManager.applicationLocales
+        ActivityReadiness.wakeForTest(screen.device)
+        originalLanguage = AppLanguage.get()
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
         screen.install()
@@ -65,83 +62,86 @@ class AudioOutputFailureTest {
             screen.close()
         } finally {
             unloadKoinModules(doubles)
-            localeManager.applicationLocales = originalLocales
+            AppLanguage.set(originalLanguage)
         }
     }
 
-    @Test fun outputStartupFailureShowsEnglishNoticeAndClosesPlayback() =
-        assertVisibleNotice(Locale.ENGLISH, "Couldn't open audio output.\nTry opening the pack again.")
+    @Test fun outputStartupFailureOffersEnglishRecoveryActions() =
+        assertRecoveryActions(Locale.ENGLISH, "Can't turn on sound")
 
-    @Test fun outputStartupFailureShowsKoreanNoticeAndClosesPlayback() =
-        assertVisibleNotice(Locale.KOREAN, "소리 출력을 시작하지 못했습니다.\n팩을 다시 열어 주세요.")
+    @Test fun outputStartupFailureOffersKoreanRecoveryActions() =
+        assertRecoveryActions(Locale.KOREAN, "소리를 켤 수 없어요")
 
     @Test fun decodingFailureShowsEnglishReasonsAndKeepsRetry() = assertDecodeNotice(Locale.ENGLISH)
 
     @Test fun decodingFailureShowsKoreanReasonsAndKeepsRetry() = assertDecodeNotice(Locale.KOREAN)
 
+    /**
+     * Both sounds of the pack fail to decode. Nothing opens over the pads: the indicator's red mark and
+     * the menu button say how many failed, the mark opens their list in the menu with each file's name
+     * and reason, "Try again" there asks to load them again, and the menu's quit leads back to the pack
+     * list. Every word is read from the app's own strings in the language the play screen uses.
+     */
     private fun assertDecodeNotice(locale: Locale) {
         failDuringDecode = true
-        localeManager.applicationLocales = LocaleList(locale)
+        AppLanguage.set(locale.language)
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         val activity = screen.resumed()
+        val resources = screen.onMain { activity.resources }
+        assertEquals(locale.language, resources.configuration.locales[0].language)
+        fun text(id: Int) = resources.getString(id)
+        fun plural(id: Int, count: Int) = resources.getQuantityString(id, count, count)
         startGate.countDown()
-        val korean = locale.language == "ko"
-        val title = if (korean) "이 팩의 소리를 열 수 없습니다" else "Cannot open this pack’s sounds"
-        screen.node(androidx.test.uiautomator.By.text(title))
-        screen.node(androidx.test.uiautomator.By.text(if (korean) "소리 2개를 재생할 수 없습니다" else "2 sounds cannot be played"))
+        val files = listOf("silence.wav", "silence2.wav")
+        val count = plural(R.plurals.sound_prep_failed, files.size)
+        screen.node(By.res("play_indicator_problem").hasDescendant(By.desc(count)))
+        screen.node(By.desc(plural(R.plurals.cd_menu_sounds_failed, files.size)))
         assertTrue("The failure must stay open for retry", !activity.isFinishing && !activity.isDestroyed)
+        screen.capture("audio-decoding-mark-${locale.language}")
+
+        screen.click(By.res("play_indicator_problem"))
+        screen.node(By.res("menu_page_title").text(count))
+        files.forEach { name -> screen.node(By.res("menu_sound_failure_list").hasDescendant(By.textContains(name))) }
+        val reasons = screen.node(By.res("menu_sound_failure_list"))
+            .findObjects(By.textContains(text(R.string.audio_load_reason_decode)))
+        assertEquals("One group gives the reason and count once", 1, reasons.size)
+        screen.node(By.text(text(R.string.audio_load_reason_decode) + " · " + files.size))
         screen.capture("audio-decoding-reasons-${locale.language}")
-        screen.click(androidx.test.uiautomator.By.text(if (korean) "자세히 보기" else "Details"))
-        screen.node(androidx.test.uiautomator.By.textContains("silence.wav"))
-        screen.node(androidx.test.uiautomator.By.textContains("silence2.wav"))
-        screen.click(androidx.test.uiautomator.By.text(if (korean) "닫기" else "Close"))
-        screen.node(androidx.test.uiautomator.By.text(title))
-        screen.click(androidx.test.uiautomator.By.text(if (korean) "팩 목록" else "Pack list"))
-        screen.await("Pack list action did not close the failed pack") { activity.isFinishing || activity.isDestroyed }
+
+        // "Try again" asks once more before playback stops; cancelling keeps the pack open.
+        screen.node(By.text(text(R.string.audio_load_retry)))
+        screen.click(By.res("menu_sound_retry"))
+        screen.node(By.res("menu_retry_confirm"))
+        screen.node(By.text(text(R.string.sound_retry_load_again)))
+        screen.click(By.res("menu_retry_cancel"))
+        screen.node(By.res("menu_sound_failure_list"))
+        assertTrue("Cancelling the retry must keep the pack open", !activity.isFinishing && !activity.isDestroyed)
+
+        // Back on the menu's main page, its first row still leads to the list, and quit returns to the pack list.
+        // The menu's own Back button, in the app's window: the system navigation bar's Back has the same description.
+        screen.click(By.pkg(activity.packageName).desc(text(R.string.menu_back)))
+        screen.node(By.res("menu_sound_failures"))
+        screen.click(By.desc(text(R.string.quit)))
+        screen.await("Quit did not close the failed pack") { activity.isFinishing || activity.isDestroyed }
     }
 
-    private fun assertVisibleNotice(locale: Locale, expected: String) {
+    private fun assertRecoveryActions(locale: Locale, expected: String) {
         failDuringDecode = false
-        val captureName = "audio-output-failure"
-        localeManager.applicationLocales = LocaleList(locale)
+        AppLanguage.set(locale.language)
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         val activity = screen.resumed()
         assertEquals(locale.language, screen.onMain { activity.resources.configuration.locales[0].language })
-        // Toasts are noninteractive system windows, so read their displayed accessibility event
-        // rather than looking for an app view. Capture immediately while that same toast is visible.
-        val shownMessages = CopyOnWriteArrayList<String>()
-        val shown = try {
-            screen.instrumentation.uiAutomation.executeAndWaitForEvent(
-                {
-                    startGate.countDown()
-                    screen.await("Playback must close after the engine fails") {
-                        screen.onMain { activity.isFinishing || activity.isDestroyed }
-                    }
-                    screen.capture("$captureName-closed-${locale.language}")
-                },
-                { event ->
-                    val isToast = event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED &&
-                        event.className?.toString() == "android.widget.Toast"
-                    if (isToast) shownMessages += event.text.toString()
-                    isToast && event.packageName?.toString() == screen.context.packageName &&
-                        event.text.firstOrNull()?.toString() == expected
-                },
-                10000,
-            )
-        } catch (error: TimeoutException) {
-            screen.capture("$captureName-missing-${locale.language}")
-            throw AssertionError("No displayed toast with exact text: $expected; received: $shownMessages", error)
-        }
-        screen.instrumentation.uiAutomation.waitForIdle(100, 1000)
-        screen.capture("$captureName-visible-${locale.language}")
-        // Android also appends the application label; the first entry is the displayed message.
-        assertEquals(expected, shown.text.first().toString())
-        assertTrue(TestCaptures.save(screen.device, "basefeatures-captures/$captureName-${locale.language}-event.txt") {
-            it.writeText(shown.toString())
-            true
-        })
-        screen.await("Playback must still close after output startup fails") {
-            screen.onMain { activity.isFinishing || activity.isDestroyed }
+        startGate.countDown()
+        screen.node(By.text(expected))
+        assertFalse("Startup failure must keep recovery actions on screen", activity.isFinishing || activity.isDestroyed)
+        screen.capture("audio-output-failure-actions-${locale.language}")
+        screen.node(By.text(screen.text(R.string.pack_problem_list)))
+        val before = screen.onMain { screen.vm() }
+        // Recover the engine before reopening; this exercises the real startup callback and reload.
+        failDuringDecode = true
+        screen.click(By.res("pack_problem_primary"))
+        screen.await("Open again did not create a fresh playable screen") {
+            runCatching { screen.onMain { screen.vm() !== before && screen.vm().uiLoaded && screen.vm().packFailureTitle == null } }.getOrDefault(false)
         }
     }
 }

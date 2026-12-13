@@ -6,6 +6,7 @@ import com.kimjisub.launchpad.analytics.UsageAnalytics
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.manager.ChannelManager.Channel
 import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.runner.AutoPlayRunner
 import com.kimjisub.launchpad.unipack.runner.LedRunner
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import io.mockk.every
@@ -62,6 +63,7 @@ class PlayActivityViewModelPracticeTransitionsTest {
         vm.soundRunner = mockk<SoundRunner>(relaxed = true).also { sound ->
             every { sound.soundOn(any(), any(), any()) } answers {
                 sounds += Output(vm.chain.value, firstArg(), secondArg(), scheduler.currentTime)
+                true
             }
         }
         vm.ledRunner = mockk<LedRunner>(relaxed = true).also { led ->
@@ -118,6 +120,95 @@ class PlayActivityViewModelPracticeTransitionsTest {
             Dispatchers.resetMain()
         }
     }
+
+    @Test fun missingAutoplayStillEndsTheCurrentMode() {
+        start("delay 500\non 1 1\ndelay 5000\n")
+        vm.switchPlayMode(PlayMode.None)
+        scheduler.runCurrent()
+        vm.unipack.autoPlayTable = null
+        vm.switchPlayMode(PlayMode.AutoPlay)
+        scheduler.runCurrent()
+        assertFalse(vm.autoPlayRunner!!.active)
+        assertEquals(PlayMode.None, vm.playMode)
+        assertFalse(vm.autoPlayControlVisible)
+        assertGuides()
+    }
+
+    private fun queuedCompletion(delayedDelivery: Boolean) {
+        start("delay 500\non 1 1\ndelay 5000\n")
+        vm.switchPlayMode(PlayMode.None)
+        scheduler.runCurrent()
+        val runScheduler = TestCoroutineScheduler()
+        val runScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(runScheduler))
+        val runner = vm.autoPlayRunner!!
+        runner.javaClass.getDeclaredField("scope").apply { isAccessible = true }.set(runner, runScope)
+        val table = vm.unipack.autoPlayTable
+        var deliverEnd: (() -> Unit)? = null
+        if (delayedDelivery) {
+            val field = runner.javaClass.getDeclaredField("listener").apply { isAccessible = true }
+            val screenListener = field.get(runner) as AutoPlayRunner.Listener
+            field.set(runner, object : AutoPlayRunner.Listener by screenListener {
+                override fun onEnd(runGeneration: Long) { deliverEnd = { screenListener.onEnd(runGeneration) } }
+            })
+        }
+        try {
+            // Finish off the main thread, leaving its end callback queued on the screen.
+            vm.unipack.autoPlayTable = null
+            vm.switchPlayMode(PlayMode.AutoPlay)
+            runScheduler.runCurrent()
+            assertFalse(runner.active)
+            vm.unipack.autoPlayTable = table
+            vm.switchPlayMode(PlayMode.None)
+            vm.switchPlayMode(PlayMode.GuidePlay)
+            runScheduler.runCurrent()
+            // Also cover a completion delivered to the listener only after the restart.
+            if (delayedDelivery) checkNotNull(deliverEnd).invoke()
+            scheduler.runCurrent()
+            assertTrue(runner.active)
+            assertEquals(PlayMode.GuidePlay, vm.playMode)
+            // Controller brightness is throttled to 50 ms; run that tick on the runner too.
+            advance(50)
+            runScheduler.advanceTimeBy(50)
+            runScheduler.runCurrent()
+            scheduler.runCurrent()
+            assertGuides(0 to 0)
+        } finally {
+            runner.stop()
+            runScheduler.runCurrent()
+            runScope.cancel()
+            scheduler.runCurrent()
+        }
+    }
+
+    @Test fun queuedCompletionCannotClearALaterRun() = queuedCompletion(delayedDelivery = false)
+    @Test fun delayedCompletionDeliveryCannotClearALaterRun() = queuedCompletion(delayedDelivery = true)
+
+    private fun immediateRestart(mode: PlayMode) {
+        start("delay 500\non 1 1\ndelay 5000\n")
+        vm.switchPlayMode(PlayMode.None)
+        scheduler.runCurrent()
+        vm.switchPlayMode(mode)
+        advance(50)
+        repeat(3) {
+            // Both taps happen before the cancelled run can deliver its final callbacks.
+            vm.switchPlayMode(PlayMode.None)
+            vm.switchPlayMode(mode)
+            advance(50)
+            assertTrue("The replacement run is active", vm.autoPlayRunner!!.active)
+            assertEquals("A previous run must not switch off the new mode", mode, vm.playMode)
+            assertEquals(mode != PlayMode.AutoPlay, vm.isPracticeMode)
+            if (mode != PlayMode.AutoPlay) assertGuides(0 to 0)
+        }
+        vm.switchPlayMode(PlayMode.None)
+        scheduler.runCurrent()
+        assertFalse(vm.autoPlayRunner!!.active)
+        assertEquals(PlayMode.None, vm.playMode)
+        assertGuides()
+    }
+
+    @Test fun immediateAutoplayRestartKeepsMode() = immediateRestart(PlayMode.AutoPlay)
+    @Test fun immediateTimedGuideRestartKeepsModeAndGuides() = immediateRestart(PlayMode.GuidePlay)
+    @Test fun immediateStepRestartKeepsModeAndGuides() = immediateRestart(PlayMode.StepPractice)
 
     private fun timedGuideAfterReplay(pauseMs: Long) {
         start("on 1 1\ndelay 5000\non 1 2\ndelay 5000\non 1 3\ndelay 5000\n")

@@ -6,8 +6,8 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * The tap-order numbers only appear while the play screen's Trace Log switch is on, so the
- * Settings row has to say what it draws and point at that switch in every language.
+ * The tap-order numbers are chosen in the play menu and in Settings; both name the choice in a
+ * short title of their own in every language, with no sentence under the Settings row.
  */
 class TraceLogClassicStringsTest {
 
@@ -37,20 +37,12 @@ class TraceLogClassicStringsTest {
 	}
 
 	@Test
-	fun everyLocaleDefinesTitleAndDescription() {
-		val missing = localeStrings().filter { (_, s) ->
-			s["trace_log_classic"].isNullOrBlank() || s["trace_log_classic_desc"].isNullOrBlank()
-		}.keys
-		assertTrue("Missing trace_log_classic strings in $missing", missing.isEmpty())
-	}
-
-	@Test
-	fun descriptionNamesThePlayScreenTraceLogSwitch() {
-		val notLinked = localeStrings().filter { (_, s) ->
-			val switchName = s["traceLog"] ?: return@filter false
-			s["trace_log_classic_desc"]?.contains(switchName, ignoreCase = true) != true
-		}.keys
-		assertTrue("Description does not mention the Trace Log switch in $notLinked", notLinked.isEmpty())
+	fun everyLocaleDefinesTheTitleAlone() {
+		val strings = localeStrings()
+		val missing = strings.filter { (_, s) -> s["trace_log_classic"].isNullOrBlank() }.keys
+		assertTrue("Missing trace_log_classic in $missing", missing.isEmpty())
+		val described = strings.filter { (_, s) -> s.containsKey("trace_log_classic_desc") }.keys
+		assertTrue("The Settings row has a description again in $described", described.isEmpty())
 	}
 
 	@Test

@@ -27,6 +27,7 @@ class UniPackColorLengthDeviceTest {
     @Test
     fun overlongColorDoesNotReplaceVisibleLightAndPackCanExit() {
         val screen = FeatureScreen()
+		ActivityReadiness.wakeForTest(screen.device)
         val configurator = Configurator.getInstance()
         val idleTimeout = configurator.waitForIdleTimeout
         configurator.waitForIdleTimeout = 500L
@@ -57,10 +58,9 @@ class UniPackColorLengthDeviceTest {
             scenario = screen.launch(com.kimjisub.launchpad.activity.PlayActivity::class.java) { putExtra("path", root.path) }
             screen.await("Pack did not load") { screen.ready() }
             if (screen.onMain { screen.vm().unipack.errorDetail != null }) {
-                screen.node(By.text(screen.text(R.string.accept)))
+                screen.node(By.res("play_indicator_problem"))
                 capture("color-length-$label-warning")
-                screen.clickText(R.string.accept)
-                assertTrue(screen.device.wait(Until.gone(By.text(screen.text(R.string.accept))), 5000))
+
             }
             screen.await("Pad grid did not lay out") { screen.padBounds().let { pads ->
                 pads.size == 64 && pads.all { it.width() > 0 && it.height() > 0 }

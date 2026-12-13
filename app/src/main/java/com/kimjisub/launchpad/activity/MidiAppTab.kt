@@ -340,7 +340,7 @@ private fun AppPrimaryButton(ui: VirtualMidiPicker.Ui, actions: MidiAppActions) 
 		state is State.Failed -> Triple(R.string.midi_apps_retry, actions::connect, ui.canConnect)
 		else -> Triple(R.string.midi_apps_connect, actions::connect, ui.canConnect)
 	}
-	Button(onClick = action, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+	Button(onClick = action, enabled = enabled, colors = mainActionColors(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
 		Text(stringResource(label))
 	}
 }

@@ -27,11 +27,11 @@ class AppUpdateLayoutTest : BaseUITest() {
             val check = device.wait(Until.findObject(By.text(str(R.string.update_check))), 5000L)
             assertNotNull(check)
             check.click()
-            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_check_failed))), 10000L))
+            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_check_failed_title))), 10000L))
             assertFalse(device.hasObject(By.text(str(R.string.update_none))))
             takeScreenshot("update_lookup_failed")
             source.error = null
-            device.findObject(By.text(str(R.string.update_check_again))).click()
+            device.findObject(By.res("app_update_dialog_confirm")).click()
             assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_none))), 10000L))
             device.pressBack()
             findTestPackRow()
@@ -43,11 +43,11 @@ class AppUpdateLayoutTest : BaseUITest() {
         try {
             MainActivity.appUpdateSourceForTest = { source }
             launchToMainScreen()
-            assertFalse(device.hasObject(By.text(str(R.string.update_unsupported))))
+            assertFalse(device.hasObject(By.text(str(R.string.update_in_app_unavailable))))
             val check = device.wait(Until.findObject(By.text(str(R.string.update_check))), 5000L)
             assertNotNull(check)
             check.click()
-            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_unsupported))), 10000L))
+            assertTrue(device.wait(Until.hasObject(By.text(str(R.string.update_in_app_unavailable))), 10000L))
             assertNotNull(device.findObject(By.text(str(R.string.update_check_in_store))))
             takeScreenshot("update_play_unsupported")
             device.pressBack()
@@ -94,8 +94,7 @@ class AppUpdateLayoutTest : BaseUITest() {
             val picker = device.currentPackageName
             source.emit(UpdateStatus.Downloaded)
             assertEquals("file picker was left", picker, device.currentPackageName)
-            device.pressBack()
-            assertTrue(waitForMainScreen())
+            assertTrue("file picker did not return to Main", closeFilePickerToMain())
             assertFalse(device.hasObject(By.res("app_update_dialog")))
             assertTrue(device.wait(Until.hasObject(noticeSaying(R.string.update_ready_title)), 5000L))
         } finally { MainActivity.appUpdateSourceForTest = null }
@@ -135,12 +134,15 @@ class AppUpdateLayoutTest : BaseUITest() {
             launchToMainScreen()
             val notice = device.wait(Until.findObject(By.res("app_update_notice")), 5000L)
             assertNotNull("compact update control missing", notice)
+            // The panel's own scrolling part, above the notice; the rail beside it scrolls too. Text
+            // drawn at most 1.3 times its size can fit the panel whole: then its last fact is checked.
             val information = device.findObjects(By.scrollable(true))
-                .filter { it.visibleBounds.left < notice.visibleBounds.centerX() }
+                .filter { it.visibleBounds.left < notice.visibleBounds.centerX() && it.visibleBounds.right > notice.visibleBounds.centerX() }
                 .minByOrNull { it.visibleBounds.left }
-            assertNotNull("large text information is not scrollable", information)
+                ?: device.findObject(By.desc(str(R.string.MPT_playCount)))
+            assertNotNull("large text information is neither scrollable nor whole", information)
             takeScreenshot("update_information_above_notice")
-            assertTrue("scrolling information extends behind the update control: ${information!!.visibleBounds}, ${notice.visibleBounds}",
+            assertTrue("information extends behind the update control: ${information!!.visibleBounds}, ${notice.visibleBounds}",
                 information.visibleBounds.bottom <= notice.visibleBounds.top)
         } finally {
             MainActivity.appUpdateSourceForTest = null
@@ -192,7 +194,7 @@ class AppUpdateLayoutTest : BaseUITest() {
             for ((status, title, suffix) in listOf(
                 Triple(UpdateStatus.Downloading(0.4f), R.string.update_downloading_title, "downloading"),
                 Triple(UpdateStatus.Downloaded, R.string.update_ready_title, "ready"),
-                Triple(UpdateStatus.Failed, R.string.update_failed, "failed"),
+                Triple(UpdateStatus.Failed, R.string.update_failed_title, "failed"),
             )) {
                 source.push(status)
                 assertTrue("state missing: $suffix", waitForState(title))
@@ -215,12 +217,20 @@ class AppUpdateLayoutTest : BaseUITest() {
     /** The small update notice itself, not the update choices' title that shares its text. */
     private fun noticeSaying(title: Int) = By.res("app_update_notice").hasDescendant(By.text(str(title)))
 
+    /**
+     * The logo, Settings and the first pack keep their bounds. The panel's first fact stays in view in
+     * the same column: the facts fit their height and the space above them to the room the notice
+     * leaves, so a short panel ends on a fact rather than an empty band, and only its height may move.
+     * At large text the later facts lie further down the panel's scrolling part.
+     */
     private fun positions(): List<Rect> = listOf(
-        By.desc(str(R.string.cd_logo)), By.desc(str(R.string.setting)),
-        By.text(str(R.string.MPT_playCount)), By.res("main_pack_${TestUniPack.FOLDER_NAME}"),
-    ).map { selector ->
+        By.desc(str(R.string.cd_logo)) to false, By.desc(str(R.string.setting)) to false,
+        By.desc(str(R.string.MTP_count)) to true, By.res("main_pack_${TestUniPack.FOLDER_NAME}") to false,
+    ).map { (selector, fitsTheRoom) ->
         val node = device.wait(Until.findObject(selector), 5000L)
         assertNotNull("main content missing: $selector", node)
-        Rect(node.visibleBounds)
+        val bounds = Rect(node.visibleBounds)
+        assertFalse("main content out of view: $selector", bounds.isEmpty)
+        if (fitsTheRoom) Rect(bounds.left, 0, bounds.right, 0) else bounds
     }
 }

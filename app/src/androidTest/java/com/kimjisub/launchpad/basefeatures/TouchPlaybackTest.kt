@@ -7,6 +7,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -156,7 +157,7 @@ class TouchPlaybackTest : PlaybackScreenTest() {
                 }
             }
         } finally {
-            prefs.slideMode = original
+            prefs.restore(PreferenceManager::slideMode, original)
         }
     }
 
@@ -344,7 +345,7 @@ class TouchPlaybackTest : PlaybackScreenTest() {
             openPlayWithPressLight(prefs, slide)
             check(screen.onMain { screen.views(screen.resumed().window.decorView).filterIsInstance<PadView>() }, fingers)
         } finally {
-            try { fingers.cancelRemaining() } finally { prefs.slideMode = original }
+            try { fingers.cancelRemaining() } finally { prefs.restore(PreferenceManager::slideMode, original) }
         }
     }
 

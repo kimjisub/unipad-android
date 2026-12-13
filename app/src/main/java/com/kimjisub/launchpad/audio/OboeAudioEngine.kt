@@ -58,6 +58,9 @@ object OboeAudioEngine {
 	fun stopVoice(stopKey: Int) = nativeStopVoice(stopKey)
 	fun stopAllVoices() = nativeStopAllVoices()
 
+	/** Identifies the open output; null while none is open. Losing the output changes it. */
+	fun outputToken(): Int? = nativeOutputToken().takeIf { it != 0 }
+
 	// ---- Native methods ----
 	private external fun nativeStart(): Boolean
 	private external fun nativeStop()
@@ -67,6 +70,7 @@ object OboeAudioEngine {
 	private external fun nativePlay(soundId: Int, volumeL: Float, volumeR: Float, loop: Int): Int
 	private external fun nativeStopVoice(stopKey: Int)
 	private external fun nativeStopAllVoices()
+	private external fun nativeOutputToken(): Int
 
 	// ---- Audio decoding ----
 
@@ -88,12 +92,13 @@ object OboeAudioEngine {
 
 	/**
 	 * Debug builds only: hands every later decode a decoder made by [createCodec] (null restores the
-	 * platform's), so device tests can reproduce a decoder the media service breaks.
+	 * platform's), so device tests can reproduce a decoder the media service breaks. 16-bit PCM WAVE
+	 * files then go through that decoder too instead of being read directly.
 	 */
 	@VisibleForTesting
 	internal fun createDecodersWith(createCodec: ((String) -> MediaCodec)?) {
 		check(BuildConfig.DEBUG) { "Decoder replacement is for debug builds" }
-		fileDecoder = if (createCodec == null) AudioFileDecoder() else AudioFileDecoder(createCodec = createCodec)
+		fileDecoder = if (createCodec == null) AudioFileDecoder() else AudioFileDecoder(createCodec = createCodec, readsWaveDirectly = false)
 	}
 
 }

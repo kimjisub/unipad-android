@@ -52,6 +52,11 @@ with fake `adb` and Gradle and no device. It checks that the UI runner keeps
 Gradle failures through log capture, requires `ANDROID_SERIAL`, and
 fails when the app was not installed, a module has no results, a test was
 failed, errored or skipped, or the number of tests run differs from the sources.
+The two runner modules, `test_ci_connected_tests.py` and `test_run_base_features.py`,
+run four of their tests at a time (`scripts/tests/concurrent_tests.py`): each fake run
+spends its time starting helper processes, and running them one by one took most of the
+check's three-minute limit on a busy machine. Results are still reported one test at a
+time in the usual order. Set `SCRIPT_TESTS_WORKERS=1` to run them one by one.
 
 Unit reports, lint reports and UI reports are uploaded even on failure and kept
 for seven days. UI artifacts also include logcat, full Gradle output and elapsed

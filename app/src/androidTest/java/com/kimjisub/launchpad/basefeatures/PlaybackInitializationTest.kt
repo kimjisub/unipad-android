@@ -13,7 +13,6 @@ import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -70,7 +69,7 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         assertEquals("An absent chain button must not select the last chain", 0, screen.onMain { screen.vm().chain.value })
     }
 
-    @Test fun unplayablePackOffersRetryInsteadOfOpeningASilentScreen() {
+    @Test fun unplayablePackOffersRetryAndKeepsThePadsAndLights() {
         File(screen.pack(), "sounds").listFiles().orEmpty().filter { it.isFile }.forEach { it.writeBytes(byteArrayOf()) }
         screen.launch(MainActivity::class.java)
         val intent = Intent(screen.context, PlayActivity::class.java).putExtra("path", screen.pack().path)
@@ -79,23 +78,30 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         // clears that task and sends the user to the launcher when the play screen closes.
         screen.onMain { mainActivity.startActivity(intent) }
         screen.awaitActivity(PlayActivity::class.java)
-        screen.node(By.pkg(screen.context.packageName).text(screen.text(R.string.audio_load_failed_title)))
+        // The indicator marks the failure with a red "!" alone, and draws no sentence about it.
+        screen.node(By.pkg(screen.context.packageName).res("play_indicator_problem"))
         val report = requireNotNull(screen.onMain { screen.vm().soundLoadReport })
+        screen.node(By.res("play_indicator_problem").hasDescendant(By.desc(screen.plural(R.plurals.sound_prep_failed, report.failures.size))))
+        screen.assertIndicatorDrawsNoSentence()
         assertTrue("Every used sound file must have failed", report.allFailed)
         assertEquals(report.usedFiles, report.failures.size)
-        report.failures.groupingBy { it.reason }.eachCount().forEach { (reason, count) ->
-            screen.node(By.text(screen.plural(failureCount(reason), count)))
+        // Nothing opens over the pads: the menu carries the "!", and its first row lists every file.
+        assertTrue("A notice opened over the pads", !screen.has(By.text(screen.text(R.string.warning))))
+        screen.click(By.desc(screen.plural(R.plurals.cd_menu_sounds_failed, report.failures.size)))
+        screen.click(By.res("menu_sound_failures"))
+        report.failures.groupBy { it.reason }.forEach { (reason, files) ->
+            screen.node(By.text(screen.text(failureReason(reason)) + " · " + files.size))
         }
-        listOf(R.string.audio_load_details, R.string.audio_load_retry, R.string.audio_load_pack_list)
-            .forEach { screen.node(By.text(screen.text(it))) }
-        assertFalse("The play screen must not open behind the notice", screen.has(By.desc(screen.text(R.string.menu))))
-        assertFalse("Pads must not accept input", screen.onMain { screen.vm().enable })
+        screen.node(By.text(screen.text(R.string.audio_load_retry)))
+        assertTrue("Pads must stay usable without sound", screen.onMain { screen.vm().enable })
         assertTrue("No sound may be requested", audio.plays.isEmpty())
         screen.capture("unplayable-pack-notice")
 
-        screen.clickText(R.string.audio_load_pack_list)
-        screen.awaitActivity(MainActivity::class.java)
-        assertSame("Pack list must return to the existing library", mainActivity, screen.resumed())
+        screen.clickDescription(R.string.menu_back)
+        screen.device.pressBack()
+        screen.node(By.res("play_indicator_problem"))
+        assertTrue("Leaving the list must stay on the play screen", screen.resumed() is PlayActivity)
+        assertTrue("No sound may be requested", audio.plays.isEmpty())
         SystemClock.sleep(300)
         val capture = "${TestCaptures.DIRECTORY}/basefeatures-captures/unplayable-pack-result.png"
         screen.device.executeShellCommand("screencap -p $capture")
@@ -103,11 +109,11 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
             .trim().toLongOrNull()?.let { it > 0 } == true)
     }
 
-    private fun failureCount(reason: SoundRunner.FailureReason) = when (reason) {
-        SoundRunner.FailureReason.LIMIT -> R.plurals.audio_load_limit
-        SoundRunner.FailureReason.UNREADABLE -> R.plurals.audio_load_unreadable
-        SoundRunner.FailureReason.DECODE -> R.plurals.audio_load_decode
-        SoundRunner.FailureReason.MEMORY -> R.plurals.audio_load_memory
+    private fun failureReason(reason: SoundRunner.FailureReason) = when (reason) {
+        SoundRunner.FailureReason.LIMIT -> R.string.audio_load_reason_limit
+        SoundRunner.FailureReason.UNREADABLE -> R.string.audio_load_reason_unreadable
+        SoundRunner.FailureReason.DECODE -> R.string.audio_load_reason_decode
+        SoundRunner.FailureReason.MEMORY -> R.string.audio_load_reason_memory
     }
 
     @Test fun controllerAttachPreservesTheNextSoundAndLight() {
@@ -134,4 +140,33 @@ class PlaybackInitializationTest : PlaybackScreenTest() {
         assertEquals("Attaching must not restart the animation order", 0xff0000ff.toInt(),
             screen.onMain { screen.vm().channelManager.get(0, 0)?.color })
     }
+
+    @Test fun unplayableSoundsKeepManualAndAutoPlayLights() {
+        val root = screen.pack()
+        File(root, "sounds").listFiles().orEmpty().filter { it.isFile }.forEach { it.writeBytes(byteArrayOf()) }
+        File(root, "keySound").writeText("1 1 1 silence.wav\n")
+        File(root, "keyLED/1 1 1 1").writeText("on 1 1 FF0000\ndelay 60000\noff 1 1\n")
+        File(root, "autoPlay").writeText("on 1 1\ndelay 60000\noff 1 1\n")
+        screen.launch(PlayActivity::class.java) { putExtra("path", root.path) }
+        screen.await("The failed sounds did not settle") {
+            screen.onMain { screen.vm().uiLoaded && !screen.vm().soundLoadingActive && screen.vm().soundLoadReport?.allFailed == true }
+        }
+        assertTrue("Pads must stay usable without sound", screen.onMain { screen.vm().enable })
+        screen.tapPad(0)
+        screen.await("A silent manual press did not light the pad") {
+            screen.onMain { screen.vm().channelManager.get(0, 0)?.color == 0xffff0000.toInt() }
+        }
+        assertTrue("No sound may be requested", audio.plays.isEmpty())
+        screen.capturePads("all-failed-manual-light", setOf(0))
+        screen.onMain { screen.vm().scbLed.setChecked(false); screen.vm().scbFeedbackLight.setChecked(true) }
+        screen.await("The old pad light did not clear") { screen.onMain { screen.vm().channelManager.get(0, 0)?.color != 0xffff0000.toInt() } }
+        screen.onMain { screen.vm().switchPlayMode(PlayMode.AutoPlay) }
+        screen.await("Silent auto play did not light the first pad") {
+            screen.onMain { screen.vm().isAutoPlayPlaying && screen.vm().channelManager.get(0, 0)?.color == 0xffff0000.toInt() }
+        }
+        assertTrue("No sound may be requested by auto play", audio.plays.isEmpty())
+        assertEquals(Channel.LED, screen.onMain { screen.vm().channelManager.get(0, 0)?.channel })
+        screen.capturePads("all-failed-autoplay-light", setOf(0))
+    }
+
 }

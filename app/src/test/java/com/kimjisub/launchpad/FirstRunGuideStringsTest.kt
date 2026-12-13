@@ -37,7 +37,7 @@ class FirstRunGuideStringsTest {
 		assertTrue(languages().toString(), "values-ko" in languages() && "values-zh-rCN" in languages())
 		val problems = languages().flatMap { folder ->
 			val local = strings(folder)
-			(GUIDE + UPDATE_CHECK + FIRST_PLAY).mapNotNull { key ->
+			(GUIDE + EMPTY_LIBRARY + UPDATE_CHECK + FIRST_PLAY + STORE).mapNotNull { key ->
 				val text = local[key]
 				when {
 					text.isNullOrBlank() -> "$folder: $key missing"
@@ -61,24 +61,63 @@ class FirstRunGuideStringsTest {
 		assertEquals(strings("values").keys.filter { it.startsWith("update_") }.toSet(), UPDATE_CHECK.toSet())
 	}
 
+	@Test
+	fun updateStatesAreOneLineWithoutASecondSentence() {
+		val problems = (listOf("values") + languages()).flatMap { folder ->
+			val local = strings(folder)
+			UPDATE_ONE_LINE.mapNotNull { key ->
+				val text = local[key] ?: return@mapNotNull "$folder: $key missing"
+				val inner = text.trimEnd('?', '？')
+				when {
+					SENTENCE_END.containsMatchIn(text) -> "$folder: $key has a full stop: $text"
+					'?' in inner || '？' in inner -> "$folder: $key asks more than one thing: $text"
+					'\n' in text -> "$folder: $key has a line break: $text"
+					else -> null
+				}
+			}
+		}
+		assertTrue(problems.joinToString("\n"), problems.isEmpty())
+	}
+
+	@Test
+	fun noLanguageKeepsAnUpdateStringTheAppNoLongerHas() {
+		val english = strings("values").keys.filter { it.startsWith("update_") }.toSet()
+		val leftovers = languages().flatMap { folder ->
+			strings(folder).keys.filter { it.startsWith("update_") && it !in english }.map { "$folder: $it" }
+		}
+		assertTrue(leftovers.joinToString("\n"), leftovers.isEmpty())
+	}
+
 	private companion object {
 		val PLACEHOLDER = Regex("%\\d+\\$[sd]")
-		val GUIDE = listOf(
-			"guide_empty_title", "guide_empty_step_get", "guide_empty_step_play", "guide_empty_step_pads",
-			"guide_empty_link", "unipack_play",
-		)
+		val GUIDE = listOf("unipack_play")
 		/** The first-play guide's tips, the "No sound?" help, the play menu row and the Settings row. */
 		val FIRST_PLAY = listOf(
 			"first_play_step_tap", "first_play_coach_title_ring", "first_play_coach_title_any", "first_play_coach_title_short",
 			"first_play_coach_help", "first_play_coach_close", "first_play_help_title", "first_play_help_volume",
 			"first_play_help_output", "first_play_help_silent_pads", "first_play_help_back", "first_play_menu_help",
-			"first_play_menu_help_desc", "first_play_set_title", "first_play_set_desc",
+			"first_play_menu_help_desc", "first_play_set_title",
+			"first_play_step_get", "first_play_step_open", "first_play_store_title", "first_play_store_body",
+			"first_play_store_net", "first_play_store_hide",
 		)
+		val EMPTY_LIBRARY = listOf(
+			"empty_title", "empty_body", "empty_primary", "empty_file", "empty_guide", "offline_notice",
+			"set_restore_title", "set_restore_desc", "restore_continue",
+		)
+		val STORE = listOf("store_listfail_title")
 		val UPDATE_CHECK = listOf(
-			"update_check", "update_offer_title", "update_offer_body", "update_download", "update_later",
-			"update_downloading_title", "update_ready_title", "update_ready_body", "update_install", "update_none",
-			"update_check_failed", "update_check_again", "update_close", "update_failed", "update_retry",
-			"update_check_in_store", "update_unsupported", "update_store_notice", "update_store_open", "update_store_unavailable",
+			"update_check", "update_offer_title", "update_download", "update_later",
+			"update_downloading_title", "update_ready_title", "update_install", "update_none",
+			"update_check_failed_title", "update_close", "update_failed_title", "update_retry",
+			"update_check_in_store", "update_in_app_unavailable", "update_store_ask", "update_store_open",
+			"update_store_open_failed",
 		)
+		/** The update states the notice and its dialogs say in one line, with the buttons doing the rest. */
+		val UPDATE_ONE_LINE = listOf(
+			"update_offer_title", "update_downloading_title", "update_ready_title", "update_failed_title",
+			"update_check_failed_title", "update_in_app_unavailable", "update_store_ask", "update_store_open_failed",
+		)
+		/** A full stop in any of the shipped scripts; a question mark is allowed only at the end. */
+		val SENTENCE_END = Regex("[.。।။!！]")
 	}
 }

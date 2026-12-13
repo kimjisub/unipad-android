@@ -10,6 +10,7 @@ import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.contentHashes
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.packFiles
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.packZip
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.sha256
+import com.kimjisub.launchpad.unipack.UniPack
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Recorder
 import io.mockk.every
 import io.mockk.mockk
@@ -127,6 +128,39 @@ class PackDownloadRetryTest {
 			error?.let { UsageParam.ERROR_TYPE to it },
 		).toTypedArray(),
 	)
+
+	@Test
+	fun resolvedStoreDownloadResumesAndAnnouncesCompletionOnce() = resolvedStoreDownload(resumable = true)
+
+	@Test
+	fun resolvedStoreDownloadRestartsAndAnnouncesCompletionOnce() = resolvedStoreDownload(resumable = false)
+
+	private fun resolvedStoreDownload(resumable: Boolean) {
+		val headers = if (resumable) arrayOf(RANGES, ETAG) else emptyArray()
+		serve(cutWhole(*headers), if (resumable) rest(ETAG) else whole())
+		val resolved = mutableListOf<String>()
+		var completions = 0
+		val listener = object : Recorder() {
+			override fun onInstallComplete(folder: File, unipack: UniPack) {
+				assertTrue(folder.isDirectory)
+				completions++
+				super.onInstallComplete(folder, unipack)
+			}
+		}
+		env.finish(env.download(server.url("/legacy").toString(), listener,
+			usage = sink.analytics.packImport(PackImportSource.STORE),
+			waitBeforeRetry = { assertEquals(0, completions); waits += it },
+			resolveUrl = { resolved += it; server.url("/pack.zip").toString() }))
+
+		assertInstalled(listener)
+		assertEquals(listOf(server.url("/legacy").toString()), resolved)
+		assertEquals(1, completions)
+		val requests = requests()
+		assertEquals(listOf("/pack.zip", "/pack.zip"), requests.map { it.url.encodedPath })
+		assertNull(requests.first().headers["Range"])
+		assertEquals(resumable, requests.last().rangeStart() != null)
+		assertEquals(listOf(1_000L), waits)
+	}
 
 	@Test
 	fun interruptedDownloadContinuesWhereItStopped() {

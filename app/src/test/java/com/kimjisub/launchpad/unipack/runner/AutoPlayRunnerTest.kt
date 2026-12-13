@@ -91,7 +91,7 @@ class AutoPlayRunnerTest {
 			override fun onRemoveGuide() {}
 			override fun chainButsRefresh() {}
 			override fun onProgressUpdate(progress: Int) {}
-			override fun onEnd() {
+			override fun onEnd(runGeneration: Long) {
 				ended.countDown()
 			}
 		}

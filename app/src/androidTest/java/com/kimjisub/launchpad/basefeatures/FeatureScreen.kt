@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.app.Activity
+import android.app.UiAutomation
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -14,6 +15,9 @@ import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityWindowInfo
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,12 +31,14 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import com.kimjisub.design.view.PadView
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.TestUniPack
+import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.manager.WorkspaceManager
@@ -64,9 +70,15 @@ class FeatureScreen {
         configurator.waitForIdleTimeout = minOf(previous, 500L)
         return try { block() } finally { configurator.waitForIdleTimeout = previous }
     }
+    /**
+     * The UiAutomation connection with the flags UiDevice uses. Asking for other flags reconnects it, and a
+     * connection without FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES switches TalkBack off while a screen reader
+     * test has it on (`ScreenReader.with` sets that flag in the Configurator).
+     */
+    fun automation(): UiAutomation = instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags)
     /** A window/locale transition can leave UiAutomation's previous tree cached; API 33 has no cache to clear. */
     private fun clearNodeCache() {
-        if (android.os.Build.VERSION.SDK_INT >= 34) instrumentation.uiAutomation.clearCache()
+        if (android.os.Build.VERSION.SDK_INT >= 34) automation().clearCache()
     }
     private fun freshNode(selector: BySelector): UiObject2? = withResponsiveInput {
         clearNodeCache()
@@ -86,7 +98,7 @@ class FeatureScreen {
             withResponsiveInput {
                 window = onMain { bounds(resumed().window.decorView) }
                 clearNodeCache()
-                val windows = instrumentation.uiAutomation.windows
+                val windows = automation().windows
                 val appWindows = windows.filter { it.root?.packageName == context.packageName }
                 frames = appWindows.map { Rect().also(it::getBoundsInScreen) }
                 seen = appWindows.mapNotNull { it.root }.filter { it.refresh() }.map { root ->
@@ -96,15 +108,71 @@ class FeatureScreen {
                 }
                 // AccessibilityWindowInfo reports the visible region, which a tablet taskbar may clip.
                 // The refreshed root still has to match the entire view, including its bar insets.
-                (frames.any { !it.isEmpty && window.contains(it) } && window in seen).also {
+                // Android 13 rounds that region outwards by a pixel when the display size is overridden
+                // to a scale that leaves fractions (window [181,0][3200,2560] gave [180,0][3200,2439]
+                // under a taskbar from 2440), so there it may pass the view by one pixel per side.
+                val region = Rect(window).apply { if (android.os.Build.VERSION.SDK_INT == 33) inset(-1, -1) }
+                (frames.any { !it.isEmpty && region.contains(it) } && window in seen).also {
                     if (it) controls = device.findObjects(By.pkg(context.packageName).clickable(true))
                 }
             }
         }
         return controls
     }
+    /**
+     * [freshControls], read once every control lies on a clickable element the app itself laid out
+     * there. After a 180-degree rotation the window keeps its frame, so [freshControls] can pass
+     * while accessibility still maps the new layout through the previous rotation and reports every
+     * control mirrored across the screen (seen on API 37: the main screen's top bar read along its
+     * bottom edge). The app's own layout is read from its views and Compose semantics.
+     */
+    fun controlsWhereLaidOut(): List<UiObject2> {
+        var controls = emptyList<UiObject2>()
+        var stray = emptyList<Rect>()
+        var laidOut = emptyList<Rect>()
+        var mismatches = 0
+        var firstStray = emptyList<Rect>()
+        await({ "Controls $stray lie on none of the clickable elements the app laid out: $laidOut" }) {
+            controls = freshControls()
+            laidOut = onMain { clickablesLaidOut(resumed().window.decorView) }
+            stray = try {
+                controls.map { it.visibleBounds }.filterNot { b -> laidOut.any { it.contains(b.centerX(), b.centerY()) } }
+            } catch (_: StaleObjectException) {
+                // The screen changed while it was read; read it again.
+                return@await false
+            }
+            if (stray.isNotEmpty() && mismatches++ == 0) firstStray = stray
+            stray.isEmpty()
+        }
+        if (mismatches > 0) {
+            println("controls_where_laid_out waited out $mismatches reads with controls off the app's layout; " +
+                "first read $firstStray, laid out $laidOut")
+        }
+        return controls
+    }
+    /** Screen bounds of the clickable views and Compose elements under [decor], as the app laid them out. */
+    private fun clickablesLaidOut(decor: View): List<Rect> {
+        val window = bounds(decor)
+        return views(decor).flatMap { view ->
+            val own = if (view.isClickable && view.isShown) listOf(bounds(view)) else emptyList()
+            val composed = (view as? ViewRootForTest)?.let { root ->
+                clickableSemantics(root.semanticsOwner.unmergedRootSemanticsNode).map {
+                    val inWindow = it.boundsInWindow
+                    Rect(inWindow.left.toInt(), inWindow.top.toInt(), inWindow.right.toInt(), inWindow.bottom.toInt())
+                        .apply { offset(window.left, window.top) }
+                }
+            }.orEmpty()
+            own + composed
+        }
+    }
+    private fun clickableSemantics(node: SemanticsNode): List<SemanticsNode> =
+        (if (node.config.contains(SemanticsActions.OnClick)) listOf(node) else emptyList()) +
+            node.children.flatMap(::clickableSemantics)
+    // A main screen made again (font size, language) shows its library only once Compose applies the read.
     fun node(selector: BySelector): UiObject2 = device.wait(
-        Condition<UiDevice, UiObject2?> { freshNode(selector) }, 10000
+        Condition<UiDevice, UiObject2?> {
+            freshNode(selector) ?: run { ActivityReadiness.awaitMainLibraryRead(250, onlyIfResumed = true); null }
+        }, 10000
     )
         ?: run { capture("missing-node-${SystemClock.uptimeMillis()}"); throw AssertionError("Missing $selector") }
     /** Locale changes recreate Settings; reacquire its scroll container for every gesture. */
@@ -141,6 +209,35 @@ class FeatureScreen {
         capture("missing-click-node-${SystemClock.uptimeMillis()}")
         throw AssertionError("Could not click $selector")
     }
+    /** A panel can expose its controls before its transition places them at their final coordinates. */
+    fun clickWhenStationary(selector: BySelector) = withResponsiveInput {
+        val deadline = SystemClock.elapsedRealtime() + 10000
+        var previous: Rect? = null
+        var stationarySince = 0L
+        do {
+            try {
+                val button = freshNode(selector)
+                val current = button?.visibleBounds
+                val now = SystemClock.elapsedRealtime()
+                if (button == null || !button.isEnabled || current == null || current.isEmpty) {
+                    previous = null
+                } else if (current != previous) {
+                    previous = Rect(current)
+                    stationarySince = now
+                } else if (now - stationarySince >= 250) {
+                    println("stationary_click $selector bounds=$current stable_ms=${now - stationarySince}")
+                    button.click()
+                    return@withResponsiveInput
+                }
+            } catch (_: StaleObjectException) {
+                // A replaced node must establish its position again before a touch is injected.
+                previous = null
+            }
+            SystemClock.sleep(25)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        capture("moving-click-node-${SystemClock.uptimeMillis()}")
+        throw AssertionError("Could not click stationary $selector (last bounds $previous)")
+    }
     /** Reacquire stale nodes only before ACTION_CLICK; after acceptance no node is read again. */
     fun accessibilityClick(selector: BySelector, label: String) = withResponsiveInput {
         try {
@@ -167,8 +264,40 @@ class FeatureScreen {
             throw failure
         }
     }
+    /** Back first goes up a folder; leave only while the system document picker is still in front. */
+    fun dismissDocumentPicker(maxBackPresses: Int = 6, disappearanceTimeoutMs: Long = 1000) {
+        val picker = By.pkg(Pattern.compile(".*documentsui"))
+        repeat(maxBackPresses) {
+            if (!has(picker)) return
+            device.pressBack()
+            if (device.wait(Until.gone(picker), disappearanceTimeoutMs)) return
+        }
+        assertFalse("Document picker stayed open after $maxBackPresses Back presses", has(picker))
+    }
     /** Whether [selector] is on screen now; unlike [UiDevice.hasObject] it waits at most 0.5 s for idle and reads a fresh tree. */
     fun has(selector: BySelector): Boolean = freshNode(selector) != null
+    /**
+     * The words the play indicator draws, read from a fresh tree; empty while it is not drawn. Its red
+     * mark is a drawn "!" that screen readers do not read, so it is not among them.
+     */
+    fun indicatorWords(): List<String> = runCatching {
+        freshNode(By.res("play_indicator"))?.findObjects(By.text(Pattern.compile("(?s).+")))?.mapNotNull { it.text }
+    }.getOrNull().orEmpty()
+    /**
+     * For [ms], the play indicator draws no sentence: a percentage at most, so a line drawn a moment
+     * after the state changed is still caught.
+     */
+    fun assertIndicatorDrawsNoSentence(ms: Long = 1000) {
+        val deadline = SystemClock.elapsedRealtime() + ms
+        do {
+            val words = indicatorWords()
+            if (!words.all { it.matches(Regex("\\d+%")) }) {
+                capture("indicator-sentence-${SystemClock.uptimeMillis()}")
+                fail("The play indicator draws more than a percentage: $words")
+            }
+            SystemClock.sleep(100)
+        } while (SystemClock.elapsedRealtime() < deadline)
+    }
     /**
      * Opening an app from a tablet's launcher can show the launcher's first-use taskbar tip (Pixel
      * launcher: "Slow-swipe up to show the Taskbar") over it. The tip holds input focus until it is
@@ -204,7 +333,10 @@ class FeatureScreen {
         node(By.text(applied)).click()
         await(message) { !has(apply) }
     }
-    fun clickDescription(id: Int) = click(By.desc(text(id)))
+    /** Menu keeps its name while appending the current problem count for screen readers. */
+    private fun descriptionSelector(id: Int): BySelector = if (id == R.string.menu)
+        By.desc(Pattern.compile(Pattern.quote(text(id)) + "(,.*)?")) else By.desc(text(id))
+    fun clickDescription(id: Int) = click(descriptionSelector(id))
     fun awaitActivity(type: Class<out Activity>, language: String? = null) {
         ActivityReadiness.await(context, device, 10000, type, language)
     }
@@ -227,7 +359,7 @@ class FeatureScreen {
         return check()
     }
     /** Actual IME window position, independent of whether the app received its keyboard insets. */
-    fun keyboardTopOnScreen(): Int = instrumentation.uiAutomation.windows
+    fun keyboardTopOnScreen(): Int = automation().windows
         .firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         ?.let { window -> Rect().also(window::getBoundsInScreen).top }
         ?: device.displayHeight
@@ -246,7 +378,7 @@ class FeatureScreen {
 
     /** Returns whether Gboard's font size notice was found and pressed closed. */
     private fun closeFontSizeNotice(): Boolean {
-        val keyboard = instrumentation.uiAutomation.windows
+        val keyboard = automation().windows
             .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.root ?: return false
         return when (val notice = KeyboardNotice.of(KeyboardElement.of(keyboard))) {
             KeyboardNotice.None -> false
@@ -272,7 +404,7 @@ class FeatureScreen {
                 Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
             }.getOrElse { "unavailable(${it.javaClass.simpleName})" }
             val windowDetails = runCatching {
-                val windows = instrumentation.uiAutomation.windows
+                val windows = automation().windows
                     .filter { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
                 "imeWindowPresent=${windows.isNotEmpty()} " +
                     "imeWindowVisible=${windows.any { it.root?.isVisibleToUser == true }}"
@@ -305,12 +437,13 @@ class FeatureScreen {
         val scenario = ActivityScenario.launch<T>(Intent(context, type).apply(configure))
         scenarios += scenario
         awaitActivity(type)
+        if (type == MainActivity::class.java) ActivityReadiness.awaitMainLibraryRead(10000)
         return scenario
     }
     fun openPlay(folder: File = pack()): ActivityScenario<PlayActivity> {
         val scenario = launch(PlayActivity::class.java) { putExtra("path", folder.path) }
         await("Pack/audio loading did not finish") { onMain { !vm().unipackLoading && !vm().soundLoadingActive && vm().uiLoaded } }
-        node(By.desc(text(R.string.menu)))
+        node(descriptionSelector(R.string.menu))
         return scenario
     }
     /** Package visibility can hide Home from the target app and make UiDevice resolve Settings instead. */
@@ -342,7 +475,7 @@ class FeatureScreen {
         assertTrue("Recent apps key injection failed", device.pressKeyCode(android.view.KeyEvent.KEYCODE_APP_SWITCH))
         val identity = By.pkg(launcher).desc(cardLabel)
         // Newer launchers label the snapshot inside the clickable task card.
-        val card = if (recentAppsNode(launcher, identity).isClickable) identity.clickable(true)
+        val card = if (recentAppsNode(launcher, identity) { it.isClickable }) identity.clickable(true)
         else By.pkg(launcher).clickable(true).hasDescendant(identity)
         capture("recent-apps-before-return-${SystemClock.uptimeMillis()}")
         click(card)
@@ -355,13 +488,19 @@ class FeatureScreen {
      * "Select text and images to copy, share, and more"). While it is open the launcher exposes only
      * the tip to accessibility, so no card can be found, and a tap anywhere passes through to whatever
      * lies under it. The tip closes by itself about 10 s later; the usual wait starts again from then.
+     * [read] runs on the node as found: recent apps may still be animating and rebuild its views, so a
+     * node gone stale before [read] finishes is looked up again within the same wait.
      */
-    private fun recentAppsNode(launcher: String, selector: BySelector): UiObject2 {
+    private fun <T> recentAppsNode(launcher: String, selector: BySelector, read: (UiObject2) -> T): T {
         val tip = By.pkg(launcher).hasChild(By.res(launcher, "arrow"))
         var tipShownAt = 0L
         var deadline = SystemClock.elapsedRealtime() + 10000
         while (SystemClock.elapsedRealtime() < deadline) {
-            freshNode(selector)?.let { return it }
+            try {
+                freshNode(selector)?.let { return read(it) }
+            } catch (_: StaleObjectException) {
+                // Replaced between lookup and read; the next iteration finds the current node.
+            }
             if (freshNode(tip) != null) {
                 val now = SystemClock.elapsedRealtime()
                 if (tipShownAt == 0L) {
@@ -429,7 +568,7 @@ class FeatureScreen {
             await({ "Screen did not show exactly pads $lit lit for $name; differing: ${pads.filter { it.lit != (it.index in lit) || !it.onScreen }}" }) {
                 frame?.recycle()
                 frame = null
-                val read = padsOnScreen { instrumentation.uiAutomation.takeScreenshot() } ?: return@await false
+                val read = padsOnScreen { automation().takeScreenshot() } ?: return@await false
                 screenshots++
                 frame = read.first
                 pads = read.second
@@ -467,10 +606,9 @@ class FeatureScreen {
             current
         } ?: throw AssertionError("No clickable pack row")
         row().click()
-        node(By.desc(text(R.string.cd_delete)))
-        SystemClock.sleep(600)
-        val bounds = row().visibleBounds
-        device.click(bounds.left + (50 * context.resources.displayMetrics.density).toInt(), bounds.centerY())
+        node(By.desc(text(R.string.cd_more)))
+        SystemClock.sleep(400) // Play fades in with the chosen pack's panel
+        click(By.res("main_play"))
         await("Library pack did not open", ::ready)
     }
     fun tapPad(index: Int) {

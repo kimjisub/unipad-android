@@ -3,8 +3,10 @@ package com.kimjisub.launchpad.manager
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.os.Environment
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
+import java.io.File
 import com.kimjisub.launchpad.tool.Log
 
 /**
@@ -64,6 +66,23 @@ class BackupFolderAccess(
 			Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
 		fun isBackupFolderName(name: String?): Boolean = name.equals(FOLDER_NAME, ignoreCase = true)
+
+		/**
+		 * Makes Documents/Unipad when it is missing, so the picker that opens in Documents already
+		 * shows it and nobody has to be told to create it. False when it could not be made; the
+		 * picker still opens and its own new-folder button is the way left.
+		 */
+		fun prepareFolder(): Boolean = runCatching {
+			// The path form is the one that reaches Documents without a picker; the folder itself
+			// is still granted only through the picker.
+			@Suppress("DEPRECATION")
+			val documents = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+			val folder = File(documents, FOLDER_NAME)
+			folder.isDirectory || folder.mkdirs()
+		}.getOrElse {
+			Log.err("backup folder not prepared", it)
+			false
+		}
 
 		/** Where the folder picker opens, so the backup folder is one tap away. */
 		fun pickerStartUri(): Uri = DocumentsContract.buildDocumentUri(
