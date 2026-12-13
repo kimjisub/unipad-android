@@ -130,6 +130,7 @@
 	<string name="import_not_zip">不是 ZIP 文件</string>
 	<string name="import_not_unipack">不是 UniPack</string>
 	<string name="import_cannot_open">无法打开此文件</string>
+	<string name="import_multiple_packs">包含多个 UniPack</string>
 	<string name="import_pick_another">选择其他文件</string>
 	<string name="import_pack_structure">UniPack 结构</string>
 	<string name="close">关闭</string>

@@ -88,7 +88,7 @@ class PlaybackAndArchiveBoundaryTest : PlaybackScreenTest() {
             }
             screen.node(By.text(screen.text(R.string.importFailed)))
             screen.capture("multiple-packs-rejected")
-            screen.node(By.textContains("Archive contains multiple packs"))
+            screen.node(By.text(screen.text(R.string.import_multiple_packs)))
             assertTrue("The source archive must remain after rejection", archive.isFile)
             assertTrue("The existing pack must remain after rejection", File(screen.pack(), "info").isFile)
         } finally {

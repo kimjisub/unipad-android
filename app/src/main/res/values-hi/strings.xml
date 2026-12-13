@@ -131,6 +131,7 @@
 	<string name="import_not_zip">यह zip फ़ाइल नहीं है</string>
 	<string name="import_not_unipack">यह UniPack नहीं है</string>
 	<string name="import_cannot_open">यह फ़ाइल नहीं खुल सकती</string>
+	<string name="import_multiple_packs">इसमें एक से ज़्यादा UniPack हैं</string>
 	<string name="import_pick_another">दूसरी फ़ाइल चुनें</string>
 	<string name="import_pack_structure">पैक की संरचना</string>
 	<string name="close">बंद करें</string>
