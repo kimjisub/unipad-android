@@ -285,6 +285,23 @@ class PlayActivityViewModelFirstPlayTipTest {
 		assertEquals(Pad(4, 0), vm.firstPlayTip.target)
 	}
 
+	@Test fun aLightThatShowsNothingOnTheGridDoesNotCountButOneOnAnotherPadDoes() {
+		open(
+			moreSounds = "1 3 1 a.wav\n1 3 2 a.wav\n1 3 3 a.wav\n1 3 4 a.wav\n1 6 8 a.wav\n",
+			lights = mapOf(
+				"1 3 1" to "o * 1 a 5\no l a 5\nd 100\nf * 1\nf l\n",
+				"1 3 2" to "o 3 2 000000\nd 100\nf 3 2\n",
+				"1 3 3" to "o 3 3 a 0\nd 100\nf 3 3\n",
+				"1 3 4" to "o 9 4 a 5\nd 100\nf 9 4\n",
+				"1 6 8" to "o 1 1 a 5\nd 100\nf 1 1\n",
+			),
+		)
+		assertEquals(
+			"Round button and logo, black, transparent and off-grid lights show no pad; row 6 column 8 lights row 1 column 1",
+			Pad(5, 7), vm.firstPlayTip.target,
+		)
+	}
+
 	@Test fun lightsOnlyOnSomeChainsCountOnTheirOwnChainAndFollowAChainChange() {
 		open(
 			moreSounds = "1 3 4 a.wav\n2 6 2 a.wav\n",

@@ -776,12 +776,18 @@ class PlayActivityViewModel(
 		FirstPlayTip.nearestReadyPad(unipack.buttonX, unipack.buttonY, lights = ::pressLights, ready = ::soundReady)
 
 	/**
-	 * The next press of (x, y) on the current chain plays a pack light that turns something on. It only
-	 * looks, moving no queue; a light queue caught mid-turn by a press counts as no light.
+	 * The next press of (x, y) on the current chain plays a pack light that turns a pad of the on-screen
+	 * grid on in a colour that shows; a light only for the round buttons or the logo, or one in black or
+	 * transparent, does not count. It only looks, moving no queue; a light queue caught mid-turn by a
+	 * press counts as no light.
 	 */
 	private fun pressLights(x: Int, y: Int): Boolean = runCatching {
 		val next: LedAnimation? = unipack.ledAnimationTable?.getOrNull(chain.value)?.getOrNull(x)?.getOrNull(y)?.firstOrNull()
-		next?.ledEvents?.any { it is LedAnimation.LedEvent.On } == true
+		next?.ledEvents?.any { event ->
+			event is LedAnimation.LedEvent.On &&
+				event.x in 0 until unipack.buttonX && event.y in 0 until unipack.buttonY &&
+				event.color ushr 24 != 0 && event.color and 0xFFFFFF != 0
+		} == true
 	}.getOrDefault(false)
 
 	/** Pressing (x, y) now hands a loaded sound to the audio engine (see [SoundRunner.soundOn]). */
