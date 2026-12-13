@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">无法打开此包</string>
+    <string name="pack_problem_list">包列表</string>
+    <string name="pack_problem_memory">内存不足</string>
+    <string name="pack_problem_start">无法启动此包</string>
+    <string name="pack_problem_audio">无法开启声音</string>
+    <string name="pack_problem_open_again">重新打开</string>
+    <string name="pack_problem_restart">重启应用</string>
+    <string name="pack_issue_format">%1$s 格式错误的行</string>
+    <string name="pack_issue_missing_sound">找不到声音文件</string>
+    <string name="pack_issue_missing_file">找不到文件</string>
+    <string name="pack_issue_missing_value">缺少值</string>
+    <string name="pack_issue_guide">如何制作 UniPack</string>
+    <string name="pack_issue_line_number">第 %1$d 行</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="other">未能读取 %1$d 行</item>
+    </plurals>
+</resources>

@@ -1,24 +1,20 @@
 <resources>
 	<string name="languageCode">de</string>
 	<string name="language">Deutsch</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Akzeptieren</string>
 	<string name="cancel">Abbrechen</string>
 	<string name="warning">Warnung</string>
 	<string name="error">FEHLER</string>
 	<string name="errOccur">Ein Fehler ist aufgetreten.</string>
-	<string name="wait_a_sec">Bitte warten…</string>
 	<string name="importing">Importieren</string>
 	<string name="loading">Laden</string>
 	<string name="loading_phase_info">Info wird gelesen…</string>
 	<string name="loading_phase_keysound">Sounds werden geladen…</string>
 	<string name="loading_phase_keyled">LEDs werden geladen…</string>
 	<string name="loading_phase_autoplay">Autoplay wird geladen…</string>
-	<string name="loading_phase_audio">Audio wird geladen…</string>
 	<string name="download">Herunterladen</string>
 	<string name="downloadWaiting">Download wartet</string>
 	<string name="downloaded">Heruntergeladen</string>
@@ -28,7 +24,6 @@
 	<string name="edit">Bearbeiten</string>
 	<string name="ignore">Ignorieren</string>
 	<string name="apply">Anwenden</string>
-	<string name="restart">Neustart</string>
 	<string name="using">In Verwendung</string>
 	<string name="path">Pfad</string>
 	<string name="quit">Beenden</string>
@@ -39,12 +34,12 @@
 	<string name="general">Allgemein</string>
 	<string name="notice">Hinweis</string>
 	<string name="newUniPack">Neues UniPack</string>
-	<string name="exceptionOccurred">Ausnahme aufgetreten</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI-Gerät verbinden</string>
 	<string name="import_unipack">UniPack importieren</string>
 	<string name="store">Store</string>
+	<string name="main_tab_library">Bibliothek</string>
 
 	<!--Setting-->
 	<string name="setting">Einstellungen</string>
@@ -60,7 +55,6 @@
 	<!--Community-->
 	<string name="community">Community</string>
 	<string name="officialHomepage">Offizielle Webseite</string>
-	<string name="officialHomepage_">Offizielle UniPad Webseite</string>
 	<string name="officialFacebook">Offizielles Facebook</string>
 	<string name="officialFacebook_">Technischer Support</string>
 	<string name="facebookCommunity">Facebook Community</string>
@@ -68,7 +62,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Koreanisch</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk an Entw. kimjisub</string>
 	<string name="kakaotalk_">Außer technischem Support</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -82,7 +75,7 @@
 	<string name="fileSize">Dateigröße</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Automatische Wiedergabe</string>
 	<string name="guidePlay">Anleitung</string>
 	<string name="stepPractice">Schritt</string>
@@ -109,46 +102,40 @@
 	<!--Version-->
 	<string name="update_check">Nach Updates suchen</string>
 	<string name="update_offer_title">Eine neue Version ist verfügbar</string>
-	<string name="update_offer_body">Jetzt oder später herunterladen. Wählen Sie nach dem Spielen, wann sie installiert wird.</string>
 	<string name="update_download">Neue Version laden</string>
 	<string name="update_later">Später</string>
 	<string name="update_downloading_title">Neue Version wird geladen</string>
 	<string name="update_ready_title">Die neue Version ist bereit</string>
-	<string name="update_ready_body">Die Installation startet die App neu. Sie kehren zur Pack-Liste zurück.</string>
 	<string name="update_install">Installieren und neu starten</string>
 	<string name="update_none">Derzeit ist kein Update verfügbar.</string>
-	<string name="update_check_failed">Updates konnten nicht geprüft werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
-	<string name="update_check_again">Erneut prüfen</string>
+	<string name="update_check_failed_title">Updates konnten nicht geprüft werden</string>
 	<string name="update_close">Schließen</string>
-	<string name="update_failed">Das Update wurde nicht abgeschlossen. Versuchen Sie es später erneut.</string>
+	<string name="update_failed_title">Update fehlgeschlagen</string>
 	<string name="update_retry">Erneut versuchen</string>
 	<string name="update_check_in_store">Im Store prüfen</string>
-	<string name="update_unsupported">Suchen Sie auf diesem Gerät bitte im Store nach Updates.</string>
-	<string name="update_store_notice">Prüfung in Google Play. Beim Aktualisieren kann UniPad geschlossen werden.</string>
+	<string name="update_in_app_unavailable">In-App-Update nicht verfügbar</string>
+	<string name="update_store_ask">Google Play öffnen?</string>
 	<string name="update_store_open">Store öffnen</string>
-	<string name="update_store_unavailable">Der Store konnte nicht geöffnet werden. Bitte prüfen Sie es später erneut.</string>
+	<string name="update_store_open_failed">Store konnte nicht geöffnet werden</string>
 
-	<string name="permissionRequire">Zugriff auf externen Speicher wird zum Speichern von Projektdateien benötigt.\nErteilen Sie die Berechtigung.</string>
-	<string name="permissionDenied">Die App benötigt Zugriff auf den externen Speicher.\nBitte aktivieren Sie die Berechtigungen unter [Einstellungen] > [Berechtigungen]</string>
+	<string name="storagePermissionTitle">Zum Speichern von Packs wird Speicherzugriff benötigt</string>
+	<string name="openSettings">Einstellungen öffnen</string>
 	<string name="guide_download_new">Neue Packs herunterladen</string>
 	<string name="guide_import_external">Heruntergeladene Packs importieren</string>
-	<string name="guide_restore_packs">Fehlende Packs wiederherstellen</string>
-	<string name="guide_empty_title">Spielen Sie Ihr erstes UniPack</string>
-	<string name="guide_empty_step_get">Pack holen: Tippen Sie auf %1$s, um den Store zu nutzen, oder auf %2$s für eine vorhandene .zip-Datei.</string>
-	<string name="guide_empty_step_play">Tippen Sie in der Liste auf das Pack und dann auf %1$s.</string>
-	<string name="guide_empty_step_pads">Kein Launchpad? Tippen Sie einfach auf die Pads auf dem Bildschirm.</string>
-	<string name="guide_empty_link">Erste Schritte</string>
 	<string name="unipack_play">Spielen</string>
-	<string name="doYouWantToDeleteUniPack">Möchten Sie dieses Projekt löschen?</string>
+	<string name="deletePackTitle">„%1$s“ löschen</string>
+	<string name="deleteFailed">Löschen fehlgeschlagen</string>
 	<string name="importComplete">Pack importiert!</string>
 	<string name="importPlayNow">Jetzt spielen</string>
 	<string name="importFailed">Import fehlgeschlagen</string>
+	<string name="import_not_zip">Keine ZIP-Datei</string>
+	<string name="import_not_unipack">Kein UniPack</string>
+	<string name="import_cannot_open">Datei lässt sich nicht öffnen</string>
+	<string name="import_pick_another">Andere Datei wählen</string>
+	<string name="import_pack_structure">Pack-Aufbau</string>
+	<string name="close">Schließen</string>
 	<string name="copied">In die Zwischenablage kopiert.</string>
-	<string name="skinMemoryErr">Skin konnte nicht angewendet werden.\nApp neu starten.</string>
-	<string name="skinErr">Skin konnte nicht angewendet werden.\nSkin zurücksetzen.</string>
 
-	<string name="outOfMemory">Nicht genügend Speicher..\nSpeicher freigeben und erneut versuchen.</string>
-	<string name="outOfCPU">Pack konnte nicht gestartet werden\naufgrund der Telefonspezifikationen…\nErneut versuchen.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Öffnen</string>
@@ -156,12 +143,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Kann während des Downloads nicht beendet werden</string>
-	<string name="UnableToAccessServer">Server nicht erreichbar.</string>
 
 	<!--Theme-->
 	<string name="theme">Design</string>
-	<string name="requireRestart">App-Neustart erforderlich.</string>
-	<string name="doYouWantToRestartApp">Möchten Sie die App neu starten?</string>
 
 	<string name="theme_import_success">Design erfolgreich importiert.</string>
 	<string name="theme_import_failed">Design-Import fehlgeschlagen.</string>
@@ -170,10 +154,7 @@
 	<string name="theme_delete_confirm">\"%s\" löschen?</string>
 	<string name="theme_add_title">Design hinzufügen</string>
 	<string name="theme_add_zip">ZIP-Datei importieren</string>
-	<string name="theme_add_zip_desc">Eine .zip-Designdatei von Ihrem Gerät importieren.</string>
 	<string name="theme_add_create">Eigenes Design erstellen</string>
-	<string name="theme_add_create_desc">Erfahren Sie, wie Sie ein eigenes Design erstellen.</string>
-	<string name="theme_apk_deprecated">APK-basierte Designs werden nicht mehr unterstützt. Bitte verwenden Sie stattdessen ZIP-Designs.</string>
 	<string name="theme_type_builtin">Integriert</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -184,7 +165,6 @@
 	<string name="settings_storage">Speicher</string>
 	<string name="settings_theme">Design</string>
 	<string name="settings_storage_download">Download-Speicher</string>
-	<string name="settings_developer">Entwickler</string>
 	<string name="settings_app">Anwendung</string>
 	<string name="settings_user">Benutzer</string>
 	<string name="settings_device">Gerät</string>
@@ -210,7 +190,7 @@
 	<string name="MPP_padSize">Pad-Größe</string>
 	<string name="MPP_chain">Kette</string>
 	<string name="MPP_soundFiles">Sounddateien</string>
-	<string name="MPP_ledEvents">Led-Events</string>
+	<string name="MPP_ledEvents">LED-Events</string>
 	<string name="MPP_fileSize">Dateigröße</string>
 	<string name="MPP_playCount">Wiedergaben</string>
 	<string name="MPP_downloadedDate">Download-Datum</string>
@@ -230,6 +210,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Webseite</string>
 	<string name="cd_bookmark">Lesezeichen</string>
+	<string name="cd_more">Weitere Optionen</string>
 	<string name="cd_delete">Löschen</string>
 	<string name="cd_logo">UniPad-Logo</string>
 	<string name="cd_autoplay_prev">Zurück</string>
@@ -247,8 +228,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">App-spezifischer Speicher. Keine Berechtigung nötig. Wird bei App-Deinstallation gelöscht.</string>
-	<string name="workspace_desc_documents_android10">Gemeinsamer Dokumente-Ordner. Nur unter Android 10 verfügbar.</string>
-	<string name="workspace_desc_external_sd">Externer SD-Karten-Speicher. Zwischen Geräten übertragbar.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Backup)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -275,7 +254,6 @@
 	<string name="transfer_result_failed">Fehlgeschlagen</string>
 	<string name="transfer_done">Fertig</string>
 	<string name="transfer_no_items">Keine UniPacks ausgewählt</string>
-	<string name="transfer_select_source">Quelle auswählen</string>
 	<string name="transfer_format_label">Format</string>
 	<string name="transfer_format_folder">Ordner</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -292,31 +270,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">Sicherung</string>
-	<string name="backup_description">Mit Documents/Unipad-Ordner verbinden</string>
 	<string name="backup_grant_access">Backup-Ordner verbinden</string>
 	<string name="backup_revoke">Backup-Ordner trennen</string>
 	<string name="backup_invalid_folder">Bitte wählen Sie den Documents/Unipad-Ordner</string>
 	<string name="backup_permission_refused">UniPad konnte den Zugriff auf diesen Ordner nicht behalten. Wählen Sie Documents/Unipad erneut.</string>
 	<string name="picker_unavailable">Auf diesem Gerät gibt es keine App, die Dateien oder Ordner auswählen kann.</string>
 	<string name="backup_backup_button">Sichern</string>
-	<string name="backup_backup_description">UniPacks in Backup-Ordner kopieren</string>
 	<string name="backup_restore_button">Wiederherstellen</string>
-	<string name="backup_restore_description">UniPacks aus Backup-Ordner kopieren</string>
-	<string name="backup_guide_title">Backup-Ordner verbinden</string>
-	<string name="backup_guide_description">Verbinden Sie den Documents/Unipad-Ordner, um Ihre UniPacks zu sichern oder wiederherzustellen.\nDieser Ordner bleibt auch bei App-Deinstallation erhalten.</string>
-	<string name="backup_guide_step1">1. Ein Ordnerauswahldialog wird geöffnet</string>
-	<string name="backup_guide_step2">2. Wenn Documents/Unipad existiert, wählen Sie ihn aus</string>
-	<string name="backup_guide_step3">3. Wenn nicht, erstellen Sie einen "Unipad"-Ordner in Documents und wählen Sie ihn aus</string>
-	<string name="backup_guide_continue">Weiter</string>
 	<string name="backup_recovery_title">UniPacks gefunden</string>
-	<string name="backup_recovery_message">%d UniPacks im Backup-Ordner gefunden.\nMöchten Sie sie wiederherstellen?</string>
 	<string name="backup_recovery_restore">Wiederherstellen</string>
 	<string name="backup_recovery_later">Später</string>
 	<string name="settings_play">Spielen</string>
 	<string name="trace_log_classic">Tipp-Reihenfolge als Zahlen auf Pads</string>
-	<string name="trace_log_classic_desc">Bei eingeschalteter Spuraufzeichnung wird die Reihenfolge der Berührungen als Zahlen auf den Pads statt als Linien und Punkte angezeigt</string>
 	<string name="slide_mode">Über Pads streichen</string>
-	<string name="slide_mode_desc">Wenn ein Finger auf ein Pad gezogen wird, klingt dieses Pad und das verlassene hört auf</string>
 	<string name="no_app_for_link">Auf diesem Gerät kann keine App diesen Link öffnen.</string>
 	<string name="trace_display_style">Spurdarstellung</string>
 	<string name="trace_numbers">Zahlen</string>
@@ -420,5 +386,84 @@
 	<string name="first_play_menu_help">Hilfe zum Spielen</string>
 	<string name="first_play_menu_help_desc">Wenn kein Ton zu hören ist</string>
 	<string name="first_play_set_title">Tipps zum ersten Spielen erneut zeigen</string>
-	<string name="first_play_set_desc">Zeigt die Tipps noch einmal: im Store, wenn Sie keine Packs haben, und wenn Sie das nächste Mal ein Pack öffnen</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">Abschnitts-Challenge</string>
+	<string name="challenge_section_name">Abschnitt %1$d</string>
+	<string name="challenge_select_title">Ein Abschnitt in Ihrem Tempo</string>
+	<string name="challenge_select_detail">%1$s · %2$s · Leicht</string>
+	<string name="challenge_select_text">Das Spiel wartet, bis Sie das richtige Pad drücken.</string>
+	<string name="challenge_prepare">Vorbereiten</string>
+	<string name="challenge_back_to_free_play">Zurück zum freien Spiel</string>
+	<string name="challenge_back_short">Zurück</string>
+	<string name="challenge_preparing_title">Klänge werden vorbereitet</string>
+	<string name="challenge_preparing_text">Nach der Vorbereitung können Sie „Starten“ wählen.</string>
+	<string name="challenge_start">Starten</string>
+	<string name="challenge_ready_title">Bereit zum Starten</string>
+	<string name="challenge_ready_text">Die 1 in der durchgezogenen Umrandung ist das aktuelle Ziel, die 2 in der gestrichelten Umrandung das nächste. Das sind keine Pad-Positionen oder Kettennummern. Es gibt kein Zeitlimit und keine Punkte.</string>
+	<string name="challenge_progress">%1$d / %2$d geschafft</string>
+	<string name="challenge_progress_short">%1$d/%2$d geschafft</string>
+	<string name="challenge_current_target">Aktuelles Ziel:</string>
+	<string name="challenge_press_text">Drücken Sie die 1 in der durchgezogenen Umrandung.</string>
+	<string name="challenge_pause">Pausieren</string>
+	<string name="challenge_target_short_before">Ziel</string>
+	<string name="challenge_target_short_after">· durchgezogen</string>
+	<string name="challenge_pause_short">Pause</string>
+	<string name="challenge_paused_title">Pausiert</string>
+	<string name="challenge_paused_text">Mit „Fortsetzen“ geht es beim nächsten Ziel weiter.</string>
+	<string name="challenge_continue">Fortsetzen</string>
+	<string name="challenge_start_over">Von vorn</string>
+	<string name="challenge_lost_title">Pausiert, weil die Vorbereitung verloren ging</string>
+	<string name="challenge_lost_text">Prüfen Sie die Klänge und Abschnittsdaten erneut.</string>
+	<string name="challenge_prepare_again">Erneut vorbereiten</string>
+	<string name="challenge_preparing_again_text">Das Spiel startet nach der Vorbereitung nicht automatisch.</string>
+	<string name="challenge_ready_again_title">Bereit für einen Neustart</string>
+	<string name="challenge_ready_again_text">Der letzte Versuch endete, weil die Vorbereitung verloren ging.</string>
+	<string name="challenge_start_from_beginning">Von Anfang an starten</string>
+	<string name="challenge_failed_title">Spiel konnte nicht vorbereitet werden</string>
+	<string name="challenge_failed_text">Bereiten Sie es erneut vor oder kehren Sie zum freien Spiel zurück.</string>
+	<string name="challenge_failed_retry">Erneut versuchen</string>
+	<string name="challenge_damaged_title">Beschädigte Spieldaten konnten nicht vorbereitet werden</string>
+	<string name="challenge_damaged_text">Mit einem Pack, das sich öffnen lässt, können Sie weiterhin frei spielen.</string>
+	<string name="challenge_none_title">Für dieses Pack gibt es kein vorbereitetes Spiel</string>
+	<string name="challenge_none_text">Sie können frei spielen.</string>
+	<string name="challenge_unconfirmed_title">Ton konnte nicht bestätigt werden</string>
+	<string name="challenge_unconfirmed_text">Bitte bereiten Sie es erneut vor.</string>
+	<string name="challenge_completed_title">Abschnitt geschafft</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">Sie haben %1$d Ziel in Ihrem Tempo gespielt.</item>
+		<item quantity="other">Sie haben alle %1$d Ziele in Ihrem Tempo gespielt.</item>
+	</plurals>
+	<string name="challenge_try_again">Noch einmal</string>
+	<string name="challenge_retry_title">Für einen neuen Versuch vorbereiten</string>
+	<string name="challenge_retry_text">Spielen Sie denselben Abschnitt von Anfang an.</string>
+	<string name="challenge_chain_title">Zurück zum freien Spiel?</string>
+	<string name="challenge_chain_text">Um die Kette zu wechseln, müssen Sie das Spiel verlassen.</string>
+	<string name="challenge_keep_playing">Weiterspielen</string>
+	<string name="challenge_gone_title">Das ursprüngliche Pack konnte nicht geöffnet werden</string>
+	<string name="challenge_gone_text">Wählen Sie ein anderes Pack aus der Pack-Liste.</string>
+	<string name="challenge_go_to_list">Zur Pack-Liste</string>
+	<string name="challenge_target_description">Aktuelles Ziel, Zeile %1$d, Spalte %2$d, %3$d von %4$d geschafft</string>
+	<string name="preview_name">Vorhören</string>
+	<string name="preview_playing">Wird abgespielt</string>
+	<string name="preview_stopped">Angehalten</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Pack holen</string>
+	<string name="first_play_step_open">Öffnen</string>
+	<string name="first_play_store_title">Wählen Sie einen Song, der Ihnen gefällt</string>
+	<string name="first_play_store_body">Tippen Sie in der Liste auf einen, um ihn hier zu laden.</string>
+	<string name="first_play_store_net">Zum Laden von Packs ist eine Internetverbindung nötig.</string>
+	<string name="first_play_store_hide">Tipp ausblenden</string>
+	<string name="store_listfail_title">Packliste konnte nicht geladen werden</string>
+
+	<string name="empty_title">Spiele Songs durch Tippen auf die Pads</string>
+	<string name="empty_body">Lade ein Pack aus dem Store und spiele es sofort. Kein Launchpad nötig.</string>
+	<string name="empty_primary">Pack holen</string>
+	<string name="empty_file">Datei öffnen</string>
+	<string name="empty_guide">Anleitung</string>
+	<string name="offline_notice">Du bist offline. Verbinde dich mit dem Internet, um Packs zu laden.</string>
+	<string name="set_restore_title">Packs wiederherstellen</string>
+	<string name="set_restore_desc">Verbinde deinen Sicherungsordner (Documents/Unipad), um Packs wiederherzustellen</string>
+	<string name="restore_continue">Weiter</string>
 </resources>

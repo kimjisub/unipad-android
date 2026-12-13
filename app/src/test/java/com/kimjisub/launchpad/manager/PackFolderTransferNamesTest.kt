@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
+import com.kimjisub.launchpad.assertOriginalNamesPack
 import com.kimjisub.launchpad.tool.SafMigrationHelper
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import com.kimjisub.launchpad.unipack.struct.LedAnimation
@@ -24,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -123,6 +125,42 @@ class PackFolderTransferNamesTest {
 		val target = File(tmp.newFolder(), "moved")
 		FileManager.moveDirectory(source, target)
 		assertEveryOriginalSurvives(target, ledVelocities = listOf(6, 5))
+	}
+
+	@Test fun originalNamesCheckAcceptsTheAscendingSourceQueue() {
+		checkOriginalNamesRoundTrip(descending = false)
+	}
+
+	@Test fun originalNamesCheckAcceptsTheDescendingSourceQueue() {
+		checkOriginalNamesRoundTrip(descending = true)
+	}
+
+	private fun checkOriginalNamesRoundTrip(descending: Boolean) {
+		val source = installedBeforeNameAllocation(descending)
+		val original = UniPackFolder(source).load().loadDetail()
+		assertNull(original.errorDetail)
+		val before = original.ledAnimationTable!![0][0][0]!!.map {
+			(it.ledEvents.first() as LedAnimation.LedEvent.On).velocity
+		}
+		assertEquals(if (descending) listOf(6, 5) else listOf(5, 6), before)
+		val target = File(tmp.newFolder(), "restored")
+		FileManager.moveDirectory(source, target)
+		assertOriginalNamesPack(target, before)
+	}
+
+	@Test fun originalNamesCheckRejectsAReversedRestoredQueue() {
+		val before = listOf(5, 6)
+		val target = File(tmp.newFolder(), "restored")
+		FileManager.copyDirectory(installedBeforeNameAllocation(), target)
+		val leds = File(target, "keyLED")
+		PackFileNames.write(leds, PackFileNames.names(leds).entries.reversed().associate { it.toPair() })
+		val reversed = UniPackFolder(target).load().loadDetail().ledAnimationTable!![0][0][0]!!.map {
+			(it.ledEvents.first() as LedAnimation.LedEvent.On).velocity
+		}
+		assertEquals(listOf(6, 5), reversed)
+		assertThrows(AssertionError::class.java) {
+			assertOriginalNamesPack(target, before)
+		}
 	}
 
 	@Test fun aPackMovedAgainKeepsTheSameStoredNames() {

@@ -6,21 +6,22 @@ import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.annotation.VisibleForTesting
-import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.kimjisub.launchpad.midi.Mk2Layout
 import com.kimjisub.launchpad.midi.PeripheralDevice
 import com.kimjisub.launchpad.midi.UsbPeripheralConnection
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
+import kotlinx.coroutines.launch
 
 /**
  * The phone as a MIDI pad for a computer over USB. Opens without packs, storage, sound or autoplay:
  * presses go out, lights come in, and nothing else in the app is involved.
  */
-class ComputerPadActivity : AppCompatActivity() {
+class ComputerPadActivity : FontCappedActivity() {
 	companion object {
 		/** Device tests replace the system USB endpoint with a test peer. */
 		@VisibleForTesting
@@ -37,10 +38,19 @@ class ComputerPadActivity : AppCompatActivity() {
 	private lateinit var connection: UsbPeripheralConnection
 	private lateinit var controller: ComputerPadController
 
+	// Recreating the screen closes the link to the computer.
+	override fun fontScaleRecreateBlocked() = when (connection.state.value) {
+		UsbPeripheralConnection.State.Connecting, UsbPeripheralConnection.State.Closing,
+		is UsbPeripheralConnection.State.Open -> true
+		else -> false
+	}
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		connection = connectionFactory(applicationContext)
 		controller = ComputerPadController(connection, midiSupported(this))
+		// The connection is a StateFlow, so snapshotFlow in the base screen cannot observe it.
+		lifecycleScope.launch { connection.state.collect { applyPendingFontScale() } }
 		setContent {
 			UniPadTheme {
 				ComputerPadScreen(controller = controller, onBack = { finish() })

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">このパックを開けません</string>
+    <string name="pack_problem_list">パック一覧</string>
+    <string name="pack_problem_memory">メモリが足りません</string>
+    <string name="pack_problem_start">このパックを開始できませんでした</string>
+    <string name="pack_problem_audio">音をオンにできません</string>
+    <string name="pack_problem_open_again">もう一度開く</string>
+    <string name="pack_problem_restart">アプリを再起動</string>
+    <string name="pack_issue_format">%1$s の形式が違う行</string>
+    <string name="pack_issue_missing_sound">見つからない音声ファイル</string>
+    <string name="pack_issue_missing_file">見つからないファイル</string>
+    <string name="pack_issue_missing_value">欠けている値</string>
+    <string name="pack_issue_guide">UniPack の作り方</string>
+    <string name="pack_issue_line_number">%1$d 行目</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="other">%1$d 行を読み取れませんでした</item>
+    </plurals>
+</resources>

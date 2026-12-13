@@ -9,12 +9,19 @@ internal data class SystemExit(
 	val pssKb: Long = 0,
 	val rssKb: Long = 0,
 	val pid: Int = 0,
+	val processName: String? = null,
 )
 
 internal data class SystemExitBatch(val reports: List<SystemExit>, val checkpoint: Long)
 
-/** The screen the app left when it last went to the background; see [BackgroundScreenRecorder]. */
-internal data class BackgroundScreen(val screen: String, val packOpen: Boolean, val since: Long, val pid: Int)
+/**
+ * The screen the app left when it last went to the background; see [BackgroundScreenRecorder].
+ * [processStartedAt] and [localBinders] are missing from a record an older version saved.
+ */
+internal data class BackgroundScreen(
+	val screen: String, val packOpen: Boolean, val since: Long, val pid: Int,
+	val processStartedAt: Long? = null, val localBinders: Int? = null,
+)
 
 /**
  * How far a pack transfer had got when the app left its screen; see [TransferProgressRecorder].
@@ -27,6 +34,32 @@ internal data class TransferProgress(val done: Int, val total: Int, val since: L
 internal data class ForegroundScreen(
 	val screen: String, val packOpen: Boolean, val since: Long, val pid: Int, val processStartedAt: Long,
 )
+
+/**
+ * How the system started a process, from its own start history (Android 15 and later). The values are
+ * ApplicationStartInfo's reason, startup state and start component (the system names the component only
+ * from Android 16), and when the system forked the process, in nanoseconds on its own clock since boot.
+ */
+internal data class ProcessStart(
+	val processName: String?, val forkedAtNs: Long?, val reason: Int, val state: Int, val component: Int? = null,
+)
+
+/**
+ * When a process of this app started, saved by the process itself: the system leaves a new process's pid out
+ * of its start record, so only these times tell which record is whose. The system does not name the clock of
+ * its start records, so the start is kept on both clocks since boot, each from the request to start the
+ * process to the moment it began running app code. [boot] is the device's boot count (-1 when unreadable),
+ * as a pid and the clocks since boot start again on every boot.
+ */
+internal data class ProcessStartMark(
+	val pid: Int, val startedAt: Long, val boot: Int, val uptimeMs: LongRange, val elapsedMs: LongRange,
+)
+
+/** The device's boot count (-1 when unreadable) and when this boot began, on the exit records' clock. */
+internal data class Boot(val count: Int, val startedAt: Long)
+
+/** The start of an exited process and when it started, on the clock the system's exit records use. */
+internal data class ExitStart(val start: ProcessStart, val startedAt: Long)
 
 internal object SystemExitPolicy {
 	// ApplicationExitInfo values, kept independent of Android for JVM tests.
@@ -102,6 +135,71 @@ internal object SystemExitPolicy {
 			it.pid > 0 && exit.pid == it.pid && exit.importance <= IMPORTANCE_VISIBLE &&
 				it.processStartedAt > 0 && it.since >= it.processStartedAt && exit.timestamp >= it.since
 		}
+
+	/**
+	 * The start of the process that exited. Its own mark must have its pid, come from the boot the exit
+	 * happened in, and start between the exit before it and this exit (a reused pid's older mark does not),
+	 * and exactly one start record of its process name must have been forked within the mark's times on
+	 * either clock. None otherwise.
+	 */
+	fun startOf(
+		exit: SystemExit, exits: List<SystemExit>, marks: List<ProcessStartMark>, starts: List<ProcessStart>,
+		currentPid: Int, boot: Boot,
+	): ExitStart? {
+		if (exit.pid <= 0 || exit.pid == currentPid) return null
+		val mark = marks.singleOrNull { it.pid == exit.pid } ?: return null
+		if (!sameBoot(mark, exit, boot)) return null
+		val previousExit = exits.filter { it.processName == exit.processName && it.timestamp < exit.timestamp }
+			.maxOfOrNull { it.timestamp }
+		if (mark.startedAt > exit.timestamp || (previousExit != null && mark.startedAt < previousExit - START_SLACK_MS)) return null
+		val start = starts.singleOrNull { start ->
+			start.processName == exit.processName && start.forkedAtNs?.let { forked ->
+				val ms = forked / 1_000_000
+				mark.uptimeMs.widened().contains(ms) || mark.elapsedMs.widened().contains(ms)
+			} == true
+		} ?: return null
+		return ExitStart(start, mark.startedAt)
+	}
+
+	/**
+	 * Whether the mark and the exit belong to one boot. A mark of this boot is; a mark of the boot before
+	 * is when the exit happened before this boot began, as it happened after the mark's start. An older
+	 * boot's mark, or a boot count that could not be read, cannot be placed.
+	 */
+	private fun sameBoot(mark: ProcessStartMark, exit: SystemExit, boot: Boot): Boolean = when {
+		mark.boot < 0 || boot.count < 0 -> false
+		mark.boot == boot.count -> true
+		else -> mark.boot == boot.count - 1 && exit.timestamp < boot.startedAt
+	}
+
+	private fun LongRange.widened() = (first - START_SLACK_MS)..(last + START_SLACK_MS)
+
+	// The system and the process read their clocks a moment apart, and an exit is recorded as its process dies.
+	private const val START_SLACK_MS = 100L
+
+	// ApplicationStartInfo values, named so a report can be read without the constants at hand.
+	fun startReason(reason: Int): String = startReasons.getOrElse(reason) { "unknown_$reason" }
+
+	fun startComponent(component: Int): String = when (component) {
+		1 -> "activity"
+		2 -> "broadcast"
+		3 -> "content_provider"
+		4 -> "service"
+		5 -> "other"
+		else -> "unknown_$component"
+	}
+
+	fun startState(state: Int): String = when (state) {
+		0 -> "started"
+		1 -> "error"
+		2 -> "first_frame_drawn"
+		else -> "unknown_$state"
+	}
+
+	private val startReasons = listOf(
+		"alarm", "backup", "boot_complete", "broadcast", "content_provider", "job", "launcher",
+		"launcher_recents", "other", "push", "service", "start_activity",
+	)
 
 	fun select(history: List<SystemExit>, lastProcessed: Long?, now: Long, lmkSupported: Boolean): SystemExitBatch {
 		// Establish a baseline on upgrade rather than reporting old exits retroactively.

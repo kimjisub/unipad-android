@@ -6,6 +6,7 @@ import com.google.gson.JsonDeserializationContext
 import com.google.gson.JsonDeserializer
 import com.google.gson.JsonElement
 import com.google.gson.JsonParseException
+import com.kimjisub.launchpad.api.file.FileApi
 import com.kimjisub.launchpad.tool.Log
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -59,6 +60,7 @@ object BaseApiService {
 			.readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
 			.writeTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
 			.addInterceptor(httpLoggingInterceptor)
+			.addNetworkInterceptor(FileApi.RedirectInterceptor)
 			.build()
 	}
 

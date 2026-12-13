@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -49,17 +51,18 @@ class AppUpdateActions(
 
 /** A single small notice in the existing update-check position, with a full spoken state. */
 @Composable
-fun AppUpdateBadge(card: Card?, enabled: Boolean, onClick: () -> Unit, checking: Boolean = false) {
+fun AppUpdateBadge(card: Card?, enabled: Boolean, onClick: () -> Unit, checking: Boolean = false, contentColor: Color = MaterialTheme.colorScheme.primary) {
 	val title = stringResource(when (card) {
 		null -> R.string.update_check
 		Card.Offer -> R.string.update_offer_title
 		is Card.Downloading -> R.string.update_downloading_title
 		Card.Ready -> R.string.update_ready_title
-		Card.Failed -> R.string.update_failed
+		Card.Failed -> R.string.update_failed_title
 	})
 	TextButton(
 		onClick = onClick,
 		enabled = enabled && !checking,
+		colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
 		modifier = Modifier
 			.widthIn(max = 220.dp)
 			.heightIn(min = 48.dp)
@@ -101,7 +104,6 @@ fun AppUpdateCard(
 		when (card) {
 			Card.Offer -> {
 				Title(R.string.update_offer_title)
-				Body(R.string.update_offer_body)
 				Buttons {
 					Primary(R.string.update_download, enabled, actions.download, "app_update_download")
 					Secondary(R.string.update_later, enabled, actions.later, "app_update_later")
@@ -125,7 +127,6 @@ fun AppUpdateCard(
 
 			Card.Ready -> {
 				Title(R.string.update_ready_title)
-				Body(R.string.update_ready_body)
 				Buttons {
 					Primary(R.string.update_install, enabled, actions.install, "app_update_install")
 					Secondary(R.string.update_later, enabled, actions.later, "app_update_later")
@@ -133,7 +134,7 @@ fun AppUpdateCard(
 			}
 
 			Card.Failed -> {
-				Title(R.string.update_failed)
+				Title(R.string.update_failed_title)
 				Buttons {
 					Primary(R.string.update_retry, enabled, actions.retry, "app_update_retry")
 					Secondary(R.string.update_check_in_store, enabled, actions.askStore, "app_update_store")
@@ -167,10 +168,10 @@ fun AppUpdateDialog(dialog: Dialog, actions: AppUpdateActions, card: Card? = nul
 	val (message, confirm) = when (dialog) {
 		Dialog.Details -> return
 		Dialog.NoUpdate -> R.string.update_none to null
-		Dialog.CheckFailed -> R.string.update_check_failed to (R.string.update_check_again to actions.checkAgain)
-		Dialog.Unsupported -> R.string.update_unsupported to (R.string.update_check_in_store to actions.askStore)
-		Dialog.StoreNotice -> R.string.update_store_notice to (R.string.update_store_open to actions.openStore)
-		Dialog.StoreUnavailable -> R.string.update_store_unavailable to null
+		Dialog.CheckFailed -> R.string.update_check_failed_title to (R.string.update_retry to actions.checkAgain)
+		Dialog.Unsupported -> R.string.update_in_app_unavailable to (R.string.update_check_in_store to actions.askStore)
+		Dialog.StoreNotice -> R.string.update_store_ask to (R.string.update_store_open to actions.openStore)
+		Dialog.StoreUnavailable -> R.string.update_store_open_failed to null
 	}
 	val dismissText = if (dialog == Dialog.StoreNotice) R.string.cancel else R.string.update_close
 	AppAlertDialog(
@@ -200,15 +201,6 @@ private fun Title(text: Int) {
 		fontWeight = FontWeight.Bold,
 		color = MaterialTheme.colorScheme.onSurface,
 		modifier = Modifier.semantics { heading() },
-	)
-}
-
-@Composable
-private fun Body(text: Int) {
-	Text(
-		text = stringResource(text),
-		fontSize = 12.sp,
-		color = MaterialTheme.colorScheme.onSurfaceVariant,
 	)
 }
 

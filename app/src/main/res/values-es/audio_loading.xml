@@ -1,32 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">No se pueden abrir los sonidos de este pack</string>
-    <string name="audio_load_details">Ver detalles</string>
-    <string name="audio_load_close">Cerrar</string>
     <string name="audio_load_retry">Reintentar</string>
-    <string name="audio_load_pack_list">Lista de packs</string>
     <string name="audio_load_reason_limit">Demasiado largo o grande</string>
     <string name="audio_load_reason_unreadable">No se puede leer el archivo</string>
     <string name="audio_load_reason_decode">No se puede reproducir el sonido</string>
     <string name="audio_load_reason_memory">Memoria del dispositivo insuficiente</string>
-    <plurals name="audio_load_limit">
-        <item quantity="one">%1$d sonido es demasiado largo o grande y no se reproducirá</item>
-        <item quantity="other">%1$d sonidos son demasiado largos o grandes y no se reproducirán</item>
-        <item quantity="many">%1$d sonidos son demasiado largos o grandes y no se reproducirán</item>
+    <string name="sound_prep_progress_spoken">Cargando sonidos, %1$d%%</string>
+    <string name="sound_prep_pressed">El sonido aún se está cargando\nInténtalo de nuevo en un momento</string>
+    <string name="sound_prep_release">Sonido listo\nSuelta y vuelve a pulsar</string>
+    <string name="sound_prep_all_ready">Todos los sonidos están listos</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="one">No se cargó %1$d sonido</item>
+        <item quantity="other">No se cargaron %1$d sonidos</item>
+        <item quantity="many">No se cargaron %1$d sonidos</item>
     </plurals>
-    <plurals name="audio_load_unreadable">
-        <item quantity="one">No se puede leer %1$d archivo de sonido</item>
-        <item quantity="other">No se pueden leer %1$d archivos de sonido</item>
-        <item quantity="many">No se pueden leer %1$d archivos de sonido</item>
+    <string name="autoplay_sounds_loading">Cargando sonidos\npara la reproducción\nautomática</string>
+    <string name="autoplay_sounds_ready">La reproducción automática\nestá lista\nPulsa ▶</string>
+    <string name="autoplay_sounds_needed_ready">Los sonidos necesarios\npara la reproducción\nautomática están listos\nPulsa ▶</string>
+    <string name="autoplay_sounds_ready_without_some">La reproducción automática\npuede empezar\nsin algunos sonidos\nPulsa ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">La reproducción automática\npuede empezar sin sonido\nPulsa ▶</string>
+    <string name="autoplay_sounds_playing_without_some">Reproduciendo automáticamente\nsin algunos sonidos</string>
+    <string name="autoplay_sounds_playing_without_sound">Reproduciendo automáticamente\nsin sonido</string>
+    <string name="cd_autoplay_play_waiting">Reproducir, cargando los sonidos necesarios</string>
+    <string name="cd_autoplay_play_without_some">Reproducir, sin algunos sonidos</string>
+    <string name="cd_autoplay_play_output_lost">Reproducir, salida de audio no disponible</string>
+    <string name="sound_output_unavailable_state">Salida de audio no disponible</string>
+    <string name="cd_autoplay_play_without_sound">Reproducir, sin sonido</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="one">Menú, no se cargó %1$d sonido</item>
+        <item quantity="other">Menú, no se cargaron %1$d sonidos</item>
+        <item quantity="many">Menú, no se cargaron %1$d sonidos</item>
     </plurals>
-    <plurals name="audio_load_decode">
-        <item quantity="one">No se puede reproducir %1$d sonido</item>
-        <item quantity="other">No se pueden reproducir %1$d sonidos</item>
-        <item quantity="many">No se pueden reproducir %1$d sonidos</item>
-    </plurals>
-    <plurals name="audio_load_memory">
-        <item quantity="one">No hay memoria suficiente para cargar %1$d sonido. Cierra otras aplicaciones y vuelve a abrir el pack.</item>
-        <item quantity="other">No hay memoria suficiente para cargar %1$d sonidos. Cierra otras aplicaciones y vuelve a abrir el pack.</item>
-        <item quantity="many">No hay memoria suficiente para cargar %1$d sonidos. Cierra otras aplicaciones y vuelve a abrir el pack.</item>
-    </plurals>
+    <string name="menu_back">Atrás</string>
+    <string name="sound_retry_load_again">Volver a cargar</string>
+    <string name="cd_chain">Cadena %1$d</string>
+    <string name="cd_chain_sounds">Cadena %1$d, %2$d%% de los sonidos listos</string>
 </resources>

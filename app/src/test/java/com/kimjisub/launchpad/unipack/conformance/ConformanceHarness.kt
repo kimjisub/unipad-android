@@ -424,7 +424,7 @@ private class ScenarioRun(
 
 		override fun updateTraceLogOverlay() {}
 		override fun showToast(resId: Int) {}
-		override fun finishWithNotice(resId: Int) { finished = true }
+		override fun showStartFailure(resId: Int) { finished = true }
 		override fun copyToClipboard(text: String) {}
 		override fun setChainViewVisibility(index: Int, visibility: Int) {}
 		override fun startGuideAnimation(x: Int, y: Int, targetWallTimeMs: Long) {}
@@ -511,9 +511,9 @@ private class ScenarioRun(
 			override fun chainButsRefresh() {}
 			override fun onProgressUpdate(progress: Int) {}
 			// At its end auto play turns its option off, so leaving the screen afterwards finds it not playing.
-			override fun onEnd() {
+			override fun onEnd(runGeneration: Long) {
 				if (watchingAutoEnd) events.add(event("autoEnd"))
-				screen.onEnd()
+				screen.onEnd(runGeneration)
 			}
 		}
 	}

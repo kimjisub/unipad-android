@@ -28,10 +28,8 @@ class PlayInfoCardLanguageTest : BaseUITest() {
             AppLanguage.set(languageTag)
             launchToMainScreen()
             pressTestPackPlayFlag()
-            // A pack without a title opens with a warning that names the missing field.
-            val accept = device.wait(Until.findObject(By.text(str(R.string.accept))), PLAY_TIMEOUT)
-            assertNotNull("No missing-title warning to accept", accept)
-            accept.click()
+            // Missing metadata is marked in the menu without a blocking warning.
+            assertNotNull("No missing-title mark", device.wait(Until.findObject(By.res("play_indicator_problem")), PLAY_TIMEOUT))
             assertTrue("Play screen did not open", waitForPlayScreen())
             openPlayOptions()
 

@@ -1,18 +1,15 @@
 package com.kimjisub.launchpad
 
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.app.UiAutomation
-import android.os.Build
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityManager
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.onNodeWithContentDescription
+import com.kimjisub.launchpad.activity.MidiSelectScreen
+import com.kimjisub.launchpad.midi.MidiConnectionStatus
+import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import com.kimjisub.launchpad.activity.MidiSelectActivity
 import org.junit.Assert.assertTrue
@@ -25,63 +22,33 @@ import org.junit.runner.Description
 import org.junit.runners.model.Statement
 
 /**
- * The order TalkBack steps through the Korean selection screen, before and after the help opens:
- * status, help entry, the help (title, close, every question, web guide), then the selected model.
+ * The order TalkBack steps through the Korean connection screen:
+ * status and web guide, the status action, the selected model and confirmation.
  *
- * Compose links the items in reading order only while a screen reader runs, so TalkBack (in the
- * Google APIs emulator image) is enabled for the test; the order is read from those links with
- * TalkBack's rules ([ScreenReaderOrder]). Its speech is not heard.
+ * Compose links the items in reading order only while a screen reader runs, so TalkBack is enabled
+ * for the test ([ScreenReader]); the order is read from those links with TalkBack's rules
+ * ([ScreenReaderOrder]). Its speech is not heard.
  */
 class MidiSelectScreenReaderOrderTest {
     private val compose = createAndroidComposeRule<MidiSelectActivity>()
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val device get() = UiDevice.getInstance(instrumentation)
-    // A connection without FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES would switch TalkBack off; UiDevice
-    // reconnects with Configurator's flags, so they carry it too.
-    private val automation get() = instrumentation.getUiAutomation(Configurator.getInstance().uiAutomationFlags)
+    private val automation get() = ScreenReader.automation()
     private fun str(id: Int) = compose.activity.getString(id)
 
     private val talkBackInKorean = object : TestRule {
         override fun apply(base: Statement, description: Description) = object : Statement() {
             override fun evaluate() {
-                val config = Configurator.getInstance()
-                val oldFlags = config.uiAutomationFlags
-                config.setUiAutomationFlags(oldFlags or UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
-                val oldServices = device.executeShellCommand("settings get secure enabled_accessibility_services").trim()
-                val oldEnabled = device.executeShellCommand("settings get secure accessibility_enabled").trim()
+                ActivityReadiness.wakeForTest(device)
                 val oldLanguage = AppLanguage.get()
-                fun restore(key: String, value: String) {
-                    device.executeShellCommand(if (value == "null") "settings delete secure $key" else "settings put secure $key $value")
-                }
-                // On a fresh image TalkBack's first start asks for notifications over the app.
-                val grantNotifications = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                    !device.executeShellCommand("dumpsys package $TALKBACK").contains("$NOTIFICATIONS: granted=true")
                 try {
-                    if (grantNotifications) device.executeShellCommand("pm grant $TALKBACK $NOTIFICATIONS")
+                    // The language is set before TalkBack starts, so the screen it first reads is already Korean.
                     AppLanguage.set("ko-KR")
-                    val services = oldServices.takeUnless { it == "null" || it.isEmpty() }
-                        ?.split(':').orEmpty().toMutableSet()
-                    services.add("$TALKBACK/.TalkBackService")
-                    device.executeShellCommand("settings put secure enabled_accessibility_services ${services.joinToString(":")}")
-                    device.executeShellCommand("settings put secure accessibility_enabled 1")
-                    val manager = requireNotNull(instrumentation.targetContext.getSystemService(AccessibilityManager::class.java))
-                    val deadline = SystemClock.uptimeMillis() + 20_000L
-                    while (manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-                            .none { it.resolveInfo.serviceInfo.packageName == TALKBACK }) {
-                        check(SystemClock.uptimeMillis() < deadline) { "TalkBack did not start" }
-                        SystemClock.sleep(100)
-                    }
-                    base.evaluate()
+                    // Only items on screen are read, and a phone shorter than the emulator scrolls the selected
+                    // model out of the left panel; read it at the emulator's display.
+                    ScreenReader.with(device) { DisplaySettings.withPhoneDisplay(device, 1080 to 2400, 420) { base.evaluate() } }
                 } finally {
-                    restore("enabled_accessibility_services", oldServices)
-                    restore("accessibility_enabled", oldEnabled)
-                    if (grantNotifications) {
-                        device.executeShellCommand("pm revoke $TALKBACK $NOTIFICATIONS")
-                        device.executeShellCommand("pm clear-permission-flags $TALKBACK $NOTIFICATIONS user-set user-fixed")
-                    }
                     AppLanguage.set(oldLanguage)
-                    config.setUiAutomationFlags(oldFlags)
-                    instrumentation.getUiAutomation(oldFlags)
                 }
             }
         }
@@ -93,41 +60,69 @@ class MidiSelectScreenReaderOrderTest {
     private fun saying(id: Int, actionable: Boolean = false) =
         Expected("\"${str(id)}\"${if (actionable) " (action)" else ""}") { it.name.contains(str(id)) && (!actionable || it.actionable) }
 
-    @Test fun statusHelpQuestionsAndModelFollowTheReadingOrder() {
+    @Test fun statusActionGuideAndModelFollowTheReadingOrder() {
         val status = Expected("status") {
             it.name.contains(str(R.string.midi_status_none)) || it.name.contains(str(R.string.midi_status_disconnected))
         }
-        val models = listOf(R.string.midi_lp_s, R.string.midi_lp_mk2, R.string.midi_lp_pro,
-            R.string.midi_lp_pro_cfw, R.string.midi_lp_x, R.string.midi_lp_mini_mk3,
-            R.string.midi_lp_mk3, R.string.midi_midi_fighter, R.string.midi_matrix,
-            R.string.midi_master_keyboard, R.string.midi_lp_core_fw).map(::str)
-        val model = Expected("selected model") { it.name in models }
-        val confirm = Expected("\"${str(android.R.string.ok)}\" (action)") { it.name == str(android.R.string.ok) && it.actionable }
-        val entry = saying(R.string.midi_help_title, actionable = true)
-        val log = StringBuilder("TalkBack 켠 상태의 화면 읽기 순서 기록 (한국어)\n")
+        val model = Expected("selected model") { it.name == str(R.string.midi_lp_s) }
+        val confirm = Expected("confirmation") { it.name == str(android.R.string.ok) && it.actionable }
+        val log = StringBuilder("TalkBack connection screen reading order (Korean)\n")
         try {
-            log.append("\n[도움말 닫힘]\n").append(awaitOrder("closed", listOf(status, entry, model, confirm)).joinToString("\n"))
-
-            compose.onNode(hasText(str(R.string.midi_help_title)) and hasClickAction()).performClick()
-            compose.waitForIdle()
-            // Items scrolled out of the help are not on screen, so read the top and then the end of it.
-            val top = listOf(R.string.midi_help_title, R.string.midi_help_close, R.string.midi_help_find,
-                R.string.midi_help_find_body, R.string.midi_help_press, R.string.midi_help_lights).map { saying(it) }
-            log.append("\n\n[도움말 열림, 맨 위]\n")
-                .append(awaitOrder("open top", listOf(status, entry) + top + listOf(model, confirm)).joinToString("\n"))
-            compose.onNodeWithText(str(R.string.midi_help_wrong)).performScrollTo()
-            compose.waitForIdle()
-            val middle = listOf(R.string.midi_help_lights, R.string.midi_help_wrong).map { saying(it) }
-            log.append("\n\n[도움말 열림, 가운데]\n")
-                .append(awaitOrder("open middle", listOf(status, entry) + middle + listOf(model, confirm)).joinToString("\n"))
-            compose.onNodeWithText(str(R.string.midi_help_web_link)).performScrollTo()
-            compose.waitForIdle()
-            val end = listOf(R.string.midi_help_chain, R.string.midi_help_firmware, R.string.midi_help_crash,
-                R.string.midi_help_web_link).map { saying(it) }
-            log.append("\n\n[도움말 열림, 맨 아래]\n")
-                .append(awaitOrder("open end", listOf(status, entry) + end + listOf(model, confirm)).joinToString("\n"))
+            log.append(awaitOrder("connection", listOf(status, saying(R.string.midi_status_web_guide, true),
+                saying(R.string.midi_status_reconnect, true), model, confirm)).joinToString("\n"))
         } finally {
             assertTrue(TestCaptures.save(device, "midi/screen-reader-order-ko.txt") { it.writeText(log.toString()); it.length() > 0 })
+        }
+    }
+
+    @Test fun chooseModelMovesTalkBackToTheFirstCard() {
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                UniPadTheme {
+                    MidiSelectScreen(
+                        status = MidiConnectionStatus(7, "USB Piano 42", MidiConnectionStatus.Phase.WAITING, modelUnknown = true),
+                        onAllow = {}, onBrowse = {}, selectedIndex = 9,
+                        dualPadModeEnabled = false, reflectedModeEnabled = false, reflectedSwapSides = false,
+                        connectedSessions = emptyList(), selectedSessionId = null, onSessionTargetSelect = {}, onDeviceSelect = {},
+                        onDualPadModeChange = {}, onReflectedModeChange = {}, onReflectedSwapSidesChange = {}, onClose = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        awaitOrder("unknown model", listOf(saying(R.string.midi_status_unknown), saying(R.string.midi_status_web_guide, true),
+            saying(R.string.midi_status_choose_model, true)))
+        val action = requireNotNull(actionNamed(ScreenReaderOrder.activeRoot(automation = automation), str(R.string.midi_status_choose_model))) {
+            "Choose model has no accessible button"
+        }
+        assertTrue("TalkBack could not focus Choose model", action.isAccessibilityFocused || action.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
+        assertTrue("TalkBack could not activate Choose model", action.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        // Platform accessibility actions do not advance Compose's test clock. Let the model
+        // scroll and its frame-based focus handoff run before reading the platform focus.
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(str(R.string.midi_lp_s)).assertIsFocused()
+        val deadline = SystemClock.uptimeMillis() + 5000L
+        var name = ""
+        do {
+            val focused = ScreenReaderOrder.activeRoot(automation = automation).findFocus(AccessibilityNodeInfo.FOCUS_ACCESSIBILITY)
+            // Compose can put a card's label in unfocusable children of its focused parent.
+            name = focused?.let(ScreenReaderOrder::spokenName).orEmpty()
+            if (name.contains(str(R.string.midi_lp_s))) break
+            SystemClock.sleep(100)
+        } while (SystemClock.uptimeMillis() < deadline)
+        assertTrue(TestCaptures.save(device, "midi/model-focus.txt") { it.writeText("TalkBack focused model: $name"); it.length() > 0 })
+        assertTrue("TalkBack focus did not move to the model list: $name", name.contains(str(R.string.midi_lp_s)))
+    }
+
+    private fun actionNamed(node: AccessibilityNodeInfo, label: String): AccessibilityNodeInfo? {
+        node.refresh()
+        if (node.text?.toString()?.contains(label) == true || node.contentDescription?.toString()?.contains(label) == true) {
+            generateSequence(node) { it.parent }.firstOrNull { candidate ->
+                candidate.isClickable || candidate.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }
+            }?.let { return it }
+        }
+        return (0 until node.childCount).firstNotNullOfOrNull { index ->
+            node.getChild(index)?.let { actionNamed(it, label) }
         }
     }
 
@@ -142,7 +137,7 @@ class MidiSelectScreenReaderOrderTest {
             problem = expected.firstNotNullOfOrNull { want ->
                 val at = (from until stops.size).firstOrNull { want.matches(stops[it]) }
                 if (at == null) "${want.label} missing after item $from" else { from = at + 1; null }
-            } ?: stops.firstOrNull { it.actionable && it.name.isBlank() }?.let { "a control has no name: $it" }
+            } ?: stops.firstOrNull { it.actionable && it.name.isBlank() && !it.labelOutOfView }?.let { "a control has no name: $it" }
             if (problem == null) return stops
             SystemClock.sleep(200)
         } while (SystemClock.uptimeMillis() < deadline)
@@ -150,5 +145,3 @@ class MidiSelectScreenReaderOrderTest {
     }
 }
 
-private const val TALKBACK = "com.google.android.marvin.talkback"
-private const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"

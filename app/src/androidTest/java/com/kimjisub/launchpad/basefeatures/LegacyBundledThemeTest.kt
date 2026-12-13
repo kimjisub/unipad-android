@@ -9,6 +9,7 @@ import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.ThemeActivity
 import com.kimjisub.launchpad.adapter.ThemeTool
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import com.kimjisub.launchpad.manager.loadTheme
 import org.junit.Assert.*
 import org.junit.Test
@@ -48,7 +49,7 @@ class LegacyBundledThemeTest : PlaybackScreenTest() {
                 prefs.selectedTheme in setOf("zip://sskin", "asset://sskin"))
             screen.capture("legacy-bundled-theme-play")
         } finally {
-            prefs.selectedTheme = original
+            prefs.restore(PreferenceManager::selectedTheme, original)
         }
     }
 }

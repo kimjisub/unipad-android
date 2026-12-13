@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">ဤအထုပ်ကို ဖွင့်မရပါ</string>
+    <string name="pack_problem_list">အထုပ်စာရင်း</string>
+    <string name="pack_problem_memory">မှတ်ဉာဏ် မလုံလောက်ပါ</string>
+    <string name="pack_problem_start">ဤအထုပ်ကို စတင်မရပါ</string>
+    <string name="pack_problem_audio">အသံကို ဖွင့်မရပါ</string>
+    <string name="pack_problem_open_again">ပြန်ဖွင့်မည်</string>
+    <string name="pack_problem_restart">အက်ပ်ကို ပြန်စမည်</string>
+    <string name="pack_issue_format">%1$s ပုံစံမမှန်သော စာကြောင်းများ</string>
+    <string name="pack_issue_missing_sound">အသံဖိုင် ပျောက်နေသည်</string>
+    <string name="pack_issue_missing_file">ဖိုင် ပျောက်နေသည်</string>
+    <string name="pack_issue_missing_value">တန်ဖိုး ပျောက်နေသည်</string>
+    <string name="pack_issue_guide">UniPack ပြုလုပ်နည်း</string>
+    <string name="pack_issue_line_number">စာကြောင်း %1$d</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="other">ဖတ်မရသော စာကြောင်း %1$d</item>
+    </plurals>
+</resources>

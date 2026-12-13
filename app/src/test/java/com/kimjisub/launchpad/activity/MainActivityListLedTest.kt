@@ -82,7 +82,7 @@ class MainActivityListLedTest {
 			arrayListOf(pack)
 		}
 		try {
-			method("update").invoke(activity)
+			refresh()
 			entered.await()
 			MidiConnection.removeController(mainController)
 			MidiConnection.controller = mockk<MidiController>(relaxed = true)
@@ -106,7 +106,7 @@ class MainActivityListLedTest {
 			MidiConnection.removeController(mainController)
 			arrayListOf(pack("one"))
 		}
-		method("update").invoke(activity)
+		refresh()
 		activity.lifecycleScope.coroutineContext[Job]!!.children.toList().joinAll()
 		verify(exactly = 0) { driver.sendFunctionKeyLed(any(), any()) }
 	}
@@ -116,7 +116,7 @@ class MainActivityListLedTest {
 		Dispatchers.setMain(StandardTestDispatcher(testScheduler))
 		val pack = pack("one")
 		coEvery { workspace.getUnipacks() } returns arrayListOf(pack)
-		method("update").invoke(activity)
+		refresh()
 		activity.lifecycleScope.coroutineContext[Job]!!.children.toList().joinAll()
 		assertEquals(listOf(pack), method("getVisibleList").invoke(activity))
 		verify { driver.sendFunctionKeyLed(0, 5); driver.sendFunctionKeyLed(1, 63); driver.sendFunctionKeyLed(2, 0) }
@@ -154,10 +154,10 @@ class MainActivityListLedTest {
 				arrayListOf(before)
 			} else arrayListOf(before, imported)
 		}
-		method("update").invoke(activity)
+		refresh()
 		entered.await()
 		// An import finishing while the resume refresh still reads the folders.
-		method("update").invoke(activity)
+		refresh()
 		release.complete(Unit)
 		joinRefreshes()
 
@@ -190,6 +190,9 @@ class MainActivityListLedTest {
 		every { pack.title } returns path
 		return UniPackItem(pack, mockk(relaxed = true))
 	}
+
+	/** The list refresh that moves the list back to its top, as on resume. */
+	private fun refresh() = method("update", Boolean::class.javaPrimitiveType!!).invoke(activity, false)
 
 	private fun field(name: String) = MainActivity::class.java.getDeclaredField(name).apply { isAccessible = true }
 	private fun method(name: String, vararg parameters: Class<*>) =

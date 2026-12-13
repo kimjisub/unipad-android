@@ -15,6 +15,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 class UniPackImporter(
 	private var context: Context,
@@ -50,16 +53,17 @@ class UniPackImporter(
 				staged = stagedFolder
 
 				val zipCopy = File(copyFolder, ARCHIVE_NAME)
-				context.contentResolver.openInputStream(uri)?.use { inputStream ->
+				openPicked().use { inputStream ->
 					zipCopy.outputStream().use { output ->
-						inputStream.copyTo(output)
+						copyPicked(inputStream, output)
 					}
 				}
 				PackArchive.extract(zipCopy, stagedFolder)
 				FileManager.removeDoubleFolder(stagedFolder.path)
 
+				val candidate = UniPackFolder(stagedFolder)
 				val checked = try {
-					UniPackFolder(stagedFolder).load()
+					candidate.load()
 				} catch (e: OutOfMemoryError) {
 					// Treat memory exhaustion while reading metadata as a validation failure so
 					// the screen is notified and staging is discarded in finally.
@@ -68,7 +72,7 @@ class UniPackImporter(
 				if (checked.criticalError) {
 					val errorMsg = checked.errorDetail ?: "Unknown error"
 					Log.err(errorMsg)
-					throw UniPackCriticalErrorException(errorMsg)
+					throw UniPackCriticalErrorException(errorMsg, notAPack = candidate.coreFilesMissing)
 				}
 
 				val targetFolder = FileManager.moveToNextFolder(stagedFolder, targetWorkspace, zipNameWithoutExt)
@@ -88,6 +92,28 @@ class UniPackImporter(
 				copy?.let(PackStaging::discard)
 				staged?.let(PackStaging::discard)
 			}
+		}
+	}
+
+	private fun openPicked(): InputStream = try {
+		context.contentResolver.openInputStream(uri)
+	} catch (e: IOException) {
+		throw PickedFileUnreadableException(e)
+	} catch (e: SecurityException) {
+		throw PickedFileUnreadableException(e)
+	} ?: throw PickedFileUnreadableException(null)
+
+	/** Copies the picked file, telling a failed read of it apart from a failed write of the copy. */
+	private fun copyPicked(source: InputStream, target: OutputStream) {
+		val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+		while (true) {
+			val count = try {
+				source.read(buffer)
+			} catch (e: IOException) {
+				throw PickedFileUnreadableException(e)
+			}
+			if (count < 0) return
+			target.write(buffer, 0, count)
 		}
 	}
 
@@ -117,7 +143,15 @@ class UniPackImporter(
 		fun onException(throwable: Throwable)
 	}
 
-	class UniPackCriticalErrorException(message: String, cause: Throwable? = null) : Exception(message, cause)
+	/** The pack failed validation; [notAPack] when it lacks info or keySound altogether. */
+	class UniPackCriticalErrorException(
+		message: String,
+		cause: Throwable? = null,
+		val notAPack: Boolean = false,
+	) : Exception(message, cause)
+
+	/** The picked file could not be opened or read: no permission, gone, or its provider failed. */
+	class PickedFileUnreadableException(cause: Throwable?) : IOException("The picked file could not be read", cause)
 
 	private companion object {
 		const val ARCHIVE_NAME = "import.zip"

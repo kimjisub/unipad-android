@@ -52,7 +52,7 @@ class AutoPlayRunnerContinuationTest {
         val listener = mockk<AutoPlayRunner.Listener>(relaxed = true)
         every { listener.onGuidePadOn(any(), any(), any()) } answers { guides += arg<Int>(0) to arg<Long>(2) }
         every { listener.onPadTouchOn(any(), any(), any(), any(), any()) } answers { presses += arg<Int>(0) }
-        every { listener.onEnd() } answers { ends++ }
+        every { listener.onEnd(any()) } answers { ends++ }
         runner = AutoPlayRunner(pack, listener, ChainObserver(), eventDispatcher = dispatcher)
         AutoPlayRunner::class.java.getDeclaredField("scope").apply { isAccessible = true }.set(runner, scope)
         runner.practiceGuide = guide

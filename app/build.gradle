@@ -62,8 +62,9 @@ android {
 			manifestPlaceholders = [appName: "@string/app_name"]
 			signingConfig = signingConfigs.release
 			debuggable = false
+			buildConfigField "boolean", "DOWNLOAD_ACCOUNTING_EMULATOR", "false"
 			// The computer MIDI pad entry in Settings; this one value shows or hides it.
-			buildConfigField "boolean", "COMPUTER_PAD_ENTRY", "false"
+			buildConfigField "boolean", "COMPUTER_PAD_ENTRY", "true"
 			// Ship native debug symbols inside the bundle so Play vitals can resolve
 			// liboboe / libunipad_audio frames (#37).
 			ndk {
@@ -85,6 +86,8 @@ android {
 			proguardFile 'proguard-retrofit2.pro'
 		}
 		debug {
+			// Completion accounting uses only the local demo server in explicitly opted-in debug builds.
+			buildConfigField "boolean", "DOWNLOAD_ACCOUNTING_EMULATOR", project.hasProperty('downloadAccountingEmulator') ? "true" : "false"
 			// -PanalyticsServerCheck builds a debug app whose analytics reach Firebase (see UsageEventRouting).
 			// -PcrashReportCheck builds a debug app that sends crash reports, for checking what a report carries.
 			manifestPlaceholders = [
@@ -160,6 +163,14 @@ android {
 					outputs.upToDateWhen { false }
 				} else {
 					exclude '**/StorePackLedTimingTest*'
+				}
+				// Choosing listed sections reads real pack archives, which stay out of the repository too.
+				def sectionPacks = project.findProperty('sectionPacks')
+				if (sectionPacks) {
+					systemProperty 'sections.packs', rootProject.file(sectionPacks).absolutePath
+					outputs.upToDateWhen { false }
+				} else {
+					exclude '**/StorePackSectionSurveyTest*'
 				}
 			}
 		}
@@ -292,6 +303,8 @@ dependencies {
 	testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0'
 	// Self-signed server certificates for the HTTPS certificate check test
 	testImplementation 'com.squareup.okhttp3:okhttp-tls:5.5.1'
+	// Servers that break the connection or answer part of a file, for the download tests
+	testImplementation 'com.squareup.okhttp3:mockwebserver3:5.5.1'
 	testImplementation "io.insert-koin:koin-test:${rootProject.koin_version}"
 	// Real SQLite on the JVM, so database migrations run in unit tests without a device
 	testImplementation 'org.xerial:sqlite-jdbc:3.53.4.0'

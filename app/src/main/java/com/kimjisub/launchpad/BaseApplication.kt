@@ -10,10 +10,12 @@ import com.kimjisub.launchpad.di.appModule
 import com.kimjisub.launchpad.diagnostics.BackgroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.ForegroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.InstallSource
+import com.kimjisub.launchpad.diagnostics.ProcessStartRecorder
 import com.kimjisub.launchpad.diagnostics.SystemExitReporter
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.PreferenceFirstPlayGuideStore
 import com.kimjisub.launchpad.manager.FileManager
+import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
 import com.kimjisub.launchpad.manager.AppVisibility
 import com.kimjisub.launchpad.manager.NotificationManager
 import com.kimjisub.launchpad.manager.resolveBundledThemeId
@@ -57,6 +59,9 @@ class BaseApplication : Application() {
 		recordInstallSplits()
 		recordInstallSource()
 		registerActivityLifecycleCallbacks(ScreenCrashTrail(FirebaseCrashContext))
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+			ioScope.launch { ProcessStartRecorder.save(this@BaseApplication) }
+		}
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 			registerActivityLifecycleCallbacks(BackgroundScreenRecorder(this, PlayActivity::class.java))
 			val foreground = ForegroundScreenRecorder(this, PlayActivity::class.java)
@@ -79,6 +84,8 @@ class BaseApplication : Application() {
 			androidContext(applicationContext)
 			modules(appModule)
 		}
+		// Resume completed-store receipts when a screen opens, including after process death.
+		GlobalContext.get().get<StoreDownloadAccounting>()
 		clearPackStagingLeftovers()
 	}
 

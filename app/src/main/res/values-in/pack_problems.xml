@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">Paket ini tidak dapat dibuka</string>
+    <string name="pack_problem_list">Daftar paket</string>
+    <string name="pack_problem_memory">Memori tidak cukup</string>
+    <string name="pack_problem_start">Paket ini tidak dapat dimulai</string>
+    <string name="pack_problem_audio">Suara tidak dapat diaktifkan</string>
+    <string name="pack_problem_open_again">Buka lagi</string>
+    <string name="pack_problem_restart">Mulai ulang aplikasi</string>
+    <string name="pack_issue_format">Baris di %1$s dengan format salah</string>
+    <string name="pack_issue_missing_sound">File suara tidak ditemukan</string>
+    <string name="pack_issue_missing_file">File tidak ditemukan</string>
+    <string name="pack_issue_missing_value">Nilai tidak ditemukan</string>
+    <string name="pack_issue_guide">Cara membuat UniPack</string>
+    <string name="pack_issue_line_number">Baris %1$d</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="other">%1$d baris tidak terbaca</item>
+    </plurals>
+</resources>

@@ -12,6 +12,12 @@ val Orange = Color(0xFFFFA726)
 val Red = Color(0xFFFF6B4E)
 val Pink = Color(0xFFFFA5A5)
 
+// Brand accents from the logo (design/DESIGN.md): orange for the one action a screen is for,
+// cyan for where you are (the selected row, the open tool). Text on orange is OnBrandOrange.
+val BrandOrange = Color(0xFFFF8F00)
+val OnBrandOrange = Color(0xFF1B1103)
+val PadCyan = Color(0xFF00B8D4)
+
 // Neutral / gray tones
 val Gray1 = Color(0xFFA6B4C9)
 val White = Color(0xFFFFFFFF)

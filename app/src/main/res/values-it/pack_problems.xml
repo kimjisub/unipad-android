@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">Impossibile aprire questo pack</string>
+    <string name="pack_problem_list">Elenco pack</string>
+    <string name="pack_problem_memory">Memoria insufficiente</string>
+    <string name="pack_problem_start">Impossibile avviare questo pack</string>
+    <string name="pack_problem_audio">Impossibile attivare il suono</string>
+    <string name="pack_problem_open_again">Riapri</string>
+    <string name="pack_problem_restart">Riavvia app</string>
+    <string name="pack_issue_format">Righe %1$s in formato errato</string>
+    <string name="pack_issue_missing_sound">File audio mancante</string>
+    <string name="pack_issue_missing_file">File mancante</string>
+    <string name="pack_issue_missing_value">Valore mancante</string>
+    <string name="pack_issue_guide">Come creare un UniPack</string>
+    <string name="pack_issue_line_number">Riga %1$d</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="one">%1$d riga non letta</item>
+        <item quantity="many">%1$d righe non lette</item>
+        <item quantity="other">%1$d righe non lette</item>
+    </plurals>
+</resources>

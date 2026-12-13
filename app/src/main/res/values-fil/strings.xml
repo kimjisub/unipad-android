@@ -1,24 +1,20 @@
 <resources>
 	<string name="languageCode">fil</string>
 	<string name="language">Filipino</string>
-	<string name="translated_by">Translated by AI</string>
 
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Tanggapin</string>
 	<string name="cancel">Kanselahin</string>
 	<string name="warning">Babala</string>
 	<string name="error">ERROR</string>
 	<string name="errOccur">May naganap na error.</string>
-	<string name="wait_a_sec">Sandali lang…</string>
 	<string name="importing">Ini-import</string>
 	<string name="loading">Naglo-load</string>
 	<string name="loading_phase_info">Binabasa ang info…</string>
 	<string name="loading_phase_keysound">Nilo-load ang mga tunog…</string>
 	<string name="loading_phase_keyled">Nilo-load ang mga LED…</string>
 	<string name="loading_phase_autoplay">Nilo-load ang autoplay…</string>
-	<string name="loading_phase_audio">Nilo-load ang audio…</string>
 	<string name="download">I-download</string>
 	<string name="downloadWaiting">Naghihintay ng Download</string>
 	<string name="downloaded">Na-download na</string>
@@ -28,7 +24,6 @@
 	<string name="edit">I-edit</string>
 	<string name="ignore">Balewalain</string>
 	<string name="apply">Ilapat</string>
-	<string name="restart">I-restart</string>
 	<string name="using">Ginagamit</string>
 	<string name="path">Path</string>
 	<string name="quit">Lumabas</string>
@@ -39,12 +34,12 @@
 	<string name="general">Pangkalahatan</string>
 	<string name="notice">Abiso</string>
 	<string name="newUniPack">Bagong UniPack</string>
-	<string name="exceptionOccurred">May Naganap na Exception</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Ikonekta ang MIDI device</string>
 	<string name="import_unipack">Mag-import ng UniPack</string>
 	<string name="store">Tindahan</string>
+	<string name="main_tab_library">Library</string>
 
 	<!--Setting-->
 	<string name="setting">Setting</string>
@@ -60,7 +55,6 @@
 	<!--Community-->
 	<string name="community">Komunidad</string>
 	<string name="officialHomepage">Opisyal na Website</string>
-	<string name="officialHomepage_">Opisyal na Website ng UniPad</string>
 	<string name="officialFacebook">Opisyal na Facebook</string>
 	<string name="officialFacebook_">Teknikal na Suporta</string>
 	<string name="facebookCommunity">Komunidad sa Facebook</string>
@@ -68,7 +62,6 @@
 	<string name="naverCafe">Naver Cafe</string>
 	<string name="naverCafe_">Koreano</string>
 	<string name="discord">Discord</string>
-	<string name="discord_">Discord</string>
 	<string name="kakaotalk">KakaoTalk kay Dev. kimjisub</string>
 	<string name="kakaotalk_">Maliban sa Teknikal na Suporta</string>
 	<string name="email">0226unipad@gmail.com</string>
@@ -82,7 +75,7 @@
 	<string name="fileSize">Laki ng File</string>
 
 	<!--UniPack Function-->
-	<string name="led">Led</string>
+	<string name="led">LED</string>
 	<string name="autoPlay">Autoplay</string>
 	<string name="guidePlay">Gabay</string>
 	<string name="stepPractice">Hakbang</string>
@@ -98,46 +91,40 @@
 	<!--Version-->
 	<string name="update_check">Tingnan ang mga update</string>
 	<string name="update_offer_title">May bagong bersyon na</string>
-	<string name="update_offer_body">Kunin ito ngayon o mamaya. Piliin kung kailan ito i-install pagkatapos mong tumugtog.</string>
 	<string name="update_download">Kunin ang bagong bersyon</string>
 	<string name="update_later">Mamaya</string>
 	<string name="update_downloading_title">Kinukuha ang bagong bersyon</string>
 	<string name="update_ready_title">Handa na ang bagong bersyon</string>
-	<string name="update_ready_body">Magre-restart ang app kapag nag-install. Babalik ka sa listahan ng pack.</string>
 	<string name="update_install">I-install at i-restart</string>
 	<string name="update_none">Walang available na update sa ngayon.</string>
-	<string name="update_check_failed">Hindi ma-check ang mga update. Tingnan ang iyong koneksyon at subukan ulit.</string>
-	<string name="update_check_again">Tingnan ulit</string>
+	<string name="update_check_failed_title">Hindi ma-check ang mga update</string>
 	<string name="update_close">Isara</string>
-	<string name="update_failed">Hindi natapos ang update. Maaari mong subukan ulit mamaya.</string>
+	<string name="update_failed_title">Hindi na-update</string>
 	<string name="update_retry">Subukan ulit</string>
 	<string name="update_check_in_store">Tingnan sa tindahan</string>
-	<string name="update_unsupported">Sa device na ito, pakitingnan ang mga update sa tindahan.</string>
-	<string name="update_store_notice">Tinitingnan sa Google Play. Maaaring magsara ang UniPad kapag in-update ang app.</string>
+	<string name="update_in_app_unavailable">Hindi available ang update sa loob ng app</string>
+	<string name="update_store_ask">Buksan ang Google Play?</string>
 	<string name="update_store_open">Buksan ang tindahan</string>
-	<string name="update_store_unavailable">Hindi mabuksan ang tindahan. Pakitingnan ulit mamaya.</string>
+	<string name="update_store_open_failed">Hindi mabuksan ang tindahan</string>
 
-	<string name="permissionRequire">Kailangan ang access sa external storage para sa pag-save ng mga project file.\nKumuha ng pahintulot para dito.</string>
-	<string name="permissionDenied">Kailangan ng app ang access sa external storage.\nPakibukas ang mga pahintulot sa [Settings] > [Permissions]</string>
+	<string name="storagePermissionTitle">Kailangan ng access sa imbakan para mai-save ang mga pack</string>
+	<string name="openSettings">Buksan ang mga setting</string>
 	<string name="guide_download_new">Mag-download ng bagong packs</string>
 	<string name="guide_import_external">I-import ang na-download na packs</string>
-	<string name="guide_restore_packs">I-recover ang nawawalang packs</string>
-	<string name="guide_empty_title">Laruin ang iyong unang UniPack</string>
-	<string name="guide_empty_step_get">Kumuha ng pack: i-tap ang %1$s para gamitin ang Tindahan, o ang %2$s para sa .zip na mayroon ka na.</string>
-	<string name="guide_empty_step_play">I-tap ang pack sa listahan, pagkatapos ay i-tap ang %1$s.</string>
-	<string name="guide_empty_step_pads">Walang Launchpad? I-tap lang ang mga pad sa screen.</string>
-	<string name="guide_empty_link">Gabay sa pagsisimula</string>
 	<string name="unipack_play">Laruin</string>
-	<string name="doYouWantToDeleteUniPack">Gusto mo bang tanggalin ang project na ito?</string>
+	<string name="deletePackTitle">Tanggalin ang \"%1$s\"</string>
+	<string name="deleteFailed">Hindi matanggal</string>
 	<string name="importComplete">Na-import ang pack!</string>
 	<string name="importPlayNow">Laruin ngayon</string>
 	<string name="importFailed">Nabigo ang pag-import</string>
+	<string name="import_not_zip">Hindi zip file</string>
+	<string name="import_not_unipack">Hindi UniPack</string>
+	<string name="import_cannot_open">Hindi mabuksan ang file na ito</string>
+	<string name="import_pick_another">Pumili ng ibang file</string>
+	<string name="import_pack_structure">Istruktura ng pack</string>
+	<string name="close">Isara</string>
 	<string name="copied">Kinopya sa clipboard.</string>
-	<string name="skinMemoryErr">Nabigong i-apply ang skin.\nI-restart ang app.</string>
-	<string name="skinErr">Nabigong i-apply ang skin.\nI-reset ang skin.</string>
 
-	<string name="outOfMemory">Walang sapat na memorya..\nMagpalaya ng memorya at subukan muli.</string>
-	<string name="outOfCPU">Hindi nasimulan ang pack\ndahil sa specs ng telepono…\nSubukan muli.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Buksan</string>
@@ -145,12 +132,9 @@
 
 	<!--Store-->
 	<string name="canNotQuitWhileDownloading">Hindi makakalabas habang nagda-download ng pack</string>
-	<string name="UnableToAccessServer">Hindi ma-access ang server.</string>
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="requireRestart">Kailangan i-restart ang app.</string>
-	<string name="doYouWantToRestartApp">Gusto mo bang i-restart ang app?</string>
 
 	<string name="theme_import_success">Matagumpay na na-import ang tema.</string>
 	<string name="theme_import_failed">Nabigong mag-import ng tema.</string>
@@ -159,10 +143,7 @@
 	<string name="theme_delete_confirm">Tanggalin ang \"%s\"?</string>
 	<string name="theme_add_title">Magdagdag ng Tema</string>
 	<string name="theme_add_zip">I-import ang ZIP file</string>
-	<string name="theme_add_zip_desc">Mag-import ng .zip tema file mula sa iyong device.</string>
 	<string name="theme_add_create">Gumawa ng sariling tema</string>
-	<string name="theme_add_create_desc">Alamin kung paano gumawa ng custom na tema.</string>
-	<string name="theme_apk_deprecated">Ang mga temang nakabatay sa APK ay hindi na sinusuportahan. Mangyaring gumamit ng ZIP na tema sa halip.</string>
 	<string name="theme_type_builtin">Built-in</string>
 	<string name="theme_type_zip">ZIP</string>
 
@@ -173,7 +154,6 @@
 	<string name="settings_storage">Imbakan</string>
 	<string name="settings_theme">Tema</string>
 	<string name="settings_storage_download">Download Storage</string>
-	<string name="settings_developer">Developer</string>
 	<string name="settings_app">Aplikasyon</string>
 	<string name="settings_user">User</string>
 	<string name="settings_device">Device</string>
@@ -199,7 +179,7 @@
 	<string name="MPP_padSize">Laki ng Pad</string>
 	<string name="MPP_chain">Chain</string>
 	<string name="MPP_soundFiles">Mga Sound file</string>
-	<string name="MPP_ledEvents">Mga Led Event</string>
+	<string name="MPP_ledEvents">Mga LED Event</string>
 	<string name="MPP_fileSize">Laki ng File</string>
 	<string name="MPP_playCount">Bilang ng Paglalaro</string>
 	<string name="MPP_downloadedDate">Petsa ng Download</string>
@@ -219,6 +199,7 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Website</string>
 	<string name="cd_bookmark">Bookmark</string>
+	<string name="cd_more">Higit pang opsyon</string>
 	<string name="cd_delete">Tanggalin</string>
 	<string name="cd_logo">Logo ng UniPad</string>
 	<string name="cd_autoplay_prev">Nakaraan</string>
@@ -236,8 +217,6 @@
 
 	<!--Workspace descriptions-->
 	<string name="workspace_desc_app_storage">App-specific storage. Hindi kailangan ng permission. Mabubura kapag in-uninstall ang app.</string>
-	<string name="workspace_desc_documents_android10">Shared Documents folder. Available lang sa Android 10.</string>
-	<string name="workspace_desc_external_sd">External SD card storage. Maaaring ilipat sa ibang device.</string>
 	<string name="workspace_backup_documents">Documents/UniPack (Backup)</string>
 
 	<!--Shared (used by TransferActivity)-->
@@ -264,7 +243,6 @@
 	<string name="transfer_result_failed">Nabigo</string>
 	<string name="transfer_done">Tapos na</string>
 	<string name="transfer_no_items">Walang napiling UniPack</string>
-	<string name="transfer_select_source">Pumili ng pinagmulan</string>
 	<string name="transfer_format_label">Format</string>
 	<string name="transfer_format_folder">Folder</string>
 	<string name="transfer_format_zip">ZIP</string>
@@ -281,31 +259,19 @@
 
 	<!--Backup-->
 	<string name="backup_section">Backup</string>
-	<string name="backup_description">Ikonekta sa Documents/Unipad folder</string>
 	<string name="backup_grant_access">Ikonekta ang Backup Folder</string>
 	<string name="backup_revoke">I-disconnect ang Backup Folder</string>
 	<string name="backup_invalid_folder">Piliin ang Documents/Unipad folder</string>
 	<string name="backup_permission_refused">Hindi napanatili ng UniPad ang access sa folder na ito. Piliin muli ang Documents/Unipad.</string>
 	<string name="picker_unavailable">Walang app sa device na ito na makakapili ng mga file o folder.</string>
 	<string name="backup_backup_button">I-backup</string>
-	<string name="backup_backup_description">Kopyahin ang UniPacks sa backup folder</string>
 	<string name="backup_restore_button">I-restore</string>
-	<string name="backup_restore_description">Kopyahin ang UniPacks mula sa backup folder</string>
-	<string name="backup_guide_title">Ikonekta ang Backup Folder</string>
-	<string name="backup_guide_description">Ikonekta ang Documents/Unipad folder para i-backup o i-restore ang iyong mga UniPack.\nAng folder na ito ay mananatili kahit i-uninstall ang app.</string>
-	<string name="backup_guide_step1">1. Magbubukas ang folder picker</string>
-	<string name="backup_guide_step2">2. Kung may Documents/Unipad, piliin ito</string>
-	<string name="backup_guide_step3">3. Kung wala, gumawa ng "Unipad" folder sa Documents at piliin ito</string>
-	<string name="backup_guide_continue">Magpatuloy</string>
 	<string name="backup_recovery_title">May Nakitang UniPacks</string>
-	<string name="backup_recovery_message">%d UniPacks ang nakita sa backup folder.\nGusto mo bang i-restore ang mga ito?</string>
 	<string name="backup_recovery_restore">I-restore</string>
 	<string name="backup_recovery_later">Mamaya na</string>
 	<string name="settings_play">Pagtugtog</string>
 	<string name="trace_log_classic">Numero ng pagkakasunod sa mga pad</string>
-	<string name="trace_log_classic_desc">Kapag naka-on ang Pagrekord ng bakas habang tumutugtog, ipakita ang pagkakasunod ng pag-tap bilang mga numero sa bawat pad sa halip na mga linya at tuldok</string>
 	<string name="slide_mode">Mag-slide sa mga pad</string>
-	<string name="slide_mode_desc">Kapag hinila ang daliri papunta sa isang pad, tutunog ito at hihinto ang pad na iniwan</string>
 	<string name="no_app_for_link">Walang app sa device na ito ang makakapagbukas ng link na ito.</string>
 	<string name="trace_display_style">Estilo ng bakas</string>
 	<string name="trace_numbers">Mga numero</string>
@@ -409,5 +375,84 @@
 	<string name="first_play_menu_help">Tulong sa pagtugtog</string>
 	<string name="first_play_menu_help_desc">Kapag walang tunog</string>
 	<string name="first_play_set_title">Ipakita muli ang mga tip sa unang pagtugtog</string>
-	<string name="first_play_set_desc">Ipapakita muli ang mga tip: sa Tindahan kung wala kang pack, at sa susunod na magbukas ka ng pack</string>
+
+	<!-- Section challenge -->
+	<string name="challenge_menu">Hamon sa isang bahagi</string>
+	<string name="challenge_section_name">Bahagi %1$d</string>
+	<string name="challenge_select_title">Isang bahagi sa sarili mong bilis</string>
+	<string name="challenge_select_detail">%1$s · %2$s · Madali</string>
+	<string name="challenge_select_text">Maghihintay kami hanggang mapindot mo ang tamang pad.</string>
+	<string name="challenge_prepare">Ihanda</string>
+	<string name="challenge_back_to_free_play">Bumalik sa malayang pagtugtog</string>
+	<string name="challenge_back_short">Bumalik</string>
+	<string name="challenge_preparing_title">Inihahanda ang mga tunog</string>
+	<string name="challenge_preparing_text">Mapipindot mo ang “Simulan” kapag tapos na ang paghahanda.</string>
+	<string name="challenge_start">Simulan</string>
+	<string name="challenge_ready_title">Handa nang magsimula</string>
+	<string name="challenge_ready_text">Ang 1 sa loob ng buong linya ang kasalukuyang target, at ang 2 sa loob ng putol-putol na linya ang susunod. Hindi ito posisyon ng pad o numero ng chain. Walang limitasyon sa oras at walang puntos.</string>
+	<string name="challenge_progress">%1$d / %2$d tapos na</string>
+	<string name="challenge_progress_short">%1$d/%2$d tapos</string>
+	<string name="challenge_current_target">Kasalukuyang target:</string>
+	<string name="challenge_press_text">Pindutin ang 1 sa loob ng buong linya.</string>
+	<string name="challenge_pause">I-pause</string>
+	<string name="challenge_target_short_before">Target</string>
+	<string name="challenge_target_short_after">· buong linya</string>
+	<string name="challenge_pause_short">Pause</string>
+	<string name="challenge_paused_title">Naka-pause</string>
+	<string name="challenge_paused_text">Pindutin ang “Magpatuloy” para maghintay sa susunod na target.</string>
+	<string name="challenge_continue">Magpatuloy</string>
+	<string name="challenge_start_over">Magsimula ulit</string>
+	<string name="challenge_lost_title">Naka-pause dahil nawala ang paghahanda</string>
+	<string name="challenge_lost_text">Suriin ulit ang mga tunog at ang data ng bahagi.</string>
+	<string name="challenge_prepare_again">Ihanda ulit</string>
+	<string name="challenge_preparing_again_text">Hindi kusang magsisimula ang laro kapag tapos na ang paghahanda.</string>
+	<string name="challenge_ready_again_title">Puwede ka nang magsimula ulit</string>
+	<string name="challenge_ready_again_text">Huminto ang nakaraang subok dahil nawala ang paghahanda.</string>
+	<string name="challenge_start_from_beginning">Simulan mula sa umpisa</string>
+	<string name="challenge_failed_title">Hindi naihanda ang laro</string>
+	<string name="challenge_failed_text">Ihanda ulit o bumalik sa malayang pagtugtog.</string>
+	<string name="challenge_failed_retry">Subukan ulit</string>
+	<string name="challenge_damaged_title">Hindi naihanda dahil sira ang data ng laro</string>
+	<string name="challenge_damaged_text">Puwede ka pa ring tumugtog nang malaya gamit ang pack na nabubuksan.</string>
+	<string name="challenge_none_title">Walang nakahandang laro sa pack na ito</string>
+	<string name="challenge_none_text">Puwede kang tumugtog nang malaya.</string>
+	<string name="challenge_unconfirmed_title">Hindi nakumpirma ang tunog</string>
+	<string name="challenge_unconfirmed_text">Pakihanda ulit.</string>
+	<string name="challenge_completed_title">Tapos na ang bahagi</string>
+	<plurals name="challenge_completed_text">
+		<item quantity="one">Natugtog mo ang lahat ng %1$d target sa sarili mong bilis.</item>
+		<item quantity="other">Natugtog mo ang lahat ng %1$d target sa sarili mong bilis.</item>
+	</plurals>
+	<string name="challenge_try_again">Subukan ulit</string>
+	<string name="challenge_retry_title">Maghanda para sumubok ulit</string>
+	<string name="challenge_retry_text">Tugtugin ang parehong bahagi mula sa umpisa.</string>
+	<string name="challenge_chain_title">Bumalik sa malayang pagtugtog?</string>
+	<string name="challenge_chain_text">Kailangan mong umalis sa laro para magpalit ng chain.</string>
+	<string name="challenge_keep_playing">Magpatuloy sa laro</string>
+	<string name="challenge_gone_title">Hindi mabuksan ang orihinal na pack</string>
+	<string name="challenge_gone_text">Pumili ng ibang pack sa listahan.</string>
+	<string name="challenge_go_to_list">Pumunta sa listahan ng pack</string>
+	<string name="challenge_target_description">Kasalukuyang target, hilera %1$d, kolum %2$d, %3$d sa %4$d ang tapos</string>
+	<string name="preview_name">Silipin</string>
+	<string name="preview_playing">Tumutugtog</string>
+	<string name="preview_stopped">Nakahinto</string>
+
+	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_step_get">Kumuha ng pack</string>
+	<string name="first_play_step_open">Buksan</string>
+	<string name="first_play_store_title">Pumili ng kantang gusto mo</string>
+	<string name="first_play_store_body">I-tap ang isa sa listahan para makuha ito rito.</string>
+	<string name="first_play_store_net">Kailangan ng koneksyon sa internet para makakuha ng packs.</string>
+	<string name="first_play_store_hide">Itago ang tip</string>
+	<string name="store_listfail_title">Hindi ma-load ang listahan ng packs</string>
+
+	<string name="empty_title">Tumugtog ng mga kanta sa pag-tap sa mga pad</string>
+	<string name="empty_body">Kumuha ng pack sa Store at tumugtog agad. Hindi kailangan ng Launchpad.</string>
+	<string name="empty_primary">Kumuha ng pack</string>
+	<string name="empty_file">Magbukas ng file</string>
+	<string name="empty_guide">Gabay</string>
+	<string name="offline_notice">Offline ka. Kumonekta sa internet para makakuha ng mga pack.</string>
+	<string name="set_restore_title">Ibalik ang mga pack</string>
+	<string name="set_restore_desc">Ikonekta ang backup folder (Documents/Unipad) para maibalik ang mga pack</string>
+	<string name="restore_continue">Magpatuloy</string>
 </resources>

@@ -25,10 +25,12 @@ turns on airplane mode and `debug.firebase.analytics.app`. It uninstalls the
 package before each scenario, and at the end, however the run ends, uninstalls it
 before restoring the network, the analytics flag and the root state.
 
-There are four scenarios, run in this order unless `--scenario` names some: one for
+There are five scenarios, run in this order unless `--scenario` names some: one for
 each saved state of the tap-order setting (`trace-absent`, `trace-on`, `trace-off`:
-`TraceLogClassic` absent, `true`, `false`) and `legacy-theme`, which has no tap-order
-setting saved and adds the bundled theme step below. Each scenario:
+`TraceLogClassic` absent, `true`, `false`), `legacy-theme`, which has no tap-order
+setting saved and adds the bundled theme step below, and `real-autofit-store`, which has
+no tap-order setting saved and lets the older build make its own autofit result and hold a
+Store pack (below). Each scenario:
 
 1. Install `--old`, open it, add three packs to its pack folder and wait until it
    has made their database rows.
@@ -49,6 +51,55 @@ setting saved and adds the bundled theme step below. Each scenario:
    version, any changed or lost setting, a `TraceLogClassic` written when none was
    saved, a pack missing from the list on screen, or a crash or ANR of the package
    in the crash and event logs since the upgrade.
+
+## Autofit and Store pack made by the older build
+
+Step 2 above writes the autofit layout as files. `real-autofit-store` checks what the older
+build itself leaves:
+
+- **Store pack.** Before the older build is installed, the run reads the Store list
+  (`https://unipad-e41ab.firebaseio.com/store.json`, the node the Store screen lists), sizes
+  every entry that has a file address of its own with a HEAD request, and fetches the
+  smallest one on this computer from that address, as the older build does (it prefers the
+  entry's own address and falls back to `downloadUniPackLegacy` only without one). It unpacks
+  the archive like the older build's Store download (`FileManager.removeDoubleFolder`) and, in
+  step 1, puts it in the app's pack folder under the Store code (characters
+  `|\?*<":>/` removed), the folder a Store download is saved in; the older build makes its
+  database row when it lists the packs. Neither build keeps a separate Store marker in its
+  database or settings: the Store screen shows a pack as downloaded when its folder name is
+  the Store code. So the folder name, its files and its row are what is compared.
+- **No download is counted.** A GET to `downloadUniPackLegacy` or `increaseDownloadCount`
+  (`us-central1-unipad-e41ab.cloudfunctions.net`) counts a download; the request helper refuses
+  such a GET before it is sent, also as a redirect target, and follows redirects one at a time so
+  each address is checked. The emulator stays in airplane mode, so the older build sends nothing
+  either. Every request (method, address, status, time) is in `store-pack/requests.json`, with
+  `counting_gets_sent`, which must read 0; `store-pack/store-pack.json` names the pack, its
+  address, size and archive hash. The pack is fetched once per run.
+- **Autofit.** After the older build has made the rows, the run opens the first pack's play
+  screen, presses Menu, Auto Mapping and Fit (English or Korean labels, read from
+  `uiautomator dump`), and waits up to 60 seconds until the pack folder holds
+  `autoPlay_previous` and no `.autoPlay.*` save folder. `autofit/` keeps each screen's dump and
+  screenshot, the folder listing and both files as saved. The play screen raises the pack's play
+  count; step 2 then seeds the rows and settings as in every scenario.
+- **Before the upgrade** the run requires that `autoPlay` differs from the original, that
+  `autoPlay_previous` holds the original, that no save is left unfinished, that the Store
+  pack's folder and row (no bookmark, no plays) exist, and that the list shows the Store pack's
+  title beside the three others. Packs B and C keep their seeded layouts and checks.
+- **After the upgrade**, besides the checks in step 4, each change to the autofit files is
+  named as `the real autofit result changed after the upgrade: <file> <before> -> <after>`, and
+  a Store pack whose files or row changed as `Store pack <code>: …`. `result.json` records the
+  autofit file hashes before and after, whether the older build's result equals the layout the
+  other scenarios seed (`same_as_seeded_layout`), and the Store pack with its row before and
+  after.
+
+Exit status 2 (with the reason in `setup-error.txt`) when the Store list, the HEAD sizes, the
+download or the archive fails (`see store-pack/requests.json`), when a label is not on the
+play screen within 30 seconds (`real autofit: no Menu / 메뉴 …; see autofit/menu.xml`), when
+the mapped file is not saved in time, or when the baseline above does not hold; exit status 1
+when the newer build changes the autofit result or the Store pack. The mapping depends on the
+older build: the run was written against 4.3.0 (123), whose play menu has these labels.
+
+## Bundled theme from older builds
 
 In `legacy-theme`, after step 2 and with the older build stopped, the run leaves what
 builds before 4.3.0 left for a user who chose the bundled S skin: `SelectedTheme` set to
@@ -85,7 +136,7 @@ is one). When a scenario has already failed, a later scenario that cannot start
 does not hide it: the run exits 1 and `report.json` lists that scenario under
 `not_run`. Each scenario folder keeps `before/` and `after/` with the database,
 `data.xml`, pack file hashes, the screen dump and a screenshot, and `result.json`.
-Give every run a new, empty output folder. On a busy Mac all four scenarios took
+Give every run a new, empty output folder. On a busy Mac all four earlier scenarios took
 eight minutes (4.2.2 → 4.3.0, 2026-11-24) and `legacy-theme` alone three; a new build
 that fails to open adds up to two minutes per scenario. A shell or tool that ends
 commands after ten minutes can run the scenarios in two calls with `--scenario`, each
@@ -109,5 +160,10 @@ python3 -m unittest discover -s scripts/tests -p test_upgrade_check.py -v
 
 These tests change and delete each of the five temporary autoplay/backup files,
 then require a failed scenario report naming that file. They also reject a
-missing backup before the upgrade begins. App launch and installation are
-simulated in these tests; use the emulator command above to check a real update.
+missing backup before the upgrade begins. For `real-autofit-store` they drive the autofit
+presses and the Store pack preparation against a fake device and a fake web server: a missing
+label, a mapping never saved and each Store pack failure must stop the run with exit status 2
+and their reason, a redirect to a counting function must be refused unsent, and a changed
+autofit file or Store pack after the upgrade must fail with exit status 1 naming it. App launch
+and installation are simulated in these tests; use the emulator command above to check a real
+update.

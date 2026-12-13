@@ -103,6 +103,40 @@ public class ProcessRecoveryDriver extends Instrumentation {
         });
         return found[0];
     }
+    private static CharSequence orEmpty(CharSequence text) { return text == null ? "" : text; }
+    /**
+     * A recent-apps snapshot labelled exactly [label]: on the snapshot itself (Pixel launcher on
+     * Android 17) or on its task card (earlier launchers). Other tasks, including instrumentation's
+     * empty activity ("<test package> <activity class>"), can precede this card; only an exact label counts.
+     */
+    private static boolean recentTaskSnapshot(AccessibilityNodeInfo node, String label) {
+        if (node.getViewIdResourceName() == null || !node.getViewIdResourceName().endsWith(":id/snapshot")) return false;
+        if (label.contentEquals(orEmpty(node.getContentDescription()))) return true;
+        AccessibilityNodeInfo owner = node.getParent();
+        return owner != null && label.contentEquals(orEmpty(owner.getContentDescription()));
+    }
+    private void collect(AccessibilityNodeInfo node, NodeMatcher matches, List<AccessibilityNodeInfo> into) {
+        if (node == null || !node.refresh()) return;
+        if (matches.matches(node)) into.add(node);
+        for (int i = 0; i < node.getChildCount(); i++) collect(node.getChild(i), matches, into);
+    }
+    /** Every snapshot in recent apps must be told apart: exactly one is this app's, the rest are named in the result. */
+    private String requireOneRecentTask(String label) {
+        List<AccessibilityNodeInfo> snapshots = new ArrayList<>();
+        collect(getUiAutomation().getRootInActiveWindow(),
+            n -> n.getViewIdResourceName() != null && n.getViewIdResourceName().endsWith(":id/snapshot"), snapshots);
+        List<String> others = new ArrayList<>();
+        int matching = 0;
+        for (AccessibilityNodeInfo snapshot : snapshots) {
+            if (recentTaskSnapshot(snapshot, label)) matching++;
+            else {
+                AccessibilityNodeInfo owner = snapshot.getParent();
+                others.add(snapshot.getContentDescription() + " / " + (owner == null ? null : owner.getContentDescription()));
+            }
+        }
+        require(matching == 1, matching + " recent tasks labelled " + label + "; others: " + others);
+        return "other_recent_tasks=" + others;
+    }
     private void tap(int x, int y) {
         long down = SystemClock.uptimeMillis();
         for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
@@ -196,12 +230,8 @@ public class ProcessRecoveryDriver extends Instrumentation {
             key(KeyEvent.KEYCODE_APP_SWITCH);
             String appLabel = getContext().getPackageManager().getApplicationInfo(PACKAGE,
                 PackageManager.ApplicationInfoFlags.of(0)).loadLabel(getContext().getPackageManager()).toString();
-            AccessibilityNodeInfo card = node("Recent task for " + appLabel, n -> {
-                if (n.getViewIdResourceName() == null || !n.getViewIdResourceName().endsWith(":id/snapshot")) return false;
-                // Other tasks, including instrumentation's empty activity, can precede this card.
-                AccessibilityNodeInfo owner = n.getParent();
-                return owner != null && appLabel.contentEquals(owner.getContentDescription() == null ? "" : owner.getContentDescription());
-            });
+            AccessibilityNodeInfo card = node("Recent task for " + appLabel, n -> recentTaskSnapshot(n, appLabel));
+            String recentTasks = requireOneRecentTask(appLabel);
             capture("recent-apps"); tap(card);
             final String[] restoredPid = {""};
             await("Recents did not start a new app process", () -> {
@@ -223,7 +253,7 @@ public class ProcessRecoveryDriver extends Instrumentation {
             shell("logcat -d -b crash -b events -v threadtime > " + EVIDENCE + "/errors.txt");
             String errors = shell("cat " + EVIDENCE + "/errors.txt");
             ProcessRecoveryLogs.verify(exits[0], errors, PACKAGE, oldPid, newPid, startedAt);
-            detail = "old_pid=" + oldPid + " new_pid=" + newPid + " started_at_ms=" + startedAt + " saved_state=true same_pack=true sound_request=true";
+            detail = "old_pid=" + oldPid + " new_pid=" + newPid + " started_at_ms=" + startedAt + " saved_state=true same_pack=true sound_request=true " + recentTasks;
             outcome = "PROCESS_RECOVERY_PASSED";
         } catch (Throwable error) {
             detail = android.util.Log.getStackTraceString(error);

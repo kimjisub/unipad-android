@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">Pek ini tidak dapat dibuka</string>
+    <string name="pack_problem_list">Senarai pek</string>
+    <string name="pack_problem_memory">Memori tidak mencukupi</string>
+    <string name="pack_problem_start">Pek ini tidak dapat dimulakan</string>
+    <string name="pack_problem_audio">Bunyi tidak dapat dihidupkan</string>
+    <string name="pack_problem_open_again">Buka semula</string>
+    <string name="pack_problem_restart">Mulakan semula aplikasi</string>
+    <string name="pack_issue_format">Baris dalam %1$s berformat salah</string>
+    <string name="pack_issue_missing_sound">Fail bunyi tidak ditemui</string>
+    <string name="pack_issue_missing_file">Fail tidak ditemui</string>
+    <string name="pack_issue_missing_value">Nilai tiada</string>
+    <string name="pack_issue_guide">Cara membuat UniPack</string>
+    <string name="pack_issue_line_number">Baris %1$d</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="other">%1$d baris tidak dibaca</item>
+    </plurals>
+</resources>

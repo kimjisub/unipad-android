@@ -83,6 +83,11 @@ class MainTotalPanelViewModel(
 		sortChange()
 	}
 
+	/** A sort choice from the menu: another one sorts by it, the one in use turns its direction around. */
+	fun chooseSort(index: Int) {
+		if (index == sortMethod) updateSortOrder(!sortOrder) else updateSortMethod(index)
+	}
+
 	fun updateSortOrder(value: Boolean) {
 		sortOrder = value
 		p.sortOrder = value

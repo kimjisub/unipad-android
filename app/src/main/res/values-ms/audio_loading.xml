@@ -1,24 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="audio_load_failed_title">Bunyi dalam pack ini tidak dapat dibuka</string>
-    <string name="audio_load_details">Lihat butiran</string>
-    <string name="audio_load_close">Tutup</string>
     <string name="audio_load_retry">Cuba lagi</string>
-    <string name="audio_load_pack_list">Senarai pack</string>
     <string name="audio_load_reason_limit">Terlalu panjang atau besar</string>
     <string name="audio_load_reason_unreadable">Fail tidak dapat dibaca</string>
     <string name="audio_load_reason_decode">Bunyi tidak dapat dimainkan</string>
     <string name="audio_load_reason_memory">Memori peranti tidak mencukupi</string>
-    <plurals name="audio_load_limit">
-        <item quantity="other">%1$d bunyi terlalu panjang atau besar dan tidak akan dimainkan</item>
+    <string name="sound_prep_progress_spoken">Memuatkan bunyi, %1$d%%</string>
+    <string name="sound_prep_pressed">Bunyi masih dimuatkan\nCuba lagi sebentar lagi</string>
+    <string name="sound_prep_release">Bunyi sedia\nLepaskan dan tekan lagi</string>
+    <string name="sound_prep_all_ready">Semua bunyi sudah sedia</string>
+    <plurals name="sound_prep_failed">
+        <item quantity="other">%1$d bunyi gagal dimuatkan</item>
     </plurals>
-    <plurals name="audio_load_unreadable">
-        <item quantity="other">%1$d fail bunyi tidak dapat dibaca</item>
+    <string name="autoplay_sounds_loading">Memuatkan bunyi\nuntuk main auto</string>
+    <string name="autoplay_sounds_ready">Main auto sudah sedia\nTekan ▶</string>
+    <string name="autoplay_sounds_needed_ready">Bunyi yang diperlukan\nuntuk main auto\nsudah sedia\nTekan ▶</string>
+    <string name="autoplay_sounds_ready_without_some">Main auto boleh bermula\ntanpa beberapa bunyi\nTekan ▶</string>
+    <string name="autoplay_sounds_ready_without_sound">Main auto boleh bermula\ntanpa bunyi\nTekan ▶</string>
+    <string name="autoplay_sounds_playing_without_some">Main auto sedang berjalan\ntanpa beberapa bunyi</string>
+    <string name="autoplay_sounds_playing_without_sound">Main auto sedang berjalan\ntanpa bunyi</string>
+    <string name="cd_autoplay_play_waiting">Main, memuatkan bunyi yang diperlukan</string>
+    <string name="cd_autoplay_play_without_some">Main, tanpa beberapa bunyi</string>
+    <string name="cd_autoplay_play_output_lost">Main, output audio tidak tersedia</string>
+    <string name="sound_output_unavailable_state">Output audio tidak tersedia</string>
+    <string name="cd_autoplay_play_without_sound">Main, tanpa bunyi</string>
+    <plurals name="cd_menu_sounds_failed">
+        <item quantity="other">Menu, %1$d bunyi gagal dimuatkan</item>
     </plurals>
-    <plurals name="audio_load_decode">
-        <item quantity="other">%1$d bunyi tidak dapat dimainkan</item>
-    </plurals>
-    <plurals name="audio_load_memory">
-        <item quantity="other">Memori peranti tidak mencukupi untuk memuatkan %1$d bunyi. Tutup aplikasi lain dan buka semula pack.</item>
-    </plurals>
+    <string name="menu_back">Kembali</string>
+    <string name="sound_retry_load_again">Muat semula</string>
+    <string name="cd_chain">Rantai %1$d</string>
+    <string name="cd_chain_sounds">Rantai %1$d, %2$d%% bunyi sedia</string>
 </resources>

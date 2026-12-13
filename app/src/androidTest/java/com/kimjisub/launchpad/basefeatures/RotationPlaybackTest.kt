@@ -7,6 +7,7 @@ import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.manager.LaunchpadColor
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.restore
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import org.junit.Assert.*
@@ -110,7 +111,7 @@ class RotationPlaybackTest : PlaybackScreenTest() {
             screen.close()
             screen.device.unfreezeRotation()
             screen.device.executeShellCommand("wm size $originalSize")
-            prefs.selectedTheme = originalTheme
+            prefs.restore(PreferenceManager::selectedTheme, originalTheme)
         }
     }
 

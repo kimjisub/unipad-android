@@ -30,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.asResponseBody
@@ -48,6 +49,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Collections
@@ -130,15 +132,20 @@ class PackInstallTestEnv {
 			val path = firstArg<File>().path
 			mockk<Uri> { every { this@mockk.path } returns path }
 		}
-		every { resolver.openFileDescriptor(any(), "w") } answers {
-			val stream = FileOutputStream(firstArg<Uri>().path!!)
+		every { resolver.openFileDescriptor(any(), or("w", or("wa", "wt"))) } answers {
+			val path = firstArg<Uri>().path!!
+			// As on Android 10 and later: "w" alone keeps what the file already holds.
+			val (stream, fd) = when (secondArg<String>()) {
+				"w" -> RandomAccessFile(path, "rw").let { it to it.fd }
+				else -> FileOutputStream(path, secondArg<String>() == "wa").let { it to it.fd }
+			}
 			synchronized(openStreams) { openStreams += stream }
-			mockk<ParcelFileDescriptor>(relaxed = true) { every { fileDescriptor } returns stream.fd }
+			mockk<ParcelFileDescriptor>(relaxed = true) { every { fileDescriptor } returns fd }
 		}
 
 		mockkObject(FileApi)
 		every { FileApi.service } returns object : FileApi.FileService {
-			override fun download(url: String): Call<ResponseBody> = GatedCall(gate(url))
+			override fun download(url: String, range: String?, ifRange: String?, source: FileApi.Source): Call<ResponseBody> = GatedCall(gate(url))
 		}
 		mockkStatic(DocumentFile::class)
 	}
@@ -156,16 +163,18 @@ class PackInstallTestEnv {
 
 	/** The device refuses to open the download's target file, as with a revoked storage permission. */
 	fun cannotOpenFilesForWriting() {
-		every { resolver.openFileDescriptor(any(), "w") } returns null
+		every { resolver.openFileDescriptor(any(), match<String> { 'w' in it }) } returns null
 	}
 
-	fun gate(url: String): Gate = gates.getOrPut(url) { Gate() }
+	fun gate(url: String): Gate = gates.getOrPut(url) { Gate(url) }
 
 	fun download(
 		url: String,
 		listener: UniPackDownloader.Listener,
 		name: String = PACK_NAME,
 		usage: PackImportReport = unrecorded(),
+		waitBeforeRetry: suspend (Long) -> Unit = {},
+		resolveUrl: suspend (String) -> String = { it },
 	): CoroutineScope {
 		val scope = CoroutineScope(SupervisorJob())
 		UniPackDownloader(
@@ -177,6 +186,8 @@ class PackInstallTestEnv {
 			listener = listener,
 			usage = usage,
 			scope = scope,
+			waitBeforeRetry = waitBeforeRetry,
+			resolveUrl = resolveUrl,
 		)
 		return scope
 	}
@@ -186,7 +197,7 @@ class PackInstallTestEnv {
 		listener: UniPackImporter.OnEventListener,
 		fileName: String = "$PACK_NAME.zip",
 		usage: PackImportReport = unrecorded(),
-		openInput: () -> InputStream = { ByteArrayInputStream(zip) },
+		openInput: () -> InputStream? = { ByteArrayInputStream(zip) },
 	): CoroutineScope {
 		val uri = mockk<Uri>()
 		every { resolver.openInputStream(uri) } answers { openInput() }
@@ -219,10 +230,10 @@ class PackInstallTestEnv {
 
 	fun cacheContents(): List<String> = cache.list().orEmpty().sorted()
 
-	/** The server side of one download URL: `execute()` blocks until [open] or [fail]. */
-	class Gate {
+	/** The server side of one download URL: `execute()` blocks until [open] or [fail], and a retry gets the same answer. */
+	class Gate(private val url: String) {
 		private val entered = CountDownLatch(1)
-		private val response = CompletableFuture<Response<ResponseBody>>()
+		private val response = CompletableFuture<() -> Response<ResponseBody>>()
 		val cancelled = CountDownLatch(1)
 		private var cancelRead: (() -> Unit)? = null
 
@@ -252,17 +263,23 @@ class PackInstallTestEnv {
 				override fun timeout() = Timeout.NONE
 				override fun close() {}
 			}
-			response.complete(Response.success(source.buffer().asResponseBody(null, received.size + PROMISED_MORE_BYTES)))
+			response.complete { success(source.buffer().asResponseBody(null, received.size + PROMISED_MORE_BYTES)) }
 			return reading to fail
 		}
 
 		fun open(body: ByteArray) {
-			response.complete(Response.success(body.toResponseBody()))
+			response.complete { success(body.toResponseBody()) }
+		}
+
+		private fun success(body: ResponseBody): Response<ResponseBody> {
+			val raw = okhttp3.Response.Builder().request(Request.Builder().url(url).build())
+				.protocol(Protocol.HTTP_1_1).code(200).message("OK").build()
+			return Response.success(body, raw)
 		}
 
 		/** The response starts with [received], then the connection drops with [error] while the body is read. */
 		fun openThenBreak(received: ByteArray, error: IOException) {
-			val cutOff = object : Source {
+			fun cutOff() = object : Source {
 				private var sent = false
 
 				override fun read(sink: Buffer, byteCount: Long): Long {
@@ -275,13 +292,13 @@ class PackInstallTestEnv {
 				override fun timeout() = Timeout.NONE
 				override fun close() {}
 			}
-			response.complete(Response.success(cutOff.buffer().asResponseBody(null, received.size + PROMISED_MORE_BYTES)))
+			response.complete { success(cutOff().buffer().asResponseBody(null, received.size + PROMISED_MORE_BYTES)) }
 		}
 
 		fun fail() = failWithStatus(500)
 
 		fun failWithStatus(status: Int) {
-			response.complete(Response.error(status, "down".toResponseBody()))
+			response.complete { Response.error(status, "down".toResponseBody()) }
 		}
 
 		/** The connection breaks before any response, as with no network. */
@@ -297,7 +314,7 @@ class PackInstallTestEnv {
 		fun execute(): Response<ResponseBody> {
 			entered.countDown()
 			try {
-				return response.get(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+				return response.get(TIMEOUT_MS, TimeUnit.MILLISECONDS)()
 			} catch (e: ExecutionException) {
 				throw e.cause ?: e
 			}
