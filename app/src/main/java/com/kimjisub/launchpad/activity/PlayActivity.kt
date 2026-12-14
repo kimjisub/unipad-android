@@ -24,6 +24,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -187,6 +188,7 @@ import com.kimjisub.launchpad.midi.MidiConnection.removeController
 import com.kimjisub.launchpad.midi.controller.ControllerInputHold
 import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
+import com.kimjisub.launchpad.service.BackgroundPlayService
 import com.kimjisub.launchpad.ui.compose.LogoLedImage
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.compose.ChallengeForm
@@ -343,7 +345,13 @@ class PlayActivity : BaseActivity() {
 	private var launchpadOutputEnabled = false
 
 	private val audioManager: AudioManager by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
-	private val audioFocus by lazy { AudioFocusController(audioManager) { vm.audioFocusPolicy.onFocusChange(it) } }
+	private val audioFocus by lazy {
+		AudioFocusController(audioManager) {
+			vm.audioFocusPolicy.onFocusChange(it)
+			// Another app took the sound (a call, music): playing on out of sight ends with it.
+			if (it != AudioManager.AUDIOFOCUS_GAIN) inputHold.endHidden()
+		}
+	}
 	private val audioOutputReceiver = AudioOutputReceiver { vm.interruptPlayback() }
 	private val windowFocusHandler = Handler(Looper.getMainLooper())
 	private val windowFocusInterruption = WindowFocusInterruption(
@@ -351,9 +359,48 @@ class PlayActivity : BaseActivity() {
 		cancel = { windowFocusHandler.removeCallbacks(it) },
 		interrupt = { vm.interruptPlayback() },
 	)
-	// A virtual MIDI app beside this screen keeps playing it while that app's window has focus.
-	private val inputHold = ControllerInputHold(
+	// Playing on while hidden: the service that keeps the app in the foreground, and its idle limit.
+	private val backgroundPlay: BackgroundPlay = BackgroundPlay(
+		clock = { SystemClock.elapsedRealtime() },
+		schedule = { task, delay -> windowFocusHandler.postDelayed(task, delay) },
+		cancel = { windowFocusHandler.removeCallbacks(it) },
+		service = object : BackgroundPlay.Service {
+			override fun start(session: Long) = BackgroundPlayService.start(
+				this@PlayActivity,
+				BackgroundPlayService.Request(session, vm.unipack.title) { backgroundPlay.stopped(it) },
+			)
+
+			override fun stop(session: Long) = BackgroundPlayService.stop(session)
+		},
+		onEnded = {
+			inputHold.endHidden()
+			backgroundPlay.end()
+		},
+	)
+
+	// A virtual MIDI app beside this screen keeps playing it while that app's window has focus, and
+	// goes on playing it out of sight while that app is full screen, at Home or with the phone locked.
+	private val inputHold: ControllerInputHold = ControllerInputHold(
 		keepWhileUnfocused = { MidiConnection.virtualTransportAttached && isInMultiWindowMode },
+		pausesBesideOtherApp = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q,
+		hidden = object : ControllerInputHold.Hidden {
+			override fun allowed() = MidiConnection.virtualTransportAttached
+
+			// Not for a screen being recreated, nor before the pack and its sounds are set up. Auto play
+			// stops as on any switch away, also when a window over the screen only pauses it.
+			override fun begin(): Boolean {
+				if (isChangingConfigurations || !vm.uiLoaded || !backgroundPlay.begin()) return false
+				vm.playingHidden = true
+				vm.pauseAutoPlayWhileHidden()
+				return true
+			}
+
+			override fun end(outOfSight: Boolean) {
+				backgroundPlay.end()
+				vm.playingHidden = false
+				if (outOfSight) closeOutput()
+			}
+		},
 		target = object : ControllerInputHold.Target {
 			// The screen stays on while it takes input, including while held beside the other app.
 			override fun take(redraw: Boolean) {
@@ -2374,8 +2421,12 @@ class PlayActivity : BaseActivity() {
 			vm.challenge.otherInput()
 			inputHold.reevaluate()
 		}
-		override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) = vm.controllerPadTouch(x, y, upDown)
+		override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) {
+			backgroundPlay.input()
+			vm.controllerPadTouch(x, y, upDown)
+		}
 		override fun onFunctionKeyTouch(f: Int, upDown: Boolean) {
+			backgroundPlay.input()
 			if (vm.challenge.active) {
 				if (upDown) vm.challenge.otherInput()
 				return
@@ -2406,6 +2457,7 @@ class PlayActivity : BaseActivity() {
 			}
 		}
 		override fun onChainTouch(c: Int, upDown: Boolean) {
+			backgroundPlay.input()
 			if (!vm.isOptionWindowVisible && upDown) vm.selectChain(c)
 		}
 		override fun onUnknownEvent(cmd: Int, sig: Int, note: Int, velocity: Int) {
@@ -2481,24 +2533,32 @@ class PlayActivity : BaseActivity() {
 
 	override fun onStart() {
 		super.onStart()
-		inputHold.onStart()
+		// Visible first, so the stream kept open while playing out of sight is not closed in between.
 		vm.screenVisible = true
+		inputHold.onStart()
 		audioOutputReceiver.start(this)
 	}
 
 	// Hidden screens also stop the audio stream. Returning reconnects it, but keeps the song suspended.
+	// Played out of sight by a virtual MIDI app, they keep it open until that ends.
 	override fun onStop() {
 		super.onStop()
 		inputHold.onStop()
+		vm.screenVisible = false
+		if (!inputHold.playingHidden) closeOutput()
+	}
+
+	private fun closeOutput() {
 		audioOutputReceiver.stop(this)
 		audioFocus.abandon()
 		vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_LOSS)
-		vm.screenVisible = false
 		vm.ledInit()
 	}
 
 	override fun onDestroy() {
 		super.onDestroy()
+		inputHold.endHidden()
+		backgroundPlay.end()
 		windowFocusInterruption.cancelPending()
 		vm.requestAudioFocus = null
 		vm.uiCallback = null
