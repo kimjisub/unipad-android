@@ -187,13 +187,14 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 				"The notification shade does not show the pack's notification"
 			}
 			// A low-priority notification can be collapsed, hiding its action until it is expanded.
-			val stop = checkNotNull(screen.device.findObject(By.text(stopLabel)) ?: run {
+			checkNotNull(screen.device.findObject(By.text(stopLabel)) ?: run {
 				expandNotification(shown)
 				screen.device.wait(Until.findObject(By.text(stopLabel)), 5_000)
 			}) {
 				screen.capture("background-play-notification-without-stop")
 				"The notification shows no Stop"
 			}
+			val stop = stopWhereATapReachesIt(stopLabel)
 			screen.capture("background-play-notification")
 			stop.click()
 			assertBackgroundPlayEnded("tapping Stop in the notification shade")
@@ -438,6 +439,29 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 	private fun hideByHome() = screen.goHome { screen.onMain { !vm.screenVisible } }
 
 	/** Expands the notification showing [title] by its expand button, or by pulling it down. */
+	/**
+	 * The notification's Stop where a tap reaches it. Below other notifications, an expanded one can
+	 * leave Stop under the shade's footer (Android 9 Samsung), where a tap lands on the footer; the
+	 * list is then pushed up, slowly so it scrolls rather than closing the shade, until Stop is clear.
+	 */
+	private fun stopWhereATapReachesIt(label: Pattern): UiObject2 {
+		val height = screen.device.displayHeight
+		val minHeight = (24 * screen.context.resources.displayMetrics.density).toInt()
+		var bounds: android.graphics.Rect? = null
+		repeat(5) {
+			val stop = checkNotNull(screen.device.wait(Until.findObject(By.text(label)), 5_000)) {
+				"The notification's Stop disappeared while scrolling the shade (last at $bounds)"
+			}
+			val at = stop.visibleBounds.also { bounds = it }
+			if (at.height() >= minHeight && at.bottom <= height * 3 / 4) return stop
+			val x = screen.device.displayWidth / 2
+			screen.device.swipe(x, height * 3 / 4, x, height * 9 / 20, 40)
+			screen.device.waitForIdle()
+		}
+		screen.capture("background-play-notification-stop-out-of-reach")
+		throw AssertionError("The notification's Stop stayed out of reach at $bounds on a $height px display")
+	}
+
 	private fun expandNotification(title: UiObject2) {
 		val expand = By.res("android", "expand_button")
 		var row: UiObject2? = title
