@@ -92,8 +92,10 @@ resumed activity's locale, layout size and focus state.
 The language/skin check waits for the initial Settings window to be laid out and focused,
 and for the requested locale to reach a ready Settings window before scrolling. It still
 checks Korean and English text, fresh-screen scroll position, the requested skin preference after the Apply handler runs and
-rendered pad pixels. The ZIP check always opens the real picker drawer, selects Downloads
-inside that drawer and confirms the Downloads toolbar before selecting the ZIP. It still
+rendered pad pixels. The ZIP check always opens the real picker drawer, selects the Downloads root
+inside that drawer and confirms its toolbar title before selecting the ZIP. That root's title is
+read in the system language from the Downloads provider's own text, so the check runs in any
+system language without changing it. It still
 checks the result text, pack title, Play now action and imported pack id; a result dialog
 owns focus, so MainActivity focus is not a prerequisite for inspecting that dialog.
 The picker accessibility action has one 10-second lookup budget. It reacquires a stale
