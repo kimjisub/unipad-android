@@ -35,6 +35,7 @@ import androidx.test.uiautomator.Until
 import com.kimjisub.design.view.PadView
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
+import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.TestUniPack
@@ -58,6 +59,8 @@ class FeatureScreen {
     val workspace = File(context.getExternalFilesDir(null), "UniPack")
     val repo: UnipackRepository = GlobalContext.get().get()
     private val scenarios = mutableListOf<ActivityScenario<out Activity>>()
+    /** The rotation lock this test began with, put back when it closes ([close]). */
+    private val lockedRotationAtStart = DisplaySettings.readLockedRotation(device)
 
     /** The string as the app's screens show it: below Android 13 [context] keeps the device language. */
     fun text(id: Int) = AppLanguage.localized(context).getString(id)
@@ -688,6 +691,8 @@ class FeatureScreen {
             }
         }
         instrumentation.waitForIdleSync()
+        // The next test's process saves the rotation the display shows when it starts (see there).
+        DisplaySettings.restoreLockedRotation(device, context, lockedRotationAtStart)
         cleanPacks()
     }
     companion object {

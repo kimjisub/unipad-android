@@ -213,10 +213,21 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         }
     }
 
-    @Test fun midiSelectRotatesAfterReopeningFromReverseLandscape() {
+    // Twelve rounds in all, split in four so each test, run alone, ends within the connected
+    // runner's 10-minute limit on an Android 12 phone, where one round took 63 to 103 seconds and
+    // the runner itself 140 to 170.
+    @Test fun midiSelectRotatesAfterReopeningFromReverseLandscape() = reopenMidiSelectFromReverseLandscape()
+
+    @Test fun midiSelectRotatesAfterReopeningFromReverseLandscapeAgain() = reopenMidiSelectFromReverseLandscape()
+
+    @Test fun midiSelectRotatesAfterReopeningFromReverseLandscapeThirdTime() = reopenMidiSelectFromReverseLandscape()
+
+    @Test fun midiSelectRotatesAfterReopeningFromReverseLandscapeFourthTime() = reopenMidiSelectFromReverseLandscape()
+
+    private fun reopenMidiSelectFromReverseLandscape() {
         // Repeat the preceding screen's reverse rotation and overlay teardown. Overlapping the
         // overlay changes and a forced rotation left API 33's view wider than its native window.
-        repeat(10) {
+        repeat(3) {
             screen.install()
             mainScreenButtonsStayClearOfSideNavigationBarAndCutout()
             screen.close()
