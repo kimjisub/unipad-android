@@ -1,0 +1,7 @@
+Redesigned home with a pack list, info panel, and Store and Settings tabs.
+- First-play tips help you get started.
+- 16-bit PCM WAV loads faster (MP3 too on some devices); pads work while sounds load.
+- Try Section challenge in packs with a checked section.
+- Use your phone as a computer MIDI pad (requires USB MIDI).
+- Store downloads resume after brief drops and work again on Android 7.0.
+- Pack import, backup, AutoPlay, and accessibility fixes; Pro MK3 USB light order (hardware unverified).
