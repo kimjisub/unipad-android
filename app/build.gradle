@@ -37,7 +37,7 @@ android {
 		applicationId = "com.kimjisub.launchpad"
 		minSdkVersion 24
 		targetSdkVersion 37
-		versionCode = 127
+		versionCode = 128
 		versionName = "4.5.0"
 		testInstrumentationRunner = "com.kimjisub.launchpad.BrowserTestRunner"
 		vectorDrawables.useSupportLibrary = true
