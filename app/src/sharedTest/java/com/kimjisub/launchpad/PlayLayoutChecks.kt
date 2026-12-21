@@ -7,6 +7,13 @@ internal data class PlayLayoutRect(val left: Int, val top: Int, val right: Int, 
     val centreX: Float get() = (left.toFloat() + right) / 2f
 }
 
+/** The platform may report a translated compatibility window or a larger system-inset frame. */
+internal fun playWindowOnScreen(decor: PlayLayoutRect, metrics: PlayLayoutRect?): PlayLayoutRect =
+    metrics?.takeIf {
+        it.right - it.left == decor.right - decor.left &&
+            it.bottom - it.top == decor.bottom - decor.top
+    } ?: decor
+
 internal fun padCentreProblem(
     window: PlayLayoutRect,
     safe: PlayLayoutRect,
