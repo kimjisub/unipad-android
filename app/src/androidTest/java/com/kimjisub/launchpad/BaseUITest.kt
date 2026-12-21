@@ -332,7 +332,7 @@ abstract class BaseUITest {
         val selector = By.res("main_pack_${TestUniPack.FOLDER_NAME}")
         var row = device.wait(Until.findObject(selector), 5000L)
         if (row == null) {
-            device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(selector))
+            scrollUntilFound(By.scrollable(true), Direction.DOWN, selector)
             row = device.findObject(selector)
         }
         assertNotNull("Test pack '${TestUniPack.TITLE}' is not in the list", row)
