@@ -1,8 +1,12 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.content.res.Configuration
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import com.kimjisub.launchpad.AppLanguage
@@ -68,9 +72,11 @@ class FirstRunGuideLocalizationTest {
                     assertNotEquals("Guide must not fall back to English: $key", english.getString(key), context.getString(key))
                 }
                 keys.forEach { key ->
-                    val node = compose.onNodeWithText(context.getString(key))
-                    if (key != R.string.empty_primary) node.performScrollTo()
-                    node.assertIsDisplayed()
+                    if (key == R.string.empty_primary) {
+                        // In some languages the first step above says the same as the button.
+                        compose.onNodeWithTag("empty_get_pack").assertIsDisplayed().assertIsEnabled()
+                            .assertHasClickAction().assertTextEquals(context.getString(key))
+                    } else compose.onNodeWithText(context.getString(key)).performScrollTo().assertIsDisplayed()
                 }
 
             }
