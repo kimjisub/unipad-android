@@ -8,6 +8,7 @@ import android.media.midi.MidiDeviceInfo
 import android.media.midi.MidiManager
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -27,6 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -40,6 +42,7 @@ import com.kimjisub.launchpad.activity.ComputerPadActivity
 import com.kimjisub.launchpad.activity.ComputerPadTags
 import com.kimjisub.launchpad.activity.SettingsActivity
 import com.kimjisub.launchpad.activity.cellDescription
+import com.kimjisub.launchpad.ui.compose.PadGridGeometry
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -193,21 +196,45 @@ class ComputerPadScreenTest {
 		open()
 		compose.onNodeWithTag(ComputerPadTags.GRID).performTouchInput { down(0, cell(75)) }
 		awaitPresses(listOf(0x90, 59, 127))
-		val before = compose.onNodeWithTag(ComputerPadTags.GRID).fetchSemanticsNode().size
-		// Both sides shrink alike, so the orientation and the pads' place in the layout stay; only their size changes.
-		scenario!!.onActivity {
-			val window = it.window.decorView
-			it.window.setLayout(window.width * 85 / 100, window.height * 85 / 100)
-		}
+		val before = gridWidth()
+		// A little smaller: on a 360dp wide phone the pads stay just above the 32dp under which the screen takes no input.
+		shrinkWindow(0.95f)
 		awaitPresses(listOf(0x90, 59, 127), listOf(0x80, 59, 0))
 		compose.waitForIdle()
-		assertNotEquals(before, compose.onNodeWithTag(ComputerPadTags.GRID).fetchSemanticsNode().size)
+		assertNotEquals(before, gridWidth())
+		assertInputLocked(false)
 		// The same finger, still on the same pads, presses nothing until it lifts.
 		compose.onNodeWithTag(ComputerPadTags.GRID).performTouchInput { moveTo(0, cell(20)); moveTo(0, cell(10)); up(0) }
 		Thread.sleep(300)
 		assertEquals(2, presses().size)
-		compose.onNodeWithTag(ComputerPadTags.GRID).performTouchInput { down(1, cell(20)); up(1) }
-		awaitPresses(listOf(0x90, 59, 127), listOf(0x80, 59, 0), listOf(0x90, 65, 127), listOf(0x80, 65, 0))
+		// Lifted, the same finger presses again, and so does another one.
+		compose.onNodeWithTag(ComputerPadTags.GRID).performTouchInput { down(0, cell(20)); up(0); down(1, cell(0)); up(1) }
+		awaitPresses(listOf(0x90, 59, 127), listOf(0x80, 59, 0), listOf(0x90, 65, 127), listOf(0x80, 65, 0),
+			listOf(0x90, 81, 127), listOf(0x80, 81, 0))
+	}
+
+	@Test fun aWindowTooSmallForThePadsTakesNoInputUntilItGrowsBack() {
+		open()
+		assertInputLocked(false)
+		compose.onNodeWithTag(ComputerPadTags.GRID).performTouchInput { down(0, cell(75)) }
+		awaitPresses(listOf(0x90, 59, 127))
+		val before = gridWidth()
+		var density = 0f
+		scenario!!.onActivity { density = it.resources.displayMetrics.density }
+		// Pads of at most 28dp on any device, under the 32dp the screen needs to take input.
+		shrinkWindow(28f / PadGridGeometry.padSize((before / density).dp).value)
+		awaitPresses(listOf(0x90, 59, 127), listOf(0x80, 59, 0))
+		assertInputLocked(true)
+		// Neither the finger that was held nor a new one presses; the corner pad is clear of the note over the middle.
+		compose.onNodeWithTag(ComputerPadTags.GRID).performTouchInput { moveTo(0, cell(0)); up(0); down(0, cell(0)); up(0); down(1, cell(0)); up(1) }
+		Thread.sleep(300)
+		assertEquals(2, presses().size)
+		scenario!!.onActivity { it.window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) }
+		compose.waitUntil(5000) { gridWidth() == before }
+		assertInputLocked(false)
+		compose.onNodeWithTag(ComputerPadTags.GRID).performTouchInput { down(0, cell(20)); up(0); down(1, cell(0)); up(1) }
+		awaitPresses(listOf(0x90, 59, 127), listOf(0x80, 59, 0), listOf(0x90, 65, 127), listOf(0x80, 65, 0),
+			listOf(0x90, 81, 127), listOf(0x80, 81, 0))
 	}
 
 	@Test fun leavingReleasesClosesAndComingBackWaitsForTheUser() {
@@ -363,6 +390,21 @@ class ComputerPadScreenTest {
 	private fun capture(name: String) {
 		compose.waitForIdle()
 		TestCaptures.screenshot(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()), "computer_pad/$name.png")
+	}
+
+	private fun gridWidth() = compose.onNodeWithTag(ComputerPadTags.GRID).fetchSemanticsNode().size.width
+
+	/** Both sides shrink alike, so the orientation and the pads' place in the layout stay; only their size changes. */
+	private fun shrinkWindow(scale: Float) = scenario!!.onActivity {
+		val window = it.window.decorView
+		it.window.setLayout((window.width * scale).toInt(), (window.height * scale).toInt())
+	}
+
+	/** The open screen locks its input, and says so, only in a window too small for the pads. */
+	private fun assertInputLocked(locked: Boolean) {
+		compose.onNodeWithTag(ComputerPadTags.STATUS).assertTextEquals(context.getString(R.string.computer_pad_port_open))
+		val note = compose.onNodeWithTag(ComputerPadTags.TOO_SMALL)
+		if (locked) note.assertIsDisplayed() else note.assertDoesNotExist()
 	}
 
 	private fun orientation(): String {

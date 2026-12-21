@@ -385,10 +385,8 @@ internal fun MidiSelectScreen(
 			highlightModels = true
 			gridState.scrollToItem(0)
 			withFrameNanos {}
-			if (firstModelFocus.requestFocus()) {
-				withFrameNanos {}
-				view.moveScreenReaderFocusToFocused()
-			}
+			// On its own, so waiting for the screen reader does not keep the highlight on longer.
+			if (firstModelFocus.requestFocus()) launch { view.moveScreenReaderFocusToFocused() }
 			delay(1500)
 			highlightModels = false
 		}
