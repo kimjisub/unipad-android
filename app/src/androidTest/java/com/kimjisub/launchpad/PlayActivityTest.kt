@@ -99,7 +99,18 @@ class PlayActivityTest : BaseUITest() {
             val decor = activity.window.decorView
             val insets = ViewCompat.getRootWindowInsets(decor)
                 ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val window = screenBounds(decor)
+            val decorBounds = screenBounds(decor)
+            // Letterboxing can translate native coordinates relative to accessibility. Metrics
+            // may also include system-inset space outside the decor; only correct a translation.
+            val metrics = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                activity.windowManager.currentWindowMetrics.bounds.layoutRect()
+            } else null
+            val window = playWindowOnScreen(decorBounds.layoutRect(), metrics).let {
+                Rect(it.left, it.top, it.right, it.bottom)
+            }
+            fun boundsOnScreen(view: View) = screenBounds(view).apply {
+                offset(window.left - decorBounds.left, window.top - decorBounds.top)
+            }
             val safe = Rect(window).apply {
                 if (insets != null) {
                     left += insets.left; top += insets.top; right -= insets.right; bottom -= insets.bottom
@@ -112,10 +123,10 @@ class PlayActivityTest : BaseUITest() {
                 if (view is ViewGroup) for (i in 0 until view.childCount) collect(view.getChildAt(i))
             }
             collect(decor)
-            val pads = shown.filterIsInstance<PadView>().map(::screenBounds)
+            val pads = shown.filterIsInstance<PadView>().map(::boundsOnScreen)
                 .reduceOrNull { acc, r -> Rect(acc).apply { union(r) } } ?: Rect()
-            val content = screenBounds(activity.findViewById(android.R.id.content))
-            geometry = PlayGeometry(window, safe, content, pads, shown.filterIsInstance<ChainView>().map(::screenBounds))
+            val content = boundsOnScreen(activity.findViewById(android.R.id.content))
+            geometry = PlayGeometry(window, safe, content, pads, shown.filterIsInstance<ChainView>().map(::boundsOnScreen))
         }
         return geometry!!
     }
