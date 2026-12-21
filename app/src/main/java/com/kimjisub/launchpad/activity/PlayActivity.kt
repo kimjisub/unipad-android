@@ -129,7 +129,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import com.kimjisub.launchpad.ui.compose.moveScreenReaderFocusToFocused
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.layout
 import androidx.compose.runtime.snapshotFlow
@@ -1822,11 +1821,7 @@ class PlayActivity : BaseActivity() {
 		val titleFocus = remember { FocusRequester() }
 		val view = LocalView.current
 		LaunchedEffect(Unit) {
-			if (runCatching { titleFocus.requestFocus() }.getOrDefault(false)) {
-				// The focus is in the semantics from the next frame on.
-				withFrameNanos {}
-				view.moveScreenReaderFocusToFocused()
-			}
+			if (runCatching { titleFocus.requestFocus() }.getOrDefault(false)) view.moveScreenReaderFocusToFocused()
 		}
 		Row(
 			modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
