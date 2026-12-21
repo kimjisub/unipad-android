@@ -186,7 +186,7 @@ class AppUpdateLayoutTest : BaseUITest() {
             assertTrue("update choices did not appear", device.wait(Until.hasObject(By.res("app_update_card")), 5000L))
             val download = By.text(str(R.string.update_download))
             if (!device.hasObject(download)) {
-                device.findObject(By.scrollable(true))?.scrollUntil(androidx.test.uiautomator.Direction.DOWN, Until.findObject(download))
+                scrollUntilFound(By.scrollable(true), androidx.test.uiautomator.Direction.DOWN, download)
             }
             assertTrue("tap did not open download choices", device.wait(Until.hasObject(download), 5000L))
             takeScreenshot("update_${language}_${scale}_choices")
