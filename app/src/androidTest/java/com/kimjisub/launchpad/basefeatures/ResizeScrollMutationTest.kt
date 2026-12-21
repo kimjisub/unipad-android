@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
@@ -80,20 +81,30 @@ class ResizeScrollMutationTest {
         assertTrue(TestCaptures.screenshot(device, "resize-mutation/$name.png"))
     }
 
+    /**
+     * Hold a drag that moves the content back toward the top, well inside its range. Pulling past the end
+     * instead stretches the list, and a held stretch redraws every frame on some phones (Android 12 Galaxy
+     * S10e), so the rule never becomes idle while the finger stays down.
+     */
+    private fun TouchInjectionScope.startDragTowardTheTop() {
+        down(center)
+        repeat(10) { moveBy(Offset(0f, 4.dp.toPx())) }
+    }
+
+    /** Hold still past the velocity window first, so lifting the finger starts no fling that moves the list. */
+    private fun TouchInjectionScope.releaseWithoutFling() {
+        repeat(10) { moveBy(Offset.Zero) }
+        up()
+    }
+
     private fun roundTrip(lazy: Boolean, drag: Boolean, wrapWidth: Boolean = false) {
         content(lazy, wrapWidth)
         compose.onNodeWithTag("scroll").performTouchInput { swipeUp() }
         compose.waitForIdle()
         if (drag) {
-            compose.onNodeWithTag("scroll").performTouchInput {
-                down(center)
-                repeat(10) { moveBy(Offset(0f, -15f)) }
-            }
+            compose.onNodeWithTag("scroll").performTouchInput { startDragTowardTheTop() }
             resize(112)
-            compose.onNodeWithTag("scroll").performTouchInput {
-                repeat(5) { moveBy(Offset.Zero) }
-                up()
-            }
+            compose.onNodeWithTag("scroll").performTouchInput { releaseWithoutFling() }
             compose.waitForIdle()
             resize(120)
         }
@@ -123,12 +134,9 @@ class ResizeScrollMutationTest {
         compose.onNodeWithTag("scroll").performTouchInput { swipeUp() }
         compose.waitForIdle()
         assertTrue(value() > 0)
-        compose.onNodeWithTag("scroll").performTouchInput {
-            down(center)
-            repeat(10) { moveBy(Offset(0f, -15f)) }
-        }
+        compose.onNodeWithTag("scroll").performTouchInput { startDragTowardTheTop() }
         compose.runOnIdle { resetKey++ }
-        compose.onNodeWithTag("scroll").performTouchInput { up() }
+        compose.onNodeWithTag("scroll").performTouchInput { releaseWithoutFling() }
         compose.waitForIdle()
         assertEquals(0 to 0, listState!!.let { it.firstVisibleItemIndex to it.firstVisibleItemScrollOffset })
     }
