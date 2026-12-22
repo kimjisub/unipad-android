@@ -157,6 +157,43 @@ class DisplaySettingsTest {
      * each of the first [replacedWrites] writes Android puts `free` back. A write returns
      * [homeReturnMs] after the shell write, as when the home screen is brought back after it.
      */
+    @Test fun aRotationLeftByAClosedLandscapeScreenIsAwaitedBeforeTheResize() {
+        var clock = 0L
+        val reads = mutableListOf<Long>()
+        val setting = DisplaySettings.awaitRotationThatSurvivesResize(
+            read = { reads += clock; if (clock < 5000) "0" to "3" else "0" to "0" },
+            now = { clock },
+            sleep = { clock += it },
+        )
+        assertEquals("0" to "0", setting)
+        assertTrue("read until the lock went back: $reads", reads.last() in 5000L until DisplaySettings.ROTATION_SETTLE_MS)
+    }
+
+    @Test fun aRotationThatStaysLockedIsReturnedAfterTheWait() {
+        var clock = 0L
+        val setting = DisplaySettings.awaitRotationThatSurvivesResize(
+            read = { "0" to "1" },
+            now = { clock },
+            sleep = { clock += it },
+        )
+        assertEquals("0" to "1", setting)
+        assertTrue(clock >= DisplaySettings.ROTATION_SETTLE_MS)
+        assertFalse(DisplaySettings.survivesResize("0", "1"))
+        assertTrue(DisplaySettings.survivesResize("1", "3"))
+        assertTrue(DisplaySettings.survivesResize("0", "null"))
+    }
+
+    @Test fun aSettingThatAlreadySurvivesIsReadOnce() {
+        var reads = 0
+        val setting = DisplaySettings.awaitRotationThatSurvivesResize(
+            read = { reads++; "1" to "3" },
+            now = { 0L },
+            sleep = { throw AssertionError("slept") },
+        )
+        assertEquals("1" to "3", setting)
+        assertEquals(1, reads)
+    }
+
     private class FakeRotation(
         val lateBy: Long = 0,
         val replacedAfter: Long? = null,

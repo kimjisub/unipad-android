@@ -337,6 +337,13 @@ class FeatureScreen {
     private fun descriptionSelector(id: Int): BySelector = if (id == R.string.menu)
         By.desc(Pattern.compile(Pattern.quote(text(id)) + "(,.*)?")) else By.desc(text(id))
     fun clickDescription(id: Int) = click(descriptionSelector(id))
+    /**
+     * The download button of the store pack panel. While the panel cross-fades in from the store
+     * summary, the summary's downloaded-pack count is still on screen, and in Korean its description
+     * is "다운로드 " too; a tap at its place lands on an empty part of the pack panel. The button's
+     * description is on a node inside the one tagged `store_action`, at the same bounds.
+     */
+    fun storeDownloadButton(): BySelector = By.desc(text(R.string.download)).hasAncestor(By.res("store_action"))
     fun awaitActivity(type: Class<out Activity>, language: String? = null) {
         ActivityReadiness.await(context, device, 10000, type, language)
     }
