@@ -1,8 +1,11 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.Manifest
 import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Point
 import android.hardware.usb.UsbManager
@@ -12,8 +15,12 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.midi.MidiConnection
 import com.kimjisub.launchpad.midi.MidiFixturePadActivity
@@ -21,34 +28,51 @@ import com.kimjisub.launchpad.midi.VirtualMidiConnection
 import com.kimjisub.launchpad.midi.VirtualMidiFixture
 import com.kimjisub.launchpad.midi.driver.Matrix
 import com.kimjisub.launchpad.midi.driver.Noting
+import com.kimjisub.launchpad.service.BackgroundPlayService
 import com.kimjisub.launchpad.splitscreen.stackIds
 import com.kimjisub.launchpad.splitscreen.stackOfTask
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
+import com.kimjisub.launchpad.viewmodel.PlayMode
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 
 /**
  * Another app on the same phone plays the pack through a virtual MIDI device, beside the play screen
- * in split screen. Pads pressed in that app's window keep playing and lighting the pack while the
- * play screen stays visible. Android 7–9 pause the window that lost focus and Android 10 and later
- * keep it resumed; each run checks the state its Android version uses. Leaving the play screen,
- * losing sound output, rotating, resizing or the other app exiting still lets go of a held pad, and
- * input received while the screen is hidden is not played on return. A controller that is not a
- * virtual device keeps the earlier rule: its held pad stops once the other window has focus.
+ * in split screen or with the play screen out of sight. Pads pressed in that app's window keep
+ * playing and lighting the pack while the play screen stays visible. Android 7–9 pause the window
+ * that lost focus and Android 10 and later keep it resumed; each run checks the state its Android
+ * version uses. With the play screen hidden (that app full screen, Home, lock) the pack goes on
+ * playing while one playback notification shows; its Stop, the device disconnecting, another player
+ * taking sound output, closing the pack and returning each end it, and nothing then plays or starts
+ * it again out of sight. Losing sound output, rotating, resizing or the other app exiting while
+ * visible still lets go of a held pad. A controller that is not a virtual device keeps the earlier
+ * rules: its held pad stops once the other window has focus, and going Home lets go of it.
  */
 @RunWith(AndroidJUnit4::class)
 class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 	private val fixture by lazy { VirtualMidiFixture(screen.context) }
 	private val fingers by lazy { Fingers(screen) }
 	private var connection: VirtualMidiConnection? = null
+	private lateinit var scenario: ActivityScenario<PlayActivity>
 	private lateinit var play: PlayActivity
 	private lateinit var vm: PlayActivityViewModel
 	private var resized = false
+
+	// The playback notification is read from the notification list, which Android 13+ fill only once allowed.
+	@Before fun allowNotifications() {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			screen.instrumentation.uiAutomation.grantRuntimePermission(screen.context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+		}
+	}
 
 	// Each step runs even when an earlier one fails, so the display is always restored.
 	@After fun leaveSplitScreen() {
@@ -56,6 +80,7 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			runCatching { fingers.cancelRemaining() },
 			runCatching { connection?.let { fixture.close(it) } },
 			runCatching { endSplitScreen() },
+			runCatching { screen.await("The playback service outlived the test") { !serviceRunning() && playNotifications().isEmpty() } },
 			runCatching { screen.onMain { MidiConnection.driver = Noting() } },
 			runCatching { if (resized) screen.device.executeShellCommand("wm size reset") },
 			runCatching { screen.device.setOrientationNatural() },
@@ -118,68 +143,181 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		screen.capture("virtual-midi-split-released")
 	}
 
-	@Test fun goingHomeLetsGoOfTheHeldPad() {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) {
-			holdThenLeave("going Home") {
-				assertTrue(screen.device.pressHome())
-				screen.await("Home did not hide the play screen") { screen.onMain { !vm.screenVisible } }
-			}
-			return
-		}
-		// With the docked split of Android 7–12, Home either hides the docked play screen, which must let
-		// go of the held pad by itself (Samsung's Android 12), or only minimizes it beside the launcher,
-		// where it stays visible and keeps taking input (Google's system). Minimized, the pad stops when
-		// the other app lets go of it: on Android 10 and 11 the launcher covering the other app's window
-		// cancels that window's touch, which the other app sends on as a release before the finger
-		// lifts; Android 7 leaves the touch alone, so the pad plays until the finger lifts. Each run
-		// checks the case it shows.
+	/**
+	 * Home beside the other app: wherever the system puts the play screen (hidden, or minimized beside
+	 * the launcher by the docked split of Android 7–12), what the other app sends keeps playing.
+	 */
+	@Test fun goingHomeBesideTheVirtualAppKeepsPlaying() {
 		openBesideTheVirtualApp()
 		val finger = holdOtherAppPad()
-		val cancels = padCancels()
 		// pressHome reports whether the window list changed in time, which the minimized dock delays.
 		screen.device.pressHome()
 		screen.await("Home did not cover the other app's window") { !screen.device.hasObject(By.desc(PAD)) }
-		if (screen.within(HOME_HIDE_MS) { screen.onMain { !vm.screenVisible } }) {
-			Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home hid the docked play screen; " +
-				"the other app's touch was ${if (padCancels() > cancels) "" else "not "}cancelled")
-			assertLetGo("going Home")
-			fingers.forgetCancelled()
-			screen.capture("virtual-midi-split-after-going-Home")
-			return
-		}
-		// Read once, after Home has had as long to cancel the touch as it had to hide the play screen.
-		val cancelled = padCancels() > cancels
-		Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home left the play screen docked beside the launcher, " +
-			"looping ${audio.ringingLoops().size}, the other app's touch ${if (cancelled) "" else "not "}cancelled")
-		assertTrue("Home neither hid the play screen nor left it docked beside the launcher",
-			screen.onMain { play.isInMultiWindowMode })
-		assertTrue("Home hid the play screen more than ${HOME_HIDE_MS / 1000} s later, so it was taken as docked",
-			screen.onMain { vm.screenVisible })
-		if (cancelled) {
-			// The finger is still down here: the cancel's release is what lets go of the pad.
-			assertLetGo("going Home beside the minimized dock")
-			fingers.forgetCancelled()
-		} else {
-			assertEquals("Going Home beside the minimized dock without cancelling the other app's touch " +
-				"must keep the held pad looping until the finger lifts", 1, audio.ringingLoops().size)
-			fingers.up(finger)
-			assertLetGo("lifting the finger after going Home beside the minimized dock")
-		}
-		assertTrue("The minimized play screen was hidden after the pad was let go", screen.onMain { vm.screenVisible })
-		// A replay of the held press right after it stopped would otherwise be counted as the next press.
-		SystemClock.sleep(500)
-		assertEquals("Going Home beside the minimized dock must not play the held press again", 1, audio.plays.size)
-		// The minimized dock still plays what the other app sends, so the app itself did not drop the pad.
-		fixture.send(0x91, 64, 127)
-		screen.await("A press after Home did not play beside the launcher") { audio.plays.size == 2 }
-		fixture.send(0x81, 64, 64)
-		screen.await("A release after Home did not stop the loop") { audio.ringingLoops().isEmpty() }
-		screen.capture("virtual-midi-split-after-going-Home-docked")
+		val hidden = screen.within(HOME_HIDE_MS) { screen.onMain { !vm.screenVisible } }
+		Log.i(TAG, "API ${Build.VERSION.SDK_INT}: Home ${if (hidden) "hid the play screen" else "left the play screen docked beside the launcher"}")
+		liftHeldFinger(finger, "going Home")
+		if (hidden) assertPlayingOutOfSight("going Home") else assertPlaysPress("going Home beside the minimized dock")
+		screen.capture("virtual-midi-split-after-going-Home")
 	}
 
-	@Test fun theOtherAppGoingFullScreenLetsGoOfTheHeldPad() = holdThenLeave("the other app going full screen") {
+	/** The reporter's case, without split screen: Home keeps playing until the notification's Stop. */
+	@Test fun goingHomeWithTheVirtualAppKeepsPlayingUntilTheNotificationsStop() {
+		openWithVirtualDevice()
+		hideByHome()
+		assertPlayingOutOfSight("going Home")
+		val shown = playNotifications().single().notification
+		assertEquals("The notification names the pack", vm.unipack.title, shown.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+		val stop = shown.actions.single()
+		assertEquals(screen.context.getString(R.string.background_play_stop), stop.title.toString())
+		stop.actionIntent.send()
+		assertBackgroundPlayEnded("the notification's Stop")
+	}
+
+	/** As a person sees it: the notification pulled down from the status bar, and its Stop tapped there. */
+	@Test fun tappingStopInTheNotificationShadeEndsBackgroundPlay() {
+		openWithVirtualDevice()
+		hideByHome()
+		assertPlayingOutOfSight("going Home")
+		val title = playNotifications().single().notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+		// Some versions show action labels in capitals.
+		val stopLabel = Pattern.compile(Pattern.quote(screen.context.getString(R.string.background_play_stop)), Pattern.CASE_INSENSITIVE)
+		try {
+			assertTrue("The notification shade did not open", screen.device.openNotification())
+			val shown = checkNotNull(screen.device.wait(Until.findObject(By.text(title)), 10_000)) {
+				"The notification shade does not show the pack's notification"
+			}
+			// A low-priority notification can be collapsed, hiding its action until it is expanded.
+			checkNotNull(screen.device.findObject(By.text(stopLabel)) ?: run {
+				expandNotification(shown)
+				screen.device.wait(Until.findObject(By.text(stopLabel)), 5_000)
+			}) {
+				screen.capture("background-play-notification-without-stop")
+				"The notification shows no Stop"
+			}
+			val stop = stopWhereATapReachesIt(stopLabel)
+			screen.capture("background-play-notification")
+			stop.click()
+			assertBackgroundPlayEnded("tapping Stop in the notification shade")
+		} finally {
+			screen.device.executeShellCommand("cmd statusbar collapse")
+		}
+	}
+
+	/**
+	 * A window over the play screen (a permission or system dialog) pauses it without hiding it. Auto
+	 * play stops as on any switch away, and waits for Play after returning; nothing stays running.
+	 */
+	@Test fun aWindowOverThePlayScreenStopsAutoPlay() {
+		File(screen.pack(), "autoPlay").writeText("on 1 1\ndelay 60000\n")
+		openWithVirtualDevice()
+		screen.onMain { vm.switchPlayMode(PlayMode.AutoPlay) }
+		screen.await("Auto play did not start") { screen.onMain { vm.isAutoPlayPlaying } }
+		// ActivityScenario pauses the screen under a floating window of its own, as a dialog would.
+		scenario.moveToState(Lifecycle.State.STARTED)
+		screen.await("The window over the play screen did not pause it") {
+			screen.onMain { play.lifecycle.currentState == Lifecycle.State.STARTED }
+		}
+		screen.await("A window over the play screen left auto play running") { screen.onMain { !vm.isAutoPlayPlaying } }
+		scenario.moveToState(Lifecycle.State.RESUMED)
+		screen.await("The play screen did not return") { screen.onMain { play.lifecycle.currentState == Lifecycle.State.RESUMED } }
+		screen.await("Returning left the playback service") { !serviceRunning() && playNotifications().isEmpty() }
+		SystemClock.sleep(1_000)
+		screen.onMain {
+			assertFalse("Coming back must wait for Play", vm.isAutoPlayPlaying)
+			assertTrue("Coming back keeps the chosen auto play", vm.playMode == PlayMode.AutoPlay)
+		}
+	}
+
+	/** Without a virtual device, going Home lets go of the controller's held pad; nothing plays out of sight. */
+	@Test fun goingHomeWithoutAVirtualDeviceLetsGoOfTheHeldPad() {
+		loopTopLeftPad()
+		screen.openPlay()
+		play = screen.resumed() as PlayActivity
+		vm = screen.vm()
+		val driver = Matrix()
+		// The controller path a USB device uses, without a virtual connection.
+		screen.onMain {
+			MidiConnection.initConnection(Intent(), screen.context.getSystemService(UsbManager::class.java), screen.context)
+			MidiConnection.driver = driver
+		}
+		screen.onMain { driver.getSignal(9, 0x90, 64, 127) }
+		screen.await("The controller press did not play") { audio.ringingLoops().size == 1 }
+		screen.goHome { screen.onMain { !vm.screenVisible } }
+		screen.await("Going Home left the controller's pad looping") { audio.ringingLoops().isEmpty() }
+		screen.await("Going Home left the sound stream open") { !streamOpen() }
+		assertFalse("Going Home without a virtual device started the playback service", serviceRunning())
+		assertTrue("Going Home without a virtual device showed the playback notification", playNotifications().isEmpty())
+		assertNull("The hidden play screen kept the controller", screen.onMain { MidiConnection.controller })
+		screen.onMain { driver.getSignal(8, 0x80, 64, 0) }
+	}
+
+	@Test fun theOtherAppGoingFullScreenKeepsPlayingItsPads() {
+		openBesideTheVirtualApp()
+		val finger = holdOtherAppPad()
 		exitSplitScreen()
 		screen.await("The full-screen app did not hide the play screen") { screen.onMain { !vm.screenVisible } }
+		liftHeldFinger(finger, "the other app going full screen")
+		assertPlayingOutOfSight("the other app going full screen")
+		screen.capture("virtual-midi-split-after-the-other-app-going-full-screen")
+	}
+
+	@Test fun theVirtualAppDisconnectingOutOfSightEndsBackgroundPlay() {
+		openWithVirtualDevice()
+		hideByHome()
+		assertPlayingOutOfSight("going Home")
+		fixture.close(connection!!)
+		connection = null
+		assertBackgroundPlayEnded("the virtual app disconnecting")
+	}
+
+	// The stream-type request exists on every supported version, as in losingSoundOutputLetsGoOfTheHeldPad.
+	@Suppress("DEPRECATION")
+	@Test fun anotherPlayerTakingSoundOutOfSightEndsBackgroundPlay() {
+		openWithVirtualDevice()
+		hideByHome()
+		assertPlayingOutOfSight("going Home")
+		val audioManager = screen.context.getSystemService(AudioManager::class.java)
+		val otherPlayer = AudioManager.OnAudioFocusChangeListener { }
+		try {
+			assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED,
+				audioManager.requestAudioFocus(otherPlayer, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN))
+			assertBackgroundPlayEnded("another player taking sound output")
+		} finally {
+			audioManager.abandonAudioFocus(otherPlayer)
+		}
+	}
+
+	@Test fun closingThePackOutOfSightEndsBackgroundPlay() {
+		openWithVirtualDevice()
+		hideByHome()
+		assertPlayingOutOfSight("going Home")
+		screen.onMain { play.finish() }
+		screen.await("The play screen did not close") { screen.onMain { play.isDestroyed } }
+		assertBackgroundPlayEnded("closing the pack")
+	}
+
+	/**
+	 * Hiding and returning in quick turns, by the notification as a person would: each return reaches
+	 * the same play screen and ends the service, which never runs twice.
+	 */
+	@Test fun hidingAndReturningInTurnsKeepsOneServiceAtMostAndReturnsToTheSameScreen() {
+		openWithVirtualDevice()
+		repeat(5) { round ->
+			hideByHome()
+			screen.await("Round $round: going Home did not show one playback notification") {
+				serviceRunning() && playNotifications().size == 1
+			}
+			playNotifications().single().notification.contentIntent.send()
+			screen.await("Round $round: the notification did not return to the play screen") {
+				screen.onMain { play.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+			}
+			assertSame("Round $round: the notification opened another play screen", play, screen.resumed())
+			screen.await("Round $round: returning left the playback service running") {
+				!serviceRunning() && playNotifications().isEmpty()
+			}
+		}
+		assertTrue("Returning left the sound stream closed", streamOpen())
+		assertPlaysPress("returning by the notification")
 	}
 
 	/**
@@ -243,32 +381,22 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		Log.i(TAG, "API ${Build.VERSION.SDK_INT}: the other app's exit ended the connection as ${fixture.main { connection!!.state }}")
 	}
 
-	@Test fun lockingLetsGoAndInputWhileLockedIsNotPlayedOnReturn() {
+	@Test fun lockingKeepsPlayingAndNothingIsStuckOnReturn() {
 		openBesideTheVirtualApp()
-		holdOtherAppPad()
+		val finger = holdOtherAppPad()
 		screen.device.sleep()
 		screen.await("Locking did not hide the play screen") { screen.onMain { !vm.screenVisible } }
-		assertLetGo("locking")
-		// Ends the gesture; the other app's release reaches a hidden screen and is dropped.
-		fingers.forgetCancelled()
-		val played = audio.plays.size
-		// The other app keeps sending while the play screen is hidden.
-		fixture.send(0x91, 64, 127)
-		fixture.send(0x91, 64, 0)
-		fixture.send(0x91, 64, 127)
-		SystemClock.sleep(500)
+		liftHeldFinger(finger, "locking")
+		assertPlayingOutOfSight("locking")
 		screen.device.wakeUp()
 		// `wm dismiss-keyguard` arrived in Android 8; the menu key dismisses an insecure lock before it.
 		screen.device.executeShellCommand(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) "wm dismiss-keyguard" else "input keyevent 82")
 		screen.await("Unlocking did not show the play screen again") { screen.onMain { vm.screenVisible } }
+		screen.await("Returning left the playback service running") { !serviceRunning() && playNotifications().isEmpty() }
 		SystemClock.sleep(1_000)
-		assertEquals("Input received while locked must not play on return", played, audio.plays.size)
 		assertTrue("Nothing may loop after returning", audio.ringingLoops().isEmpty())
 		assertBesideTheOtherApp()
-		fixture.send(0x91, 64, 127)
-		screen.await("A press after returning did not play") { audio.plays.size == played + 1 }
-		fixture.send(0x81, 64, 64)
-		screen.await("A release after returning did not stop the loop") { audio.ringingLoops().isEmpty() }
+		assertPlaysPress("returning")
 	}
 
 	@Test fun rotatingWhileHeldLeavesNothingStuck() = changeWindowWhileHeld("rotating") {
@@ -306,6 +434,101 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			audio.ringingLoops().isEmpty()
 		}
 		screen.onMain { driver.getSignal(8, 0x80, 64, 0) }
+	}
+
+	private fun hideByHome() = screen.goHome { screen.onMain { !vm.screenVisible } }
+
+	/** Expands the notification showing [title] by its expand button, or by pulling it down. */
+	/**
+	 * The notification's Stop where a tap reaches it. Below other notifications, an expanded one can
+	 * leave Stop under the shade's footer (Android 9 Samsung), where a tap lands on the footer; the
+	 * list is then pushed up, slowly so it scrolls rather than closing the shade, until Stop is clear.
+	 */
+	private fun stopWhereATapReachesIt(label: Pattern): UiObject2 {
+		val height = screen.device.displayHeight
+		val minHeight = (24 * screen.context.resources.displayMetrics.density).toInt()
+		var bounds: android.graphics.Rect? = null
+		repeat(5) {
+			val stop = checkNotNull(screen.device.wait(Until.findObject(By.text(label)), 5_000)) {
+				"The notification's Stop disappeared while scrolling the shade (last at $bounds)"
+			}
+			val at = stop.visibleBounds.also { bounds = it }
+			if (at.height() >= minHeight && at.bottom <= height * 3 / 4) return stop
+			val x = screen.device.displayWidth / 2
+			screen.device.swipe(x, height * 3 / 4, x, height * 9 / 20, 40)
+			screen.device.waitForIdle()
+		}
+		screen.capture("background-play-notification-stop-out-of-reach")
+		throw AssertionError("The notification's Stop stayed out of reach at $bounds on a $height px display")
+	}
+
+	private fun expandNotification(title: UiObject2) {
+		val expand = By.res("android", "expand_button")
+		var row: UiObject2? = title
+		while (row != null && !row.hasObject(expand)) row = row.parent
+		val button = row?.findObject(expand)
+		if (button != null) {
+			button.click()
+			return
+		}
+		// A tap on the notification would open it, so the pull is long and slow.
+		val at = title.visibleCenter
+		screen.device.swipe(at.x, at.y, at.x, at.y + screen.device.displayHeight / 3, 40)
+	}
+
+	private fun serviceRunning(): Boolean = screen.onMain { BackgroundPlayService.isRunning }
+
+	private fun playNotifications() = screen.context.getSystemService(NotificationManager::class.java)
+		.activeNotifications.filter { it.id == BackgroundPlayService.NOTIFICATION_ID }
+
+	/** The recording engine counts every open and close of the output stream; it opens once per pack. */
+	private fun streamOpen(): Boolean = audio.starts.get() > audio.stops.get()
+
+	/** Lifts [finger], whose window [context] may have cancelled, and lets go of its pad. */
+	private fun liftHeldFinger(finger: Int, context: String) {
+		runCatching { fingers.up(finger) }
+		fingers.forgetCancelled()
+		fixture.send(0x81, 64, 64)
+		screen.await("After $context, releasing the held pad did not stop its loop") { audio.ringingLoops().isEmpty() }
+	}
+
+	/** A press and release from the other app play and light the pad at that app. */
+	private fun assertPlaysPress(context: String) {
+		val played = audio.plays.size
+		val lit = lightOn()
+		fixture.send(0x91, 64, 127)
+		screen.await("A press after $context did not play") { audio.plays.size == played + 1 }
+		screen.await("A press after $context did not light the pad at the other app") { lightOn() > lit }
+		fixture.send(0x81, 64, 64)
+		screen.await("A release after $context did not stop the loop") { audio.ringingLoops().isEmpty() }
+		screen.await("After $context the light-off did not follow the light-on at the other app") { lightOffAfter(lightOn()) }
+	}
+
+	/** Hidden by [context], the screen goes on playing with one notification and its stream open. */
+	private fun assertPlayingOutOfSight(context: String) {
+		screen.await("After $context the playback service did not show one notification") {
+			serviceRunning() && playNotifications().size == 1
+		}
+		// Longer than the delayed stop of an unfocused window; a closed stream would show by then.
+		SystemClock.sleep(1_000)
+		assertTrue("$context closed the sound stream", streamOpen())
+		assertFalse("$context must keep the screen hidden", screen.onMain { vm.screenVisible })
+		assertPlaysPress(context)
+	}
+
+	/** [context] ended playing out of sight: nothing runs, sounds, listens or starts again. */
+	private fun assertBackgroundPlayEnded(context: String) {
+		screen.await("$context left the playback service running") { !serviceRunning() }
+		screen.await("$context left the playback notification") { playNotifications().isEmpty() }
+		screen.await("$context left the sound stream open out of sight") { !streamOpen() }
+		screen.await("$context left a pad looping") { audio.ringingLoops().isEmpty() }
+		assertNull("$context left the hidden play screen taking controller input", screen.onMain { MidiConnection.controller })
+		val played = audio.plays.size
+		fixture.send(0x91, 64, 127)
+		fixture.send(0x81, 64, 64)
+		SystemClock.sleep(1_000)
+		assertEquals("Input after $context must not play out of sight", played, audio.plays.size)
+		assertFalse("Input after $context must not start the playback service again", serviceRunning())
 	}
 
 	private fun holdThenLeave(context: String, lightsOff: Boolean = true, leave: () -> Unit) {
@@ -389,7 +612,7 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 
 	private fun openWithVirtualDevice() {
 		loopTopLeftPad()
-		screen.openPlay()
+		scenario = screen.openPlay()
 		screen.onMain { screen.vm().scbFeedbackLight.setChecked(true) }
 		play = screen.resumed() as PlayActivity
 		vm = screen.vm()
@@ -515,8 +738,6 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 	private fun stackList(): String = screen.device.executeShellCommand("am stack list")
 
 	private fun padPresses(): Int = fixture.call("read").getInt("padPresses")
-
-	private fun padCancels(): Int = fixture.call("read").getInt("padCancels")
 
 	/** The centre of the other app's pad once its window has stopped moving (a split settles after it opens). */
 	private fun otherAppPad(): Point {
