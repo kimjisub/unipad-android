@@ -151,12 +151,6 @@ class DisplaySettingsTest {
         assertEquals("window reads", 1, replaced.windowReads)
     }
 
-    /**
-     * A user rotation of `free` written to `lock 1` on a clock of its own: every shell call takes
-     * [CALL_MS]. A read within [lateBy] of a write still returns `free`; from [replacedAfter] after
-     * each of the first [replacedWrites] writes Android puts `free` back. A write returns
-     * [homeReturnMs] after the shell write, as when the home screen is brought back after it.
-     */
     @Test fun aRotationLeftByAClosedLandscapeScreenIsAwaitedBeforeTheResize() {
         var clock = 0L
         val reads = mutableListOf<Long>()
@@ -194,6 +188,12 @@ class DisplaySettingsTest {
         assertEquals(1, reads)
     }
 
+    /**
+     * A user rotation of `free` written to `lock 1` on a clock of its own: every shell call takes
+     * [CALL_MS]. A read within [lateBy] of a write still returns `free`; from [replacedAfter] after
+     * each of the first [replacedWrites] writes Android puts `free` back. A write returns
+     * [homeReturnMs] after the shell write, as when the home screen is brought back after it.
+     */
     private class FakeRotation(
         val lateBy: Long = 0,
         val replacedAfter: Long? = null,
