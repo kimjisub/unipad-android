@@ -33,14 +33,14 @@ data class PackEditLayout(
 		private const val GAP = 8f
 		private const val SHORT_PANEL = 300f
 		private const val SIDE_BY_SIDE_WIDTH = 500f
-		private const val SIDE_BY_SIDE_RATIO = 1.1f
+		private const val SIDE_BY_SIDE_RATIO = 1f
 
 		/** An extra column of chain buttons may take this share of the pads' size before they scroll instead. */
 		private const val CHAIN_COLUMN_COST = 0.88f
 
 		/**
-		 * A window clearly wider than tall has the rail, the pads and the panel side by side; a square or
-		 * upright one has the panel under the pads. [rows] is the pack's `buttonX` and [columns] its `buttonY`.
+		 * A window at least as wide as tall has the rail, the pads and the panel side by side, where the lists
+		 * get the whole height; an upright or very narrow one has the panel under the pads. [rows] is the pack's `buttonX` and [columns] its `buttonY`.
 		 */
 		fun of(width: Float, height: Float, rows: Int, columns: Int, chains: Int): PackEditLayout {
 			val sideBySide = width >= SIDE_BY_SIDE_WIDTH && width >= height * SIDE_BY_SIDE_RATIO

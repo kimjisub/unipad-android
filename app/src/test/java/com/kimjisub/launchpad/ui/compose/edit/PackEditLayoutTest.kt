@@ -31,7 +31,7 @@ class PackEditLayoutTest {
 		Window("16:10 tablet, bars", 1280f, 728f, true),
 		Window("16:10 tablet upright", 800f, 1280f, false),
 		Window("16:10 small tablet upright", 600f, 960f, false),
-		Window("fold, 1:1", 700f, 700f, false),
+		Window("fold, 1:1", 700f, 700f, true),
 		Window("fold, inner", 841f, 701f, true),
 		Window("fold, inner upright", 673f, 841f, false),
 		Window("fold, bars", 717f, 640f, true),
