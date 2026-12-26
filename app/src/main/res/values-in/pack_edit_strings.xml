@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">Edit pack</string>
+    <string name="pack_edit_tab_sound">Suara</string>
+    <string name="pack_edit_tab_info">Info pack</string>
+    <string name="pack_edit_undo">Urungkan</string>
+    <string name="pack_edit_redo">Ulangi</string>
+    <string name="pack_edit_save">Simpan</string>
+    <string name="pack_edit_pad">Pad %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">Rantai %1$d, satu suara tiap tekan</string>
+    <string name="pack_edit_seconds">%1$s dtk</string>
+    <string name="pack_edit_add_sound">Tambah suara</string>
+    <string name="pack_edit_from_device">Dari perangkat ini</string>
+    <string name="pack_edit_from_pack">Dari pack ini</string>
+    <string name="pack_edit_repeat">Pengulangan</string>
+    <string name="pack_edit_repeat_times">%1$d×</string>
+    <string name="pack_edit_repeat_held">Selama ditahan</string>
+    <string name="pack_edit_then_chain">Lalu ke rantai</string>
+    <string name="pack_edit_stay">Tetap</string>
+    <string name="pack_edit_remove_sound">Lepas suara</string>
+    <string name="pack_edit_listen">Dengarkan %1$s</string>
+    <string name="pack_edit_move_up">Pindah ke atas</string>
+    <string name="pack_edit_move_down">Pindah ke bawah</string>
+    <string name="pack_edit_no_sound">Tidak ada suara</string>
+    <string name="pack_edit_no_auto_play">Belum ada putar otomatis</string>
+    <string name="pack_edit_record">Ketuk untuk merekam</string>
+    <string name="pack_edit_stop_record">Selesai merekam</string>
+    <string name="pack_edit_play_from">Putar dari sini</string>
+    <string name="pack_edit_stop">Hentikan</string>
+    <string name="pack_edit_shorter">10 ms lebih singkat</string>
+    <string name="pack_edit_longer">10 ms lebih lama</string>
+    <string name="pack_edit_remove_step">Hapus langkah</string>
+    <string name="pack_edit_gap">Jeda sampai berikutnya</string>
+    <string name="pack_edit_gap_was">%1$d ms, sebelumnya %2$d ms</string>
+    <string name="pack_edit_step">Langkah %1$d, pad %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">Ganti putar otomatis saat ini?</string>
+    <string name="pack_edit_leave_title">Keluar tanpa menyimpan?</string>
+    <string name="pack_edit_discard">Buang</string>
+    <string name="pack_edit_keep">Lanjut mengedit</string>
+    <string name="pack_edit_saved">Tersimpan</string>
+    <string name="pack_edit_read_only">Folder pack ini tidak dapat diubah</string>
+    <string name="pack_edit_no_space">Ruang penyimpanan tidak cukup</string>
+    <string name="pack_edit_changed_outside">Pack diubah di tempat lain. Buka lagi.</string>
+    <string name="pack_edit_save_failed">Gagal menyimpan. Pack tidak berubah.</string>
+    <string name="pack_edit_website_bad">Bukan alamat web</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="other">%1$d suara</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="other">%1$d tekan</item>
+    </plurals>
+	<string name="autoMapping">Pemetaan Otomatis</string>
+	<string name="autoPlayRestore">Pulihkan putar otomatis sebelumnya</string>
+</resources>

@@ -6,6 +6,7 @@ import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.packWebsiteAddress
 import com.kimjisub.launchpad.manager.LaunchpadColor.ARGB
 import com.kimjisub.launchpad.midi.driver.DriverRef
+import com.kimjisub.launchpad.unipack.edit.PackFilesTransaction
 import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import com.kimjisub.launchpad.unipack.struct.LedAnimation
 import com.kimjisub.launchpad.unipack.struct.Sound
@@ -21,16 +22,6 @@ import java.io.StringReader
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
 import java.text.Normalizer
-
-/**
- * Tokeniser shared by the text tables. `\s` in Java regex is ASCII-only, so a line separated by a
- * no-break space (U+00A0) or an ideographic space (U+3000, Korean IME) was one token and dropped,
- * while iOS and web split it. The class lists the Unicode space separators explicitly.
- */
-private val TOKEN_SPLIT = Regex("[\\s\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000]+")
-
-/** trim() plus the UTF-8 BOM, which Windows Notepad puts before the first key. */
-private fun String.trimLine(): String = trim { it.isWhitespace() || it == '\uFEFF' }
 
 /**
  * A reader that honours a BOM: UTF-16 (FE FF / FF FE) as iOS does, UTF-8 with the BOM skipped,
@@ -74,33 +65,13 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		val ROUND_TOKENS = setOf("*", "mc")
 		val INFO_KEYS = setOf("title", "producerName", "buttonX", "buttonY", "chain")
 		const val LOGO_TOKEN = "l"
-		const val WORMHOLE_DELAY_MS = 100L
 		val AUTO_TOKENS = setOf("auto", "a")
-		val INTEGER_TOKEN = Regex("[+-]?[0-9]+")
 		val RGB_TOKEN = Regex("[0-9a-fA-F]{1,6}")
-
-		fun packInt(token: String): Int {
-			if (!INTEGER_TOKEN.matches(token)) throw NumberFormatException("Expected ASCII decimal digits")
-			return token.toInt()
-		}
-
-		fun packIntOrNull(token: String): Int? = try {
-			packInt(token)
-		} catch (_: NumberFormatException) {
-			null
-		}
 
 		fun rgbColor(token: String): Int {
 			if (!RGB_TOKEN.matches(token)) throw NumberFormatException("Expected one to six ASCII hex digits")
 			return token.toInt(16) + -0x1000000
 		}
-
-		/** Input tokens are 32-bit; their 0-based stored value may be one smaller. */
-		fun storedZeroBased(token: String): Long = packInt(token).toLong() - 1L
-
-		/** An index used only for validation before a bounded table access. */
-		fun zeroBased(token: String): Int = storedZeroBased(token)
-			.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
 
 		/**
 		 * `mc 1`..`mc 32` as a round LED index. Anything else is dropped without a warning, as the drivers
@@ -132,9 +103,14 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		addErr(message, infoSources[key]?.copy(reason = reason) ?: PackIssue(PackFile.INFO, line = key, reason = PackIssue.Reason.MISSING_VALUE))
 	}
 
-	private var infoFile: File? = null
+	internal var infoFile: File? = null
+		private set
 	private val soundsDirs = mutableListOf<File>()
-	private var keySoundFile: File? = null
+	/** Every folder read as `sounds`; more than one only where names differ by case. */
+	internal val soundFolders: List<File> get() = soundsDirs
+	internal var keySoundFile: File? = null
+		private set
+	private val grid get() = PackGrid(chain, buttonX, buttonY)
 	private var keyLedDir: File? = null
 	var autoPlayFile: File? = null
 		private set
@@ -195,6 +171,8 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	}
 
 	override fun checkFile() {
+		// A save of the pack editor the app was closed in the middle of; before anything here is read.
+		PackFilesTransaction.recoverQuietly(rootFolder)
 		folderModified = rootFolder.lastModified()
 		soundsDirs.clear()
 		PackFileNames.children(rootFolder).sortedByDescending { it.name }.sortedBy {
@@ -339,66 +317,38 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 				val raw = reader.readLine() ?: break
 				issueSource = issueSource.copy(lineNumber = ++lineNumber, line = raw)
 				val s = raw.trimLine()
-				if (s.isEmpty()) continue
-				val split = s.trim().split(TOKEN_SPLIT).toTypedArray()
-				var c: Int
-				var x: Int
-				var y: Int
-				var soundURL: String
-				var loop = 0L
-				var wormhole = Sound.NO_WORMHOLE
-				try {
-					if (split.size <= 2) continue
-					c = zeroBased(split[0])
-					x = zeroBased(split[1])
-					y = zeroBased(split[2])
-					soundURL = split[3]
-					if (split.size >= 5) loop = storedZeroBased(split[4])
-					if (split.size >= 6) {
-						loop = storedZeroBased(split[4])
-						wormhole = zeroBased(split[5])
+				val line = when (val read = KeySoundLine.read(raw, grid)) {
+					KeySoundLine.Skipped -> continue
+					KeySoundLine.BadFormat -> {
+						report("keySound : [$s] format is incorrect")
+						continue
 					}
-				} catch (e: NumberFormatException) {
-					report("keySound : [$s] format is incorrect")
-					continue
-				} catch (e: IndexOutOfBoundsException) {
-					report("keySound : [$s] format is incorrect")
+					is KeySoundLine.Mapped -> read
+				}
+				if (line.wormholeMoved) report("keySound : [$s] wormhole is incorrect")
+				if (line.place != null) {
+					report("keySound : [$s] ${line.place} is incorrect")
 					continue
 				}
-				// A chain the pack lacks moves to the nearest chain it has, as on iOS and the web. Kept raw,
-				// it became autoPlay's current chain and practice mode lit a button past the round button table.
-				if (wormhole != Sound.NO_WORMHOLE && wormhole !in 0 until chain) {
-					report("keySound : [$s] wormhole is incorrect")
-					wormhole = wormhole.coerceIn(0, chain - 1)
-				}
-				if (c < 0 || c >= chain)
-					report("keySound : [$s] chain is incorrect")
-				else if (x < 0 || x >= buttonX)
-					report("keySound : [$s] x is incorrect")
-				else if (y < 0 || y >= buttonY) report(
-					"keySound : [$s] y is incorrect"
-				) else {
-					try {
-						if (soundFiles == null) {
-							report("keySound : [$s] sounds directory not found", PackIssue.Reason.MISSING_SOUND)
-							continue
-						}
-						val soundFile = soundFiles.find(soundURL)
-						if (soundFile == null) {
-							report("keySound : [$s] sound was not found", PackIssue.Reason.MISSING_SOUND)
-							continue
-						}
-						val sound = Sound(soundFile, loop, wormhole, originalName = soundFiles.originalName(soundFile))
-						if (table[c][x][y] == null)
-							table[c][x][y] = ArrayDeque()
-						sound.num = table[c][x][y]?.size ?: 0
-						table[c][x][y]?.addLast(sound)
-						soundCount++
-					} catch (e: Exception) {
-						Log.err("keySound parse error: [$s]", e)
+				try {
+					if (soundFiles == null) {
+						report("keySound : [$s] sounds directory not found", PackIssue.Reason.MISSING_SOUND)
+						continue
+					}
+					val soundFile = soundFiles.find(line.name)
+					if (soundFile == null) {
 						report("keySound : [$s] sound was not found", PackIssue.Reason.MISSING_SOUND)
 						continue
 					}
+					val sound = Sound(soundFile, line.loop, line.wormhole, originalName = soundFiles.originalName(soundFile))
+					val row = table[line.chain][line.x]
+					val sounds = row[line.y] ?: ArrayDeque<Sound>().also { row[line.y] = it }
+					sound.num = sounds.size
+					sounds.addLast(sound)
+					soundCount++
+				} catch (e: Exception) {
+					Log.err("keySound parse error: [$s]", e)
+					report("keySound : [$s] sound was not found", PackIssue.Reason.MISSING_SOUND)
 				}
 			}
 		}
@@ -594,49 +544,9 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 
 	private fun readAutoPlay(autoPlayFile: File, autoPlay: AutoPlay) {
 		issueSource = PackIssue(PackFile.AUTO_PLAY)
-		val map = Array(buttonX) { IntArray(buttonY) }
-		var currChain = 0
-
-		// A sound's wormhole moves the chain WORMHOLE_DELAY_MS of song time after its press, as a hand
-		// press does. Presses before that keep the current chain and continue its queues, silent where
-		// that chain maps nothing. A wait is split where a switch falls inside it, so the song keeps its
-		// length. Song time follows the runner: an event comes at the sum of the waits above it, but
-		// never before the event above it (a negative wait only shortens the waits after it).
-		var delaySum = 0L
-		var songTime = 0L
-		val pendingSwitches = ArrayDeque<Pair<Long, Int>>()
-
-		fun applyChain(c: Int, scheduled: Boolean) {
-			autoPlay.elements.add(AutoPlay.Element.Chain(c, scheduled))
-			currChain = c
-			map.forEach { row -> row.fill(0) }
+		val timeline = AutoPlayTimeline(autoPlay.elements, grid) { c, x, y, turn ->
+			soundGet(c, x, y, turn)?.wormhole ?: Sound.NO_WORMHOLE
 		}
-
-		fun wait(delay: Int) {
-			val end = delaySum + delay
-			// Every pending switch is due after songTime, so a split part is never empty.
-			while (delay > 0 && pendingSwitches.isNotEmpty() && pendingSwitches.first().first <= end) {
-				val (due, c) = pendingSwitches.removeFirst()
-				autoPlay.elements.add(AutoPlay.Element.Delay((due - delaySum).toInt()))
-				delaySum = due
-				applyChain(c, scheduled = true)
-			}
-			if (end != delaySum || delay == 0) autoPlay.elements.add(AutoPlay.Element.Delay((end - delaySum).toInt()))
-			delaySum = end
-			songTime = maxOf(songTime, delaySum)
-		}
-
-		// `touch` is `on` + `off` in one line: it releases the pad on the chain it pressed, and its
-		// sound's wormhole is scheduled as for `on`.
-		fun press(x: Int, y: Int, release: Boolean) {
-			autoPlay.elements.add(AutoPlay.Element.On(x, y, currChain, map[x][y]))
-			if (release) autoPlay.elements.add(AutoPlay.Element.Off(x, y, currChain))
-			val sound = soundGet(currChain, x, y, map[x][y])
-			map[x][y]++
-			if (sound != null && sound.wormhole != Sound.NO_WORMHOLE)
-				pendingSwitches.addLast(songTime + WORMHOLE_DELAY_MS to sound.wormhole)
-		}
-
 		val inputStream = try {
 			FileInputStream(autoPlayFile)
 		} catch (e: FileNotFoundException) {
@@ -645,102 +555,15 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		}
 		BufferedReader(bomAwareReader(inputStream)).use { reader ->
 			var lineNumber = 0
-			loop@ while (true) {
+			while (true) {
 				val raw = reader.readLine() ?: break
 				issueSource = issueSource.copy(lineNumber = ++lineNumber, line = raw)
-				val s = raw.trimLine()
-				if (s.isEmpty()) continue@loop
-				val split = s.trim().split(TOKEN_SPLIT).toTypedArray()
-				var option: String
-				var x = -1
-				var y = -1
-				var chain = -1
-				var delay = -1
-				try {
-					option = split[0]
-					when (option) {
-						"on", "o" -> {
-							x = zeroBased(split[1])
-							y = zeroBased(split[2])
-							if (x < 0 || x >= buttonX) {
-								report("autoPlay : [$s] x is incorrect")
-								continue@loop
-							}
-							if (y < 0 || y >= buttonY) {
-								report("autoPlay : [$s] y is incorrect")
-								continue@loop
-							}
-						}
-
-						"off", "f" -> {
-							x = zeroBased(split[1])
-							y = zeroBased(split[2])
-							if (x < 0 || x >= buttonX) {
-								report("autoPlay : [$s] x is incorrect")
-								continue@loop
-							} else if (y < 0 || y >= buttonY) {
-								report("autoPlay : [$s] y is incorrect")
-								continue@loop
-							}
-						}
-
-						"touch", "t" -> {
-							x = zeroBased(split[1])
-							y = zeroBased(split[2])
-							if (x < 0 || x >= buttonX) {
-								report("autoPlay : [$s] x is incorrect")
-								continue@loop
-							} else if (y < 0 || y >= buttonY) {
-								report("autoPlay : [$s] y is incorrect")
-								continue@loop
-							}
-						}
-
-						"chain", "c" -> {
-							chain = zeroBased(split[1])
-							if (chain < 0 || chain >= this.chain) {
-								report("autoPlay : [$s] chain is incorrect")
-								continue@loop
-							}
-						}
-
-						"delay", "d" -> delay = packInt(split[1])
-						else -> {
-							report("autoPlay : [$s] format is incorrect")
-							continue@loop
-						}
-					}
-				} catch (e: NumberFormatException) {
-					report("autoPlay : [$s] format is incorrect")
-					continue
-				} catch (e: IndexOutOfBoundsException) {
-					report("autoPlay : [$s] format is incorrect")
-					continue
-				}
-				when (option) {
-					"on", "o" -> press(x, y, release = false)
-
-					"off", "f" -> autoPlay.elements.add(
-						AutoPlay.Element.Off(
-							x,
-							y,
-							currChain
-						)
-					)
-
-					"touch", "t" -> press(x, y, release = true)
-
-					"chain", "c" -> {
-						pendingSwitches.clear()
-						applyChain(chain, scheduled = false)
-					}
-
-					"delay", "d" -> wait(delay)
-				}
+				val line = AutoPlayLine.read(raw, grid)
+				if (line is AutoPlayLine.Bad) report("autoPlay : [${raw.trimLine()}] ${line.what} is incorrect")
+				else timeline.add(line)
 			}
 		}
-		// Switches still pending at the normal end of the file apply at the final song time.
-		while (pendingSwitches.isNotEmpty()) applyChain(pendingSwitches.removeFirst().second, scheduled = true)
+		timeline.finish()
 	}
 
 	override fun getByteSize(): Long {

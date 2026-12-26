@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">Editar pack</string>
+    <string name="pack_edit_tab_sound">Sons</string>
+    <string name="pack_edit_tab_info">Informações do pack</string>
+    <string name="pack_edit_undo">Desfazer</string>
+    <string name="pack_edit_redo">Refazer</string>
+    <string name="pack_edit_save">Salvar</string>
+    <string name="pack_edit_pad">Pad %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">Cadeia %1$d, um som por toque</string>
+    <string name="pack_edit_seconds">%1$s s</string>
+    <string name="pack_edit_add_sound">Adicionar som</string>
+    <string name="pack_edit_from_device">Deste dispositivo</string>
+    <string name="pack_edit_from_pack">Deste pack</string>
+    <string name="pack_edit_repeat">Repetir</string>
+    <string name="pack_edit_repeat_times">%1$d×</string>
+    <string name="pack_edit_repeat_held">Enquanto pressionado</string>
+    <string name="pack_edit_then_chain">Depois ir para a cadeia</string>
+    <string name="pack_edit_stay">Ficar</string>
+    <string name="pack_edit_remove_sound">Remover som</string>
+    <string name="pack_edit_listen">Ouvir %1$s</string>
+    <string name="pack_edit_move_up">Mover para cima</string>
+    <string name="pack_edit_move_down">Mover para baixo</string>
+    <string name="pack_edit_no_sound">Sem som</string>
+    <string name="pack_edit_no_auto_play">Ainda sem reprodução automática</string>
+    <string name="pack_edit_record">Gravar tocando</string>
+    <string name="pack_edit_stop_record">Encerrar gravação</string>
+    <string name="pack_edit_play_from">Tocar a partir daqui</string>
+    <string name="pack_edit_stop">Parar</string>
+    <string name="pack_edit_shorter">10 ms a menos</string>
+    <string name="pack_edit_longer">10 ms a mais</string>
+    <string name="pack_edit_remove_step">Excluir passo</string>
+    <string name="pack_edit_gap">Espera até o próximo</string>
+    <string name="pack_edit_gap_was">%1$d ms, antes %2$d ms</string>
+    <string name="pack_edit_step">Passo %1$d, pad %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">Substituir a reprodução automática atual?</string>
+    <string name="pack_edit_leave_title">Sair sem salvar?</string>
+    <string name="pack_edit_discard">Descartar</string>
+    <string name="pack_edit_keep">Continuar editando</string>
+    <string name="pack_edit_saved">Salvo</string>
+    <string name="pack_edit_read_only">A pasta deste pack não pode ser alterada</string>
+    <string name="pack_edit_no_space">Espaço de armazenamento insuficiente</string>
+    <string name="pack_edit_changed_outside">O pack foi alterado em outro lugar. Abra-o de novo.</string>
+    <string name="pack_edit_save_failed">Não foi possível salvar. O pack não mudou.</string>
+    <string name="pack_edit_website_bad">Não é um endereço da web</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="one">%1$d som</item>
+        <item quantity="many">%1$d sons</item>
+        <item quantity="other">%1$d sons</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="one">%1$d toque</item>
+        <item quantity="many">%1$d toques</item>
+        <item quantity="other">%1$d toques</item>
+    </plurals>
+	<string name="autoMapping">Mapeamento Automático</string>
+	<string name="autoPlayRestore">Restaurar reprodução automática anterior</string>
+</resources>

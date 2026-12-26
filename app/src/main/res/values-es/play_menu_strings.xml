@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_menu_free_play">Tocar libremente</string>
+    <string name="play_menu_pro_light">Luz Pro</string>
+    <string name="play_menu_sound_help">Ayuda de sonido</string>
+</resources>

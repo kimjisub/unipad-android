@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">แก้ไขแพ็ก</string>
+    <string name="pack_edit_tab_sound">เสียง</string>
+    <string name="pack_edit_tab_info">ข้อมูลแพ็ก</string>
+    <string name="pack_edit_undo">เลิกทำ</string>
+    <string name="pack_edit_redo">ทำซ้ำ</string>
+    <string name="pack_edit_save">บันทึก</string>
+    <string name="pack_edit_pad">แพด %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">เชน %1$d เล่นทีละเสียงเมื่อกด</string>
+    <string name="pack_edit_seconds">%1$s วินาที</string>
+    <string name="pack_edit_add_sound">เพิ่มเสียง</string>
+    <string name="pack_edit_from_device">จากอุปกรณ์นี้</string>
+    <string name="pack_edit_from_pack">จากแพ็กนี้</string>
+    <string name="pack_edit_repeat">เล่นซ้ำ</string>
+    <string name="pack_edit_repeat_times">%1$d ครั้ง</string>
+    <string name="pack_edit_repeat_held">ขณะกดค้าง</string>
+    <string name="pack_edit_then_chain">จากนั้นไปเชน</string>
+    <string name="pack_edit_stay">อยู่ที่เดิม</string>
+    <string name="pack_edit_remove_sound">เอาเสียงออก</string>
+    <string name="pack_edit_listen">ฟัง %1$s</string>
+    <string name="pack_edit_move_up">ย้ายขึ้น</string>
+    <string name="pack_edit_move_down">ย้ายลง</string>
+    <string name="pack_edit_no_sound">ไม่มีเสียง</string>
+    <string name="pack_edit_no_auto_play">ยังไม่มีการเล่นอัตโนมัติ</string>
+    <string name="pack_edit_record">กดเพื่ออัด</string>
+    <string name="pack_edit_stop_record">หยุดอัด</string>
+    <string name="pack_edit_play_from">เล่นจากตรงนี้</string>
+    <string name="pack_edit_stop">หยุด</string>
+    <string name="pack_edit_shorter">สั้นลง 10 ms</string>
+    <string name="pack_edit_longer">ยาวขึ้น 10 ms</string>
+    <string name="pack_edit_remove_step">ลบขั้น</string>
+    <string name="pack_edit_gap">รอจนถึงขั้นถัดไป</string>
+    <string name="pack_edit_gap_was">%1$d ms เดิม %2$d ms</string>
+    <string name="pack_edit_step">ขั้นที่ %1$d แพด %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">แทนที่การเล่นอัตโนมัติปัจจุบันไหม</string>
+    <string name="pack_edit_leave_title">ออกโดยไม่บันทึกไหม</string>
+    <string name="pack_edit_discard">ทิ้ง</string>
+    <string name="pack_edit_keep">แก้ไขต่อ</string>
+    <string name="pack_edit_saved">บันทึกแล้ว</string>
+    <string name="pack_edit_read_only">แก้ไขโฟลเดอร์ของแพ็กนี้ไม่ได้</string>
+    <string name="pack_edit_no_space">พื้นที่จัดเก็บไม่พอ</string>
+    <string name="pack_edit_changed_outside">แพ็กถูกแก้ไขจากที่อื่น โปรดเปิดใหม่</string>
+    <string name="pack_edit_save_failed">บันทึกไม่ได้ แพ็กไม่เปลี่ยนแปลง</string>
+    <string name="pack_edit_website_bad">ไม่ใช่ที่อยู่เว็บ</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="other">%1$d เสียง</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="other">กด %1$d ครั้ง</item>
+    </plurals>
+	<string name="autoMapping">แมปอัตโนมัติ</string>
+	<string name="autoPlayRestore">กู้คืนการเล่นอัตโนมัติก่อนหน้า</string>
+</resources>

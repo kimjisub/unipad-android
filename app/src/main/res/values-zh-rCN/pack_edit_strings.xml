@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">编辑曲包</string>
+    <string name="pack_edit_tab_sound">声音</string>
+    <string name="pack_edit_tab_info">曲包信息</string>
+    <string name="pack_edit_undo">撤销</string>
+    <string name="pack_edit_redo">重做</string>
+    <string name="pack_edit_save">保存</string>
+    <string name="pack_edit_pad">按键 %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">第 %1$d 页，每按一次依次播放</string>
+    <string name="pack_edit_seconds">%1$s 秒</string>
+    <string name="pack_edit_add_sound">添加声音</string>
+    <string name="pack_edit_from_device">从设备中选择</string>
+    <string name="pack_edit_from_pack">从此曲包中选择</string>
+    <string name="pack_edit_repeat">重复</string>
+    <string name="pack_edit_repeat_times">%1$d 次</string>
+    <string name="pack_edit_repeat_held">按住期间</string>
+    <string name="pack_edit_then_chain">按下后翻到</string>
+    <string name="pack_edit_stay">不翻页</string>
+    <string name="pack_edit_remove_sound">移除声音</string>
+    <string name="pack_edit_listen">试听 %1$s</string>
+    <string name="pack_edit_move_up">上移</string>
+    <string name="pack_edit_move_down">下移</string>
+    <string name="pack_edit_no_sound">没有声音</string>
+    <string name="pack_edit_no_auto_play">还没有自动播放</string>
+    <string name="pack_edit_record">敲击录制</string>
+    <string name="pack_edit_stop_record">结束录制</string>
+    <string name="pack_edit_play_from">从此处播放</string>
+    <string name="pack_edit_stop">停止</string>
+    <string name="pack_edit_shorter">缩短 10 毫秒</string>
+    <string name="pack_edit_longer">延长 10 毫秒</string>
+    <string name="pack_edit_remove_step">删除此步</string>
+    <string name="pack_edit_gap">到下一步的间隔</string>
+    <string name="pack_edit_gap_was">%1$d 毫秒，原为 %2$d 毫秒</string>
+    <string name="pack_edit_step">第 %1$d 步，按键 %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">要替换当前的自动播放吗？</string>
+    <string name="pack_edit_leave_title">不保存就离开吗？</string>
+    <string name="pack_edit_discard">放弃</string>
+    <string name="pack_edit_keep">继续编辑</string>
+    <string name="pack_edit_saved">已保存</string>
+    <string name="pack_edit_read_only">无法更改此曲包的文件夹</string>
+    <string name="pack_edit_no_space">存储空间不足</string>
+    <string name="pack_edit_changed_outside">曲包已在别处被更改。请重新打开。</string>
+    <string name="pack_edit_save_failed">无法保存。曲包保持不变。</string>
+    <string name="pack_edit_website_bad">不是网址</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="other">%1$d 个声音</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="other">按 %1$d 次</item>
+    </plurals>
+	<string name="autoMapping">自动映射</string>
+	<string name="autoPlayRestore">恢复之前的自动演奏</string>
+</resources>

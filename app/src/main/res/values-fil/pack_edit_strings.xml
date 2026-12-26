@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">I-edit ang pack</string>
+    <string name="pack_edit_tab_sound">Mga tunog</string>
+    <string name="pack_edit_tab_info">Impormasyon ng pack</string>
+    <string name="pack_edit_undo">I-undo</string>
+    <string name="pack_edit_redo">I-redo</string>
+    <string name="pack_edit_save">I-save</string>
+    <string name="pack_edit_pad">Pad %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">Chain %1$d, isang tunog bawat pindot</string>
+    <string name="pack_edit_seconds">%1$s seg</string>
+    <string name="pack_edit_add_sound">Magdagdag ng tunog</string>
+    <string name="pack_edit_from_device">Mula sa device na ito</string>
+    <string name="pack_edit_from_pack">Mula sa pack na ito</string>
+    <string name="pack_edit_repeat">Ulitin</string>
+    <string name="pack_edit_repeat_times">%1$d×</string>
+    <string name="pack_edit_repeat_held">Habang nakapindot</string>
+    <string name="pack_edit_then_chain">Pagkatapos, sa chain</string>
+    <string name="pack_edit_stay">Manatili</string>
+    <string name="pack_edit_remove_sound">Alisin ang tunog</string>
+    <string name="pack_edit_listen">Pakinggan ang %1$s</string>
+    <string name="pack_edit_move_up">Ilipat pataas</string>
+    <string name="pack_edit_move_down">Ilipat pababa</string>
+    <string name="pack_edit_no_sound">Walang tunog</string>
+    <string name="pack_edit_no_auto_play">Wala pang autoplay</string>
+    <string name="pack_edit_record">Tumugtog para i-record</string>
+    <string name="pack_edit_stop_record">Tapusin ang pag-record</string>
+    <string name="pack_edit_play_from">I-play mula rito</string>
+    <string name="pack_edit_stop">Ihinto</string>
+    <string name="pack_edit_shorter">Mas maikli ng 10 ms</string>
+    <string name="pack_edit_longer">Mas mahaba ng 10 ms</string>
+    <string name="pack_edit_remove_step">Alisin ang hakbang</string>
+    <string name="pack_edit_gap">Hintay hanggang sa susunod</string>
+    <string name="pack_edit_gap_was">%1$d ms, dating %2$d ms</string>
+    <string name="pack_edit_step">Hakbang %1$d, pad %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">Palitan ang kasalukuyang autoplay?</string>
+    <string name="pack_edit_leave_title">Umalis nang hindi sine-save?</string>
+    <string name="pack_edit_discard">Itapon</string>
+    <string name="pack_edit_keep">Ituloy ang pag-edit</string>
+    <string name="pack_edit_saved">Na-save</string>
+    <string name="pack_edit_read_only">Hindi mababago ang folder ng pack na ito</string>
+    <string name="pack_edit_no_space">Kulang ang espasyo sa storage</string>
+    <string name="pack_edit_changed_outside">Nabago ang pack sa ibang lugar. Buksan itong muli.</string>
+    <string name="pack_edit_save_failed">Hindi na-save. Hindi nagbago ang pack.</string>
+    <string name="pack_edit_website_bad">Hindi ito web address</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="one">%1$d tunog</item>
+        <item quantity="other">%1$d na tunog</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="one">%1$d pindot</item>
+        <item quantity="other">%1$d na pindot</item>
+    </plurals>
+	<string name="autoMapping">Awtomatikong pagtutugma</string>
+	<string name="autoPlayRestore">Ibalik ang naunang awtomatikong pagtugtog</string>
+</resources>

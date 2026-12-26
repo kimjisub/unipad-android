@@ -33,6 +33,12 @@ class AutoPlayFileReplacer(
 		restoreSource(autoPlayFile) != null
 	}
 
+	/** The bytes [restore] would bring back, or null without a previous version. */
+	fun readBackup(autoPlayFile: File): ByteArray? = synchronized(lock) {
+		recover(autoPlayFile)
+		restoreSource(autoPlayFile)?.readBytes()
+	}
+
 	private fun restoreSource(autoPlay: File): File? {
 		val previous = backupFile(autoPlay)
 		if (previous.exists()) return previous.takeIf { it.isFile }
@@ -140,7 +146,10 @@ class AutoPlayFileReplacer(
 		private const val COMMITTED = ".committed"
 
 		private fun sibling(file: File, suffix: String) = File(file.absoluteFile.parentFile, ".${file.name}$suffix")
-		private fun backupFile(file: File) = File(file.absoluteFile.parentFile, file.name + "_previous")
+		private fun backupFile(file: File) = File(file.absoluteFile.parentFile, backupName(file))
+
+		/** Where the one previous version of [autoPlayFile] is kept, beside it. */
+		internal fun backupName(autoPlayFile: File) = autoPlayFile.name + "_previous"
 
 		private fun rename(from: File, to: File) {
 			if (!from.renameTo(to)) throw IOException("Cannot replace ${to.name}")

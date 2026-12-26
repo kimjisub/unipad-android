@@ -86,13 +86,6 @@
 	<string name="record">Rakam</string>
 	<string name="hideUI">Sembunyikan UI</string>
 	<string name="watermark">Tera Air</string>
-	<string name="proLightMode">Mod Pro Light</string>
-	<string name="play_section_play_mode">Mod Bermain</string>
-	<string name="play_section_performance">Persembahan</string>
-	<string name="play_section_display">Paparan</string>
-	<string name="play_section_tools">Alatan</string>
-	<string name="autoMapping">Pemetaan Automatik</string>
-	<string name="autoMappingRunning">Pemetaan Automatik…</string>
 	<string name="play_info_untitled">Tanpa tajuk</string>
 	<plurals name="play_info_size_chains">
 		<item quantity="other">"%1$d×%2$d  ·  %3$d rantai"</item>
@@ -287,14 +280,8 @@
 	<string name="trace_numbers">Nombor</string>
 	<string name="trace_lines">Garisan dan titik</string>
 	<string name="trace_clear_all">Padam semua jejak</string>
-	<string name="autoMappingConfirm">Laraskan main automatik? Masa menunggu akan mengikut panjang bunyi. Main automatik semasa akan disandarkan. Pad yang ditekan serentak kekal serentak.</string>
-	<string name="autoMappingApply">Laraskan</string>
 	<string name="autoMappingSaved">Main automatik disimpan. Versi sebelumnya boleh dipulihkan melalui menu.</string>
 	<string name="autoMappingFailed">Tidak dapat menyimpan. Main automatik sedia ada tidak berubah.</string>
-	<string name="autoPlayRestore">Pulihkan main automatik sebelumnya</string>
-	<string name="autoPlayNoBackup">Tiada sandaran tersimpan</string>
-	<string name="autoPlayRestoreConfirm">Pulihkan sandaran sebelumnya? Sandaran akan ditukar dengan main automatik semasa. Kedua-duanya boleh ditukar semula.</string>
-	<string name="autoPlayRestoreApply">Pulihkan</string>
 	<string name="autoPlayRestored">Main automatik sebelumnya dipulihkan. Kedua-duanya boleh ditukar semula melalui menu.</string>
 	<string name="autoPlayRestoreFailed">Tidak dapat memulihkan. Main automatik semasa dan sandaran tidak berubah.</string>
 	<string name="computer_pad_title">Pad MIDI untuk komputer</string>
@@ -382,8 +369,6 @@
 	<string name="first_play_help_output">Jika fon telinga atau Bluetooth disambungkan, bunyi keluar di sana.</string>
 	<string name="first_play_help_silent_pads">Sesetengah pad tiada bunyi. Cuba pad lain.</string>
 	<string name="first_play_help_back">Kembali bermain</string>
-	<string name="first_play_menu_help">Bantuan bermain</string>
-	<string name="first_play_menu_help_desc">Jika tiada bunyi</string>
 	<string name="first_play_set_title">Tunjukkan semula tip main kali pertama</string>
 
 	<!-- Section challenge -->

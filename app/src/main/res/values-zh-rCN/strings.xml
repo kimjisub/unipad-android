@@ -86,13 +86,6 @@
 	<string name="record">录制</string>
 	<string name="hideUI">隐藏UI</string>
 	<string name="watermark">UI灯光</string>
-	<string name="proLightMode">Pro灯光模式</string>
-	<string name="play_section_play_mode">演奏模式</string>
-	<string name="play_section_performance">效果</string>
-	<string name="play_section_display">显示</string>
-	<string name="play_section_tools">工具</string>
-	<string name="autoMapping">自动映射</string>
-	<string name="autoMappingRunning">自动映射…</string>
 	<string name="play_info_untitled">无标题</string>
 	<plurals name="play_info_size_chains">
 		<item quantity="other">"%1$d×%2$d  ·  %3$d 页"</item>
@@ -289,14 +282,8 @@
 	<string name="trace_numbers">数字</string>
 	<string name="trace_lines">线和点</string>
 	<string name="trace_clear_all">清除全部轨迹</string>
-	<string name="autoMappingConfirm">调整自动演奏吗？等待时间将替换为声音长度。当前自动演奏将备份。同时按下的打击垫仍将同时演奏。</string>
-	<string name="autoMappingApply">调整</string>
 	<string name="autoMappingSaved">已保存自动演奏。可从菜单恢复之前的版本。</string>
 	<string name="autoMappingFailed">无法保存。现有自动演奏保持不变。</string>
-	<string name="autoPlayRestore">恢复之前的自动演奏</string>
-	<string name="autoPlayNoBackup">没有已保存的备份</string>
-	<string name="autoPlayRestoreConfirm">恢复上次备份吗？它将与当前自动演奏交换。恢复后仍可再次交换。</string>
-	<string name="autoPlayRestoreApply">恢复</string>
 	<string name="autoPlayRestored">已恢复之前的自动演奏。可从菜单再次交换。</string>
 	<string name="autoPlayRestoreFailed">无法恢复。当前自动演奏和备份均保持不变。</string>
 	<string name="computer_pad_title">电脑用 MIDI 打击垫</string>
@@ -384,8 +371,6 @@
 	<string name="first_play_help_output">如果连接了耳机或蓝牙，声音会从那里播放。</string>
 	<string name="first_play_help_silent_pads">有些打击垫没有声音。请试试其他打击垫。</string>
 	<string name="first_play_help_back">返回演奏</string>
-	<string name="first_play_menu_help">演奏帮助</string>
-	<string name="first_play_menu_help_desc">没有声音时</string>
 	<string name="first_play_set_title">重新显示首次演奏提示</string>
 
 	<!-- Section challenge -->

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The pack editor. -->
+    <string name="pack_edit_open">Edit pack</string>
+    <string name="pack_edit_tab_sound">Sounds</string>
+    <string name="pack_edit_tab_info">Pack info</string>
+    <string name="pack_edit_undo">Undo</string>
+    <string name="pack_edit_redo">Redo</string>
+    <string name="pack_edit_save">Save</string>
+    <!-- Row and column of a pad, counted from 1. -->
+    <string name="pack_edit_pad">Pad %1$d-%2$d</string>
+    <!-- Under the pad: each press plays the next of its sounds. -->
+    <string name="pack_edit_pad_in_turn">Chain %1$d, one sound per press</string>
+    <string name="pack_edit_seconds">%1$s s</string>
+    <string name="pack_edit_add_sound">Add sound</string>
+    <string name="pack_edit_from_device">From this device</string>
+    <string name="pack_edit_from_pack">From this pack</string>
+    <string name="pack_edit_repeat">Repeat</string>
+    <string name="pack_edit_repeat_times">%1$d×</string>
+    <!-- The sound repeats until the pad is let go. -->
+    <string name="pack_edit_repeat_held">While held</string>
+    <!-- The chain the pad moves to after its press; the value beside it is a number or "Stay". -->
+    <string name="pack_edit_then_chain">Then go to chain</string>
+    <string name="pack_edit_stay">Stay</string>
+    <string name="pack_edit_remove_sound">Remove sound</string>
+    <string name="pack_edit_listen">Listen to %1$s</string>
+    <string name="pack_edit_move_up">Move up</string>
+    <string name="pack_edit_move_down">Move down</string>
+    <string name="pack_edit_no_sound">No sound</string>
+    <string name="pack_edit_no_auto_play">No autoplay yet</string>
+    <string name="pack_edit_record">Tap to record</string>
+    <string name="pack_edit_stop_record">Stop recording</string>
+    <string name="pack_edit_play_from">Play from here</string>
+    <string name="pack_edit_stop">Stop</string>
+    <string name="pack_edit_shorter">10 ms shorter</string>
+    <string name="pack_edit_longer">10 ms longer</string>
+    <string name="pack_edit_remove_step">Remove step</string>
+    <string name="pack_edit_gap">Wait until next</string>
+    <!-- Read by a screen reader for a wait that fitting changed. -->
+    <string name="pack_edit_gap_was">%1$d ms, was %2$d ms</string>
+    <!-- One press of the autoplay: its number, then the pad's row and column. -->
+    <string name="pack_edit_step">Step %1$d, pad %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">Replace the current autoplay?</string>
+    <string name="pack_edit_leave_title">Leave without saving?</string>
+    <string name="pack_edit_discard">Discard</string>
+    <string name="pack_edit_keep">Keep editing</string>
+    <string name="pack_edit_saved">Saved</string>
+    <string name="pack_edit_read_only">This pack\'s folder can\'t be changed</string>
+    <string name="pack_edit_no_space">Not enough storage space</string>
+    <string name="pack_edit_changed_outside">The pack was changed elsewhere. Open it again.</string>
+    <string name="pack_edit_save_failed">Couldn\'t save. The pack is unchanged.</string>
+    <string name="pack_edit_website_bad">Not a web address</string>
+    <string name="pack_edit_ms" translatable="false">%1$s ms</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="one">%1$d sound</item>
+        <item quantity="other">%1$d sounds</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="one">%1$d press</item>
+        <item quantity="other">%1$d presses</item>
+    </plurals>
+	<string name="autoMapping">Auto Mapping</string>
+	<string name="autoPlayRestore">Restore previous autoplay</string>
+</resources>

@@ -200,8 +200,10 @@ class MainActivity : BaseActivity() {
 	private val listBusy get() = listRefreshing || deletingPack
 	// Set when a refresh is asked for while one is reading; that one may have read the folders too early.
 	private var refreshAgain = false
-	// Set from the first play press until the list is back, so a double press opens one play screen.
+	// Set from the first play or edit press until the list is back, so a double press opens one screen.
 	private var playOpening = false
+	// The pack last opened in the editor, until the list has read it again.
+	private var editedPath: String? = null
 	private var scrollToTopTrigger by mutableIntStateOf(0)
 	// How many times this screen has read the pack folders; device tests count it.
 	private var listReads by mutableIntStateOf(0)
@@ -518,6 +520,11 @@ class MainActivity : BaseActivity() {
 					if (selectedItem == null) lastPlayPath = null
 				}
 				if (unipackList.isEmpty()) closeSearch() else dropSelectionOutsideResults()
+				// Only a read begun after the editor closed has seen what it saved.
+				editedPath?.takeIf { resumed && !refreshAgain }?.let { path ->
+					editedPath = null
+					preview?.reread(path, unipackList.firstOrNull { it.unipack.getPathString() == path }?.unipack?.autoPlayExist == true)
+				}
 
 				if (!keepPosition) scrollToTopTrigger++
 				listReads++
@@ -560,6 +567,14 @@ class MainActivity : BaseActivity() {
 		start<PlayActivity> {
 			putExtra("path", path)
 		}
+	}
+
+	private fun editPack(path: String) {
+		if (playOpening) return
+		playOpening = true
+		preview?.stop()
+		editedPath = path
+		startActivity(PackEditActivity.intent(this, path))
 	}
 
 	private fun deselect(): Boolean {
@@ -1002,6 +1017,9 @@ class MainActivity : BaseActivity() {
 								onPlayClick = { onPlayClick(item) },
 								// Only the chosen pack's panel takes the focus, not the one fading out.
 								playFocus = playFocus.takeIf { item == selectedItem },
+								onEditClick = if (item.unipack.criticalError) null else {
+									{ editPack(item.unipack.getPathString()) }
+								},
 								modifier = Modifier.testTag("main_detail_${item.unipack.id}"),
 							)
 						}

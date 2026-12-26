@@ -166,6 +166,8 @@ fun MainPackInfoPanel(
 	onPlayClick: () -> Unit,
 	modifier: Modifier = Modifier,
 	playFocus: FocusRequester? = null,
+	/** Opens the pack editor; null where the pack cannot be edited. */
+	onEditClick: (() -> Unit)? = null,
 ) {
 	val ent by vm.unipackEnt.observeAsState()
 	val unipack = vm.unipack
@@ -240,17 +242,18 @@ fun MainPackInfoPanel(
 			)
 		}
 		Spacer(Modifier.height(8.dp))
-		val buttons: @Composable () -> Unit = {
-			val bookmarked = ent?.bookmark == true
-			PanelButton(
-				if (bookmarked) R.drawable.sym_bookmark_fill1 else R.drawable.sym_bookmark,
-				stringResource(R.string.cd_bookmark),
-				on = bookmarked,
-			) { vm.bookmarkToggle() }
-			PanelButton(R.drawable.ic_youtube_24dp, stringResource(R.string.cd_youtube)) { vm.youtubeClick() }
-			if (unipack.website != null) {
-				PanelButton(R.drawable.sym_language, stringResource(R.string.cd_website)) { vm.websiteClick() }
+		val buttons = buildList<@Composable () -> Unit> {
+			add {
+				val bookmarked = ent?.bookmark == true
+				PanelButton(
+					if (bookmarked) R.drawable.sym_bookmark_fill1 else R.drawable.sym_bookmark,
+					stringResource(R.string.cd_bookmark),
+					on = bookmarked,
+				) { vm.bookmarkToggle() }
 			}
+			add { PanelButton(R.drawable.ic_youtube_24dp, stringResource(R.string.cd_youtube)) { vm.youtubeClick() } }
+			if (unipack.website != null) add { PanelButton(R.drawable.sym_language, stringResource(R.string.cd_website)) { vm.websiteClick() } }
+			if (onEditClick != null) add { PanelButton(R.drawable.sym_edit, stringResource(R.string.pack_edit_open), onClick = onEditClick) }
 		}
 		val playName = stringResource(R.string.unipack_play)
 		val play: @Composable () -> Unit = {
@@ -267,18 +270,24 @@ fun MainPackInfoPanel(
 			) { PlayCircle(MainPlaySize, 36.dp) }
 		}
 		BoxWithConstraints(Modifier.fillMaxWidth()) {
-			val buttonCount = if (unipack.website != null) 3 else 2
-			// A panel too narrow for the buttons and Play side by side puts Play on its own line under
-			// them, at its full size, rather than squeezing it.
-			if (maxWidth >= mainPlayRowWidth(buttonCount)) {
-				Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					buttons()
-					Spacer(Modifier.weight(1f))
-					play()
+			// A panel too narrow for the buttons and Play side by side puts Play on a line under them, at
+			// its full size, with the buttons that did not fit on the first line.
+			val width = maxWidth
+			val lines = mainButtonLines(width, buttons.size)
+			Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+				var next = 0
+				lines.forEachIndexed { index, count ->
+					Row(verticalAlignment = Alignment.CenterVertically) {
+						for (i in 0 until count) {
+							if (i > 0) Spacer(Modifier.width(mainButtonGap(width, count, withPlay = index == lines.lastIndex)))
+							buttons[next++]()
+						}
+						if (index == lines.lastIndex) {
+							Spacer(Modifier.weight(1f))
+							play()
+						}
+					}
 				}
-			} else Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-				Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
-				Box(Modifier.align(Alignment.End)) { play() }
 			}
 		}
 	}
@@ -419,11 +428,34 @@ private fun StoreActionButton(action: StorePackAction, progress: Float?, status:
 	}
 }
 
-/**
- * The width the panel's buttons and Play take side by side: each button with the gap after it, the
- * gap after the flexible space between them, and Play.
- */
-internal fun mainPlayRowWidth(buttonCount: Int): Dp = (MainTouchSize + 8.dp) * buttonCount + 8.dp + MainPlaySize
+/** The width [buttons] take in a line, with their usual gaps and, [withPlay], Play at its end. */
+internal fun mainPlayRowWidth(buttons: Int, withPlay: Boolean = true): Dp =
+	MainTouchSize * buttons + MainButtonGap * (buttons - 1).coerceAtLeast(0) + if (withPlay) MainPlaySize else 0.dp
+
+/** How many of [buttons] stand on each line of a panel [width] wide; Play ends the last line. */
+internal fun mainButtonLines(width: Dp, buttons: Int): List<Int> {
+	if (width >= mainPlayRowWidth(buttons)) return listOf(buttons)
+	val perLine = (width / MainTouchSize).toInt().coerceAtLeast(1)
+	val besidePlay = ((width - MainPlaySize) / MainTouchSize).toInt().coerceAtLeast(0)
+	val lines = ArrayList<Int>()
+	var left = buttons
+	while (left > 0) minOf(left, perLine).let {
+		lines.add(it)
+		left -= it
+	}
+	// The last line has room for Play only while few buttons are on it, and a full line never has.
+	if (lines.size == 1 || lines.last() > besidePlay) lines.add(0)
+	return lines
+}
+
+/** The gap between the buttons of a line: the usual one, or less where the line is short of room. */
+internal fun mainButtonGap(width: Dp, buttons: Int, withPlay: Boolean): Dp {
+	if (buttons < 2) return 0.dp
+	val free = width - MainTouchSize * buttons - if (withPlay) MainPlaySize else 0.dp
+	return (free / (buttons - 1)).coerceIn(0.dp, MainButtonGap)
+}
+
+private val MainButtonGap = 8.dp
 
 /** The Play button's size: the largest control on the main screen. */
 internal val MainPlaySize = 64.dp

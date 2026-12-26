@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_menu_free_play">自由演奏</string>
+    <string name="play_menu_pro_light">Pro灯光</string>
+    <string name="play_menu_sound_help">声音帮助</string>
+</resources>

@@ -416,11 +416,11 @@ abstract class BaseUITest {
         assertTrue("Play option panel did not close", device.wait(Until.gone(By.res("play_options")), 5000L))
     }
 
-    /** A switch row label in the play option panel; the panel scrolls, so search both ways. */
+    /** A round switch of the play menu; a menu too large for its window scrolls, so search both ways. */
     protected fun playOption(labelRes: Int): UiObject2 =
-        findPlayControl(labelRes, By.res("play_option_$labelRes").hasDescendant(By.checkable(true)))
+        findPlayControl(labelRes, By.res("play_option_$labelRes").checkable(true))
 
-    /** Play modes are segmented buttons, not switch rows. */
+    /** Play modes are rows of the menu's list, not switches. */
     protected fun playMode(labelRes: Int): UiObject2 = findPlayControl(labelRes, By.text(str(labelRes)))
 
     private fun findPlayControl(labelRes: Int, selector: androidx.test.uiautomator.BySelector): UiObject2 {
@@ -479,54 +479,44 @@ abstract class BaseUITest {
     protected fun isPlayOptionChecked(labelRes: Int): Boolean = isSwitchNextToChecked(playOption(labelRes))
 
     /**
-     * Checked state of the switch in the same row as [label]. Compose exposes the label text and
-     * the switch as separate nodes, so walk up from the label to the row that holds a switch.
+     * Checked state of [label] itself where it is the switch (the play menu), or of the switch in the
+     * same row: Compose exposes a settings row's label text and switch as separate nodes, so walk up
+     * from the label to the row that holds a switch.
      */
     protected fun isSwitchNextToChecked(label: UiObject2): Boolean {
         var node: UiObject2? = label
         while (node != null) {
+            if (node.isCheckable) return node.isChecked
             node.findObject(By.checkable(true))?.let { return it.isChecked }
             node = node.parent
         }
         return false
     }
 
-    /** The tagged panel must be fully visible, rather than merely starting its slide-in. */
+    /** The tagged menu must be laid out over the window, rather than merely about to open. */
     protected fun isPlayOptionsOpen(): Boolean = try {
         val panel = device.findObject(By.res("play_options"))
-        // The node exists while sliding in. Recomposition may also replace it during this query.
+        // Recomposition may replace the node during this query.
         panel != null && panel.visibleBounds.width() >= openPanelMinWidthPx()
     } catch (_: StaleObjectException) {
         false // The opening wait will refetch the current node; this is not a closing condition.
     }
 
-    /**
-     * The panel is 280dp wide. Where no system bar pads its end (a tablet's bar is at the bottom),
-     * its visible bounds can end one pixel short of the screen edge (2559 of 2560 at 240dpi), so
-     * allow 1dp under its width; only the very end of the slide-in comes that close.
-     */
-    private fun openPanelMinWidthPx(): Int {
-        val density = context.resources.displayMetrics.density
-        return ((280 - 1) * density).toInt()
-    }
+    /** The menu spans the window but for its margins, the cutout and the system bars, so well over this. */
+    private fun openPanelMinWidthPx(): Int = (240 * context.resources.displayMetrics.density).toInt()
 
     /** The play screen is shown: its Menu button, or its option panel when that is open. */
     protected fun isOnPlayScreen(): Boolean =
         device.hasObject(By.pkg(PACKAGE_NAME).desc(menuDescription())) || isPlayOptionsOpen()
 
     /**
-     * Leave the play screen with the option panel's Quit (Back only toggles the panel). Quit sits in
-     * the panel's header, so a panel left scrolled down to a lower row must be scrolled back up.
-     * Scroll the tagged panel itself, as the option lookups do: the panel's node is not always
-     * reported as scrollable, and a search for any scrollable node then finds nothing.
+     * Leave the play screen with the menu's Quit (Back only toggles the menu). Quit sits in a bar of
+     * its own, so it is on screen without scrolling at any window size.
      */
     protected fun quitPlayToMain() {
         if (!isPlayOptionsOpen()) openPlayOptions()
-        val quit = By.desc(str(R.string.quit))
-        val clicked = clickFresh {
-            device.findObject(quit) ?: scrollUntilFound(By.res("play_options"), Direction.UP, quit)
-        }
-        assertTrue("Quit not found in the play option panel", clicked)
+        val clicked = clickFresh { device.findObject(By.res("menu_quit")) }
+        assertTrue("Quit not found in the play menu", clicked)
         assertTrue("Did not return to the main screen after quitting play", waitForMainScreen())
     }
 

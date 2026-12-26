@@ -45,7 +45,7 @@ import com.kimjisub.launchpad.activity.cappedFontScale
  * double-sized text as well as on a default phone, and each mode must still be selectable.
  * Accessibility exposes the full text even when it is cut, so the drawn lines are read.
  * Screen readers must hear the modes as one group of buttons with the current mode, and only it,
- * selected; free play (no mode chosen) has none selected. Every mode, the selected one included,
+ * selected; free play is a mode of its own there. Every mode, the selected one included,
  * must offer Android screen readers a press action, as pressing the current mode again returns to
  * free play; that return is made through the accessibility press, as a screen reader makes it.
  */
@@ -92,12 +92,11 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
                 assertEquals(cappedFontScale(scale), screen.resumed().resources.configuration.fontScale, 0.01f)
                 openOptions()
                 val captureName = "play-mode-$language-${display.first.first}x${display.first.second}-${display.second}-$scale"
-                val keepOneRow = scale == 1f && language in listOf("en", "ko")
                 screen.capture(captureName)
-                assertLabelsAndTargets(keepOneRow)
+                assertLabelsAndTargets()
                 MODES.forEach { (mode, label) ->
                     choose(mode, label)
-                    assertLabelsAndTargets(keepOneRow)
+                    assertLabelsAndTargets()
                     if (language == "es" && scale == 2f && mode == PlayMode.AutoPlay) {
                         screen.capture("$captureName-selected-autoplay")
                     }
@@ -139,23 +138,20 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
         compose.onNode(hasTestTag(PlayModeSelectorTags.SELECTOR)).assertIsDisplayed()
     }
 
-    private fun assertLabelsAndTargets(keepOneRow: Boolean) {
+    private fun assertLabelsAndTargets() {
         assertSelectionAnnounced()
-        val targets = MODES.map { (_, resource) ->
+        val targets = ALL_MODES.map { (_, resource) ->
             val label = screen.text(resource)
             assertDrawnWhole(label)
             val target = compose.onNode(modeOption(label)).performScrollTo().assertIsDisplayed().fetchSemanticsNode().boundsInRoot
             val density = screen.onMain { screen.resumed().resources.displayMetrics.density }
             println("Mode '$label' displayed option height: ${target.height / density}dp")
-            assertTrue("'$label' displayed option height ${target.height / density}dp is below the previous 44dp option",
+            assertTrue("'$label' displayed option height ${target.height / density}dp is below a 48dp target",
                 target.height >= BASELINE_OPTION_HEIGHT_DP * density - 1)
             target
         }
-        if (keepOneRow) {
-            targets.forEach { target ->
-                assertEquals("Short default mode names must keep their side-by-side layout",
-                    targets.first().top, target.top, 1f)
-            }
+        targets.forEachIndexed { i, target ->
+            targets.drop(i + 1).forEach { other -> assertFalse("Mode options $target and $other overlap", target.overlaps(other)) }
         }
     }
 
@@ -165,13 +161,12 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
         val inSelector = hasAnyAncestor(hasTestTag(PlayModeSelectorTags.SELECTOR))
         compose.onNode(hasTestTag(PlayModeSelectorTags.SELECTOR))
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
-        MODES.forEach { (mode, resource) ->
+        ALL_MODES.forEach { (mode, resource) ->
             val option = compose.onNode(modeOption(screen.text(resource)))
                 .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             if (mode == current) option.assertIsSelected() else option.assertIsNotSelected()
         }
-        val expected = if (MODES.any { (mode, _) -> mode == current }) 1 else 0
-        compose.onAllNodes(isSelected() and inSelector).assertCountEquals(expected)
+        compose.onAllNodes(isSelected() and inSelector).assertCountEquals(1)
     }
 
     /**
@@ -180,7 +175,7 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
      * its spoken state.
      */
     private fun assertScreenReaderState(current: PlayMode) {
-        MODES.forEach { (mode, resource) ->
+        ALL_MODES.forEach { (mode, resource) ->
             val label = screen.text(resource)
             val deadline = SystemClock.uptimeMillis() + 5000
             while (true) {
@@ -254,7 +249,7 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
     }
 
     private companion object {
-        const val BASELINE_OPTION_HEIGHT_DP = 44f
+        const val BASELINE_OPTION_HEIGHT_DP = 48f
         val SMALL = (720 to 1440) to 320
         val DEFAULT = (1080 to 2400) to 420
         val MODES = listOf(
@@ -262,5 +257,6 @@ class PlayModeLabelsTest : PlaybackScreenTest() {
             PlayMode.StepPractice to R.string.stepPractice,
             PlayMode.AutoPlay to R.string.autoPlay,
         )
+        val ALL_MODES = listOf(PlayMode.None to R.string.play_menu_free_play) + MODES
     }
 }

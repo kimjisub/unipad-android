@@ -86,7 +86,6 @@
 	<string name="record">I-record</string>
 	<string name="hideUI">Itago ang UI</string>
 	<string name="watermark">Watermark</string>
-	<string name="proLightMode">Pro Light Mode</string>
 
 	<!--Version-->
 	<string name="update_check">Tingnan ang mga update</string>
@@ -277,14 +276,8 @@
 	<string name="trace_numbers">Mga numero</string>
 	<string name="trace_lines">Mga linya at tuldok</string>
 	<string name="trace_clear_all">Burahin ang lahat ng bakas</string>
-	<string name="autoMappingConfirm">Iangkop ang awtomatikong pagtugtog? Papalitan ang paghihintay ng haba ng tunog. Iba-backup ang kasalukuyang pagtugtog. Mananatiling sabay ang mga pad na sabay na pinindot.</string>
-	<string name="autoMappingApply">Iangkop</string>
 	<string name="autoMappingSaved">Na-save ang awtomatikong pagtugtog. Maibabalik ang nauna mula sa menu.</string>
 	<string name="autoMappingFailed">Hindi na-save. Hindi nagbago ang dating awtomatikong pagtugtog.</string>
-	<string name="autoPlayRestore">Ibalik ang naunang awtomatikong pagtugtog</string>
-	<string name="autoPlayNoBackup">Walang naka-save na backup</string>
-	<string name="autoPlayRestoreConfirm">Ibalik ang naunang backup? Magpapalit ito ng puwesto sa kasalukuyang pagtugtog. Maaari silang ipagpalit muli.</string>
-	<string name="autoPlayRestoreApply">Ibalik</string>
 	<string name="autoPlayRestored">Naibalik ang naunang pagtugtog. Maaari silang ipagpalit muli sa menu.</string>
 	<string name="autoPlayRestoreFailed">Hindi naibalik. Hindi nagbago ang kasalukuyang pagtugtog at backup.</string>
 	<string name="computer_pad_title">MIDI pad para sa computer</string>
@@ -372,8 +365,6 @@
 	<string name="first_play_help_output">Kung may nakakonektang earphones o Bluetooth, doon lalabas ang tunog.</string>
 	<string name="first_play_help_silent_pads">May mga pad na walang tunog. Subukan ang ibang pad.</string>
 	<string name="first_play_help_back">Bumalik sa pagtugtog</string>
-	<string name="first_play_menu_help">Tulong sa pagtugtog</string>
-	<string name="first_play_menu_help_desc">Kapag walang tunog</string>
 	<string name="first_play_set_title">Ipakita muli ang mga tip sa unang pagtugtog</string>
 
 	<!-- Section challenge -->

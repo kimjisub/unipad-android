@@ -86,13 +86,6 @@
 	<string name="record">Kaydet</string>
 	<string name="hideUI">Arayüzü Gizle</string>
 	<string name="watermark">Filigran</string>
-	<string name="proLightMode">Pro Işık Modu</string>
-	<string name="play_section_play_mode">Çalma Modu</string>
-	<string name="play_section_performance">Performans</string>
-	<string name="play_section_display">Görünüm</string>
-	<string name="play_section_tools">Araçlar</string>
-	<string name="autoMapping">Otomatik Eşleme</string>
-	<string name="autoMappingRunning">Otomatik Eşleme…</string>
 	<string name="play_info_untitled">Başlıksız</string>
 	<plurals name="play_info_size_chains">
 		<item quantity="one">"%1$d×%2$d  ·  %3$d zincir"</item>
@@ -288,14 +281,8 @@
 	<string name="trace_numbers">Sayılar</string>
 	<string name="trace_lines">Çizgiler ve noktalar</string>
 	<string name="trace_clear_all">Tüm izleri temizle</string>
-	<string name="autoMappingConfirm">Otomatik çalma ayarlansın mı? Beklemeler ses uzunluklarıyla değiştirilecek. Mevcut otomatik çalma yedeklenecek. Aynı anda basılan padler birlikte kalacak.</string>
-	<string name="autoMappingApply">Ayarla</string>
 	<string name="autoMappingSaved">Otomatik çalma kaydedildi. Önceki sürümü menüden geri yükleyebilirsiniz.</string>
 	<string name="autoMappingFailed">Kaydedilemedi. Mevcut otomatik çalma değişmedi.</string>
-	<string name="autoPlayRestore">Önceki otomatik çalmayı geri yükle</string>
-	<string name="autoPlayNoBackup">Kayıtlı yedek yok</string>
-	<string name="autoPlayRestoreConfirm">Önceki yedek geri yüklensin mi? Mevcut otomatik çalmayla yer değiştirecek. Daha sonra yeniden değiştirebilirsiniz.</string>
-	<string name="autoPlayRestoreApply">Geri yükle</string>
 	<string name="autoPlayRestored">Önceki otomatik çalma geri yüklendi. Menüden yeniden değiştirebilirsiniz.</string>
 	<string name="autoPlayRestoreFailed">Geri yüklenemedi. Mevcut otomatik çalma ve yedek değişmedi.</string>
 	<string name="computer_pad_title">Bilgisayar için MIDI pad</string>
@@ -383,8 +370,6 @@
 	<string name="first_play_help_output">Kulaklık veya Bluetooth bağlıysa ses oradan gelir.</string>
 	<string name="first_play_help_silent_pads">Bazı padlerde ses yoktur. Başka bir pad\'e dokunun.</string>
 	<string name="first_play_help_back">Çalmaya dön</string>
-	<string name="first_play_menu_help">Çalma yardımı</string>
-	<string name="first_play_menu_help_desc">Ses gelmezse</string>
 	<string name="first_play_set_title">İlk çalma ipuçlarını yeniden göster</string>
 
 	<!-- Section challenge -->

@@ -8,7 +8,6 @@ import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kimjisub.launchpad.TestCaptures
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import java.util.regex.Pattern
@@ -146,7 +145,8 @@ class PerformanceChoicesTest : PlaybackScreenTest() {
             pressPad(2)
             val padBounds = screen.padBounds()
             screen.clickDescription(R.string.menu)
-            screen.scrollTo(By.text(screen.text(R.string.trace_clear_all)), Direction.DOWN)
+            screen.click(By.res("menu_trace_options"))
+            screen.node(By.text(screen.text(R.string.trace_clear_all)))
             assertEquals("Opening trace controls must not shrink the pads", padBounds, screen.padBounds())
             screen.capture("trace-menu-before-clear")
             assertTrue("A separate clear action must be discoverable", screen.device.hasObject(By.text(screen.text(R.string.trace_clear_all))))
@@ -162,12 +162,15 @@ class PerformanceChoicesTest : PlaybackScreenTest() {
             screen.await("Clear did not remove traces while recording was on") { screen.onMain { vm.traceLogSequence.all { it.isEmpty() } } }
             assertTrue("Clear must preserve recording on", screen.onMain { vm.scbTraceLog.checked })
             screen.device.pressBack()
+            screen.await("Back did not return from the trace options to the menu") { screen.has(By.res("play_mode_free")) }
+            screen.device.pressBack()
             screen.await("Options did not close") { !screen.has(By.res("play_options")) }
             pressPad(0)
             screen.onMain { vm.scbTraceLog.setChecked(false) }
             assertTrue(screen.onMain { vm.traceLogSequence[1].isNotEmpty() })
             screen.clickDescription(R.string.menu)
-            screen.scrollTo(By.text(screen.text(R.string.trace_clear_all)), Direction.DOWN)
+            screen.click(By.res("menu_trace_options"))
+            screen.node(By.text(screen.text(R.string.trace_clear_all)))
             screen.await("Clear notice remained over the menu") { !screen.has(By.res(Pattern.compile(".*:id/snackbar_text"))) }
             screen.click(By.text(screen.text(R.string.trace_clear_all)))
             screen.await("Clear did not remove traces while recording was off") { screen.onMain { vm.traceLogSequence.all { it.isEmpty() } } }

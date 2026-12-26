@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">Edit pek</string>
+    <string name="pack_edit_tab_sound">Bunyi</string>
+    <string name="pack_edit_tab_info">Maklumat pek</string>
+    <string name="pack_edit_undo">Buat asal</string>
+    <string name="pack_edit_redo">Buat semula</string>
+    <string name="pack_edit_save">Simpan</string>
+    <string name="pack_edit_pad">Pad %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">Rantai %1$d, satu bunyi setiap tekan</string>
+    <string name="pack_edit_seconds">%1$s saat</string>
+    <string name="pack_edit_add_sound">Tambah bunyi</string>
+    <string name="pack_edit_from_device">Dari peranti ini</string>
+    <string name="pack_edit_from_pack">Dari pek ini</string>
+    <string name="pack_edit_repeat">Ulangan</string>
+    <string name="pack_edit_repeat_times">%1$d×</string>
+    <string name="pack_edit_repeat_held">Semasa ditahan</string>
+    <string name="pack_edit_then_chain">Kemudian ke rantai</string>
+    <string name="pack_edit_stay">Kekal</string>
+    <string name="pack_edit_remove_sound">Buang bunyi</string>
+    <string name="pack_edit_listen">Dengar %1$s</string>
+    <string name="pack_edit_move_up">Alih ke atas</string>
+    <string name="pack_edit_move_down">Alih ke bawah</string>
+    <string name="pack_edit_no_sound">Tiada bunyi</string>
+    <string name="pack_edit_no_auto_play">Belum ada main auto</string>
+    <string name="pack_edit_record">Ketik untuk rakam</string>
+    <string name="pack_edit_stop_record">Tamat rakaman</string>
+    <string name="pack_edit_play_from">Main dari sini</string>
+    <string name="pack_edit_stop">Hentikan</string>
+    <string name="pack_edit_shorter">10 ms lebih pendek</string>
+    <string name="pack_edit_longer">10 ms lebih panjang</string>
+    <string name="pack_edit_remove_step">Padam langkah</string>
+    <string name="pack_edit_gap">Tunggu hingga seterusnya</string>
+    <string name="pack_edit_gap_was">%1$d ms, sebelumnya %2$d ms</string>
+    <string name="pack_edit_step">Langkah %1$d, pad %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">Gantikan main auto semasa?</string>
+    <string name="pack_edit_leave_title">Keluar tanpa menyimpan?</string>
+    <string name="pack_edit_discard">Buang perubahan</string>
+    <string name="pack_edit_keep">Terus mengedit</string>
+    <string name="pack_edit_saved">Disimpan</string>
+    <string name="pack_edit_read_only">Folder pek ini tidak boleh diubah</string>
+    <string name="pack_edit_no_space">Ruang storan tidak mencukupi</string>
+    <string name="pack_edit_changed_outside">Pek telah diubah di tempat lain. Buka semula.</string>
+    <string name="pack_edit_save_failed">Tidak dapat menyimpan. Pek tidak berubah.</string>
+    <string name="pack_edit_website_bad">Bukan alamat web</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="other">%1$d bunyi</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="other">%1$d tekan</item>
+    </plurals>
+	<string name="autoMapping">Pemetaan Automatik</string>
+	<string name="autoPlayRestore">Pulihkan main automatik sebelumnya</string>
+</resources>

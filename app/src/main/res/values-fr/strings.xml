@@ -86,13 +86,6 @@
 	<string name="record">Enregistrer</string>
 	<string name="hideUI">Masquer l\'interface</string>
 	<string name="watermark">Filigrane</string>
-	<string name="proLightMode">Mode Pro Light</string>
-	<string name="play_section_play_mode">Mode de jeu</string>
-	<string name="play_section_performance">Performance</string>
-	<string name="play_section_display">Affichage</string>
-	<string name="play_section_tools">Outils</string>
-	<string name="autoMapping">Mappage Automatique</string>
-	<string name="autoMappingRunning">Mappage Automatique…</string>
 	<string name="play_info_untitled">Sans titre</string>
 	<plurals name="play_info_size_chains">
 		<item quantity="one">"%1$d×%2$d  ·  %3$d chaîne"</item>
@@ -289,14 +282,8 @@
 	<string name="trace_numbers">Nombres</string>
 	<string name="trace_lines">Lignes et points</string>
 	<string name="trace_clear_all">Effacer toutes les traces</string>
-	<string name="autoMappingConfirm">Ajuster la lecture automatique ? Les attentes suivront la durée des sons. La lecture actuelle sera sauvegardée. Les pads simultanés resteront ensemble.</string>
-	<string name="autoMappingApply">Ajuster</string>
 	<string name="autoMappingSaved">Lecture automatique enregistrée. Le menu permet de restaurer la précédente.</string>
 	<string name="autoMappingFailed">Enregistrement impossible. La lecture automatique existante reste inchangée.</string>
-	<string name="autoPlayRestore">Restaurer la lecture automatique précédente</string>
-	<string name="autoPlayNoBackup">Aucune sauvegarde enregistrée</string>
-	<string name="autoPlayRestoreConfirm">Restaurer la sauvegarde précédente ? Elle sera échangée avec la lecture actuelle. Vous pourrez les échanger à nouveau.</string>
-	<string name="autoPlayRestoreApply">Restaurer</string>
 	<string name="autoPlayRestored">Lecture précédente restaurée. Le menu permet de les échanger à nouveau.</string>
 	<string name="autoPlayRestoreFailed">Restauration impossible. La lecture actuelle et sa sauvegarde restent inchangées.</string>
 	<string name="computer_pad_title">Pad MIDI pour ordinateur</string>
@@ -384,8 +371,6 @@
 	<string name="first_play_help_output">Si des écouteurs ou un appareil Bluetooth sont connectés, le son y est diffusé.</string>
 	<string name="first_play_help_silent_pads">Certains pads n\'ont pas de son. Essayez-en un autre.</string>
 	<string name="first_play_help_back">Retour au jeu</string>
-	<string name="first_play_menu_help">Aide pour jouer</string>
-	<string name="first_play_menu_help_desc">En l\'absence de son</string>
 	<string name="first_play_set_title">Revoir les conseils de première utilisation</string>
 
 	<!-- Section challenge -->

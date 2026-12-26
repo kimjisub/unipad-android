@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">Pack ပြင်ရန်</string>
+    <string name="pack_edit_tab_sound">အသံများ</string>
+    <string name="pack_edit_tab_info">Pack အချက်အလက်</string>
+    <string name="pack_edit_undo">နောက်ပြန်ဖျက်ရန်</string>
+    <string name="pack_edit_redo">ပြန်လုပ်ရန်</string>
+    <string name="pack_edit_save">သိမ်းရန်</string>
+    <string name="pack_edit_pad">Pad %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">ချိန်း %1$d၊ နှိပ်တိုင်း တစ်သံစီ</string>
+    <string name="pack_edit_seconds">%1$s စက္ကန့်</string>
+    <string name="pack_edit_add_sound">အသံထည့်ရန်</string>
+    <string name="pack_edit_from_device">ဤစက်မှ</string>
+    <string name="pack_edit_from_pack">ဤ Pack မှ</string>
+    <string name="pack_edit_repeat">ထပ်ဖွင့်ခြင်း</string>
+    <string name="pack_edit_repeat_times">%1$d ကြိမ်</string>
+    <string name="pack_edit_repeat_held">ဖိထားစဉ်</string>
+    <string name="pack_edit_then_chain">ပြီးနောက် သွားမည့်ချိန်း</string>
+    <string name="pack_edit_stay">မပြောင်းပါ</string>
+    <string name="pack_edit_remove_sound">အသံဖယ်ရန်</string>
+    <string name="pack_edit_listen">%1$s နားထောင်ရန်</string>
+    <string name="pack_edit_move_up">အပေါ်သို့ ရွှေ့ရန်</string>
+    <string name="pack_edit_move_down">အောက်သို့ ရွှေ့ရန်</string>
+    <string name="pack_edit_no_sound">အသံမရှိပါ</string>
+    <string name="pack_edit_no_auto_play">အလိုအလျောက်ဖွင့်ခြင်း မရှိသေးပါ</string>
+    <string name="pack_edit_record">တီးပြီး မှတ်တမ်းတင်ရန်</string>
+    <string name="pack_edit_stop_record">မှတ်တမ်းတင်ခြင်း ပြီးဆုံးရန်</string>
+    <string name="pack_edit_play_from">ဤနေရာမှ ဖွင့်ရန်</string>
+    <string name="pack_edit_stop">ရပ်ရန်</string>
+    <string name="pack_edit_shorter">10 ms လျှော့ရန်</string>
+    <string name="pack_edit_longer">10 ms တိုးရန်</string>
+    <string name="pack_edit_remove_step">အဆင့်ဖျက်ရန်</string>
+    <string name="pack_edit_gap">နောက်တစ်ခုအထိ စောင့်ချိန်</string>
+    <string name="pack_edit_gap_was">%1$d ms၊ ယခင် %2$d ms</string>
+    <string name="pack_edit_step">အဆင့် %1$d၊ pad %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">လက်ရှိ အလိုအလျောက်ဖွင့်ခြင်းကို အစားထိုးမလား။</string>
+    <string name="pack_edit_leave_title">မသိမ်းဘဲ ထွက်မလား။</string>
+    <string name="pack_edit_discard">စွန့်ပစ်ရန်</string>
+    <string name="pack_edit_keep">ဆက်ပြင်ရန်</string>
+    <string name="pack_edit_saved">သိမ်းပြီးပါပြီ</string>
+    <string name="pack_edit_read_only">ဤ Pack ၏ ဖိုင်တွဲကို ပြောင်း၍မရပါ</string>
+    <string name="pack_edit_no_space">သိုလှောင်နေရာ မလုံလောက်ပါ</string>
+    <string name="pack_edit_changed_outside">Pack ကို အခြားနေရာတွင် ပြောင်းထားသည်။ ပြန်ဖွင့်ပါ။</string>
+    <string name="pack_edit_save_failed">မသိမ်းနိုင်ပါ။ Pack မပြောင်းလဲပါ။</string>
+    <string name="pack_edit_website_bad">ဝက်ဘ်လိပ်စာ မဟုတ်ပါ</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="other">အသံ %1$d ခု</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="other">%1$d ကြိမ် နှိပ်</item>
+    </plurals>
+	<string name="autoMapping">အလိုအလျောက် မြေပုံဆွဲခြင်း</string>
+	<string name="autoPlayRestore">ယခင်အလိုအလျောက်တီးခတ်မှု ပြန်ယူရန်</string>
+</resources>
