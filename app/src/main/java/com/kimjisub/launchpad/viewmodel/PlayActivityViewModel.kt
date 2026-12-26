@@ -233,7 +233,7 @@ class PlayActivityViewModel(
 		if (firstPlayTipOnScreen) firstPlayTip.textDrawn()
 	}
 
-	/** "No sound?" help, from the first-pad tip or the menu's "Playing help" row. */
+	/** "No sound?" help, from the first-pad tip or the menu's "Sound help". */
 	var soundHelpVisible by mutableStateOf(false)
 	var isOptionWindowVisible by mutableStateOf(false)
 
@@ -313,7 +313,7 @@ class PlayActivityViewModel(
 		private set
 
 	/** What the menu panel shows: the menu itself, or the sounds that failed and the retry inside it. */
-	enum class MenuPage { MAIN, PACK_ISSUES, SOUND_FAILURES, RETRY_CONFIRM }
+	enum class MenuPage { MAIN, TRACE, PACK_ISSUES, SOUND_FAILURES, RETRY_CONFIRM }
 	var menuPage by mutableStateOf(MenuPage.MAIN)
 
 	/** Opens the menu at the list of sounds that failed, as the indicator's red mark does. */

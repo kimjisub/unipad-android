@@ -51,11 +51,13 @@ class PlayPressFeedbackTest : BaseUITest() {
         holdAndRelease("Feedback light row") { playOption(R.string.feedbackLight) }
         assertTrue("Feedback light row did not toggle", waitUntil { isPlayOptionChecked(R.string.feedbackLight) != feedbackBefore })
 
-        holdAndRelease("Auto mapping row") { playMode(R.string.autoMapping) }
-        assertTrueWithLabels("Auto mapping did not ask first", device.wait(Until.hasObject(By.text(str(R.string.autoMappingConfirm))), 5000L))
-        holdAndRelease("Dialog Cancel button", By.text(str(R.string.cancel)), windows = 2)
-        assertTrue("Cancel did not close the dialog", device.wait(Until.gone(By.text(str(R.string.autoMappingConfirm))), 5000L))
+        holdAndRelease("Sound help") { device.findObject(By.res("play_help")) }
+        val helpTitle = By.text(str(R.string.first_play_help_title))
+        assertTrueWithLabels("Sound help did not open", device.wait(Until.hasObject(helpTitle), 5000L))
+        holdAndRelease("Dialog Back to playing button", By.text(str(R.string.first_play_help_back)), windows = 2)
+        assertTrue("The button did not close the dialog", device.wait(Until.gone(helpTitle), 5000L))
 
+        openPlayOptions()
         holdAndRelease("AutoPlay mode") { playMode(R.string.autoPlay) }
         assertTrue("AutoPlay did not close the options", device.wait(Until.gone(By.res("play_options")), 5000L))
         withShortIdleWait {

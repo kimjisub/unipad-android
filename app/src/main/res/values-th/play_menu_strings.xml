@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_menu_free_play">เล่นอิสระ</string>
+    <string name="play_menu_pro_light">ไฟ Pro</string>
+    <string name="play_menu_sound_help">วิธีแก้เรื่องเสียง</string>
+</resources>

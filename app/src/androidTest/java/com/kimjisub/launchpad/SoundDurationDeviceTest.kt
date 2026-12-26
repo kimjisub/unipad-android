@@ -2,7 +2,6 @@ package com.kimjisub.launchpad
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.tool.AudioTrackDurationReader
@@ -49,15 +48,8 @@ class SoundDurationDeviceTest : BaseUITest() {
         assertTrue("Unreadable sound notice missing",
             device.wait(Until.hasObject(By.descStartsWith(str(R.string.menu) + ",")), PLAY_TIMEOUT))
         takeScreenshot("mixed_duration_load_warning")
-        openPlayOptions()
-        takeScreenshot("mixed_duration_before")
-        val selector = By.text(str(R.string.autoMapping))
-        val fitRow = device.wait(Until.findObject(selector), 2000L)
-            ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, selector)
-        checkNotNull(fitRow) { "Fit autoplay row missing" }.click()
-        assertTrue("Confirmation missing", device.wait(Until.hasObject(By.text(str(R.string.autoMappingApply))), 5000L))
-        device.findObject(By.text(str(R.string.autoMappingApply))).click()
         val screen = FeatureScreen()
+        screen.onMain { screen.vm().autoMapping() }
         assertTrue("Mapping did not save", waitUntil(30_000L) {
             file.readText() != original && screen.onMain { !screen.vm().autoMappingActive }
         })

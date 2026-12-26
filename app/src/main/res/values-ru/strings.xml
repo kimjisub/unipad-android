@@ -86,13 +86,6 @@
 	<string name="record">Запись</string>
 	<string name="hideUI">Скрыть UI</string>
 	<string name="watermark">Водяной знак</string>
-	<string name="proLightMode">Режим Pro Light</string>
-	<string name="play_section_play_mode">Режим игры</string>
-	<string name="play_section_performance">Исполнение</string>
-	<string name="play_section_display">Экран</string>
-	<string name="play_section_tools">Инструменты</string>
-	<string name="autoMapping">Авто-маппинг</string>
-	<string name="autoMappingRunning">Авто-маппинг…</string>
 	<string name="play_info_untitled">Без названия</string>
 	<plurals name="play_info_size_chains">
 		<item quantity="one">"%1$d×%2$d  ·  %3$d цепочка"</item>
@@ -290,14 +283,8 @@
 	<string name="trace_numbers">Числа</string>
 	<string name="trace_lines">Линии и точки</string>
 	<string name="trace_clear_all">Очистить все следы</string>
-	<string name="autoMappingConfirm">Настроить автовоспроизведение? Паузы будут заменены длительностью звуков. Текущий вариант будет сохранён в резервной копии. Одновременные нажатия останутся одновременными.</string>
-	<string name="autoMappingApply">Настроить</string>
 	<string name="autoMappingSaved">Автовоспроизведение сохранено. Предыдущий вариант можно восстановить через меню.</string>
 	<string name="autoMappingFailed">Не удалось сохранить. Исходное автовоспроизведение не изменено.</string>
-	<string name="autoPlayRestore">Восстановить предыдущее автовоспроизведение</string>
-	<string name="autoPlayNoBackup">Сохранённой копии нет</string>
-	<string name="autoPlayRestoreConfirm">Восстановить предыдущую копию? Она поменяется местами с текущим автовоспроизведением. Их можно будет поменять снова.</string>
-	<string name="autoPlayRestoreApply">Восстановить</string>
 	<string name="autoPlayRestored">Предыдущее автовоспроизведение восстановлено. В меню можно поменять их снова.</string>
 	<string name="autoPlayRestoreFailed">Не удалось восстановить. Текущее автовоспроизведение и резервная копия не изменены.</string>
 	<string name="computer_pad_title">MIDI-пэд для компьютера</string>
@@ -385,8 +372,6 @@
 	<string name="first_play_help_output">Если подключены наушники или Bluetooth, звук идёт туда.</string>
 	<string name="first_play_help_silent_pads">У некоторых пэдов нет звука. Попробуйте другой пэд.</string>
 	<string name="first_play_help_back">Вернуться к игре</string>
-	<string name="first_play_menu_help">Помощь в игре</string>
-	<string name="first_play_menu_help_desc">Если нет звука</string>
 	<string name="first_play_set_title">Снова показать подсказки для первой игры</string>
 
 	<!-- Section challenge -->

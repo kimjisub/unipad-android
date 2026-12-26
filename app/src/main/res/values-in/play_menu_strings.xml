@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_menu_free_play">Main bebas</string>
+    <string name="play_menu_pro_light">Lampu Pro</string>
+    <string name="play_menu_sound_help">Bantuan suara</string>
+</resources>

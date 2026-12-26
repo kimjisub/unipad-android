@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_menu_free_play">자유 연주</string>
+    <string name="play_menu_pro_light">프로 라이트</string>
+    <string name="play_menu_sound_help">소리 도움말</string>
+</resources>

@@ -86,13 +86,6 @@
 	<string name="record">録音</string>
 	<string name="hideUI">UIを非表示</string>
 	<string name="watermark">ウォーターマーク</string>
-	<string name="proLightMode">Proライトモード</string>
-	<string name="play_section_play_mode">プレイモード</string>
-	<string name="play_section_performance">演奏</string>
-	<string name="play_section_display">表示</string>
-	<string name="play_section_tools">ツール</string>
-	<string name="autoMapping">自動マッピング</string>
-	<string name="autoMappingRunning">自動マッピング…</string>
 	<string name="play_info_untitled">無題</string>
 	<plurals name="play_info_size_chains">
 		<item quantity="other">"%1$d×%2$d  ·  %3$dチェーン"</item>
@@ -287,14 +280,8 @@
 	<string name="trace_numbers">数字</string>
 	<string name="trace_lines">線と点</string>
 	<string name="trace_clear_all">軌跡をすべて消去</string>
-	<string name="autoMappingConfirm">自動演奏を調整しますか？待ち時間を音の長さに置き換えます。現在の自動演奏をバックアップします。同時に押したパッドは同時のままです。</string>
-	<string name="autoMappingApply">調整する</string>
 	<string name="autoMappingSaved">自動演奏を保存しました。メニューから以前のものに復元できます。</string>
 	<string name="autoMappingFailed">保存できませんでした。既存の自動演奏は変更されていません。</string>
-	<string name="autoPlayRestore">以前の自動演奏に復元</string>
-	<string name="autoPlayNoBackup">保存されたバックアップはありません</string>
-	<string name="autoPlayRestoreConfirm">直前のバックアップに戻しますか？現在の自動演奏と入れ替えます。復元後も再び入れ替えられます。</string>
-	<string name="autoPlayRestoreApply">復元する</string>
 	<string name="autoPlayRestored">以前の自動演奏に復元しました。メニューから再び入れ替えられます。</string>
 	<string name="autoPlayRestoreFailed">復元できませんでした。現在の自動演奏とバックアップは変更されていません。</string>
 	<string name="computer_pad_title">パソコン用MIDIパッド</string>
@@ -382,8 +369,6 @@
 	<string name="first_play_help_output">イヤホンや Bluetooth がつながっていると、そちらから音が出ます。</string>
 	<string name="first_play_help_silent_pads">音のないパッドもあります。別のパッドをタップしてください。</string>
 	<string name="first_play_help_back">演奏に戻る</string>
-	<string name="first_play_menu_help">演奏のヘルプ</string>
-	<string name="first_play_menu_help_desc">音が出ないとき</string>
 	<string name="first_play_set_title">初めての演奏ガイドをもう一度表示</string>
 
 	<!-- Section challenge -->

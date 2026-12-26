@@ -183,7 +183,11 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         verifyRoundTrips("settings", lazy = false, display = PHONE_WIDE, larger = PHONE_LARGER)
     }
 
-    @Test fun playOptionsKeepTheirScrollOffset() = withTablet {
+    /**
+     * The play menu shows all of itself where it can, so this one runs in a window too small for that, where
+     * its modes and switches scroll between the title and quit.
+     */
+    @Test fun playOptionsKeepTheirScrollOffset() = withDisplay(SMALL_WINDOW) {
         screen.launch(PlayActivity::class.java) { putExtra("path", screen.pack().path) }
         // This rule owns frame advancement, including the loading screen's coroutine.
         compose.waitUntil(timeoutMillis = 10000) {
@@ -192,7 +196,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         screen.device.pressBack()
         compose.waitForIdle()
         assertTrue("Back must open the options panel", screen.onMain { screen.vm().isOptionWindowVisible })
-        verifyRoundTrips("options", lazy = false)
+        verifyRoundTrips("options", lazy = false, display = SMALL_WINDOW, larger = SMALL_WINDOW_LARGER)
     }
 
     @Test fun storeKeepsItsFirstVisibleRow() = withTablet {
@@ -376,6 +380,9 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         const val PHONE_NARROW = "720x1040"
         /** A larger display that still counts as a phone's: 540dp on its shorter side. */
         const val PHONE_LARGER = "1080x1920"
+        /** About 320 x 240 dp on its side, a small pop-up window. */
+        const val SMALL_WINDOW = "480x640"
+        const val SMALL_WINDOW_LARGER = "720x1600"
         /** How long a keyboard put away is watched after the window takes each new width; the app answers a move within a frame or two. */
         const val KEYBOARD_WATCH_MILLIS = 3000L
 

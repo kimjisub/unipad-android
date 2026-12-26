@@ -86,13 +86,6 @@
 	<string name="record">Aufnahme</string>
 	<string name="hideUI">UI ausblenden</string>
 	<string name="watermark">Wasserzeichen</string>
-	<string name="proLightMode">Pro-Licht-Modus</string>
-	<string name="play_section_play_mode">Spielmodus</string>
-	<string name="play_section_performance">Effekte</string>
-	<string name="play_section_display">Anzeige</string>
-	<string name="play_section_tools">Werkzeuge</string>
-	<string name="autoMapping">Auto-Mapping</string>
-	<string name="autoMappingRunning">Auto-Mapping…</string>
 	<string name="play_info_untitled">Ohne Titel</string>
 	<plurals name="play_info_size_chains">
 		<item quantity="one">"%1$d×%2$d  ·  %3$d Kette"</item>
@@ -288,14 +281,8 @@
 	<string name="trace_numbers">Zahlen</string>
 	<string name="trace_lines">Linien und Punkte</string>
 	<string name="trace_clear_all">Alle Spuren löschen</string>
-	<string name="autoMappingConfirm">Autoplay anpassen? Wartezeiten werden durch Klanglängen ersetzt. Das aktuelle Autoplay wird gesichert. Gleichzeitig gedrückte Pads bleiben gleichzeitig.</string>
-	<string name="autoMappingApply">Anpassen</string>
 	<string name="autoMappingSaved">Autoplay gespeichert. Die vorherige Version kann im Menü wiederhergestellt werden.</string>
 	<string name="autoMappingFailed">Speichern fehlgeschlagen. Das bisherige Autoplay bleibt unverändert.</string>
-	<string name="autoPlayRestore">Vorheriges Autoplay wiederherstellen</string>
-	<string name="autoPlayNoBackup">Keine gespeicherte Sicherung</string>
-	<string name="autoPlayRestoreConfirm">Vorherige Sicherung wiederherstellen? Sie wird mit dem aktuellen Autoplay getauscht. Der Tausch lässt sich wiederholen.</string>
-	<string name="autoPlayRestoreApply">Wiederherstellen</string>
 	<string name="autoPlayRestored">Vorheriges Autoplay wiederhergestellt. Im Menü kann erneut getauscht werden.</string>
 	<string name="autoPlayRestoreFailed">Wiederherstellung fehlgeschlagen. Autoplay und Sicherung bleiben unverändert.</string>
 	<string name="computer_pad_title">MIDI-Pad für den Computer</string>
@@ -383,8 +370,6 @@
 	<string name="first_play_help_output">Wenn Kopfhörer oder Bluetooth verbunden sind, kommt der Ton dort heraus.</string>
 	<string name="first_play_help_silent_pads">Manche Pads haben keinen Ton. Probieren Sie ein anderes Pad.</string>
 	<string name="first_play_help_back">Zurück zum Spielen</string>
-	<string name="first_play_menu_help">Hilfe zum Spielen</string>
-	<string name="first_play_menu_help_desc">Wenn kein Ton zu hören ist</string>
 	<string name="first_play_set_title">Tipps zum ersten Spielen erneut zeigen</string>
 
 	<!-- Section challenge -->
