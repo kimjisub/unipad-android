@@ -49,4 +49,6 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">%1$d tekan</item>
     </plurals>
+	<string name="autoMapping">Pemetaan Automatik</string>
+	<string name="autoPlayRestore">Pulihkan main automatik sebelumnya</string>
 </resources>

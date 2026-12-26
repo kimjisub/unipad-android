@@ -49,4 +49,6 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">กด %1$d ครั้ง</item>
     </plurals>
+	<string name="autoMapping">แมปอัตโนมัติ</string>
+	<string name="autoPlayRestore">กู้คืนการเล่นอัตโนมัติก่อนหน้า</string>
 </resources>

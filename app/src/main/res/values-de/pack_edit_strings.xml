@@ -51,4 +51,6 @@
         <item quantity="one">%1$d Druck</item>
         <item quantity="other">%1$d Drücke</item>
     </plurals>
+	<string name="autoMapping">Auto-Mapping</string>
+	<string name="autoPlayRestore">Vorheriges Autoplay wiederherstellen</string>
 </resources>

@@ -49,4 +49,6 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">%1$d lần nhấn</item>
     </plurals>
+	<string name="autoMapping">Tự Động Ánh Xạ</string>
+	<string name="autoPlayRestore">Khôi phục tự động phát trước đó</string>
 </resources>

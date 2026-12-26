@@ -59,4 +59,6 @@
         <item quantity="one">%1$d press</item>
         <item quantity="other">%1$d presses</item>
     </plurals>
+	<string name="autoMapping">Auto Mapping</string>
+	<string name="autoPlayRestore">Restore previous autoplay</string>
 </resources>

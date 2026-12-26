@@ -51,4 +51,6 @@
         <item quantity="one">%1$d basış</item>
         <item quantity="other">%1$d basış</item>
     </plurals>
+	<string name="autoMapping">Otomatik Eşleme</string>
+	<string name="autoPlayRestore">Önceki otomatik çalmayı geri yükle</string>
 </resources>

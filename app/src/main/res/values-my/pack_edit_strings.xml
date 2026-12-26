@@ -49,4 +49,6 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">%1$d ကြိမ် နှိပ်</item>
     </plurals>
+	<string name="autoMapping">အလိုအလျောက် မြေပုံဆွဲခြင်း</string>
+	<string name="autoPlayRestore">ယခင်အလိုအလျောက်တီးခတ်မှု ပြန်ယူရန်</string>
 </resources>

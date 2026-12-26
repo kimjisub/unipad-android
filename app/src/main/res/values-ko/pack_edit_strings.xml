@@ -49,4 +49,6 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">%1$d번 누름</item>
     </plurals>
+	<string name="autoMapping">자동 맞춤</string>
+	<string name="autoPlayRestore">이전 자동 연주로 복원</string>
 </resources>

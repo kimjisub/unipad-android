@@ -49,4 +49,6 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">按 %1$d 次</item>
     </plurals>
+	<string name="autoMapping">自动映射</string>
+	<string name="autoPlayRestore">恢复之前的自动演奏</string>
 </resources>

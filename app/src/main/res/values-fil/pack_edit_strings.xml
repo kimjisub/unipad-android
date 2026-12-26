@@ -51,4 +51,5 @@
         <item quantity="one">%1$d pindot</item>
         <item quantity="other">%1$d na pindot</item>
     </plurals>
+	<string name="autoPlayRestore">Ibalik ang naunang awtomatikong pagtugtog</string>
 </resources>

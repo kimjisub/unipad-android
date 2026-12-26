@@ -53,4 +53,6 @@
         <item quantity="many">%1$d toques</item>
         <item quantity="other">%1$d toques</item>
     </plurals>
+	<string name="autoMapping">Mapeo Automático</string>
+	<string name="autoPlayRestore">Restaurar reproducción automática anterior</string>
 </resources>

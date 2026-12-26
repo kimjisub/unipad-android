@@ -55,4 +55,6 @@
         <item quantity="many">%1$d нажатий</item>
         <item quantity="other">%1$d нажатия</item>
     </plurals>
+	<string name="autoMapping">Авто-маппинг</string>
+	<string name="autoPlayRestore">Восстановить предыдущее автовоспроизведение</string>
 </resources>

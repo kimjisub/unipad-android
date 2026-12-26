@@ -53,4 +53,6 @@
         <item quantity="many">%1$d appuis</item>
         <item quantity="other">%1$d appuis</item>
     </plurals>
+	<string name="autoMapping">Mappage Automatique</string>
+	<string name="autoPlayRestore">Restaurer la lecture automatique précédente</string>
 </resources>

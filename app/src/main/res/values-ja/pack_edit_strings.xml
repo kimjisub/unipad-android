@@ -49,4 +49,6 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">%1$d回押す</item>
     </plurals>
+	<string name="autoMapping">自動マッピング</string>
+	<string name="autoPlayRestore">以前の自動演奏に復元</string>
 </resources>

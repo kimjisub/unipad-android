@@ -51,4 +51,6 @@
         <item quantity="one">%1$d बार दबाना</item>
         <item quantity="other">%1$d बार दबाना</item>
     </plurals>
+	<string name="autoMapping">स्वचालित मैपिंग</string>
+	<string name="autoPlayRestore">पिछला क्रम बहाल करें</string>
 </resources>

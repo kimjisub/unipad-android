@@ -53,4 +53,6 @@
         <item quantity="many">%1$d tocchi</item>
         <item quantity="other">%1$d tocchi</item>
     </plurals>
+	<string name="autoMapping">Mappatura Automatica</string>
+	<string name="autoPlayRestore">Ripristina riproduzione automatica precedente</string>
 </resources>
