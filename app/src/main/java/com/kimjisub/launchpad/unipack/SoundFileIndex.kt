@@ -38,6 +38,9 @@ internal class SoundFileIndex(soundDirs: List<File>) {
 		}
 	}
 
+	/** Every sound by its path under the sounds folder, sorted; of two with one path, the one [find] gives. */
+	fun names(): List<Pair<String, File>> = byPath.toSortedMap().toList()
+
 	fun originalName(file: File): String = originalNames[file] ?: file.name
 
 	fun find(name: String): File? {
