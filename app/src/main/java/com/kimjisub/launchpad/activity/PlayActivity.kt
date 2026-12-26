@@ -256,7 +256,6 @@ class PlayActivity : BaseActivity() {
 		)
 	}
 	private var showRestartDialog by mutableStateOf(false)
-	private var autoPlayChangeDialog by mutableStateOf<Boolean?>(null)
 
 	// UI - Theme
 	private var theme by mutableStateOf<IThemeResources?>(null)
@@ -516,23 +515,6 @@ class PlayActivity : BaseActivity() {
 				else PackFailureContent(failureTitle, failureTitle == string.pack_problem_cannot_open,
 					onList = { finish() }, onRetry = ::reloadSounds, onDelete = { confirmPackDelete = true })
 				if (vm.soundHelpVisible) SoundHelpDialog(onDismiss = { vm.soundHelpVisible = false })
-				autoPlayChangeDialog?.let { restore ->
-					AppAlertDialog(
-						onDismissRequest = { autoPlayChangeDialog = null },
-						text = { Text(stringResource(if (restore) string.autoPlayRestoreConfirm else string.autoMappingConfirm)) },
-						confirmButton = {
-							PressOverlayTextButton(enabled = !vm.autoMappingActive, onClick = {
-								autoPlayChangeDialog = null
-								if (restore) vm.restoreAutoPlay() else vm.autoMapping()
-							}) { Text(stringResource(if (restore) string.autoPlayRestoreApply else string.autoMappingApply)) }
-						},
-						dismissButton = {
-							PressOverlayTextButton(onClick = { autoPlayChangeDialog = null }) { Text(stringResource(string.cancel)) }
-						},
-					)
-				}
-
-
 				if (confirmPackDelete || deletion.failed != null) {
 					AppAlertDialog(
 						onDismissRequest = { if (!deletingPack) { confirmPackDelete = false; deletion.dismiss() } },
@@ -1522,17 +1504,6 @@ class PlayActivity : BaseActivity() {
 			if (vm.challenge.offered != null) add(PlayMenuRow(
 				stringResource(string.challenge_menu), R.drawable.sym_flag, "play_challenge", enabled = !vm.autoMappingActive,
 			) { vm.challenge.open() })
-			if (vm.scbAutoPlay.visible && !vm.scbAutoPlay.locked && vm.unipack.autoPlayExist) {
-				add(PlayMenuRow(
-					stringResource(if (vm.autoMappingActive) string.autoMappingRunning else string.autoMapping),
-					R.drawable.sym_graphic_eq, "play_auto_mapping", enabled = !vm.autoMappingActive,
-				) { autoPlayChangeDialog = false })
-				add(PlayMenuRow(
-					stringResource(string.autoPlayRestore), R.drawable.sym_history, "play_auto_mapping_restore",
-					enabled = !vm.autoMappingActive && vm.autoPlayBackupAvailable,
-					unavailableReason = stringResource(string.autoPlayNoBackup).takeIf { !vm.autoPlayBackupAvailable },
-				) { autoPlayChangeDialog = true })
-			}
 		}
 		val switches = listOfNotNull(
 			menuSwitch(vm.scbLed, string.led, if (vm.scbLed.checked) R.drawable.sym_lightbulb_fill1 else R.drawable.sym_lightbulb),

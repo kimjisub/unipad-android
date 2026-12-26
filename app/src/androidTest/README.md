@@ -335,11 +335,9 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 - Main's pack row/detail use `main_pack_<folder>` / `main_detail_<folder>` semantics tags,
   exported as resource IDs for the shared UI Automator helper. Selection waits for the exact
   pack detail and retries a refreshed row only while that detail is absent.
-- `SoundDurationDeviceTest` and `AutoMappingDeviceTest` resolve confirmation, fit, restore and
-  missing-backup text through `BaseUITest.str` and the app's string resources. They keep the
-  device/app language unchanged, including on Korean phones; autoplay file and backup
-  assertions are identical in every language. Mapping menu clicks wait for save/restore
-  message bars to leave before tapping, including when restoring twice.
+- `SoundDurationDeviceTest` and `AutoMappingDeviceTest` start fitting and restoring through the play
+  screen's view model, as the play menu no longer offers them, and check the autoplay file and its
+  backup, which are identical in every language.
 - Settings, Theme and other Play controls use translated text/content descriptions. Old FAB and `fragment_panel` IDs are gone. Back in Play opens/closes the option
   panel; Quit returns to Main.
 - `StoreTest` uses `createEmptyComposeRule` with the activity's real semantics tree. Tags
@@ -457,7 +455,7 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `PlayActivityTest.testContentCentreAcceptsSystemInsetsButRejectsAppInsetsAndDisplacedPads` | The device-free geometry rule accepts window-sized or system-inset content and rejects extra app insets and displaced pads; JVM tests also cover every edge and the 1 dp boundary. |
 | `PlayActivityTest.testRotationMismatchRetriesTheWholeLayoutObservation` | Repeat the complete layout observation when the initial rotation is wrong but later correct; a persistently wrong rotation still fails after the bounded retries when forcing is supported. Unsupported forcing still retries changes of the actual rotation and checks its layout. |
 | `PlayActivityTest.testMenuOutsideTheWindowIsReportedAsALayoutFailure` | Move the real menu's parent outside the window after Play opens and require a layout failure, then restore the parent. |
-| `PlayPressFeedbackTest.playControlsActWithoutFrameworkRipple` | Menu, an option row, Auto mapping, the dialog's Cancel, the AutoPlay mode and Pause are each held down while every app window is read: no Compose ripple host view or RippleDrawable exists, and each control still acts on release. |
+| `PlayPressFeedbackTest.playControlsActWithoutFrameworkRipple` | Menu, an option row, sound help, its dialog's button, the AutoPlay mode and Pause are each held down while every app window is read: no Compose ripple host view or RippleDrawable exists, and each control still acts on release. |
 | `PlayOptionPanelSkinContrastTest.defaultSkin`, `darkSkin`, `midGreySkin`, `knownLimitGreySkin` | Actual screenshot text/icon contrast on each skin, including documented colour limits. |
 | `PlayInfoCardLanguageTest.koreanCardNamesAnUntitledPackAndItsChains`, `englishCardNamesAnUntitledPackAndItsChains` | In Korean and English, the play menu's pack title names a pack without a title and, pressed, shows its pad grid and chain count in the app language. |
 | `UntitledPackNameTest.listRowAndDetailShowTheFolderName` | A pack without a title shows its folder name in its list row and in the detail panel heading. |

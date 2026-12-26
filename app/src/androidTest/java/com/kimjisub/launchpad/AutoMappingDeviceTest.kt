@@ -12,22 +12,16 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Condition
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.TimeUnit
-import java.util.regex.Pattern
 
 @RunWith(AndroidJUnit4::class)
 class AutoMappingDeviceTest : BaseUITest() {
-    private val confirmation get() = str(R.string.autoMappingConfirm)
-    private val restoreLabel get() = str(R.string.autoPlayRestore)
     private val original = "d 20\non 1 1\non 2 1\nd 50\non 3 1\nd 99\n"
 
     private fun enterPack() {
@@ -37,49 +31,31 @@ class AutoMappingDeviceTest : BaseUITest() {
         openPlayOptions()
     }
 
-    private fun menuRow(label: String): UiObject2 {
-        val selector = By.text(label)
-        val row = device.wait(Until.findObject(selector), 2000L)
-            ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, selector)
-        assertNotNull("Menu row missing: $label", row)
-        return row!!
-    }
+    // Fitting has no control on the play screen; what it does to the pack is checked through the view model.
+    private fun startMapping() = FeatureScreen().run { onMain { vm().autoMapping() } }
 
-    private fun clickRow(label: String) {
-        // Wait for save/restore notices to leave first.
-        assertTrue("Notice still covers control: $label", device.wait(
-            Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 5000L,
-        ))
-        device.waitForIdle()
-        menuRow(label).click()
-    }
+    private fun startRestore() = FeatureScreen().run { onMain { vm().restoreAutoPlay() } }
+
+    private fun awaitFinished(message: String) =
+        assertTrue(message, waitUntil(30_000L) { FeatureScreen().run { onMain { !vm().autoMappingActive } } })
 
     @Test
-    fun confirmingAndRestoringKeepsBothVersionsAcrossReopening() {
+    fun fittingAndRestoringKeepBothVersionsAcrossReopening() {
         enterPack()
-        takeScreenshot("automapping_before_menu")
-        clickRow(str(R.string.autoMapping))
-        takeScreenshot("automapping_confirmation")
-        assertTrue("Mapping must ask before changing the pack", device.wait(Until.hasObject(By.text(confirmation)), 5000L))
-        assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
-        clickRow(str(R.string.autoMappingApply))
+        startMapping()
         val file = File(TestUniPack.folder(context), "autoPlay")
         assertTrue("Mapping never saved", waitUntil(30_000L) { file.readText() != original })
-        assertTrue("Mapping did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
+        awaitFinished("Mapping did not finish")
         val mapped = file.readText()
         assertTrue(mapped, mapped.startsWith("d 1000\nt 1 1\nt 2 1\nd 100\nt 3 1"))
         takeScreenshot("automapping_saved")
         quitPlayToMain()
         openTestPackInPlay()
         openPlayOptions()
-        clickRow(restoreLabel)
-        takeScreenshot("automapping_restore_confirmation")
-        clickRow(str(R.string.autoPlayRestoreApply))
+        startRestore()
         assertTrue("Restore did not persist", waitUntil(30_000L) { file.readText() == original })
-        // Shown last: waiting for it to appear lets the next tap wait for it to leave.
-        assertTrue("Restore did not finish", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
-        clickRow(restoreLabel)
-        clickRow(str(R.string.autoPlayRestoreApply))
+        assertTrue("Restore was not told", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
+        startRestore()
         assertTrue("Second restore did not swap back", waitUntil(30_000L) { file.readText() == mapped })
         takeScreenshot("automapping_restored_again")
     }
@@ -117,22 +93,18 @@ class AutoMappingDeviceTest : BaseUITest() {
         assertFiles(mapped, null)
         openTestPackInPlay()
         openPlayOptions()
-        val restoreRow = menuRow(restoreLabel)
-        takeScreenshot("${capturePrefix}_before_restore")
-        assertTrue("Legacy backup must enable restore", restoreRow.parent.isEnabled)
-        clickRow(restoreLabel)
-        clickRow(str(R.string.autoPlayRestoreApply))
+        assertTrue("Legacy backup must enable restore", waitUntil(10_000L) { FeatureScreen().run { onMain { vm().autoPlayBackupAvailable } } })
+        startRestore()
         assertTrue("Legacy restore did not persist", waitUntil(30_000L) { file.readText() == original })
-        assertTrue("Restore did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
+        awaitFinished("Restore did not finish")
         assertFiles(original, mapped)
         takeScreenshot("${capturePrefix}_restored")
         quitPlayToMain()
         openTestPackInPlay()
         openPlayOptions()
-        clickRow(restoreLabel)
-        clickRow(str(R.string.autoPlayRestoreApply))
+        startRestore()
         assertTrue("Undo did not persist", waitUntil(30_000L) { file.readText() == mapped })
-        assertTrue("Undo did not finish", waitUntil(30_000L) { device.hasObject(By.text(str(R.string.autoMapping))) })
+        awaitFinished("Undo did not finish")
         assertFiles(mapped, original)
         takeScreenshot("${capturePrefix}_undone")
     }
@@ -152,8 +124,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         val screen = FeatureScreen()
         val vm = screen.vm()
         HeldFirstDurationRead(vm).use { firstRead ->
-            clickRow(str(R.string.autoMapping))
-            clickRow(str(R.string.autoMappingApply))
+            startMapping()
             assertTrue("Mapping did not start reading", firstRead.started.await(30, TimeUnit.SECONDS))
             assertTrue("The input must still be mapping before leaving", screen.onMain { vm.autoMappingActive })
             assertEquals("Mapping must not have saved before leaving", input, file.readText())
@@ -252,8 +223,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         openPlayOptions()
         val screen = FeatureScreen()
         val vm = screen.vm()
-        clickRow(str(R.string.autoMapping))
-        clickRow(str(R.string.autoMappingApply))
+        startMapping()
         assertTrue("Mapping did not start", waitUntil(30_000L) {
             screen.onMain { vm.autoMappingActive && vm.autoMappingProgress > 0 }
         })
@@ -328,8 +298,7 @@ class AutoMappingDeviceTest : BaseUITest() {
                 })
             }
             openPlayOptions()
-            clickRow(str(R.string.autoMapping))
-            clickRow(str(R.string.autoMappingApply))
+            startMapping()
             assertTrue("Mapping did not save", waitUntil(30_000L) {
                 file.readText() != input && screen.onMain { !screen.vm().autoMappingActive }
             })
@@ -340,25 +309,6 @@ class AutoMappingDeviceTest : BaseUITest() {
         val expected = "d 1000\nt 1 1\nd 400\nt 1 1\nd 250\nt 1 1\n"
         assertEquals("untouched pack", expected, savedAfterPresses(0))
         assertEquals("after one press", expected, savedAfterPresses(1))
-    }
-
-    @Test
-    fun cancellingKeepsTheOriginalAndDisablesRestore() {
-        enterPack()
-        clickRow(str(R.string.autoMapping))
-        assertTrue("Mapping confirmation missing", device.wait(Until.hasObject(By.text(confirmation)), 5000L))
-        clickRow(str(R.string.cancel))
-        // Mapping changes the file only seconds after it starts. The question leaves once the app has
-        // handled the tap, and mapping started by it would be running or already saved by then.
-        assertTrue("Cancel did not close the confirmation", device.wait(Until.gone(By.text(confirmation)), 5000L))
-        val screen = FeatureScreen()
-        screen.onMain {
-            val vm = screen.vm()
-            assertFalse("Cancel started mapping", vm.autoMappingActive || vm.autoPlayBackupAvailable)
-        }
-        assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
-        takeScreenshot("automapping_cancelled_menu")
-        assertTrue("Restore must be disabled", !menuRow(restoreLabel).parent.isEnabled)
     }
 
     private companion object {
