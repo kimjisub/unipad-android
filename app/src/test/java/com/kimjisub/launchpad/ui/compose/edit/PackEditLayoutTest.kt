@@ -22,6 +22,8 @@ class PackEditLayoutTest {
 		Window("16:9 phone, buttons", 592f, 360f, true),
 		Window("16:9 phone, buttons and status bar", 592f, 336f, true),
 		Window("16:9 phone, buttons and cutout", 568f, 360f, true),
+		Window("16:9 phone, buttons and a deep cutout", 537f, 360f, true),
+		Window("16:9 phone, cutout and status bar", 508f, 336f, true),
 		Window("4:3 tablet", 1024f, 768f, true),
 		Window("4:3 tablet, bars", 1024f, 696f, true),
 		Window("4:3 tablet upright", 768f, 1024f, false),
@@ -30,9 +32,9 @@ class PackEditLayoutTest {
 		Window("16:10 tablet upright", 800f, 1280f, false),
 		Window("16:10 small tablet upright", 600f, 960f, false),
 		Window("fold, 1:1", 700f, 700f, false),
-		Window("fold, inner", 841f, 701f, false),
+		Window("fold, inner", 841f, 701f, true),
 		Window("fold, inner upright", 673f, 841f, false),
-		Window("fold, bars", 717f, 640f, false),
+		Window("fold, bars", 717f, 640f, true),
 		Window("phone upright", 411f, 914f, false),
 		Window("small phone upright", 360f, 640f, false),
 		Window("half of a 20:9 phone", 434f, 411f, false),
@@ -121,7 +123,7 @@ class PackEditLayoutTest {
 	fun eightByEightPadsKeepASize() {
 		for (window in windows) {
 			val cell = PackEditLayout.of(window.width, window.height, 8, 8, 8).cell
-			assertTrue("${window.name}: $cell", cell >= if (window.sideBySide) 28f else 15f)
+			assertTrue("${window.name}: $cell", cell >= if (window.width >= 560f && window.sideBySide) 28f else if (window.sideBySide) 22f else 15f)
 		}
 	}
 

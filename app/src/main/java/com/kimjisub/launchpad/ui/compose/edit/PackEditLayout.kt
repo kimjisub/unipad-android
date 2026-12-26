@@ -32,8 +32,8 @@ data class PackEditLayout(
 		private const val EDGE = 10f
 		private const val GAP = 8f
 		private const val SHORT_PANEL = 300f
-		private const val SIDE_BY_SIDE_WIDTH = 560f
-		private const val SIDE_BY_SIDE_RATIO = 1.25f
+		private const val SIDE_BY_SIDE_WIDTH = 500f
+		private const val SIDE_BY_SIDE_RATIO = 1.1f
 
 		/** An extra column of chain buttons may take this share of the pads' size before they scroll instead. */
 		private const val CHAIN_COLUMN_COST = 0.88f
@@ -48,7 +48,7 @@ data class PackEditLayout(
 			val edge = minOf(EDGE, height / 20)
 			val left = rail.right + 4f
 			val panel = if (sideBySide) {
-				val panelWidth = (width * 0.32f).coerceIn(204f, 380f)
+				val panelWidth = (width * 0.32f).coerceIn(if (width < 560f) 184f else 204f, 380f)
 				EditRect(width - edge - panelWidth, edge, panelWidth, height - 2 * edge)
 			} else {
 				// Tall enough for a list over the bottom row, but never more than half of a low window.
