@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">パックを編集</string>
+    <string name="pack_edit_tab_sound">サウンド</string>
+    <string name="pack_edit_tab_info">パック情報</string>
+    <string name="pack_edit_undo">元に戻す</string>
+    <string name="pack_edit_redo">やり直す</string>
+    <string name="pack_edit_save">保存</string>
+    <string name="pack_edit_pad">パッド%1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">チェーン%1$d、押すたびに順番に</string>
+    <string name="pack_edit_seconds">%1$s秒</string>
+    <string name="pack_edit_add_sound">サウンドを追加</string>
+    <string name="pack_edit_from_device">この端末から選ぶ</string>
+    <string name="pack_edit_from_pack">このパックから選ぶ</string>
+    <string name="pack_edit_repeat">繰り返し</string>
+    <string name="pack_edit_repeat_times">%1$d回</string>
+    <string name="pack_edit_repeat_held">押している間</string>
+    <string name="pack_edit_then_chain">押した後のチェーン</string>
+    <string name="pack_edit_stay">そのまま</string>
+    <string name="pack_edit_remove_sound">サウンドを外す</string>
+    <string name="pack_edit_listen">%1$sを聴く</string>
+    <string name="pack_edit_move_up">上へ移動</string>
+    <string name="pack_edit_move_down">下へ移動</string>
+    <string name="pack_edit_no_sound">サウンドなし</string>
+    <string name="pack_edit_no_auto_play">自動再生はまだありません</string>
+    <string name="pack_edit_record">叩いて記録</string>
+    <string name="pack_edit_stop_record">記録を終了</string>
+    <string name="pack_edit_play_from">ここから再生</string>
+    <string name="pack_edit_stop">停止</string>
+    <string name="pack_edit_shorter">10 ms短く</string>
+    <string name="pack_edit_longer">10 ms長く</string>
+    <string name="pack_edit_remove_step">ステップを削除</string>
+    <string name="pack_edit_gap">次までの間隔</string>
+    <string name="pack_edit_gap_was">%1$d ms、変更前は%2$d ms</string>
+    <string name="pack_edit_step">ステップ%1$d、パッド%2$d-%3$d</string>
+    <string name="pack_edit_replace_title">今の自動再生を置き換えますか？</string>
+    <string name="pack_edit_leave_title">保存せずに閉じますか？</string>
+    <string name="pack_edit_discard">破棄</string>
+    <string name="pack_edit_keep">編集を続ける</string>
+    <string name="pack_edit_saved">保存しました</string>
+    <string name="pack_edit_read_only">このパックのフォルダは変更できません</string>
+    <string name="pack_edit_no_space">ストレージの空き容量が足りません</string>
+    <string name="pack_edit_changed_outside">パックが別の場所で変更されました。開き直してください。</string>
+    <string name="pack_edit_save_failed">保存できませんでした。パックは元のままです。</string>
+    <string name="pack_edit_website_bad">ウェブアドレスではありません</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="other">サウンド%1$d個</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="other">%1$d回押す</item>
+    </plurals>
+</resources>

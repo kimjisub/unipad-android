@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">Modifier le pack</string>
+    <string name="pack_edit_tab_sound">Sons</string>
+    <string name="pack_edit_tab_info">Infos du pack</string>
+    <string name="pack_edit_undo">Annuler l\'action</string>
+    <string name="pack_edit_redo">Rétablir</string>
+    <string name="pack_edit_save">Enregistrer</string>
+    <string name="pack_edit_pad">Pad %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">Chaîne %1$d, un son par appui</string>
+    <string name="pack_edit_seconds">%1$s s</string>
+    <string name="pack_edit_add_sound">Ajouter un son</string>
+    <string name="pack_edit_from_device">Depuis cet appareil</string>
+    <string name="pack_edit_from_pack">Depuis ce pack</string>
+    <string name="pack_edit_repeat">Répéter</string>
+    <string name="pack_edit_repeat_times">%1$d×</string>
+    <string name="pack_edit_repeat_held">Tant que maintenu</string>
+    <string name="pack_edit_then_chain">Puis aller à la chaîne</string>
+    <string name="pack_edit_stay">Rester</string>
+    <string name="pack_edit_remove_sound">Retirer le son</string>
+    <string name="pack_edit_listen">Écouter %1$s</string>
+    <string name="pack_edit_move_up">Monter</string>
+    <string name="pack_edit_move_down">Descendre</string>
+    <string name="pack_edit_no_sound">Aucun son</string>
+    <string name="pack_edit_no_auto_play">Pas encore de lecture automatique</string>
+    <string name="pack_edit_record">Jouer pour enregistrer</string>
+    <string name="pack_edit_stop_record">Terminer l\'enregistrement</string>
+    <string name="pack_edit_play_from">Lire à partir d\'ici</string>
+    <string name="pack_edit_stop">Arrêter</string>
+    <string name="pack_edit_shorter">10 ms de moins</string>
+    <string name="pack_edit_longer">10 ms de plus</string>
+    <string name="pack_edit_remove_step">Supprimer l\'étape</string>
+    <string name="pack_edit_gap">Attente avant la suivante</string>
+    <string name="pack_edit_gap_was">%1$d ms, avant %2$d ms</string>
+    <string name="pack_edit_step">Étape %1$d, pad %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">Remplacer la lecture automatique actuelle ?</string>
+    <string name="pack_edit_leave_title">Quitter sans enregistrer ?</string>
+    <string name="pack_edit_discard">Abandonner</string>
+    <string name="pack_edit_keep">Continuer</string>
+    <string name="pack_edit_saved">Enregistré</string>
+    <string name="pack_edit_read_only">Le dossier de ce pack ne peut pas être modifié</string>
+    <string name="pack_edit_no_space">Espace de stockage insuffisant</string>
+    <string name="pack_edit_changed_outside">Le pack a été modifié ailleurs. Rouvrez-le.</string>
+    <string name="pack_edit_save_failed">Enregistrement impossible. Le pack est inchangé.</string>
+    <string name="pack_edit_website_bad">Ce n\'est pas une adresse web</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="one">%1$d son</item>
+        <item quantity="many">%1$d sons</item>
+        <item quantity="other">%1$d sons</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="one">%1$d appui</item>
+        <item quantity="many">%1$d appuis</item>
+        <item quantity="other">%1$d appuis</item>
+    </plurals>
+</resources>

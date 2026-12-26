@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">팩 수정</string>
+    <string name="pack_edit_tab_sound">소리</string>
+    <string name="pack_edit_tab_info">팩 정보</string>
+    <string name="pack_edit_undo">되돌리기</string>
+    <string name="pack_edit_redo">다시 하기</string>
+    <string name="pack_edit_save">저장</string>
+    <string name="pack_edit_pad">패드 %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">체인 %1$d, 누를 때마다 차례로</string>
+    <string name="pack_edit_seconds">%1$s초</string>
+    <string name="pack_edit_add_sound">소리 추가</string>
+    <string name="pack_edit_from_device">기기에서 고르기</string>
+    <string name="pack_edit_from_pack">이 팩에서 고르기</string>
+    <string name="pack_edit_repeat">반복</string>
+    <string name="pack_edit_repeat_times">%1$d번</string>
+    <string name="pack_edit_repeat_held">누르는 동안</string>
+    <string name="pack_edit_then_chain">누른 뒤 체인</string>
+    <string name="pack_edit_stay">그대로</string>
+    <string name="pack_edit_remove_sound">소리 빼기</string>
+    <string name="pack_edit_listen">%1$s 듣기</string>
+    <string name="pack_edit_move_up">위로 옮기기</string>
+    <string name="pack_edit_move_down">아래로 옮기기</string>
+    <string name="pack_edit_no_sound">소리 없음</string>
+    <string name="pack_edit_no_auto_play">아직 자동재생이 없어요</string>
+    <string name="pack_edit_record">쳐서 녹화</string>
+    <string name="pack_edit_stop_record">녹화 끝내기</string>
+    <string name="pack_edit_play_from">여기서부터 재생</string>
+    <string name="pack_edit_stop">멈추기</string>
+    <string name="pack_edit_shorter">10 ms 짧게</string>
+    <string name="pack_edit_longer">10 ms 길게</string>
+    <string name="pack_edit_remove_step">단계 지우기</string>
+    <string name="pack_edit_gap">다음까지 간격</string>
+    <string name="pack_edit_gap_was">%1$d ms, 전에는 %2$d ms</string>
+    <string name="pack_edit_step">%1$d단계, 패드 %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">지금 자동재생을 새 녹화로 바꿀까요?</string>
+    <string name="pack_edit_leave_title">저장하지 않고 나갈까요?</string>
+    <string name="pack_edit_discard">버리기</string>
+    <string name="pack_edit_keep">계속 수정</string>
+    <string name="pack_edit_saved">저장했어요</string>
+    <string name="pack_edit_read_only">이 팩의 폴더는 바꿀 수 없어요</string>
+    <string name="pack_edit_no_space">저장 공간이 부족해요</string>
+    <string name="pack_edit_changed_outside">팩이 다른 곳에서 바뀌었어요. 다시 열어 주세요.</string>
+    <string name="pack_edit_save_failed">저장하지 못했어요. 팩은 그대로예요.</string>
+    <string name="pack_edit_website_bad">웹 주소가 아니에요</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="other">소리 %1$d개</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="other">%1$d번 누름</item>
+    </plurals>
+</resources>

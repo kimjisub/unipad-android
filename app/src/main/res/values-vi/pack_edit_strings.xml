@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">Sửa pack</string>
+    <string name="pack_edit_tab_sound">Âm thanh</string>
+    <string name="pack_edit_tab_info">Thông tin pack</string>
+    <string name="pack_edit_undo">Hoàn tác</string>
+    <string name="pack_edit_redo">Làm lại</string>
+    <string name="pack_edit_save">Lưu</string>
+    <string name="pack_edit_pad">Pad %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">Chuỗi %1$d, mỗi lần nhấn một âm</string>
+    <string name="pack_edit_seconds">%1$s giây</string>
+    <string name="pack_edit_add_sound">Thêm âm thanh</string>
+    <string name="pack_edit_from_device">Từ thiết bị này</string>
+    <string name="pack_edit_from_pack">Từ pack này</string>
+    <string name="pack_edit_repeat">Lặp lại</string>
+    <string name="pack_edit_repeat_times">%1$d lần</string>
+    <string name="pack_edit_repeat_held">Khi đang giữ</string>
+    <string name="pack_edit_then_chain">Sau đó sang chuỗi</string>
+    <string name="pack_edit_stay">Giữ nguyên</string>
+    <string name="pack_edit_remove_sound">Bỏ âm thanh</string>
+    <string name="pack_edit_listen">Nghe %1$s</string>
+    <string name="pack_edit_move_up">Chuyển lên</string>
+    <string name="pack_edit_move_down">Chuyển xuống</string>
+    <string name="pack_edit_no_sound">Không có âm thanh</string>
+    <string name="pack_edit_no_auto_play">Chưa có tự động phát</string>
+    <string name="pack_edit_record">Gõ để ghi</string>
+    <string name="pack_edit_stop_record">Dừng ghi</string>
+    <string name="pack_edit_play_from">Phát từ đây</string>
+    <string name="pack_edit_stop">Dừng</string>
+    <string name="pack_edit_shorter">Ngắn hơn 10 ms</string>
+    <string name="pack_edit_longer">Dài hơn 10 ms</string>
+    <string name="pack_edit_remove_step">Xóa bước</string>
+    <string name="pack_edit_gap">Chờ đến bước sau</string>
+    <string name="pack_edit_gap_was">%1$d ms, trước đó %2$d ms</string>
+    <string name="pack_edit_step">Bước %1$d, pad %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">Thay tự động phát hiện tại?</string>
+    <string name="pack_edit_leave_title">Thoát mà không lưu?</string>
+    <string name="pack_edit_discard">Bỏ thay đổi</string>
+    <string name="pack_edit_keep">Sửa tiếp</string>
+    <string name="pack_edit_saved">Đã lưu</string>
+    <string name="pack_edit_read_only">Không thể thay đổi thư mục của pack này</string>
+    <string name="pack_edit_no_space">Không đủ dung lượng</string>
+    <string name="pack_edit_changed_outside">Pack đã bị thay đổi ở nơi khác. Hãy mở lại.</string>
+    <string name="pack_edit_save_failed">Không lưu được. Pack vẫn như cũ.</string>
+    <string name="pack_edit_website_bad">Không phải địa chỉ web</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="other">%1$d âm thanh</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="other">%1$d lần nhấn</item>
+    </plurals>
+</resources>

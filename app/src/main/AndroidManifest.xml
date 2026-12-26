@@ -87,6 +87,13 @@
 			android:screenOrientation="sensorLandscape"
 			tools:ignore="DiscouragedApi,LockedOrientationActivity" />
 		<activity
+			android:name=".activity.PackEditActivity"
+			android:windowSoftInputMode="adjustResize"
+			android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize"
+			android:exported="false"
+			android:screenOrientation="sensorLandscape"
+			tools:ignore="DiscouragedApi,LockedOrientationActivity" />
+		<activity
 			android:name=".activity.ThemeActivity"
 			android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize"
 			android:screenOrientation="sensorLandscape"

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">Изменить пак</string>
+    <string name="pack_edit_tab_sound">Звуки</string>
+    <string name="pack_edit_tab_info">О паке</string>
+    <string name="pack_edit_undo">Отменить</string>
+    <string name="pack_edit_redo">Вернуть</string>
+    <string name="pack_edit_save">Сохранить</string>
+    <string name="pack_edit_pad">Пэд %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">Цепочка %1$d, по звуку на нажатие</string>
+    <string name="pack_edit_seconds">%1$s с</string>
+    <string name="pack_edit_add_sound">Добавить звук</string>
+    <string name="pack_edit_from_device">С этого устройства</string>
+    <string name="pack_edit_from_pack">Из этого пака</string>
+    <string name="pack_edit_repeat">Повтор</string>
+    <string name="pack_edit_repeat_times">%1$d×</string>
+    <string name="pack_edit_repeat_held">Пока удерживается</string>
+    <string name="pack_edit_then_chain">Затем цепочка</string>
+    <string name="pack_edit_stay">Не менять</string>
+    <string name="pack_edit_remove_sound">Убрать звук</string>
+    <string name="pack_edit_listen">Прослушать %1$s</string>
+    <string name="pack_edit_move_up">Переместить вверх</string>
+    <string name="pack_edit_move_down">Переместить вниз</string>
+    <string name="pack_edit_no_sound">Нет звука</string>
+    <string name="pack_edit_no_auto_play">Автовоспроизведения пока нет</string>
+    <string name="pack_edit_record">Записать нажатиями</string>
+    <string name="pack_edit_stop_record">Закончить запись</string>
+    <string name="pack_edit_play_from">Играть отсюда</string>
+    <string name="pack_edit_stop">Остановить</string>
+    <string name="pack_edit_shorter">На 10 мс короче</string>
+    <string name="pack_edit_longer">На 10 мс длиннее</string>
+    <string name="pack_edit_remove_step">Удалить шаг</string>
+    <string name="pack_edit_gap">Пауза до следующего</string>
+    <string name="pack_edit_gap_was">%1$d мс, было %2$d мс</string>
+    <string name="pack_edit_step">Шаг %1$d, пэд %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">Заменить текущее автовоспроизведение?</string>
+    <string name="pack_edit_leave_title">Выйти без сохранения?</string>
+    <string name="pack_edit_discard">Не сохранять</string>
+    <string name="pack_edit_keep">Продолжить</string>
+    <string name="pack_edit_saved">Сохранено</string>
+    <string name="pack_edit_read_only">Папку этого пака нельзя изменить</string>
+    <string name="pack_edit_no_space">Недостаточно места</string>
+    <string name="pack_edit_changed_outside">Пак изменён в другом месте. Откройте его снова.</string>
+    <string name="pack_edit_save_failed">Не удалось сохранить. Пак не изменён.</string>
+    <string name="pack_edit_website_bad">Это не веб-адрес</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="one">%1$d звук</item>
+        <item quantity="few">%1$d звука</item>
+        <item quantity="many">%1$d звуков</item>
+        <item quantity="other">%1$d звука</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="one">%1$d нажатие</item>
+        <item quantity="few">%1$d нажатия</item>
+        <item quantity="many">%1$d нажатий</item>
+        <item quantity="other">%1$d нажатия</item>
+    </plurals>
+</resources>

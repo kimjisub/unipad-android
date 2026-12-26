@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_edit_open">पैक संपादित करें</string>
+    <string name="pack_edit_tab_sound">साउंड</string>
+    <string name="pack_edit_tab_info">पैक की जानकारी</string>
+    <string name="pack_edit_undo">पहले जैसा करें</string>
+    <string name="pack_edit_redo">फिर से करें</string>
+    <string name="pack_edit_save">सहेजें</string>
+    <string name="pack_edit_pad">पैड %1$d-%2$d</string>
+    <string name="pack_edit_pad_in_turn">चेन %1$d, हर बार दबाने पर अगला साउंड</string>
+    <string name="pack_edit_seconds">%1$s से॰</string>
+    <string name="pack_edit_add_sound">साउंड जोड़ें</string>
+    <string name="pack_edit_from_device">इस डिवाइस से</string>
+    <string name="pack_edit_from_pack">इसी पैक से</string>
+    <string name="pack_edit_repeat">दोहराव</string>
+    <string name="pack_edit_repeat_times">%1$d बार</string>
+    <string name="pack_edit_repeat_held">दबाए रखने तक</string>
+    <string name="pack_edit_then_chain">फिर इस चेन पर</string>
+    <string name="pack_edit_stay">वहीं रहें</string>
+    <string name="pack_edit_remove_sound">साउंड हटाएँ</string>
+    <string name="pack_edit_listen">%1$s सुनें</string>
+    <string name="pack_edit_move_up">ऊपर ले जाएँ</string>
+    <string name="pack_edit_move_down">नीचे ले जाएँ</string>
+    <string name="pack_edit_no_sound">कोई साउंड नहीं</string>
+    <string name="pack_edit_no_auto_play">अभी कोई ऑटोप्ले नहीं</string>
+    <string name="pack_edit_record">बजाकर रिकॉर्ड करें</string>
+    <string name="pack_edit_stop_record">रिकॉर्डिंग खत्म करें</string>
+    <string name="pack_edit_play_from">यहाँ से चलाएँ</string>
+    <string name="pack_edit_stop">रोकें</string>
+    <string name="pack_edit_shorter">10 ms कम</string>
+    <string name="pack_edit_longer">10 ms ज़्यादा</string>
+    <string name="pack_edit_remove_step">चरण हटाएँ</string>
+    <string name="pack_edit_gap">अगले तक का अंतराल</string>
+    <string name="pack_edit_gap_was">%1$d ms, पहले %2$d ms</string>
+    <string name="pack_edit_step">चरण %1$d, पैड %2$d-%3$d</string>
+    <string name="pack_edit_replace_title">मौजूदा ऑटोप्ले बदलें?</string>
+    <string name="pack_edit_leave_title">बिना सहेजे बाहर निकलें?</string>
+    <string name="pack_edit_discard">बदलाव छोड़ें</string>
+    <string name="pack_edit_keep">संपादन जारी रखें</string>
+    <string name="pack_edit_saved">सहेजा गया</string>
+    <string name="pack_edit_read_only">इस पैक का फ़ोल्डर बदला नहीं जा सकता</string>
+    <string name="pack_edit_no_space">स्टोरेज में जगह कम है</string>
+    <string name="pack_edit_changed_outside">पैक कहीं और बदला गया है। इसे फिर से खोलें।</string>
+    <string name="pack_edit_save_failed">सहेजा नहीं जा सका। पैक पहले जैसा ही है।</string>
+    <string name="pack_edit_website_bad">यह वेब पता नहीं है</string>
+    <plurals name="pack_edit_sound_count">
+        <item quantity="one">%1$d साउंड</item>
+        <item quantity="other">%1$d साउंड</item>
+    </plurals>
+    <plurals name="pack_edit_press_count">
+        <item quantity="one">%1$d बार दबाना</item>
+        <item quantity="other">%1$d बार दबाना</item>
+    </plurals>
+</resources>
