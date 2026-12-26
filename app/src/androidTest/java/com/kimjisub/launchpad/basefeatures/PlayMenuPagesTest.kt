@@ -128,11 +128,16 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         val reason = screen.text(R.string.sound_output_unavailable_state)
         for (mode in listOf(R.string.autoPlay, R.string.guidePlay, R.string.stepPractice)) {
             val label = screen.text(mode)
-            // The option is the label's parent, which takes the press and merges the label.
-            assertFalse("$label can still be chosen", screen.node(By.text(label)).parent.isEnabled)
+            // The line takes the press; its label is a node of its own below it.
+            val tag = when (mode) {
+                R.string.autoPlay -> PlayMode.AutoPlay
+                R.string.guidePlay -> PlayMode.GuidePlay
+                else -> PlayMode.StepPractice
+            }
+            assertFalse("$label can still be chosen", screen.node(By.res("play_mode_$tag")).isEnabled)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // The state is on the option, which holds the label or is its parent.
-                val nodes = withText(screen.automation().rootInActiveWindow, label).flatMap { listOfNotNull(it, it.parent) }
+                // The state is on the line, one or two levels above the label.
+                val nodes = withText(screen.automation().rootInActiveWindow, label).flatMap { listOfNotNull(it, it.parent, it.parent?.parent) }
                 assertTrue("$label does not say why: ${nodes.map { it.stateDescription }}", nodes.any { it.stateDescription?.toString() == reason })
             }
         }

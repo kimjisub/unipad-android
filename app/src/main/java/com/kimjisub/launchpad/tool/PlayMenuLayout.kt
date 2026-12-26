@@ -197,7 +197,11 @@ object PlayMenuLayout {
 
 	/** The whole window: the arrangement that leaves the least to scroll. */
 	private fun full(safe: IntRect, needs: Needs): Menu {
-		class Option(val menu: Menu, val hidden: Int, val cost: Float)
+		class Option(val menu: Menu, val hidden: Int, val cost: Float) {
+			/** What shows of the modes under the problems, up to a line and the start of the next, which tells that the list scrolls. */
+			val modesShown: Int = (menu.list.height - (if (menu.form.stacked) 1 else 2) * needs.bar - needs.problems[menu.rowColumns - 1])
+				.coerceAtMost(needs.rowHeight + needs.rowHeight / 4)
+		}
 		val options = mutableListOf<Option>()
 		for (rowColumns in 1..MAX_ROW_COLUMNS) needs.cells.forEachIndexed { wrap, cell ->
 			val cost = (rowColumns - 1) * ROW_COLUMN_COST + wrap * WRAP_COST
@@ -228,7 +232,7 @@ object PlayMenuLayout {
 				}
 			}
 		}
-		return options.minWithOrNull(compareBy<Option> { it.hidden }.thenBy { it.cost })?.menu
+		return options.minWithOrNull(compareByDescending<Option> { it.modesShown }.thenBy { it.hidden }.thenBy { it.cost })?.menu
 			// Narrower than the menu's own rows: one column of each, cut to the window's width.
 			?: fullStacked(safe, needs, 1, needs.cells.last(), (safe.width / needs.cells.last().width).coerceAtLeast(1))
 	}

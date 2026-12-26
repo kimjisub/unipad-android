@@ -194,6 +194,15 @@ class PlayMenuLayoutTest {
 		assertNull("A 360 dp square has no room for pads beside the menu", choose(Screen("360x320", 360, 320)).stage)
 	}
 
+	/** Under a problem, a very low window still shows a mode and that more follow. */
+	@Test
+	fun aVeryLowWindowStillShowsTheModesUnderAProblem() {
+		val needs = needs(problems = listOf(48, 48))
+		val menu = PlayMenuLayout.choose(IntSize(320, 240), IntRect(0, 0, 0, 16), IntRect(80, 4, 260, 220), needs)
+		val bars = if (menu.form.stacked) 1 else 2
+		assertTrue("$menu", menu.list.height - bars * needs.bar >= 48 + needs.rowHeight)
+	}
+
 	@Test
 	fun thePadsAreNeverDrawnSmallerThanTheLimitOrOutOfShape() {
 		for (names in Names.entries) for (proLight in listOf(false, true)) for (screen in screens) {
