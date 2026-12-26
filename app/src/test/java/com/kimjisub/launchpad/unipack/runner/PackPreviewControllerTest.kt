@@ -70,6 +70,25 @@ class PackPreviewControllerTest {
 		main.runPosted()
 	}
 
+	/** The editor gave the chosen pack an auto play, or changed the one found silent before. */
+	@Test
+	fun aPackReadAgainShowsItsControlForWhatItHasNow() {
+		silentPacks += "/a"
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		finishReads()
+		assertEquals(State.HIDDEN, controller.display.state)
+		silentPacks -= "/a"
+		controller.reread("/a", hasAutoPlay = true)
+		assertEquals("It does not start by itself", State.STOPPED, controller.display.state)
+		controller.toggle()
+		finishReads()
+		assertTrue(players.single().started)
+		controller.reread("/b", hasAutoPlay = false)
+		assertEquals(State.PLAYING, controller.display.state)
+		controller.reread("/a", hasAutoPlay = false)
+		assertEquals(State.HIDDEN, controller.display.state)
+	}
+
 	@Test
 	fun touchingARowStartsAtOnce() {
 		controller.select("/a", hasAutoPlay = true, byTouch = true)

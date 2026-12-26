@@ -65,6 +65,14 @@ class PackPreviewController(
 		if (byTouch) begin() else main.postDelayed(dwell, dwellMs)
 	}
 
+	/** The files of [path] may have changed: whether its auto play is heard is found out again. */
+	fun reread(path: String, hasAutoPlay: Boolean) {
+		silent.remove(path)
+		if (path != display.path) return
+		stop()
+		show(Display(path, if (hasAutoPlay) State.STOPPED else State.HIDDEN))
+	}
+
 	/** The row's control: stops a playing preview, or starts it even where it does not start by itself. */
 	fun toggle() {
 		when (display.state) {
