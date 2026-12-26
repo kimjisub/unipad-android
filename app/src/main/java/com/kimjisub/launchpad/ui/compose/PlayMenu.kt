@@ -150,6 +150,8 @@ private val PAGE_WIDTH = 480.dp
 private const val ROW_LINES = 2
 private const val CELL_LINES = 3
 private const val SCAN_STEPS = 12
+/** Wider than any window, and within what [Constraints] can hold beside an unlimited height. */
+private const val ONE_LINE_WIDTH = 30_000
 // As dim as the play button while it cannot start.
 private const val UNAVAILABLE_ALPHA = 0.4f
 
@@ -209,8 +211,8 @@ private fun Modifier.labelWidth(widths: List<Int>): Modifier = layout { measurab
 internal fun playMenuNeeds(content: PlayMenuContent, measurer: TextMeasurer, density: Density): PlayMenuLayout.Needs = with(density) {
 	val bar = maxOf(
 		BAR.roundToPx(),
-		measurer.heightAt(content.title, TitleStyle, Int.MAX_VALUE / 4).let { title ->
-			title + measurer.heightAt(content.size, SubtitleStyle, Int.MAX_VALUE / 4)
+		measurer.heightAt(content.title, TitleStyle, ONE_LINE_WIDTH).let { title ->
+			title + measurer.heightAt(content.size, SubtitleStyle, ONE_LINE_WIDTH)
 		} + 2.dp.roundToPx(),
 	)
 	val besideLabel = (ROW_START + ROW_ICON + ROW_ICON_GAP + ROW_END).roundToPx()
