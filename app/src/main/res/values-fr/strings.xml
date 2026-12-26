@@ -86,11 +86,6 @@
 	<string name="record">Enregistrer</string>
 	<string name="hideUI">Masquer l\'interface</string>
 	<string name="watermark">Filigrane</string>
-	<string name="proLightMode">Mode Pro Light</string>
-	<string name="play_section_play_mode">Mode de jeu</string>
-	<string name="play_section_performance">Performance</string>
-	<string name="play_section_display">Affichage</string>
-	<string name="play_section_tools">Outils</string>
 	<string name="autoMapping">Mappage Automatique</string>
 	<string name="autoMappingRunning">Mappage Automatique…</string>
 	<string name="play_info_untitled">Sans titre</string>
@@ -384,8 +379,6 @@
 	<string name="first_play_help_output">Si des écouteurs ou un appareil Bluetooth sont connectés, le son y est diffusé.</string>
 	<string name="first_play_help_silent_pads">Certains pads n\'ont pas de son. Essayez-en un autre.</string>
 	<string name="first_play_help_back">Retour au jeu</string>
-	<string name="first_play_menu_help">Aide pour jouer</string>
-	<string name="first_play_menu_help_desc">En l\'absence de son</string>
 	<string name="first_play_set_title">Revoir les conseils de première utilisation</string>
 
 	<!-- Section challenge -->

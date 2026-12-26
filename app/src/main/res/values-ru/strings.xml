@@ -86,11 +86,6 @@
 	<string name="record">Запись</string>
 	<string name="hideUI">Скрыть UI</string>
 	<string name="watermark">Водяной знак</string>
-	<string name="proLightMode">Режим Pro Light</string>
-	<string name="play_section_play_mode">Режим игры</string>
-	<string name="play_section_performance">Исполнение</string>
-	<string name="play_section_display">Экран</string>
-	<string name="play_section_tools">Инструменты</string>
 	<string name="autoMapping">Авто-маппинг</string>
 	<string name="autoMappingRunning">Авто-маппинг…</string>
 	<string name="play_info_untitled">Без названия</string>
@@ -385,8 +380,6 @@
 	<string name="first_play_help_output">Если подключены наушники или Bluetooth, звук идёт туда.</string>
 	<string name="first_play_help_silent_pads">У некоторых пэдов нет звука. Попробуйте другой пэд.</string>
 	<string name="first_play_help_back">Вернуться к игре</string>
-	<string name="first_play_menu_help">Помощь в игре</string>
-	<string name="first_play_menu_help_desc">Если нет звука</string>
 	<string name="first_play_set_title">Снова показать подсказки для первой игры</string>
 
 	<!-- Section challenge -->

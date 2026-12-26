@@ -97,7 +97,6 @@
 	<string name="record">Enregistrer</string>
 	<string name="hideUI">Hide UI</string>
 	<string name="watermark">Watermark</string>
-	<string name="proLightMode">Pro Light Mode</string>
 
 	<!--Version-->
 	<string name="newVersionFound">Nouvelle version détectée.</string>

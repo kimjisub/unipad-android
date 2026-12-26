@@ -86,11 +86,6 @@
 	<string name="record">रिकॉर्ड</string>
 	<string name="hideUI">UI छुपाएं</string>
 	<string name="watermark">वॉटरमार्क</string>
-	<string name="proLightMode">प्रो लाइट मोड</string>
-	<string name="play_section_play_mode">प्ले मोड</string>
-	<string name="play_section_performance">प्रदर्शन</string>
-	<string name="play_section_display">डिस्प्ले</string>
-	<string name="play_section_tools">टूल्स</string>
 	<string name="autoMapping">स्वचालित मैपिंग</string>
 	<string name="autoMappingRunning">स्वचालित मैपिंग…</string>
 	<string name="play_info_untitled">शीर्षकहीन</string>
@@ -383,8 +378,6 @@
 	<string name="first_play_help_output">अगर ईयरफ़ोन या ब्लूटूथ जुड़ा है, तो आवाज़ वहीं से आती है।</string>
 	<string name="first_play_help_silent_pads">कुछ पैड में आवाज़ नहीं होती। कोई दूसरा पैड टैप करें।</string>
 	<string name="first_play_help_back">बजाने पर लौटें</string>
-	<string name="first_play_menu_help">बजाने में मदद</string>
-	<string name="first_play_menu_help_desc">जब आवाज़ न आए</string>
 	<string name="first_play_set_title">पहली बार बजाने के सुझाव फिर से दिखाएँ</string>
 
 	<!-- Section challenge -->

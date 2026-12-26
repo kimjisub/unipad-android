@@ -86,11 +86,6 @@
 	<string name="record">录制</string>
 	<string name="hideUI">隐藏UI</string>
 	<string name="watermark">UI灯光</string>
-	<string name="proLightMode">Pro灯光模式</string>
-	<string name="play_section_play_mode">演奏模式</string>
-	<string name="play_section_performance">效果</string>
-	<string name="play_section_display">显示</string>
-	<string name="play_section_tools">工具</string>
 	<string name="autoMapping">自动映射</string>
 	<string name="autoMappingRunning">自动映射…</string>
 	<string name="play_info_untitled">无标题</string>
@@ -384,8 +379,6 @@
 	<string name="first_play_help_output">如果连接了耳机或蓝牙，声音会从那里播放。</string>
 	<string name="first_play_help_silent_pads">有些打击垫没有声音。请试试其他打击垫。</string>
 	<string name="first_play_help_back">返回演奏</string>
-	<string name="first_play_menu_help">演奏帮助</string>
-	<string name="first_play_menu_help_desc">没有声音时</string>
 	<string name="first_play_set_title">重新显示首次演奏提示</string>
 
 	<!-- Section challenge -->

@@ -86,11 +86,6 @@
 	<string name="record">Rakam</string>
 	<string name="hideUI">Sembunyikan UI</string>
 	<string name="watermark">Tera Air</string>
-	<string name="proLightMode">Mod Pro Light</string>
-	<string name="play_section_play_mode">Mod Bermain</string>
-	<string name="play_section_performance">Persembahan</string>
-	<string name="play_section_display">Paparan</string>
-	<string name="play_section_tools">Alatan</string>
 	<string name="autoMapping">Pemetaan Automatik</string>
 	<string name="autoMappingRunning">Pemetaan Automatik…</string>
 	<string name="play_info_untitled">Tanpa tajuk</string>
@@ -382,8 +377,6 @@
 	<string name="first_play_help_output">Jika fon telinga atau Bluetooth disambungkan, bunyi keluar di sana.</string>
 	<string name="first_play_help_silent_pads">Sesetengah pad tiada bunyi. Cuba pad lain.</string>
 	<string name="first_play_help_back">Kembali bermain</string>
-	<string name="first_play_menu_help">Bantuan bermain</string>
-	<string name="first_play_menu_help_desc">Jika tiada bunyi</string>
 	<string name="first_play_set_title">Tunjukkan semula tip main kali pertama</string>
 
 	<!-- Section challenge -->

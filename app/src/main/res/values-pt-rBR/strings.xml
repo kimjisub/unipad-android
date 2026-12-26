@@ -86,11 +86,6 @@
 	<string name="record">Gravar</string>
 	<string name="hideUI">Ocultar UI</string>
 	<string name="watermark">Marca d\'água</string>
-	<string name="proLightMode">Modo Pro Light</string>
-	<string name="play_section_play_mode">Modo de jogo</string>
-	<string name="play_section_performance">Execução</string>
-	<string name="play_section_display">Exibição</string>
-	<string name="play_section_tools">Ferramentas</string>
 	<string name="autoMapping">Mapeamento Automático</string>
 	<string name="autoMappingRunning">Mapeamento Automático…</string>
 	<string name="play_info_untitled">Sem título</string>
@@ -384,8 +379,6 @@
 	<string name="first_play_help_output">Se houver fones de ouvido ou Bluetooth conectados, o som sai por lá.</string>
 	<string name="first_play_help_silent_pads">Alguns pads não têm som. Tente outro pad.</string>
 	<string name="first_play_help_back">Voltar a tocar</string>
-	<string name="first_play_menu_help">Ajuda para tocar</string>
-	<string name="first_play_menu_help_desc">Se não houver som</string>
 	<string name="first_play_set_title">Mostrar de novo as dicas iniciais</string>
 
 	<!-- Section challenge -->

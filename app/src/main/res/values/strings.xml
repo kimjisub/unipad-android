@@ -86,11 +86,6 @@
 	<string name="record">Record</string>
 	<string name="hideUI">Hide UI</string>
 	<string name="watermark">Watermark</string>
-	<string name="proLightMode">Pro Light Mode</string>
-	<string name="play_section_play_mode">Play Mode</string>
-	<string name="play_section_performance">Performance</string>
-	<string name="play_section_display">Display</string>
-	<string name="play_section_tools">Tools</string>
 	<string name="autoMapping">Auto Mapping</string>
 	<string name="autoMappingRunning">Auto Mapping…</string>
 	<string name="play_info_untitled">Untitled</string>
@@ -472,8 +467,6 @@
 	<string name="first_play_help_output">If earphones or Bluetooth are connected, the sound plays there.</string>
 	<string name="first_play_help_silent_pads">Some pads have no sound. Try another pad.</string>
 	<string name="first_play_help_back">Back to playing</string>
-	<string name="first_play_menu_help">Playing help</string>
-	<string name="first_play_menu_help_desc">If there\'s no sound</string>
 	<string name="first_play_set_title">Show first-play tips again</string>
 
 	<!-- Section challenge -->

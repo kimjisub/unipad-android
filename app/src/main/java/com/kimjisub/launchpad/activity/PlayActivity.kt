@@ -12,10 +12,8 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.compose.ui.semantics.heading
-import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.core.view.children
 import androidx.core.view.isVisible
 import android.media.AudioManager
@@ -40,28 +38,21 @@ import androidx.activity.compose.setContent
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
@@ -90,10 +81,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Switch
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -105,13 +94,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
@@ -131,15 +117,9 @@ import androidx.compose.runtime.SideEffect
 import com.kimjisub.launchpad.ui.compose.moveScreenReaderFocusToFocused
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.layout
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.offset
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
@@ -151,18 +131,14 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import com.kimjisub.launchpad.ui.compose.resizeVerticalScroll
 import com.kimjisub.design.touch.PadTouchTracker
 import com.kimjisub.design.view.ChainView
 import com.kimjisub.design.view.PadView
@@ -200,8 +176,6 @@ import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.Log.log
 import com.kimjisub.launchpad.tool.PlayLayout
 import com.kimjisub.launchpad.tool.TraceLogText
-import com.kimjisub.launchpad.ui.compose.PlayModeOption
-import com.kimjisub.launchpad.ui.compose.PlayModeSelector
 import com.kimjisub.launchpad.ui.compose.PackProblemAction
 import com.kimjisub.launchpad.ui.compose.PackFailureContent
 import com.kimjisub.launchpad.tool.splitties.browse
@@ -231,8 +205,6 @@ import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.CHAIN_INDEX_OFFSET
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.CIRCLE_ARRAY_SIZE
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.LED_BLUE
-import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.LOCKED_ALPHA
-import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.MAX_CHAIN_BUTTONS
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.TOP_BAR_COUNT
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.VOLUME_LEVELS
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.CheckBoxState
@@ -243,9 +215,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
-import android.content.Intent
 import kotlin.math.roundToInt
 import org.koin.android.ext.android.getKoin
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.round
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
+import com.kimjisub.launchpad.tool.PlayMenuLayout
+import com.kimjisub.launchpad.ui.compose.PlayMenu
+import com.kimjisub.launchpad.ui.compose.PlayMenuContent
+import com.kimjisub.launchpad.ui.compose.PlayMenuProblem
+import com.kimjisub.launchpad.ui.compose.PlayMenuRow
+import com.kimjisub.launchpad.ui.compose.PlayMenuSwitch
+import com.kimjisub.launchpad.ui.compose.rememberPlayMenuNeeds
 
 class PlayActivity : BaseActivity() {
 
@@ -274,31 +262,24 @@ class PlayActivity : BaseActivity() {
 	private var theme by mutableStateOf<IThemeResources?>(null)
 	private var logoLedColor by mutableIntStateOf(0)
 	private var startReady by mutableStateOf(false)
-	// The open menu's width in pixels, safe-area padding included, so a notice can sit beside it.
-	private var optionPanelWidthPx = 0
+	/** The open menu as drawn last, so a notice can keep to the pads between its parts. */
+	private var openMenu: PlayMenuLayout.Menu? = null
+	/** A page of the menu lies over the pads as well. */
+	private var pageCoversPads = false
 	/** Where the notice showing now sits in the window, so the open menu can keep its rows clear of it. */
-	private data class NoticePosition(val view: View, val bounds: IntRect, val controlsTopAtChange: Int?)
+	private data class NoticePosition(val view: View, val bounds: IntRect)
 	private var noticeInWindow by mutableStateOf<NoticePosition?>(null)
-	/**
-	 * Where the menu's play controls start, and where they started when a mapping or restore was confirmed. Rows above
-	 * them come or go with it (the section challenge row goes with a mapping and comes back with a restore), most often
-	 * before its notice shows; a notice over the menu lifts the rows from where they were when it was confirmed.
-	 */
-	private var controlsTop by mutableIntStateOf(0)
-	private var controlsTopAtChange: Int? = null
-	/** The play indicator sits above the pads in its short form: the space beside them is too narrow. */
-	private var indicatorAbove by mutableStateOf(false)
 	/**
 	 * The play indicator's box is drawn. Where it fits neither beside nor above the pads it is not, and
 	 * the menu button's "!" alone tells a failure or a lost output. Written while the play screen is measured.
 	 */
 	private var indicatorDrawn by mutableStateOf(true)
 	/**
-	 * The indicator's box is left out while the menu is open over it: above the pads it lies under the
-	 * menu's translucent panel, beside the menu's title. [indicatorDrawn] itself is kept.
+	 * The indicator's box is left out while the menu is open: the menu takes the free space around the
+	 * pads, where the box is. [indicatorDrawn] itself is kept.
 	 */
 	private val indicatorUnderMenu: Boolean
-		get() = vm.isOptionWindowVisible && indicatorAbove && indicatorDrawn
+		get() = vm.isOptionWindowVisible && indicatorDrawn
 	/** The menu button marks a lost output: the indicator's box has no room or is under the open menu. */
 	private val outputLostOnMenuButton: Boolean
 		get() = vm.playbackAudioUnavailable && (!indicatorDrawn || indicatorUnderMenu)
@@ -434,13 +415,7 @@ class PlayActivity : BaseActivity() {
 		}
 
 		override fun showToast(resId: Int) {
-			// Only this change's result takes its starting position. A preceding notice may still be leaving.
-			val from = when (resId) {
-				string.autoMappingSaved, string.autoMappingFailed, string.autoPlayRestored, string.autoPlayRestoreFailed ->
-					controlsTopAtChange.also { controlsTopAtChange = null }
-				else -> null
-			}
-			showNotice(getString(resId), from)
+			showNotice(getString(resId))
 		}
 
 		override fun showStartFailure(resId: Int) {
@@ -529,7 +504,7 @@ class PlayActivity : BaseActivity() {
 					} else if (vm.isOptionWindowVisible) {
 						when (vm.menuPage) {
 							MenuPage.RETRY_CONFIRM -> vm.menuPage = MenuPage.SOUND_FAILURES
-							MenuPage.PACK_ISSUES, MenuPage.SOUND_FAILURES -> vm.menuPage = MenuPage.MAIN
+							MenuPage.TRACE, MenuPage.PACK_ISSUES, MenuPage.SOUND_FAILURES -> vm.menuPage = MenuPage.MAIN
 							MenuPage.MAIN -> vm.toggleOptionWindow(false)
 						}
 					} else {
@@ -548,10 +523,7 @@ class PlayActivity : BaseActivity() {
 						confirmButton = {
 							PressOverlayTextButton(enabled = !vm.autoMappingActive, onClick = {
 								autoPlayChangeDialog = null
-								controlsTopAtChange = controlsTop
 								if (restore) vm.restoreAutoPlay() else vm.autoMapping()
-								// A refused change has no result notice to take the position.
-								if (!vm.autoMappingActive) controlsTopAtChange = null
 							}) { Text(stringResource(if (restore) string.autoPlayRestoreApply else string.autoMappingApply)) }
 						},
 						dismissButton = {
@@ -658,29 +630,27 @@ class PlayActivity : BaseActivity() {
 	}
 
 	/**
-	 * A short notice at the bottom of the screen. While the menu is open it sits beside the menu, not over
-	 * it: a notice over the bottom rows took the tap meant for them (such as "Restore previous autoplay"
-	 * right after a restore) until it went away.
+	 * A short notice at the bottom of the screen. While the menu is open it lies over the pads between the
+	 * menu's parts, which take no touch then: over the menu it would take the tap meant for a row.
 	 */
-	private fun showNotice(text: CharSequence, controlsAtChange: Int? = null) {
+	private fun showNotice(text: CharSequence) {
 		val snackbar = Snackbar.make(findViewById(android.R.id.content), text, Snackbar.LENGTH_SHORT)
-		keepClearOfOptionPanel(snackbar.view)
-		trackNoticePosition(snackbar, controlsAtChange)
+		keepToThePads(snackbar.view)
+		trackNoticePosition(snackbar)
 		snackbar.show()
 	}
 
 	/**
-	 * Where there is no room beside the menu (a small split screen), the notice still lies over the menu's bottom.
-	 * Its position lets the menu add that much room below its rows and lift them above it while it shows.
+	 * Where the menu covers the pads, or leaves them too narrow for a notice, the notice still lies over the
+	 * menu's bottom. Its position lets the menu end above it while it shows.
 	 */
-	private fun trackNoticePosition(snackbar: Snackbar, controlsAtChange: Int?) {
+	private fun trackNoticePosition(snackbar: Snackbar) {
 		val notice = snackbar.view
 		val measure = View.OnLayoutChangeListener { view, left, top, right, bottom, _, _, _, _ ->
 			val parent = view.parent as? View ?: return@OnLayoutChangeListener
 			val at = IntArray(2).also(parent::getLocationInWindow)
-			noticeInWindow = NoticePosition(
-				view, IntRect(at[0] + left, at[1] + top, at[0] + right, at[1] + bottom), controlsAtChange,
-			)
+			val screen = screenCoordinates?.takeIf { it.isAttached }?.positionInWindow()?.round() ?: IntOffset.Zero
+			noticeInWindow = NoticePosition(view, IntRect(at[0] + left, at[1] + top, at[0] + right, at[1] + bottom).translate(-screen))
 		}
 		notice.addOnLayoutChangeListener(measure)
 		snackbar.addCallback(object : BaseTransientBottomBar.BaseCallback<Snackbar>() {
@@ -694,21 +664,23 @@ class PlayActivity : BaseActivity() {
 		})
 	}
 
-	private fun keepClearOfOptionPanel(notice: View) {
-		val panel = optionPanelWidthPx
-		if (!vm.isOptionWindowVisible || panel <= 0) return
+	private fun keepToThePads(notice: View) {
+		if (!vm.isOptionWindowVisible || pageCoversPads) return
+		val pads = openMenu?.stage ?: return
 		val content = findViewById<View>(android.R.id.content)
 		val lp = notice.layoutParams as? FrameLayout.LayoutParams ?: return
-		// A window too narrow for a notice beside the menu (a small split screen) keeps it in its usual place.
-		// On tablets the notice has a minimum width of its own, so it needs at least that much room as well.
-		val room = content.width - panel - lp.leftMargin - lp.rightMargin
-		if (room < maxOf(NOTICE_MIN_WIDTH_DP * resources.displayMetrics.density, notice.minimumWidth.toFloat())) return
-		// On tablets the notice is centred on the screen, and a margin on the menu's side would only shift it toward
-		// the other edge and past it. Starting it at the free side keeps it whole and clear of the menu.
+		if (pads.width < NOTICE_MIN_WIDTH_DP * resources.displayMetrics.density) return
+		// The notice takes these margins as its own and adds the system bars to them.
+		val bars = ViewCompat.getRootWindowInsets(content)
+			?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) ?: Insets.NONE
+		// On tablets a notice is centred on the window with a least width of its own; the pads may be neither.
 		lp.gravity = Gravity.BOTTOM or Gravity.START
-		// The menu sits at the end edge. The notice takes these margins as its own and adds the system bars to them,
-		// so with navigation buttons beside the menu it stops a little short of the menu rather than under it.
-		if (content.layoutDirection == View.LAYOUT_DIRECTION_RTL) lp.leftMargin += panel else lp.rightMargin += panel
+		notice.minimumWidth = minOf(notice.minimumWidth, pads.width)
+		lp.leftMargin = (pads.left - bars.left).coerceAtLeast(0)
+		lp.rightMargin = (content.width - pads.right - bars.right).coerceAtLeast(0)
+		if (openMenu?.form == PlayMenuLayout.Form.STACKED) {
+			lp.bottomMargin = (content.height - pads.bottom - bars.bottom).coerceAtLeast(0)
+		}
 		notice.layoutParams = lp
 	}
 
@@ -781,7 +753,7 @@ class PlayActivity : BaseActivity() {
 	 * sentence: the percentage and bar while sounds are prepared, and a red mark while some failed or the
 	 * output is lost, which opens the menu where they are listed. The box leaves once neither is left.
 	 *
-	 * Where the space left of the pads is too narrow it sits above them ([indicatorAbove]); where it fits
+	 * Where the space left of the pads is too narrow it sits above them; where it fits
 	 * nowhere, or while the section challenge is open, the box is not drawn. Its announcer stays on screen
 	 * in every case, so screen readers are told each change, the press and auto play guidance included.
 	 */
@@ -1010,17 +982,36 @@ class PlayActivity : BaseActivity() {
 		val logoLedBitmap = theme?.logoLed?.takeIf { vm.scbProLightMode.checked }?.let { logo ->
 			remember(logo) { logo.toBitmap().asImageBitmap() }
 		}
-		// The open menu covers the chain buttons, so Tab must not reach them behind it.
-		LaunchedEffect(vm.isOptionWindowVisible) { setChainsFocusable(!vm.isOptionWindowVisible) }
+		val menuOpen = vm.isOptionWindowVisible
+		// The chain buttons stay in view beside the open menu but take no press then, so neither Tab nor a
+		// screen reader must reach them.
+		LaunchedEffect(menuOpen, startReady) { setChainsReachable(!menuOpen) }
 		// A finger dragged onto the target is not a new press, and the target itself speaks for the pads.
 		LaunchedEffect(vm.challenge.active, startReady) {
 			applySlideMode()
 			padsContainer?.importantForAccessibility =
 				if (vm.challenge.active) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
 		}
+		// The menu goes where the closed screen leaves room around the pads; where that is too little, the
+		// pads move aside while it is open. The menu shown last is kept for its way out.
+		var screenSize by remember { mutableStateOf(IntSize.Zero) }
+		var padStage by remember { mutableStateOf(IntRect.Zero) }
+		val menuInsets = IntRect(leftInsetPx, topInsetPx, rightInsetPx, safeDrawing.getBottom(density))
+		val lastMenu = remember { arrayOfNulls<ShownPlayMenu>(1) }
+		if (menuOpen && startReady && screenSize != IntSize.Zero && padStage != IntRect.Zero) {
+			val content = playMenuContent()
+			val needs = rememberPlayMenuNeeds(content)
+			val menu = remember(screenSize, menuInsets, padStage, needs) { PlayMenuLayout.choose(screenSize, menuInsets, padStage, needs) }
+			lastMenu[0] = ShownPlayMenu(content, needs, menu)
+			SideEffect { openMenu = menu }
+		}
+		val shownMenu = lastMenu[0]
+		val movedStage = shownMenu?.menu?.stage?.takeIf { it != padStage }
+		val stageShift = animateFloatAsState(if (menuOpen && movedStage != null) 1f else 0f, tween(250), label = "play_stage")
+		val stageMoved by remember { derivedStateOf { stageShift.value > 0f } }
 		var challengeSpace by remember { mutableStateOf<ChallengeSpace?>(null) }
 
-		Box(modifier = Modifier.fillMaxSize().acceptEveryTouch().onPlaced { screenCoordinates = it }) {
+		Box(modifier = Modifier.fillMaxSize().acceptEveryTouch().onSizeChanged { screenSize = it }.onPlaced { screenCoordinates = it }) {
 			// Background - always visible
 			Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
 				theme?.playbg?.let { bg ->
@@ -1041,6 +1032,8 @@ class PlayActivity : BaseActivity() {
 				Box(
 					modifier = Modifier
 						.fillMaxSize()
+						// No layer at all while the menu is closed or leaves the pads where they are.
+						.then(if (stageMoved && movedStage != null) Modifier.moveStage(padStage, movedStage) { stageShift.value } else Modifier)
 						.windowInsetsPadding(safeDrawing.only(WindowInsetsSides.Vertical))
 						.onSizeChanged { playAreaSize = it }
 						.padding(PLAY_AREA_PADDING)
@@ -1229,7 +1222,6 @@ class PlayActivity : BaseActivity() {
 						// takes the screen while it is open and tells its own preparation.
 						val indicatorWidth = tipRight - tipLeft
 						val beside = indicatorWidth >= PLAY_INDICATOR_MIN_WIDTH.roundToPx()
-						if (indicatorAbove == beside) indicatorAbove = !beside
 						val indicatorPlaceable = if (beside) {
 							if (!indicatorDrawn) indicatorDrawn = true
 							measurables[11].measure(Constraints(maxWidth = indicatorWidth, maxHeight = constraints.maxHeight))
@@ -1249,6 +1241,17 @@ class PlayActivity : BaseActivity() {
 							if (indicatorDrawn != fits) indicatorDrawn = fits
 							placeable
 						}
+						// The pads with the chain strips that show something, in the window: what the open menu keeps in view.
+						val stage = listOfNotNull(
+							padBounds,
+							IntRect(leftPos, IntSize(leftPlaceable.width, leftPlaceable.height)).takeIf { chainSides.left },
+							IntRect(rightPos, IntSize(rightPlaceable.width, rightPlaceable.height)).takeIf { chainSides.right },
+							IntRect(topPos, IntSize(topPlaceable.width, topPlaceable.height)).takeIf { chainSides.top },
+							IntRect(bottomPos, IntSize(bottomPlaceable.width, bottomPlaceable.height)).takeIf { chainSides.bottom },
+						).filter { it.width > 0 && it.height > 0 }.reduceOrNull { all, part ->
+							IntRect(minOf(all.left, part.left), minOf(all.top, part.top), maxOf(all.right, part.right), maxOf(all.bottom, part.bottom))
+						}?.translate(IntOffset(paddingPx, topInsetPx + paddingPx)) ?: IntRect.Zero
+						if (padStage != stage) padStage = stage
 						if (vm.challenge.active) {
 							val gap = CHALLENGE_GAP.roundToPx()
 							val left = IntRect((leftInsetPx - paddingPx).coerceAtLeast(0), 0, (tipRight + tipGap - gap).coerceAtLeast(0), constraints.maxHeight)
@@ -1269,13 +1272,14 @@ class PlayActivity : BaseActivity() {
 							topPlaceable.place(topPos)
 							bottomPlaceable.place(bottomPos)
 							chromePlaceable.place(chromePos)
-							logoPlaceable?.place(logoRight - logoPlaceable.width, logoTop)
+							// The open menu takes the space around the pads, so what else is there waits.
+							if (!vm.isOptionWindowVisible) logoPlaceable?.place(logoRight - logoPlaceable.width, logoTop)
 							logoLedPlaceable.place(logoLedBounds.topLeft)
-							if (tipTarget != null) outlinePlaceable.place(
+							if (tipTarget != null && !vm.isOptionWindowVisible) outlinePlaceable.place(
 								padX + tipTarget.y * cellWidth - outlineOutset,
 								padY + tipTarget.x * cellHeight - outlineOutset,
 							)
-							if (tipRight > tipLeft) tipPlaceable.place(tipLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
+							if (tipRight > tipLeft && !vm.isOptionWindowVisible) tipPlaceable.place(tipLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
 							indicatorPlaceable.place(tipLeft, 0)
 						}
 					}
@@ -1286,23 +1290,16 @@ class PlayActivity : BaseActivity() {
 						)
 					}
 				}
-				AnimatedVisibility(visible = vm.isOptionWindowVisible, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
-					// While the scrim fades out of a closed window, a pad pressed under it plays.
-					Box(
-						modifier = Modifier
-							.fillMaxSize()
-							.background(PlayPalette.optionScrim)
-							.focusProperties { canFocus = false }
-							.then(if (vm.isOptionWindowVisible) Modifier.clickable { vm.toggleOptionWindow(false) } else Modifier)
-					)
-				}
+				// A press outside the menu closes it. It goes at once with the menu, so a pad pressed while the
+				// menu fades out plays.
+				if (menuOpen) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { vm.toggleOptionWindow(false) } })
 				AnimatedVisibility(
-					visible = vm.isOptionWindowVisible,
-					enter = slideInHorizontally(tween(300)) { it },
-					exit = slideOutHorizontally(tween(250)) { it },
-					modifier = Modifier.align(Alignment.CenterEnd),
+					visible = menuOpen && shownMenu != null,
+					enter = fadeIn(tween(200)),
+					// Over the pads it must not stay in the way of the first press either.
+					exit = if (shownMenu?.menu?.stage == null) ExitTransition.None else fadeOut(tween(200)),
 				) {
-					OptionPanel()
+					if (shownMenu != null) OptionPanel(shownMenu, menuInsets)
 				}
 			}
 
@@ -1474,255 +1471,143 @@ class PlayActivity : BaseActivity() {
 		}
 	}
 
-	@OptIn(ExperimentalComposeUiApi::class)
+	/** What the open menu shows, from the pack and the state of play. */
 	@Composable
-	private fun OptionPanel() {
-		// Theme colours (colors.json option_window / option_window_checkbox), as iOS and web apply them.
-		val panelBg = theme?.optionWindow?.let { Color(it).copy(alpha = 0.94f) } ?: PlayPalette.panelBackground
-		val accentColor = theme?.optionWindowCheckbox?.let { Color(it) } ?: PlayPalette.accent
-		// Fills and switch parts keep the plain content tint; text is adjusted for contrast, and on mid greys the card fills are thinned.
-		val tint = PlayPalette.panelContentOn(panelBg)
-		val panelText = remember(panelBg) { PlayPalette.optionPanelText(panelBg) }
-		val cardFill = remember(panelBg) { PlayPalette.optionPanelFill(panelBg, PlayPalette.INFO_CARD_FILL_ALPHA) }
-		val cardText = cardFill.text
-		val playModeFill = remember(panelBg) { PlayPalette.optionPanelFill(panelBg, PlayPalette.PLAY_MODE_FILL_ALPHA) }
-		val textColor = panelText.primary
-		val backdrops = remember(panelBg) { PlayPalette.optionPanelBackdrops(panelBg) }
-		// A skin may set only option_window, leaving the default accent or the Quit red lost on its panel.
-		val autoMappingColors = remember(backdrops, accentColor) {
-			AutoMappingColors(
-				label = PlayPalette.readableOn(accentColor, backdrops, PlayPalette.MIN_TEXT_CONTRAST),
-				arrow = PlayPalette.readableOn(accentColor.copy(alpha = 0.7f), backdrops, PlayPalette.MIN_GRAPHIC_CONTRAST),
-				progress = PlayPalette.readableOn(accentColor, backdrops, PlayPalette.MIN_GRAPHIC_CONTRAST),
-			)
+	private fun playMenuContent(): PlayMenuContent {
+		val close = { vm.toggleOptionWindow(false) }
+		val failed = vm.soundLoadReport?.failures?.size ?: 0
+		val unread = vm.unipack.issueLineCount
+		val problems = buildList {
+			// A lost output: its state and the one thing that brings the sounds back, opening the pack again.
+			if (vm.playbackAudioUnavailable) add(PlayMenuProblem(
+				stringResource(string.sound_output_unavailable_state), "menu_output_lost",
+				action = stringResource(string.sound_retry_load_again), actionTag = "menu_output_reload", onClick = ::reloadSounds,
+			))
+			if (failed > 0) add(PlayMenuProblem(pluralStringResource(R.plurals.sound_prep_failed, failed, failed), "menu_sound_failures") {
+				vm.menuPage = MenuPage.SOUND_FAILURES
+			})
+			if (unread > 0) add(PlayMenuProblem(pluralStringResource(R.plurals.pack_issue_lines, unread, unread), "menu_pack_issues") {
+				vm.menuPage = MenuPage.PACK_ISSUES
+			})
 		}
-		val quitTint = remember(backdrops) {
-			PlayPalette.readableOn(PlayPalette.danger, backdrops, PlayPalette.MIN_GRAPHIC_CONTRAST)
-		}
-		val sectionColor = panelText.secondary
-		val problemGroupColor = remember(backdrops) {
-			PlayPalette.readableOn(PlayPalette.problemGroupOnLight, backdrops, PlayPalette.MIN_TEXT_CONTRAST)
-		}
-		var infoExpanded by remember { mutableStateOf(false) }
-		val report = vm.soundLoadReport?.takeIf { it.failures.isNotEmpty() }
-		// The failure list scrolls by itself, lazily, as a pack may list very many files. The menu keeps
-		// its own position while one of its pages is open, so going back returns to where it was.
-		val subPage = vm.menuPage == MenuPage.PACK_ISSUES || (report != null && vm.menuPage != MenuPage.MAIN)
-		val mainScroll = rememberScrollState()
-		// A notice with no room beside the menu lies over its bottom. While it shows, the rows get that much more room
-		// below them and move up by it, so the row just pressed, and every row after scrolling, stays above the notice.
-		// They move back by as much as they moved when it goes, so notice after notice leaves the menu where it was.
-		var viewport by remember { mutableStateOf(IntRect.Zero) }
-		val notice = noticeInWindow?.bounds
-		val underNotice = if (notice == null || notice.right <= viewport.left || notice.left >= viewport.right) 0
-		else (viewport.bottom - notice.top).coerceAtLeast(0)
-		val clearOfNotice by rememberUpdatedState(if (subPage) 0 else underNotice)
-		var roomUnderRows by remember { mutableIntStateOf(0) }
-		var roomLaidOut by remember { mutableIntStateOf(0) }
-		LaunchedEffect(mainScroll) {
-			var lifted = 0f
-			// Where the controls started for this lift: rows that came or went above them since move the rows that much more.
-			var controlsTopAtLift: Int? = null
-			var liftedFor: View? = null
-			suspend fun liftTo(target: Int) {
-				val change = target - lifted
-				if (change == 0f) return
-				try {
-					// One step, at once: it holds off a drag only for that step.
-					mainScroll.scroll(MutatePriority.PreventUserInput) { lifted += scrollBy(change) }
-				} catch (cancelled: CancellationException) {
-					currentCoroutineContext().ensureActive()
+		// With the output lost no other mode can start: they are dimmed like ▶ and say why. The chosen mode
+		// can still be turned off, by pressing it again or with free play.
+		val outputLost = vm.audioOutputLost
+		val unavailable = stringResource(string.sound_output_unavailable_state)
+		val rows = buildList {
+			add(PlayMenuRow(
+				stringResource(string.play_menu_free_play), R.drawable.sym_touch_app, "play_mode_free", selected = vm.playMode == PlayMode.None,
+			) {
+				if (vm.playMode != PlayMode.None) vm.switchPlayMode(PlayMode.None)
+				close()
+			})
+			if (vm.scbAutoPlay.visible && !vm.scbAutoPlay.locked) {
+				listOf(
+					Triple(PlayMode.AutoPlay, string.autoPlay, R.drawable.sym_autoplay),
+					Triple(PlayMode.GuidePlay, string.guidePlay, R.drawable.sym_footprint),
+					Triple(PlayMode.StepPractice, string.stepPractice, R.drawable.sym_skip_next),
+				).forEach { (mode, label, icon) ->
+					val selected = vm.playMode == mode
+					val blocked = outputLost && !selected
+					add(PlayMenuRow(
+						stringResource(label), icon, "play_mode_$mode", selected = selected,
+						enabled = !blocked, unavailableReason = unavailable.takeIf { blocked },
+					) {
+						vm.switchPlayMode(mode)
+						close()
+					})
 				}
 			}
-			snapshotFlow { Triple(clearOfNotice, controlsTop, noticeInWindow) }.collect { (clear, top, position) ->
-				if (clear == 0 || position == null) {
-					// Moving back comes before the room goes, which would otherwise clamp the menu scrolled to its end.
-					liftTo(0)
-					lifted = 0f
-					controlsTopAtLift = null
-					liftedFor = null
-					roomUnderRows = 0
-					return@collect
-				}
-				// Consecutive notices can have identical bounds without an empty frame between them.
-				if (liftedFor !== position.view) {
-					liftedFor = position.view
-					controlsTopAtLift = null
-				}
-				val from = controlsTopAtLift ?: (position.controlsTopAtChange ?: top).also { controlsTopAtLift = it }
-				// Rows disappearing above the controls must not reduce the space needed to clear the notice itself.
-				val target = clear + (top - from).coerceAtLeast(0)
-				if (clear > roomUnderRows) {
-					roomUnderRows = clear
-					// The added room reaches the scroll range only once laid out.
-					snapshotFlow { roomLaidOut }.first { it == clear }
-					liftTo(target)
-				} else {
-					liftTo(target)
-					roomUnderRows = clear
-				}
+			// Only in the menu of a pack with a listed section.
+			if (vm.challenge.offered != null) add(PlayMenuRow(
+				stringResource(string.challenge_menu), R.drawable.sym_flag, "play_challenge", enabled = !vm.autoMappingActive,
+			) { vm.challenge.open() })
+			if (vm.scbAutoPlay.visible && !vm.scbAutoPlay.locked && vm.unipack.autoPlayExist) {
+				add(PlayMenuRow(
+					stringResource(if (vm.autoMappingActive) string.autoMappingRunning else string.autoMapping),
+					R.drawable.sym_graphic_eq, "play_auto_mapping", enabled = !vm.autoMappingActive,
+				) { autoPlayChangeDialog = false })
+				add(PlayMenuRow(
+					stringResource(string.autoPlayRestore), R.drawable.sym_history, "play_auto_mapping_restore",
+					enabled = !vm.autoMappingActive && vm.autoPlayBackupAvailable,
+					unavailableReason = stringResource(string.autoPlayNoBackup).takeIf { !vm.autoPlayBackupAvailable },
+				) { autoPlayChangeDialog = true })
 			}
 		}
-
-		Column(
-			modifier = Modifier
-				.onSizeChanged { optionPanelWidthPx = it.width }
-				.fillMaxHeight()
-				.background(panelBg)
-				.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
-				.width(280.dp)
-				.onGloballyPositioned { viewport = it.boundsInWindow().roundToIntRect() }
-				.then(if (subPage) Modifier else Modifier.resizeVerticalScroll(mainScroll))
-				.testTag("play_options")
-				.semantics { testTagsAsResourceId = true }
-				.padding(vertical = 24.dp)
-				.layout { measurable, constraints ->
-					val room = roomUnderRows
-					val rows = measurable.measure(constraints.offset(vertical = -room))
-					roomLaidOut = room
-					layout(rows.width, rows.height + room) { rows.place(0, 0) }
-				},
-		) {
-			when {
-				vm.menuPage == MenuPage.PACK_ISSUES -> PackIssuesPage(textColor, tint, problemGroupColor)
-				report != null && vm.menuPage == MenuPage.SOUND_FAILURES ->
-					SoundFailuresPage(report, textColor, problemGroupColor, tint)
-				report != null && vm.menuPage == MenuPage.RETRY_CONFIRM ->
-					RetryConfirmPage(textColor, tint, accentColor)
-				else -> {
-				// Header: title + single Quit icon (single source of truth)
-				Row(
-					modifier = Modifier
-						.fillMaxWidth()
-						.padding(horizontal = 24.dp, vertical = 8.dp),
-					verticalAlignment = Alignment.CenterVertically,
-					horizontalArrangement = Arrangement.SpaceBetween,
-				) {
-					Text(text = stringResource(string.menu), color = textColor, fontSize = 22.sp)
-					Icon(
-						painter = painterResource(R.drawable.ic_exit),
-						contentDescription = stringResource(string.quit),
-						tint = quitTint,
-						modifier = Modifier.focusRing(CircleShape, outset = 6.dp).clickable { finish() }.size(24.dp),
-					)
-				}
-
-				Spacer(modifier = Modifier.height(8.dp))
-				OutputLostRow(textColor, accentColor)
-				SoundFailuresRow(textColor, sectionColor)
-				PackIssuesRow(textColor, sectionColor)
-
-				// Collapsible Unipack info (reduces viewport usage so primary controls stay near top)
-				Column(
-					modifier = Modifier
-						.fillMaxWidth()
-						.padding(horizontal = 24.dp)
-						.background(tint.copy(alpha = cardFill.alpha), shape = RoundedCornerShape(12.dp))
-						.focusRing(RoundedCornerShape(12.dp))
-						.clickable { infoExpanded = !infoExpanded }
-						.padding(horizontal = 14.dp, vertical = 10.dp),
-				) {
-					Row(verticalAlignment = Alignment.CenterVertically) {
-						Text(
-							text = vm.unipack.title.ifEmpty { stringResource(string.play_info_untitled) },
-							color = cardText.primary,
-							fontSize = 14.sp,
-							fontWeight = FontWeight.SemiBold,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis,
-							modifier = Modifier.weight(1f),
-						)
-						Icon(
-							imageVector = if (infoExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-							contentDescription = null,
-							tint = cardText.primary.copy(alpha = 0.6f),
-							modifier = Modifier.size(18.dp),
-						)
-					}
-					if (infoExpanded) {
-						Spacer(modifier = Modifier.height(6.dp))
-						if (vm.unipack.producerName.isNotEmpty()) {
-							Text(vm.unipack.producerName, color = cardText.secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-						}
-						Text(
-							text = pluralStringResource(R.plurals.play_info_size_chains, vm.unipack.chain, vm.unipack.buttonX, vm.unipack.buttonY, vm.unipack.chain),
-							color = cardText.secondary,
-							fontSize = 12.sp,
-						)
-					}
-				}
-
-				Spacer(modifier = Modifier.height(8.dp))
-				PlayingHelpRow(textColor, sectionColor, tint)
-				Spacer(modifier = Modifier.height(8.dp))
-
-				if (vm.challenge.offered != null) ChallengeRow(autoMappingColors, textColor)
-				Spacer(Modifier.onPlaced { controlsTop = it.positionInParent().y.roundToInt() })
-
-				// PLAY MODE — top of Performance (most frequently changed during a session)
-				if (vm.scbAutoPlay.visible && !vm.scbAutoPlay.locked) {
-					SectionTitle(string.play_section_play_mode, sectionColor)
-					PlayModeSegmented(playModeFill.text.primary, tint.copy(alpha = playModeFill.alpha))
-					// AutoMapping sits next to Play Mode: it is an AutoPlay-context tool (moved out of Tools section)
-					if (vm.unipack.autoPlayExist) {
-						AutoMappingRow(autoMappingColors, textColor, tint)
-					}
-					Spacer(modifier = Modifier.height(16.dp))
-				}
-
-				SectionTitle(string.play_section_performance, sectionColor)
-				OptionSwitch(vm.scbFeedbackLight, string.feedbackLight, textColor, tint, accentColor)
-				OptionSwitch(vm.scbLed, string.led, textColor, tint, accentColor)
-				// NOTE: AutoPlay transport controls intentionally removed here — the chrome column
-				// is now the single surface for Prev/Play/Next and progress while playing.
-
-				Spacer(modifier = Modifier.height(16.dp))
-
-				SectionTitle(string.play_section_display, sectionColor)
-				OptionSwitch(vm.scbHideUI, string.hideUI, textColor, tint, accentColor)
-				OptionSwitch(vm.scbWatermark, string.watermark, textColor, tint, accentColor)
-				OptionSwitch(vm.scbProLightMode, string.proLightMode, textColor, tint, accentColor)
-
-				Spacer(modifier = Modifier.height(16.dp))
-
-				SectionTitle(string.play_section_tools, sectionColor)
-				OptionSwitch(vm.scbTraceLog, string.traceLog, textColor, tint, accentColor, hasLongClick = true)
-				if (vm.scbTraceLog.visible) TraceOptions(textColor, tint, accentColor)
-				OptionSwitch(vm.scbRecord, string.record, textColor, tint, accentColor)
-
-				Spacer(modifier = Modifier.weight(1f))
-				// Footer Quit removed — header icon is the single Quit entry point.
-				}
-			}
-		}
+		val switches = listOfNotNull(
+			menuSwitch(vm.scbLed, string.led, if (vm.scbLed.checked) R.drawable.sym_lightbulb_fill1 else R.drawable.sym_lightbulb),
+			menuSwitch(vm.scbFeedbackLight, string.feedbackLight, R.drawable.sym_adjust),
+			menuSwitch(vm.scbTraceLog, string.traceLog, R.drawable.sym_timeline, longClickLabel = stringResource(string.trace_clear_all)),
+			menuSwitch(vm.scbRecord, string.record, R.drawable.sym_radio_button_checked),
+			menuSwitch(vm.scbHideUI, string.hideUI, R.drawable.sym_visibility_off),
+			menuSwitch(vm.scbWatermark, string.watermark, R.drawable.sym_branding_watermark),
+			menuSwitch(vm.scbProLightMode, string.play_menu_pro_light, R.drawable.sym_light_mode),
+			// Opens the "No sound?" help in place of the menu.
+			PlayMenuSwitch(stringResource(string.play_menu_sound_help), R.drawable.sym_help, "play_help") {
+				close()
+				vm.soundHelpVisible = true
+			},
+		)
+		// Marks stay on the pads after the trace is turned off, so they can still be cleared then.
+		val traced = vm.scbTraceLog.checked || (vm.isTraceLogSequenceInitialized && vm.traceLogSequence.any { it.isNotEmpty() })
+		return PlayMenuContent(
+			title = vm.unipack.title.ifEmpty { stringResource(string.play_info_untitled) },
+			producer = vm.unipack.producerName,
+			size = pluralStringResource(R.plurals.play_info_size_chains, vm.unipack.chain, vm.unipack.buttonX, vm.unipack.buttonY, vm.unipack.chain),
+			problems = problems,
+			rows = rows,
+			switches = switches,
+			onTraceOptions = { vm.menuPage = MenuPage.TRACE }.takeIf { vm.scbTraceLog.visible && traced },
+			keepsTraceButton = vm.scbTraceLog.visible,
+			onClose = close,
+			onQuit = { finish() },
+		)
 	}
 
+	@Composable
+	private fun menuSwitch(state: CheckBoxState, @StringRes label: Int, @DrawableRes icon: Int, longClickLabel: String? = null): PlayMenuSwitch? =
+		if (!state.visible) null else PlayMenuSwitch(
+			stringResource(label), icon, "play_option_$label", checked = state.checked, locked = state.locked,
+			onLongClick = state.onLongClick, onLongClickLabel = longClickLabel.takeIf { state.onLongClick != null },
+			onClick = { state.toggleChecked() },
+		)
+
 	/**
-	 * A lost output, at the top of the menu: its state and the one thing that brings the sounds back,
-	 * opening the pack again. Drawn like the failure row.
+	 * The open menu, over the whole screen. The list of what is wrong scrolls by itself, lazily, as a pack
+	 * may list very many files, and takes the window; the trace options take the list's place, so the pads
+	 * show each choice. The menu keeps its own position while a page is open, so going back returns to it.
 	 */
 	@Composable
-	private fun OutputLostRow(textColor: Color, accentColor: Color) {
-		if (!vm.playbackAudioUnavailable) return
-		Row(
-			modifier = Modifier
-				.fillMaxWidth()
-				.heightIn(min = 48.dp)
-				.testTag("menu_output_lost")
-				.semantics { testTagsAsResourceId = true }
-				.padding(start = 24.dp, end = 12.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(12.dp),
-		) {
-			Text("!", color = Red, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
-			Text(stringResource(string.sound_output_unavailable_state), color = textColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
-			PressOverlayTextButton(
-				onClick = ::reloadSounds,
-				modifier = Modifier.focusRing().testTag("menu_output_reload"),
-			) {
-				Text(stringResource(string.sound_retry_load_again), color = accentColor)
+	private fun OptionPanel(shown: ShownPlayMenu, insets: IntRect) {
+		// Theme colours (colors.json option_window / option_window_checkbox), as iOS and web apply them.
+		val board = theme?.optionWindow?.let { Color(it) } ?: PlayPalette.panelBackground
+		val checkbox = theme?.optionWindowCheckbox?.let { Color(it) } ?: PlayPalette.menuAccent
+		val colors = remember(board, checkbox) { PlayPalette.menuColors(board, checkbox) }
+		val report = vm.soundLoadReport?.takeIf { it.failures.isNotEmpty() }
+		val page: (@Composable ColumnScope.() -> Unit)? = when {
+			vm.menuPage == MenuPage.PACK_ISSUES -> {
+				{ PackIssuesPage(colors.text, colors.text, colors.problemGroup) }
 			}
+			report != null && vm.menuPage == MenuPage.SOUND_FAILURES -> {
+				{ SoundFailuresPage(report, colors.text, colors.problemGroup, colors.text) }
+			}
+			report != null && vm.menuPage == MenuPage.RETRY_CONFIRM -> {
+				{ RetryConfirmPage(colors.text, colors.text, colors.accentText) }
+			}
+			else -> null
 		}
+		val tracePage: (@Composable ColumnScope.() -> Unit)? =
+			if (vm.menuPage == MenuPage.TRACE) { { TracePage(colors) } } else null
+		SideEffect { pageCoversPads = page != null }
+		PlayMenu(
+			shown.menu, shown.needs, shown.content, colors,
+			open = vm.isOptionWindowVisible,
+			scroll = rememberScrollState(),
+			insets = insets,
+			obstacle = noticeInWindow?.bounds,
+			listPage = tracePage,
+			page = page,
+		)
 	}
 
 	/** Stops playback and opens the pack again, so its sounds are prepared anew. */
@@ -1734,38 +1619,6 @@ class PlayActivity : BaseActivity() {
 		vm.prepareSoundRetry()
 		startActivity(intent)
 		finish()
-	}
-
-	/** The menu's first row while some sounds failed: it opens their list in the panel. */
-	@Composable
-	private fun SoundFailuresRow(textColor: Color, secondaryColor: Color) {
-		val count = vm.soundLoadReport?.failures?.size ?: 0
-		if (count == 0) return
-		ProblemMenuRow(pluralStringResource(R.plurals.sound_prep_failed, count, count), textColor, secondaryColor, "menu_sound_failures") {
-			vm.menuPage = MenuPage.SOUND_FAILURES
-		}
-	}
-
-	@Composable
-	private fun PackIssuesRow(textColor: Color, secondaryColor: Color) {
-		val count = vm.unipack.issueLineCount
-		if (count == 0) return
-		ProblemMenuRow(pluralStringResource(R.plurals.pack_issue_lines, count, count), textColor, secondaryColor, "menu_pack_issues") {
-			vm.menuPage = MenuPage.PACK_ISSUES
-		}
-	}
-
-	@Composable
-	private fun ProblemMenuRow(label: String, textColor: Color, secondaryColor: Color, tag: String, onClick: () -> Unit) {
-		Row(
-			Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRing().clickable(role = Role.Button, onClick = onClick)
-				.testTag(tag).semantics { testTagsAsResourceId = true }.padding(horizontal = 24.dp, vertical = 12.dp),
-			verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-		) {
-			Text("!", color = Red, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clearAndSetSemantics {})
-			Text(label, color = textColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
-			Text("→", color = secondaryColor, fontSize = 13.sp, modifier = Modifier.clearAndSetSemantics {})
-		}
 	}
 
 	@Composable
@@ -1817,14 +1670,14 @@ class PlayActivity : BaseActivity() {
 	 * the focus when the page opens, so a screen reader and the keyboard start on the new page.
 	 */
 	@Composable
-	private fun MenuSubPageHeader(title: String, textColor: Color, tint: Color, onBack: () -> Unit) {
+	private fun MenuSubPageHeader(title: String, textColor: Color, tint: Color, fontSize: TextUnit = 18.sp, onBack: () -> Unit) {
 		val titleFocus = remember { FocusRequester() }
 		val view = LocalView.current
 		LaunchedEffect(Unit) {
 			if (runCatching { titleFocus.requestFocus() }.getOrDefault(false)) view.moveScreenReaderFocusToFocused()
 		}
 		Row(
-			modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+			modifier = Modifier.fillMaxWidth(),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			PressOverlayIconButton(onClick = onBack, modifier = Modifier.focusRing(CircleShape).testTag("menu_back")) {
@@ -1833,7 +1686,7 @@ class PlayActivity : BaseActivity() {
 			Text(
 				title,
 				color = textColor,
-				fontSize = 18.sp,
+				fontSize = fontSize,
 				modifier = Modifier
 					.weight(1f)
 					.focusRequester(titleFocus)
@@ -1910,200 +1763,29 @@ class PlayActivity : BaseActivity() {
 		}
 	}
 
-	/** Opens the "No sound?" help in place of the menu. */
+	/** How traces are shown on the pads, and clearing them. */
 	@Composable
-	private fun PlayingHelpRow(textColor: Color, secondaryColor: Color, tint: Color) {
-		Row(
-			modifier = Modifier
-				.fillMaxWidth()
-				.heightIn(min = 48.dp)
-				.focusRing()
-				.clickable(role = Role.Button) {
-					vm.toggleOptionWindow(false)
-					vm.soundHelpVisible = true
-				}
-				.testTag("play_help")
-				.padding(horizontal = 24.dp, vertical = 8.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(12.dp),
-		) {
-			Icon(Icons.AutoMirrored.Outlined.HelpOutline, contentDescription = null, tint = tint.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
-			Column(modifier = Modifier.weight(1f)) {
-				Text(stringResource(string.first_play_menu_help), color = textColor, fontSize = 14.sp)
-				Text(stringResource(string.first_play_menu_help_desc), color = secondaryColor, fontSize = 12.sp)
-			}
-			Text("→", color = secondaryColor, fontSize = 13.sp)
-		}
-	}
-
-	/** Only in the menu of a pack with a listed section. */
-	@Composable
-	private fun ChallengeRow(colors: AutoMappingColors, textColor: Color) {
-		Row(
-			modifier = Modifier
-				.fillMaxWidth()
-				.heightIn(min = 48.dp)
-				.focusRing()
-				.clickable(enabled = !vm.autoMappingActive, role = Role.Button) { vm.challenge.open() }
-				.testTag("play_challenge")
-				.padding(horizontal = 24.dp, vertical = 8.dp),
-			verticalAlignment = Alignment.CenterVertically,
-		) {
-			Text(stringResource(string.challenge_menu), color = textColor, fontSize = 14.sp, modifier = Modifier.weight(1f))
-			Text("→", color = colors.arrow, fontSize = 13.sp)
-		}
-		Spacer(modifier = Modifier.height(8.dp))
-	}
-
-	@Composable
-	private fun TraceOptions(textColor: Color, tint: Color, accentColor: Color) {
+	private fun ColumnScope.TracePage(colors: PlayPalette.MenuColors) {
 		var classic by remember { mutableStateOf(p.traceLogClassic) }
-		Text(stringResource(string.trace_display_style), color = tint, fontSize = 13.sp,
-			modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
-		Column(Modifier.selectableGroup()) {
-			listOf(true to string.trace_numbers, false to string.trace_lines).forEach { (numbers, label) ->
-				Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRing()
-					.selectable(selected = classic == numbers, role = Role.RadioButton) {
-						p.traceLogClassic = numbers
-						classic = numbers
-						uiCallback.updateTraceLogOverlay()
-					}.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-					RadioButton(selected = classic == numbers, onClick = null,
-						colors = RadioButtonDefaults.colors(selectedColor = accentColor, unselectedColor = tint))
-					Text(stringResource(label), color = textColor, fontSize = 14.sp,
-						modifier = Modifier.padding(start = 8.dp))
+		MenuSubPageHeader(stringResource(string.trace_display_style), colors.text, colors.text, fontSize = 14.sp) { vm.menuPage = MenuPage.MAIN }
+		Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
+			Column(Modifier.selectableGroup()) {
+				listOf(true to string.trace_numbers, false to string.trace_lines).forEach { (numbers, label) ->
+					Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).focusRing()
+						.selectable(selected = classic == numbers, role = Role.RadioButton) {
+							p.traceLogClassic = numbers
+							classic = numbers
+							uiCallback.updateTraceLogOverlay()
+						}.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+						RadioButton(selected = classic == numbers, onClick = null,
+							colors = RadioButtonDefaults.colors(selectedColor = colors.accent, unselectedColor = colors.muted))
+						Text(stringResource(label), color = colors.text, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+					}
 				}
 			}
-		}
-		PressOverlayTextButton(onClick = { vm.scbTraceLog.onLongClick?.invoke() },
-			modifier = Modifier.padding(horizontal = 12.dp)) {
-			Text(stringResource(string.trace_clear_all), color = textColor)
-		}
-	}
-
-	@Composable
-	private fun PlayModeSegmented(textColor: Color, fillColor: Color) {
-		val modes = listOf(
-			Triple(PlayMode.AutoPlay, string.autoPlay, PlayPalette.modeAutoPlay),
-			Triple(PlayMode.GuidePlay, string.guidePlay, PlayPalette.modeGuidePlay),
-			Triple(PlayMode.StepPractice, string.stepPractice, PlayPalette.modeStepPractice),
-		)
-		// With the output lost no other mode can start: they are dimmed like ▶ and say why. The chosen mode
-		// can still be turned off.
-		val outputLost = vm.audioOutputLost
-		val unavailable = stringResource(string.sound_output_unavailable_state)
-		PlayModeSelector(
-			options = modes.map { (mode, labelRes, color) ->
-				val selected = vm.playMode == mode
-				PlayModeOption(
-					stringResource(labelRes), color, selected = selected,
-					unavailableReason = unavailable.takeIf { outputLost && !selected },
-				) {
-					vm.switchPlayMode(mode)
-					vm.toggleOptionWindow(false)
-				}
-			},
-			textColor = textColor,
-			fillColor = fillColor,
-			modifier = Modifier.padding(horizontal = 24.dp),
-		)
-	}
-
-	@Composable
-	private fun AutoMappingRow(colors: AutoMappingColors, textColor: Color, tint: Color) {
-		Spacer(modifier = Modifier.height(6.dp))
-		if (vm.autoMappingActive) {
-			Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
-				Text(stringResource(string.autoMappingRunning), color = textColor, fontSize = 13.sp)
-				Spacer(modifier = Modifier.height(4.dp))
-				androidx.compose.material3.LinearProgressIndicator(
-					progress = { if (vm.autoMappingMax > 0) vm.autoMappingProgress.toFloat() / vm.autoMappingMax else 0f },
-					modifier = Modifier.fillMaxWidth(),
-					color = colors.progress,
-					trackColor = tint.copy(alpha = 0.1f),
-				)
+			PressOverlayTextButton(onClick = { vm.scbTraceLog.onLongClick?.invoke() }, modifier = Modifier.heightIn(min = 48.dp).focusRing()) {
+				Text(stringResource(string.trace_clear_all), color = colors.accentText, fontSize = 13.sp)
 			}
-		} else {
-			Row(
-				modifier = Modifier
-					.fillMaxWidth()
-					.focusRing()
-					.clickable { autoPlayChangeDialog = false }
-					.padding(horizontal = 24.dp, vertical = 10.dp),
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				Text(stringResource(string.autoMapping), color = colors.label, fontSize = 13.sp, modifier = Modifier.weight(1f))
-				Text("→", color = colors.arrow, fontSize = 13.sp)
-			}
-		}
-		Column(
-			modifier = Modifier.fillMaxWidth()
-				.clickable(enabled = !vm.autoMappingActive && vm.autoPlayBackupAvailable) { autoPlayChangeDialog = true }
-				.padding(horizontal = 24.dp, vertical = 10.dp),
-		) {
-			Text(
-				stringResource(string.autoPlayRestore), color = textColor, fontSize = 13.sp,
-				modifier = Modifier.semantics {
-					if (vm.autoMappingActive || !vm.autoPlayBackupAvailable) disabled()
-				},
-			)
-			if (!vm.autoPlayBackupAvailable) {
-				Text(stringResource(string.autoPlayNoBackup), color = textColor, fontSize = 11.sp)
-			}
-		}
-
-	}
-
-	@Composable
-	private fun SectionTitle(@StringRes titleRes: Int, color: Color) {
-		Text(
-			text = stringResource(titleRes).uppercase(),
-			color = color,
-			fontSize = 11.sp,
-			letterSpacing = 1.sp,
-			modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-		)
-	}
-
-	@OptIn(ExperimentalFoundationApi::class)
-	@Composable
-	private fun OptionSwitch(state: CheckBoxState, textResId: Int, textColor: Color, tint: Color, accentColor: Color, hasLongClick: Boolean = false) {
-		if (!state.visible) return
-		val alpha = if (state.locked) LOCKED_ALPHA else 1f
-		Row(
-			modifier = Modifier.testTag("play_option_$textResId")
-				.fillMaxWidth()
-				.alpha(alpha)
-				.focusRing()
-				.then(
-					if (!state.locked) {
-						if (hasLongClick && state.onLongClick != null)
-							Modifier.combinedClickable(onClick = { state.toggleChecked() }, onLongClick = state.onLongClick)
-						else
-							Modifier.clickable { state.toggleChecked() }
-					} else Modifier
-				)
-				.padding(horizontal = 24.dp, vertical = 10.dp),
-			verticalAlignment = Alignment.CenterVertically,
-		) {
-			Text(
-				text = stringResource(textResId),
-				color = textColor,
-				fontSize = 14.sp,
-				modifier = Modifier.weight(1f),
-			)
-			Switch(
-				checked = state.checked,
-				onCheckedChange = if (!state.locked) { { state.setChecked(it) } } else null,
-				modifier = Modifier.focusProperties { canFocus = false },
-				colors = SwitchDefaults.colors(
-					checkedThumbColor = Color.White,
-					checkedTrackColor = accentColor,
-					uncheckedThumbColor = tint.copy(alpha = 0.7f),
-					uncheckedTrackColor = tint.copy(alpha = 0.1f),
-					uncheckedBorderColor = tint.copy(alpha = 0.2f),
-				),
-			)
 		}
 	}
 
@@ -2230,10 +1912,12 @@ class PlayActivity : BaseActivity() {
 		}
 	}
 
-	private fun setChainsFocusable(focusable: Boolean) {
-		val mode = if (focusable) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
-		listOf(chainsTopContainer, chainsRightContainer, chainsBottomContainer, chainsLeftContainer)
-			.forEach { it?.descendantFocusability = mode }
+	private fun setChainsReachable(reachable: Boolean) {
+		listOfNotNull(chainsTopContainer, chainsRightContainer, chainsBottomContainer, chainsLeftContainer).forEach {
+			it.descendantFocusability = if (reachable) ViewGroup.FOCUS_AFTER_DESCENDANTS else ViewGroup.FOCUS_BLOCK_DESCENDANTS
+			it.importantForAccessibility =
+				if (reachable) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+		}
 	}
 
 	private fun setupChains(chainSize: Int) {
@@ -2526,8 +2210,19 @@ private val LOGO_INSET = 16.dp
 private val LOGO_MARGIN = 4.dp
 private val LOGO_MIN_WIDTH = 24.dp
 
-/** Auto Mapping row colours, each kept readable on the option panel. */
-private data class AutoMappingColors(val label: Color, val arrow: Color, val progress: Color)
+/** The menu as shown: what is in it, how much room that takes and where it went. */
+private class ShownPlayMenu(val content: PlayMenuContent, val needs: PlayMenuLayout.Needs, val menu: PlayMenuLayout.Menu)
 
-// Narrower than this beside the menu, a notice keeps its usual place instead of wrapping into a column.
+/** Draws what lies at [from] at [to] as [shift] goes from 0 to 1. */
+private fun Modifier.moveStage(from: IntRect, to: IntRect, shift: () -> Float): Modifier = graphicsLayer {
+	val scale = to.width / from.width.toFloat()
+	val part = shift()
+	transformOrigin = TransformOrigin(0f, 0f)
+	scaleX = 1f + (scale - 1f) * part
+	scaleY = scaleX
+	translationX = (to.left - scale * from.left) * part
+	translationY = (to.top - scale * from.top) * part
+}
+
+// Between the menu's parts, a notice narrower than this would wrap into a column; it keeps its usual place instead.
 private const val NOTICE_MIN_WIDTH_DP = 240

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_menu_free_play">Serbest çalma</string>
+    <string name="play_menu_pro_light">Pro Işık</string>
+    <string name="play_menu_sound_help">Ses yardımı</string>
+</resources>

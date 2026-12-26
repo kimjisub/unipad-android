@@ -86,11 +86,6 @@
 	<string name="record">Ghi âm</string>
 	<string name="hideUI">Ẩn UI</string>
 	<string name="watermark">Hình mờ</string>
-	<string name="proLightMode">Chế độ Pro Light</string>
-	<string name="play_section_play_mode">Chế độ chơi</string>
-	<string name="play_section_performance">Biểu diễn</string>
-	<string name="play_section_display">Hiển thị</string>
-	<string name="play_section_tools">Công cụ</string>
 	<string name="autoMapping">Tự Động Ánh Xạ</string>
 	<string name="autoMappingRunning">Tự Động Ánh Xạ…</string>
 	<string name="play_info_untitled">Không có tiêu đề</string>
@@ -382,8 +377,6 @@
 	<string name="first_play_help_output">Nếu đang kết nối tai nghe hoặc Bluetooth, âm thanh sẽ phát ở đó.</string>
 	<string name="first_play_help_silent_pads">Một số pad không có âm thanh. Hãy thử pad khác.</string>
 	<string name="first_play_help_back">Quay lại chơi</string>
-	<string name="first_play_menu_help">Trợ giúp khi chơi</string>
-	<string name="first_play_menu_help_desc">Khi không có âm thanh</string>
 	<string name="first_play_set_title">Hiện lại mẹo chơi lần đầu</string>
 
 	<!-- Section challenge -->

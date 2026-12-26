@@ -86,11 +86,6 @@
 	<string name="record">Registra</string>
 	<string name="hideUI">Nascondi UI</string>
 	<string name="watermark">Filigrana</string>
-	<string name="proLightMode">Modalità Pro Light</string>
-	<string name="play_section_play_mode">Modalità di gioco</string>
-	<string name="play_section_performance">Esecuzione</string>
-	<string name="play_section_display">Visualizzazione</string>
-	<string name="play_section_tools">Strumenti</string>
 	<string name="autoMapping">Mappatura Automatica</string>
 	<string name="autoMappingRunning">Mappatura Automatica…</string>
 	<string name="play_info_untitled">Senza titolo</string>
@@ -384,8 +379,6 @@
 	<string name="first_play_help_output">Se sono collegati auricolari o Bluetooth, il suono esce da lì.</string>
 	<string name="first_play_help_silent_pads">Alcuni pad non hanno suono. Prova un altro pad.</string>
 	<string name="first_play_help_back">Torna a suonare</string>
-	<string name="first_play_menu_help">Aiuto per suonare</string>
-	<string name="first_play_menu_help_desc">Se non senti alcun suono</string>
 	<string name="first_play_set_title">Mostra di nuovo i suggerimenti iniziali</string>
 
 	<!-- Section challenge -->

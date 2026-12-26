@@ -86,11 +86,6 @@
 	<string name="record">Rekam</string>
 	<string name="hideUI">Sembunyikan UI</string>
 	<string name="watermark">Tanda air</string>
-	<string name="proLightMode">Mode Pro Light</string>
-	<string name="play_section_play_mode">Mode Bermain</string>
-	<string name="play_section_performance">Pertunjukan</string>
-	<string name="play_section_display">Tampilan</string>
-	<string name="play_section_tools">Alat</string>
 	<string name="autoMapping">Pemetaan Otomatis</string>
 	<string name="autoMappingRunning">Pemetaan Otomatis…</string>
 	<string name="play_info_untitled">Tanpa judul</string>
@@ -382,8 +377,6 @@
 	<string name="first_play_help_output">Jika earphone atau Bluetooth tersambung, suara keluar dari sana.</string>
 	<string name="first_play_help_silent_pads">Beberapa pad tidak bersuara. Coba pad lain.</string>
 	<string name="first_play_help_back">Kembali bermain</string>
-	<string name="first_play_menu_help">Bantuan bermain</string>
-	<string name="first_play_menu_help_desc">Jika tidak ada suara</string>
 	<string name="first_play_set_title">Tampilkan lagi tips bermain pertama</string>
 
 	<!-- Section challenge -->

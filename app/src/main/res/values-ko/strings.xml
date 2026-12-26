@@ -85,11 +85,6 @@
 	<string name="record">녹음</string>
 	<string name="hideUI">UI 숨기기</string>
 	<string name="watermark">워터마크</string>
-	<string name="proLightMode">프로 라이트 모드</string>
-	<string name="play_section_play_mode">연주 모드</string>
-	<string name="play_section_performance">효과</string>
-	<string name="play_section_display">화면</string>
-	<string name="play_section_tools">도구</string>
 	<string name="autoMapping">자동 맞춤</string>
 	<string name="autoMappingRunning">자동 맞춤…</string>
 	<string name="play_info_untitled">제목 없음</string>
@@ -459,8 +454,6 @@
 	<string name="first_play_help_output">이어폰이나 블루투스에 연결돼 있으면 그쪽에서 소리가 나요.</string>
 	<string name="first_play_help_silent_pads">소리가 없는 패드도 있어요. 다른 패드를 눌러 보세요.</string>
 	<string name="first_play_help_back">연주로 돌아가기</string>
-	<string name="first_play_menu_help">연주 도움말</string>
-	<string name="first_play_menu_help_desc">소리가 안 날 때</string>
 	<string name="first_play_set_title">첫 연주 안내 다시 보기</string>
 
 	<!-- Section challenge -->

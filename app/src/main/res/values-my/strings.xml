@@ -86,7 +86,6 @@
 	<string name="record">အသံဖမ်း</string>
 	<string name="hideUI">UI ဖျောက်</string>
 	<string name="watermark">ရေစာ</string>
-	<string name="proLightMode">Pro Light မုဒ်</string>
 	<string name="autoMapping">အလိုအလျောက် မြေပုံဆွဲခြင်း</string>
 	<string name="autoMappingRunning">အလိုအလျောက် မြေပုံဆွဲခြင်း…</string>
 
@@ -374,8 +373,6 @@
 	<string name="first_play_help_output">နားကြပ် သို့မဟုတ် Bluetooth ချိတ်ထားလျှင် အသံသည် ထိုနေရာမှ ထွက်ပါသည်။</string>
 	<string name="first_play_help_silent_pads">အသံမပါသော pad များလည်း ရှိပါသည်။ အခြား pad ကို နှိပ်ကြည့်ပါ။</string>
 	<string name="first_play_help_back">တီးခတ်ခြင်းသို့ ပြန်သွားရန်</string>
-	<string name="first_play_menu_help">တီးခတ်ခြင်း အကူအညီ</string>
-	<string name="first_play_menu_help_desc">အသံမထွက်သည့်အခါ</string>
 	<string name="first_play_set_title">ပထမဆုံး တီးခတ်ခြင်း လမ်းညွှန်ကို ထပ်ပြရန်</string>
 
 	<!-- Section challenge -->

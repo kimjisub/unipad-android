@@ -121,7 +121,7 @@ class AudioOutputFailureTest {
         // The menu's own Back button, in the app's window: the system navigation bar's Back has the same description.
         screen.click(By.pkg(activity.packageName).desc(text(R.string.menu_back)))
         screen.node(By.res("menu_sound_failures"))
-        screen.click(By.desc(text(R.string.quit)))
+        screen.click(By.res("menu_quit"))
         screen.await("Quit did not close the failed pack") { activity.isFinishing || activity.isDestroyed }
     }
 

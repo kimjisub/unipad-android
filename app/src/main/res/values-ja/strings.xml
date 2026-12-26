@@ -86,11 +86,6 @@
 	<string name="record">録音</string>
 	<string name="hideUI">UIを非表示</string>
 	<string name="watermark">ウォーターマーク</string>
-	<string name="proLightMode">Proライトモード</string>
-	<string name="play_section_play_mode">プレイモード</string>
-	<string name="play_section_performance">演奏</string>
-	<string name="play_section_display">表示</string>
-	<string name="play_section_tools">ツール</string>
 	<string name="autoMapping">自動マッピング</string>
 	<string name="autoMappingRunning">自動マッピング…</string>
 	<string name="play_info_untitled">無題</string>
@@ -382,8 +377,6 @@
 	<string name="first_play_help_output">イヤホンや Bluetooth がつながっていると、そちらから音が出ます。</string>
 	<string name="first_play_help_silent_pads">音のないパッドもあります。別のパッドをタップしてください。</string>
 	<string name="first_play_help_back">演奏に戻る</string>
-	<string name="first_play_menu_help">演奏のヘルプ</string>
-	<string name="first_play_menu_help_desc">音が出ないとき</string>
 	<string name="first_play_set_title">初めての演奏ガイドをもう一度表示</string>
 
 	<!-- Section challenge -->
