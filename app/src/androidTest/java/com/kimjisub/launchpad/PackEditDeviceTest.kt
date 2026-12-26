@@ -1,0 +1,177 @@
+package com.kimjisub.launchpad
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.ClipData
+import android.content.Intent
+import android.net.Uri
+import android.os.SystemClock
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import com.kimjisub.launchpad.activity.PackEditActivity
+import com.kimjisub.launchpad.unipack.UniPackFolder
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.security.MessageDigest
+
+/** The pack editor on the real screens, from the pencil on the main screen and back to it. */
+@RunWith(AndroidJUnit4::class)
+class PackEditDeviceTest : BaseUITest() {
+    private val pack get() = TestUniPack.folder(context)
+
+    /** Every file of the pack with its SHA-256. */
+    private fun hashes(): Map<String, String> = pack.walkTopDown().filter { it.isFile }.associate { file ->
+        file.relativeTo(pack).path to MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun openEditor() {
+        launchToMainScreen()
+        selectTestPack()
+        assertTrue("No pencil in the pack's panel", clickFresh { device.findObject(By.desc(str(R.string.pack_edit_open))) })
+        assertTrue("The editor did not open", device.wait(Until.hasObject(By.res("edit_save")), 10_000L))
+    }
+
+    private fun press(selector: BySelector) {
+        if (!device.wait(Until.hasObject(selector), 2_000L)) scrollUntilFound(By.res("edit_panel").hasDescendant(By.scrollable(true)), Direction.DOWN, selector)
+        assertTrueWithLabels("Could not press $selector", clickFresh(5_000L) { device.findObject(selector) })
+    }
+
+    private fun found(selector: BySelector): UiObject2 {
+        val node = device.wait(Until.findObject(selector), 5_000L)
+        assertNotNull("$selector is not on the screen; labels: ${visibleLabels()}", node)
+        return node!!
+    }
+
+    private fun save() {
+        press(By.res("edit_save"))
+        // The save clears its working folder last, once the new files are in place and read back.
+        assertTrue("The save did not finish", waitUntil(20_000L) { !File(pack, ".unipad-edit").exists() && File(pack, "info").isFile })
+    }
+
+    /** Answers the system picker with [file] instead of opening it. */
+    private fun <T> withPicked(file: File, block: () -> T): T {
+        val uri = Uri.fromFile(file)
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? =
+                if (intent.action != Intent.ACTION_OPEN_DOCUMENT) null
+                else Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().apply { clipData = ClipData.newRawUri("", uri) })
+        }
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.addMonitor(monitor)
+        try {
+            return block()
+        } finally {
+            instrumentation.removeMonitor(monitor)
+        }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = 26) // ActivityMonitor.onStartActivity
+    fun aSoundAddedAndATitleChangedAreSavedReadAgainAndShownOnTheMainScreen() {
+        val picked = File(context.cacheDir, "my kick.wav").apply { writeBytes(TestUniPack.silentWav(230)) }
+        val before = hashes()
+        openEditor()
+        takeScreenshot("pack_edit_sound")
+        press(By.res("edit_pad_2_3"))
+        withPicked(picked) {
+            press(By.res("edit_add_sound"))
+            press(By.text(str(R.string.pack_edit_from_device)))
+            found(By.res("edit_sound_1"))
+        }
+        assertEquals("Nothing reaches the pack before the save", before, hashes())
+        press(By.res("edit_tab_info"))
+        found(By.res("edit_info_title")).text = "Edited title"
+        device.waitForIdle()
+        takeScreenshot("pack_edit_info")
+        // The keyboard may cover the button; Back only closes it.
+        if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) device.pressBack()
+        save()
+
+        val after = hashes()
+        assertEquals(before.keys + "sounds/my_kick.wav", after.keys)
+        for (kept in before.keys - setOf("info", "keySound")) assertEquals(kept, before[kept], after[kept])
+        val saved = UniPackFolder(pack).load().loadDetail()
+        assertEquals("Edited title", saved.title)
+        assertEquals(listOf("silence.wav", "my_kick.wav"), saved.soundTable!![0][1][2]!!.map { it.file.name })
+        assertTrue(File(pack, "sounds/my_kick.wav").readBytes().contentEquals(picked.readBytes()))
+
+        press(By.res("edit_back"))
+        assertTrue("Leaving after a save must not ask", waitForMainScreen())
+        assertTrue("The main screen shows the old title", device.wait(Until.hasObject(By.text("Edited title")), 10_000L))
+        takeScreenshot("pack_edit_back_on_main")
+        picked.delete()
+    }
+
+    @Test
+    fun discardingChangesLeavesEveryByteOfThePack() {
+        val before = hashes()
+        openEditor()
+        press(By.res("edit_pad_1_1"))
+        press(By.res("edit_remove_sound"))
+        press(By.res("edit_tab_auto_play"))
+        found(By.res("edit_step_1"))
+        takeScreenshot("pack_edit_auto_play")
+        press(By.res("edit_longer"))
+        press(By.res("edit_remove_step"))
+        device.pressBack()
+        assertTrue("Leaving did not ask", device.wait(Until.hasObject(By.text(str(R.string.pack_edit_leave_title))), 5_000L))
+        takeScreenshot("pack_edit_leave")
+        press(By.text(str(R.string.pack_edit_keep)))
+        assertTrue("Keep editing left the editor", device.wait(Until.hasObject(By.res("edit_save")), 5_000L))
+        press(By.res("edit_back"))
+        press(By.res("edit_discard"))
+        assertTrue(waitForMainScreen())
+        assertEquals(before, hashes())
+    }
+
+    @Test
+    fun aRecordingReplacesTheAutoPlayAndKeepsTheOldOne() {
+        val old = File(pack, "autoPlay").readText()
+        openEditor()
+        press(By.res("edit_tab_auto_play"))
+        press(By.res("edit_record"))
+        press(By.res("edit_record_confirm"))
+        assertTrue("Recording did not start", device.wait(Until.hasObject(By.res("edit_stop_record")), 5_000L))
+        val pads = listOf("edit_pad_1_1", "edit_pad_3_4").map { found(By.res(it)).visibleCenter }
+        device.click(pads[0].x, pads[0].y)
+        SystemClock.sleep(400)
+        device.click(pads[1].x, pads[1].y)
+        press(By.res("edit_stop_record"))
+        found(By.res("edit_step_2"))
+        assertEquals("Nothing is written before the save", old, File(pack, "autoPlay").readText())
+        save()
+        val lines = File(pack, "autoPlay").readLines()
+        assertEquals(lines.toString(), listOf("c 1", "t 1 1", "t 3 4"), lines.filterNot { it.startsWith("d ") })
+        assertTrue(lines.toString(), lines.single { it.startsWith("d ") }.substring(2).toInt() in 300..5_000)
+        assertEquals(old, File(pack, "autoPlay_previous").readText())
+    }
+
+    @Test
+    fun theDraftSurvivesTheScreenBeingMadeAgain() {
+        openEditor()
+        press(By.res("edit_pad_1_1"))
+        press(By.res("edit_remove_sound"))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<PackEditActivity>().single().recreate()
+        }
+        assertTrue(device.wait(Until.hasObject(By.res("edit_undo").enabled(true)), 10_000L))
+        assertFalse("The removed sound came back", device.hasObject(By.res("edit_sound_0")))
+        press(By.res("edit_undo"))
+        found(By.res("edit_sound_0"))
+        press(By.res("edit_back"))
+        assertTrue("With the change undone, leaving must not ask", waitForMainScreen())
+    }
+}
