@@ -380,8 +380,7 @@ class SoundRunner(
 		}
 	}
 
-	/** Returns whether the engine took the pad's sound to play; whether it was heard is not known. */
-	fun soundOn(x: Int, y: Int, followWormhole: Boolean = true): Boolean {
+	fun soundOn(x: Int, y: Int, followWormhole: Boolean = true) {
 		val restarted = stopKey[chain.value][x][y]
 		// Until the engine has started nothing can be playing, and when its native library failed
 		// to load, any call into it throws and would take the app down.
@@ -390,8 +389,7 @@ class SoundRunner(
 		// that earlier loop now, as a press on the same chain does, or nothing could stop it.
 		if (heldLoop[x][y] != restarted) soundOff(x, y)
 		heldLoop[x][y] = 0
-		val sound: Sound = unipack.soundGet(chain.value, x, y) ?: return false
-		var accepted = false
+		val sound: Sound = unipack.soundGet(chain.value, x, y) ?: return
 		// An unavailable sound keeps only its own turn silent, including during loading: the pad
 		// still moves on to its next sound and still follows the sound's chain move.
 		if (sound.id >= 0) {
@@ -402,7 +400,6 @@ class SoundRunner(
 				// The native engine uses an Int; every negative count except -1 plays once.
 				loop = sound.loop.coerceAtLeast(Int.MIN_VALUE.toLong()).toInt(),
 			)
-			accepted = key != 0
 			stopKey[chain.value][x][y] = key
 			heldLoop[x][y] = if (sound.loop == -1L) key else 0
 		}
@@ -425,7 +422,6 @@ class SoundRunner(
 			move.invokeOnCompletion { synchronized(wormholeLock) { wormholeJobs.remove(move) } }
 			move.start()
 		}
-		return accepted
 	}
 
 	fun soundOff(x: Int, y: Int) {
@@ -434,9 +430,6 @@ class SoundRunner(
 		heldLoop[x][y] = 0
 		engine.stopVoice(key)
 	}
-
-	/** Identifies the output while this screen has it open; null while it is closed or lost. */
-	fun outputToken(): Int? = if (closing || !engineStarted || streamPaused.value) null else engine.outputToken()
 
 	/** Silences every voice, including infinite loops, while keeping the stream and sounds loaded. */
 	fun stopAll() {

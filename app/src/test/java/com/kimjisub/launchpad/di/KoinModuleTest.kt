@@ -7,7 +7,6 @@ import com.kimjisub.launchpad.db.dao.UnipackDao
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
-import com.kimjisub.launchpad.unipack.challenge.ListedSection
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -59,7 +58,6 @@ class KoinModuleTest : KoinTest {
 				UnipackDao::class,
 				AppDatabase::class,
 				SharedPreferences::class,
-				ListedSection::class, // The verifier checks list elements; catalog entries are app-owned values.
 			)
 		)
 	}
