@@ -126,6 +126,7 @@ class SettingsActivity : FontCappedActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		turnWithDeviceOnCoverScreen()
 
 		val initialCategory = when (intent.getStringExtra(EXTRA_INITIAL_CATEGORY)) {
 			CATEGORY_STORAGE -> SettingsCategory.STORAGE
@@ -141,6 +142,7 @@ class SettingsActivity : FontCappedActivity() {
 					firstPlayGuide = firstPlayGuide,
 					openStorage = initialCategory == SettingsCategory.STORAGE,
 					onBackClick = { finish() },
+					modifier = Modifier.belowCoverScreenCamera(),
 				)
 			}
 		}

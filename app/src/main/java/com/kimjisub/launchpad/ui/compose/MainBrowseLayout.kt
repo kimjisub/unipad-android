@@ -58,6 +58,8 @@ private const val MainStackedPanelMax = 0.55f
  * puts the panel under the list; there, while the search keyboard is up, the panel steps aside so the
  * results keep the room left.
  *
+ * With [panelStepsAside] a panel under the list is left out and the list takes its room.
+ *
  * [bottomInsets] keep the rail and the panel above the navigation bar. The list is told whether it
  * reaches the bottom of the window, where it takes the bottom inset in its own padding so its last
  * rows can scroll above it.
@@ -74,6 +76,7 @@ fun MainBrowseLayout(
 	panel: @Composable (Modifier) -> Unit,
 	list: @Composable (modifier: Modifier, reachesBottom: Boolean, panelUnder: Boolean) -> Unit,
 	modifier: Modifier = Modifier,
+	panelStepsAside: Boolean = false,
 ) {
 	val currentList by rememberUpdatedState(list)
 	val currentPanel by rememberUpdatedState(panel)
@@ -98,7 +101,7 @@ fun MainBrowseLayout(
 						.padding(start = 4.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
 				)
 			} else Column(Modifier.weight(1f).fillMaxHeight()) {
-				val showPanel = !searchKeyboardOpen
+				val showPanel = !searchKeyboardOpen && !panelStepsAside
 				movableList(Modifier.weight(1f).fillMaxWidth(), !showPanel, true)
 				if (showPanel) movablePanel(
 					Modifier
