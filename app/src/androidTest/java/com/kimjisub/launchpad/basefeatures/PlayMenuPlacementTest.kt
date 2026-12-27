@@ -29,7 +29,8 @@ class PlayMenuPlacementTest : PlaybackScreenTest() {
     @Test fun smallPhone() = inWindow("small-phone", 720 to 1280, 320)
     @Test fun wideTablet() = inWindow("tablet-16-10", 1600 to 2560, 320, padsStay = true)
     @Test fun squareTablet() = inWindow("tablet-4-3", 1536 to 2048, 320)
-    @Test fun unfoldedPhone() = inWindow("unfolded", 1400 to 1400, 320)
+    // Nearly square: DisplaySettings refuses an exact square, which PlayMenuLayoutTest covers instead.
+    @Test fun unfoldedPhone() = inWindow("unfolded", 1400 to 1440, 320)
     @Test fun splitWindow() = inWindow("split", 960 to 1200, 320)
 
     @Test fun portrait() {
