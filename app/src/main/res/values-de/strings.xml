@@ -455,11 +455,16 @@
 	<string name="first_play_store_body">Tippen Sie in der Liste auf einen, um ihn hier zu laden.</string>
 	<string name="first_play_store_net">Zum Laden von Packs ist eine Internetverbindung nötig.</string>
 	<string name="first_play_store_hide">Tipp ausblenden</string>
+	<string name="first_play_phrase_hint">Tippe auf das leuchtende Pad</string>
+	<string name="first_play_phrase_done">Gut gespielt!</string>
+	<string name="first_play_phrase_keep">Weiterspielen</string>
+	<string name="first_play_phrase_more">Anderen Song finden</string>
 	<string name="store_listfail_title">Packliste konnte nicht geladen werden</string>
 
 	<string name="empty_title">Spiele Songs durch Tippen auf die Pads</string>
-	<string name="empty_body">Lade ein Pack aus dem Store und spiele es sofort. Kein Launchpad nötig.</string>
-	<string name="empty_primary">Pack holen</string>
+	<string name="empty_primary">Jetzt spielen</string>
+	<string name="empty_preparing">Wird vorbereitet</string>
+	<string name="empty_failed">Der Song konnte nicht geladen werden.</string>
 	<string name="empty_file">Datei öffnen</string>
 	<string name="empty_guide">Anleitung</string>
 	<string name="offline_notice">Du bist offline. Verbinde dich mit dem Internet, um Packs zu laden.</string>

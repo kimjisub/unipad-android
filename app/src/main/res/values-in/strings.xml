@@ -453,11 +453,16 @@
 	<string name="first_play_store_body">Ketuk salah satu di daftar untuk mendapatkannya di sini.</string>
 	<string name="first_play_store_net">Perlu koneksi internet untuk mendapatkan pack.</string>
 	<string name="first_play_store_hide">Sembunyikan tips</string>
+	<string name="first_play_phrase_hint">Ketuk pad yang menyala</string>
+	<string name="first_play_phrase_done">Permainan bagus!</string>
+	<string name="first_play_phrase_keep">Lanjut bermain</string>
+	<string name="first_play_phrase_more">Cari lagu lain</string>
 	<string name="store_listfail_title">Tidak dapat memuat daftar pack</string>
 
 	<string name="empty_title">Mainkan lagu dengan mengetuk pad</string>
-	<string name="empty_body">Unduh paket dari Toko dan langsung mainkan. Tidak perlu Launchpad.</string>
-	<string name="empty_primary">Dapatkan paket</string>
+	<string name="empty_primary">Mainkan sekarang</string>
+	<string name="empty_preparing">Menyiapkan</string>
+	<string name="empty_failed">Lagu gagal diunduh.</string>
 	<string name="empty_file">Buka file</string>
 	<string name="empty_guide">Panduan</string>
 	<string name="offline_notice">Kamu sedang offline. Hubungkan ke internet untuk mengunduh paket.</string>

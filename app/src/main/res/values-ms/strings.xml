@@ -453,11 +453,16 @@
 	<string name="first_play_store_body">Ketik satu dalam senarai untuk mendapatkannya di sini.</string>
 	<string name="first_play_store_net">Sambungan internet diperlukan untuk mendapatkan pack.</string>
 	<string name="first_play_store_hide">Sembunyikan petua</string>
+	<string name="first_play_phrase_hint">Ketik pad yang menyala</string>
+	<string name="first_play_phrase_done">Permainan hebat!</string>
+	<string name="first_play_phrase_keep">Terus bermain</string>
+	<string name="first_play_phrase_more">Cari lagu lain</string>
 	<string name="store_listfail_title">Tidak dapat memuatkan senarai pack</string>
 
 	<string name="empty_title">Mainkan lagu dengan mengetik pad</string>
-	<string name="empty_body">Dapatkan pek dari Kedai dan terus bermain. Tidak perlu Launchpad.</string>
-	<string name="empty_primary">Dapatkan pek</string>
+	<string name="empty_primary">Main sekarang</string>
+	<string name="empty_preparing">Menyediakan</string>
+	<string name="empty_failed">Lagu tidak dapat dimuat turun.</string>
 	<string name="empty_file">Buka fail</string>
 	<string name="empty_guide">Panduan</string>
 	<string name="offline_notice">Anda di luar talian. Sambung ke internet untuk mendapatkan pek.</string>

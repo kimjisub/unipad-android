@@ -453,11 +453,16 @@
 	<string name="first_play_store_body">แตะเพลงในรายการเพื่อดาวน์โหลดที่นี่</string>
 	<string name="first_play_store_net">ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อดาวน์โหลดแพ็ค</string>
 	<string name="first_play_store_hide">ซ่อนคำแนะนำ</string>
+	<string name="first_play_phrase_hint">แตะแพดที่ไฟติด</string>
+	<string name="first_play_phrase_done">เล่นได้ดีมาก!</string>
+	<string name="first_play_phrase_keep">เล่นต่อ</string>
+	<string name="first_play_phrase_more">หาเพลงอื่น</string>
 	<string name="store_listfail_title">โหลดรายการแพ็คไม่ได้</string>
 
 	<string name="empty_title">แตะแพดเพื่อเล่นเพลง</string>
-	<string name="empty_body">รับแพ็กจากร้านค้าแล้วเล่นได้ทันที ไม่จำเป็นต้องมี Launchpad</string>
-	<string name="empty_primary">รับแพ็ก</string>
+	<string name="empty_primary">เล่นเลย</string>
+	<string name="empty_preparing">กำลังเตรียม</string>
+	<string name="empty_failed">ดาวน์โหลดเพลงไม่สำเร็จ</string>
 	<string name="empty_file">เปิดไฟล์</string>
 	<string name="empty_guide">คู่มือ</string>
 	<string name="offline_notice">คุณออฟไลน์อยู่ เชื่อมต่ออินเทอร์เน็ตเพื่อรับแพ็ก</string>

@@ -44,7 +44,7 @@ import java.util.regex.Pattern
 
 /**
  * The Store's part of the first-play guide, entered the way a new player does: from the empty pack
- * list's "get a pack" button. The guide state is set as a new install's and put back afterwards.
+ * list's store button. The guide state is set as a new install's and put back afterwards.
  */
 @RunWith(AndroidJUnit4::class)
 class StoreGuideTest {
@@ -148,7 +148,7 @@ class StoreGuideTest {
     @Test fun openAFileFromTheFailedListOpensThePickerOnTheMainScreen() {
         network.catalog.silent = true
         screen.launch(MainActivity::class.java)
-        screen.clickText(R.string.empty_primary)
+        screen.click(By.res("empty_store"))
         val openFile = By.text(screen.text(R.string.import_unipack))
         assertTrue("the list failure never showed", screen.within(LIST_FAILURE_MS) { screen.has(openFile) })
         screen.click(openFile)
@@ -416,12 +416,12 @@ class StoreGuideTest {
         network.catalog.silent = true
         screen.launch(MainActivity::class.java)
         mainOpen = true
-        val getPack = By.res("empty_get_pack")
+        val storeButton = By.res("empty_store")
         repeat(5) {
-            if (!screen.has(getPack)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
+            if (!screen.has(storeButton)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
                 .maxByOrNull { it.visibleBounds.centerX() }?.scroll(Direction.DOWN, 0.8f)
         }
-        screen.click(getPack)
+        screen.click(storeButton)
         assertTrue("$case: the list failure never showed", screen.within(LIST_FAILURE_MS) { screen.has(By.res("store_unreachable")) })
         val panel = screen.node(By.res(if (tip) "store_guide" else "store_summary")).visibleBounds
         val density = screen.context.resources.displayMetrics.density
@@ -510,13 +510,12 @@ class StoreGuideTest {
 
     private fun openStoreFromTheEmptyList() {
         if (!mainOpen) screen.launch(MainActivity::class.java).also { mainOpen = true }
-        // The English progress label is also "Get a pack"; only this tagged node is the action.
-        val getPack = By.res("empty_get_pack")
+        val storeButton = By.res("empty_store")
         repeat(5) {
-            if (!screen.has(getPack)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
+            if (!screen.has(storeButton)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
                 .maxByOrNull { it.visibleBounds.centerX() }?.scroll(Direction.DOWN, 0.8f)
         }
-        screen.click(getPack)
+        screen.click(storeButton)
         screen.node(By.text(STORE_TITLE))
     }
 

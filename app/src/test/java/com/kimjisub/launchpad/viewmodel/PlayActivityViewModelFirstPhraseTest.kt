@@ -1,0 +1,220 @@
+package com.kimjisub.launchpad.viewmodel
+
+import android.media.AudioManager
+import android.os.SystemClock
+import com.kimjisub.launchpad.analytics.UsageAnalytics
+import com.kimjisub.launchpad.audio.AudioFileFacts
+import com.kimjisub.launchpad.audio.AudioInspection
+import com.kimjisub.launchpad.audio.OboeAudioEngine
+import com.kimjisub.launchpad.db.repository.UnipackRepository
+import com.kimjisub.launchpad.manager.ChannelManager.Channel
+import com.kimjisub.launchpad.manager.FirstPlayGuide
+import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.runner.SoundRunner
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.concurrent.atomic.AtomicLong
+
+/** The first phrase on a real view model, step practice and sound runner; only the output engine and the clock are controlled. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlayActivityViewModelFirstPhraseTest {
+	@get:Rule val tmp = TemporaryFolder()
+	private val main = FakeMainDispatcher()
+	private val clock = AtomicLong(1000)
+	private lateinit var vm: PlayActivityViewModel
+	private lateinit var guide: FirstPlayGuide
+
+	private class Engine : SoundRunner.Engine {
+		override fun inspect(file: File) = AudioInspection.Readable(AudioFileFacts(44_100, 1, 1))
+		override fun start() = true
+		override fun stop() = Unit
+		override fun decode(file: File, interrupted: () -> Boolean) = OboeAudioEngine.DecodedAudio(shortArrayOf(1), 1, 1, 44100)
+		override fun load(decoded: OboeAudioEngine.DecodedAudio) = 1
+		override fun unloadSound(soundId: Int) = Unit
+		override fun unloadAll() = Unit
+		override fun play(soundId: Int, volumeL: Float, volumeR: Float, loop: Int) = 1
+		override fun stopVoice(stopKey: Int) = Unit
+		override fun stopAllVoices() = Unit
+	}
+
+	private class MemoryStore : FirstPlayGuide.Store {
+		override var install: String? = FirstPlayGuide.INSTALL_NEW
+		override var ended = false
+		override var storeTipShown = false
+		override var playTipShown = false
+		override var directPressRequestedSound = false
+	}
+
+	/** A pack whose auto play presses [pads] (row, column from 1), 200 ms apart. */
+	private fun open(pads: List<Pair<Int, Int>>, phrase: Boolean = true, visible: Boolean = true) {
+		guide = FirstPlayGuide(MemoryStore())
+		Dispatchers.setMain(main)
+		mockkStatic(SystemClock::class)
+		every { SystemClock.elapsedRealtime() } answers { clock.get() }
+		val folder = tmp.newFolder()
+		File(folder, "info").writeText("title=Phrase\nproducerName=Test\nbuttonX=8\nbuttonY=8\nchain=1\nsquareButton=true\n")
+		File(folder, "sounds").mkdir()
+		File(folder, "sounds/a.wav").writeText("")
+		File(folder, "keySound").writeText((listOf(8 to 8) + pads).distinct().joinToString("") { (x, y) -> "1 $x $y a.wav\n" })
+		if (pads.isNotEmpty()) File(folder, "autoPlay").writeText(pads.joinToString("") { (x, y) -> "delay 200\non $x $y\noff $x $y\n" })
+		vm = PlayActivityViewModel(mockk<UnipackRepository>(relaxed = true), UsageAnalytics { _, _ -> }, Engine(), firstPlayGuide = guide)
+		if (phrase) vm.firstPhrase.request()
+		vm.unipack = UniPackFolder(folder).load().loadDetail()
+		vm.initState()
+		vm.setupCheckBoxListeners()
+		vm.screenVisible = visible
+		vm.initPlayback()
+		// A hidden screen keeps the output closed, and the sounds wait for it.
+		if (visible) until("the sounds never settled") { !vm.soundLoadingActive && vm.unipack.soundGet(0, 7, 7)?.id == 1 }
+	}
+
+	@After fun tearDown() {
+		clearPlayViewModel(if (::vm.isInitialized) vm else null, drain = { main.runAll() }) {
+			main.runAll()
+			unmockkStatic(SystemClock::class)
+			Dispatchers.resetMain()
+		}
+	}
+
+	private fun until(message: String, check: () -> Boolean) {
+		val deadline = System.nanoTime() + 5_000_000_000L
+		main.runAll()
+		while (!check() && System.nanoTime() < deadline) {
+			Thread.sleep(1)
+			main.runAll()
+		}
+		assertTrue(message, check())
+	}
+
+	private fun lit(): Set<Pair<Int, Int>> = (0 until 8).flatMap { x -> (0 until 8).map { y -> x to y } }
+		.filter { (x, y) -> vm.channelManager.get(x, y)?.channel == Channel.GUIDE }.toSet()
+
+	private fun press(pad: Pair<Int, Int>) {
+		vm.padTouch(pad.first - 1, pad.second - 1, true)
+		vm.padTouch(pad.first - 1, pad.second - 1, false)
+		main.runAll()
+	}
+
+	private fun awaitLit(pad: Pair<Int, Int>) =
+		until("pad $pad is not the only one lit: ${lit()}") { lit() == setOf(pad.first - 1 to pad.second - 1) }
+
+	private val song = (1..14).map { (it - 1) % 7 + 1 to 1 }
+
+	private fun assertFreePlay() {
+		main.runAll()
+		until("the practice run did not end") { !vm.autoPlayRunning }
+		assertEquals(PlayMode.None, vm.playMode)
+		assertEquals("A guide light stayed on", emptySet<Pair<Int, Int>>(), lit())
+		assertFalse(vm.autoPlayControlVisible)
+		assertFalse(vm.scbAutoPlay.checked)
+		assertFalse("The first-pad tip must not follow the phrase", vm.firstPlayTip.visible)
+		assertFalse(guide.running)
+	}
+
+	@Test fun itStartsByItselfOnceTheSoundsAreReadyAndEndsAfterThePhrase() {
+		open(song)
+		assertTrue(vm.firstPhrase.playing)
+		assertEquals(PlayMode.StepPractice, vm.playMode)
+		assertEquals(FirstPlayPack.phrasePresses, vm.firstPhrase.total)
+		repeat(FirstPlayPack.phrasePresses) { step ->
+			awaitLit(song[step])
+			assertEquals(step, vm.firstPhrase.played)
+			press(song[step])
+		}
+		until("the phrase did not end") { vm.firstPhrase.stage == FirstPhrase.Stage.DONE }
+		assertFreePlay()
+		assertTrue(guide.directPressCounted)
+		vm.closeFirstPhrase()
+		assertFalse(vm.firstPhrase.onScreen)
+	}
+
+	@Test fun aWrongPadDoesNotMoveThePhrase() {
+		open(song)
+		awaitLit(song[0])
+		press(8 to 8)
+		awaitLit(song[0])
+		assertEquals(0, vm.firstPhrase.played)
+	}
+
+	@Test fun aSongShorterThanThePhraseEndsWithTheSong() {
+		open(song.take(3))
+		assertEquals(3, vm.firstPhrase.total)
+		song.take(3).forEach { awaitLit(it); press(it) }
+		until("the short phrase did not end") { vm.firstPhrase.stage == FirstPhrase.Stage.DONE }
+		assertFreePlay()
+	}
+
+	@Test fun closingItMidwayTurnsPracticeAndItsLightsOff() {
+		open(song)
+		awaitLit(song[0])
+		press(song[0])
+		awaitLit(song[1])
+		vm.closeFirstPhrase()
+		assertFalse(vm.firstPhrase.onScreen)
+		assertFreePlay()
+	}
+
+	@Test fun aModeChosenFromTheMenuTakesOver() {
+		open(song)
+		awaitLit(song[0])
+		vm.switchPlayMode(PlayMode.AutoPlay)
+		main.runAll()
+		assertFalse(vm.firstPhrase.onScreen)
+		assertEquals(PlayMode.AutoPlay, vm.playMode)
+		assertFalse(guide.running)
+	}
+
+	@Test fun afterAnInterruptionItGoesOnFromTheSamePad() {
+		open(song)
+		awaitLit(song[0])
+		press(song[0])
+		awaitLit(song[1])
+		vm.interruptPlayback()
+		main.runAll()
+		assertEquals(emptySet<Pair<Int, Int>>(), lit())
+		vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+		vm.resumeFirstPhrase()
+		awaitLit(song[1])
+		assertTrue(vm.firstPhrase.playing)
+		press(song[1])
+		awaitLit(song[2])
+		assertEquals(2, vm.firstPhrase.played)
+	}
+
+	@Test fun itWaitsForAScreenThatIsNotShowing() {
+		open(song, visible = false)
+		assertEquals(FirstPhrase.Stage.WAITING, vm.firstPhrase.stage)
+		assertEquals(PlayMode.None, vm.playMode)
+		vm.screenVisible = true
+		until("the phrase did not start on the shown screen") { vm.firstPhrase.playing }
+		awaitLit(song[0])
+	}
+
+	@Test fun aPackWithoutAutoPlayFallsBackToTheFirstPadTip() {
+		open(emptyList())
+		assertEquals(FirstPhrase.Stage.OFF, vm.firstPhrase.stage)
+		assertTrue(vm.firstPlayTip.visible)
+		assertTrue(guide.running)
+	}
+
+	@Test fun everyOtherWayInKeepsTheFirstPadTipAndStartsNoPractice() {
+		open(song, phrase = false)
+		assertEquals(FirstPhrase.Stage.OFF, vm.firstPhrase.stage)
+		assertEquals(PlayMode.None, vm.playMode)
+		assertTrue(vm.firstPlayTip.visible)
+	}
+}

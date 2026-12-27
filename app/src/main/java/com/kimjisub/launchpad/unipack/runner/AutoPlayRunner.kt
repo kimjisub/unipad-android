@@ -203,6 +203,8 @@ class AutoPlayRunner(
 		fun onChainChange(c: Int)
 		fun onGuidePadOn(x: Int, y: Int, targetWallTimeMs: Long)
 		fun onGuidePadOff(x: Int, y: Int)
+		/** Step practice: the lit pad (x, y) was pressed. */
+		fun onStepPadPlayed(x: Int, y: Int) {}
 		fun onGuideLedUpdate(x: Int, y: Int, velocity: Int)
 		fun onGuideChainOn(c: Int)
 		fun onRemoveGuide()
@@ -846,6 +848,7 @@ class AutoPlayRunner(
 			synchronized(activeGuides) { activeGuides.remove(key) }
 			listener.onGuideLedUpdate(key / 256, key % 256, 0)
 			listener.onGuidePadOff(key / 256, key % 256)
+			listener.onStepPadPlayed(key / 256, key % 256)
 		}
 	}
 

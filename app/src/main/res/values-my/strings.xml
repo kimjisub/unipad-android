@@ -445,11 +445,16 @@
 	<string name="first_play_store_body">စာရင်းထဲမှ တစ်ခုကို နှိပ်လျှင် ဤနေရာတွင် ရယူနိုင်ပါသည်။</string>
 	<string name="first_play_store_net">pack များ ရယူရန် အင်တာနက် ချိတ်ဆက်မှု လိုအပ်ပါသည်။</string>
 	<string name="first_play_store_hide">အကြံပြုချက် ဖျောက်ရန်</string>
+	<string name="first_play_phrase_hint">မီးလင်းနေသော ပက်ဒ်ကို နှိပ်ပါ</string>
+	<string name="first_play_phrase_done">တော်ပါတယ်!</string>
+	<string name="first_play_phrase_keep">ဆက်တီးရန်</string>
+	<string name="first_play_phrase_more">အခြားသီချင်း ရှာရန်</string>
 	<string name="store_listfail_title">pack စာရင်းကို ဖွင့်၍ မရပါ</string>
 
 	<string name="empty_title">ပက်ဒ်များကို နှိပ်၍ သီချင်းတီးပါ</string>
-	<string name="empty_body">စတိုးမှ ပက်ကေ့ချ်ကို ရယူပြီး ချက်ချင်းတီးနိုင်ပါသည်။ Launchpad မလိုပါ။</string>
-	<string name="empty_primary">ပက်ကေ့ချ် ရယူရန်</string>
+	<string name="empty_primary">ယခုတီးရန်</string>
+	<string name="empty_preparing">ပြင်ဆင်နေသည်</string>
+	<string name="empty_failed">သီချင်းကို မရယူနိုင်ပါ။</string>
 	<string name="empty_file">ဖိုင်ဖွင့်ရန်</string>
 	<string name="empty_guide">လမ်းညွှန်</string>
 	<string name="offline_notice">အင်တာနက် မချိတ်ဆက်ထားပါ။ ပက်ကေ့ချ်ရယူရန် အင်တာနက်ချိတ်ဆက်ပါ။</string>

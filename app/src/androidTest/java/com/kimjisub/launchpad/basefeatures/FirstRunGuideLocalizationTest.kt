@@ -62,8 +62,7 @@ class FirstRunGuideLocalizationTest {
                 val english = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
                     setLocale(Locale.ENGLISH)
                 })
-                val keys = listOf(R.string.empty_title, R.string.empty_body, R.string.empty_primary,
-                    R.string.empty_file, R.string.empty_guide)
+                val keys = listOf(R.string.empty_title, R.string.empty_primary, R.string.store, R.string.empty_file)
                 val texts = keys.map(context::getString)
                 // Save the initial screen before scrolling to verify every sentence and link.
                 compose.onNodeWithText(texts.first()).assertIsDisplayed()
@@ -73,8 +72,7 @@ class FirstRunGuideLocalizationTest {
                 }
                 keys.forEach { key ->
                     if (key == R.string.empty_primary) {
-                        // In some languages the first step above says the same as the button.
-                        compose.onNodeWithTag("empty_get_pack").assertIsDisplayed().assertIsEnabled()
+                        compose.onNodeWithTag("empty_play_now").assertIsDisplayed().assertIsEnabled()
                             .assertHasClickAction().assertTextEquals(context.getString(key))
                     } else compose.onNodeWithText(context.getString(key)).performScrollTo().assertIsDisplayed()
                 }

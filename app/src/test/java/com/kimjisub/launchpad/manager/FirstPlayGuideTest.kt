@@ -44,16 +44,16 @@ class FirstPlayGuideTest {
 		settle(packCount = 0)
 	}
 
-	private fun FirstPlayGuide.shows() = listOf(storeTipDue(packCount = 0), playTipDue, progressVisible)
+	private fun FirstPlayGuide.shows() = listOf(storeTipDue(packCount = 0), playTipDue)
 
-	@Test fun newInstallWithNoPacksAndNoEarlierLaunchShowsBothTipsAndTheSteps() {
-		assertEquals(listOf(true, true, true), newInstall().shows())
+	@Test fun newInstallWithNoPacksAndNoEarlierLaunchShowsBothTips() {
+		assertEquals(listOf(true, true), newInstall().shows())
 	}
 
 	@Test fun pickingAPackInTheStoreHidesTheStoreTipButTheGuideGoesOn() {
 		val guide = newInstall()
 		guide.storeTipShown()
-		assertEquals(listOf(false, true, true), guide.shows())
+		assertEquals(listOf(false, true), guide.shows())
 		assertTrue(guide.running)
 	}
 
@@ -61,7 +61,7 @@ class FirstPlayGuideTest {
 		val guide = newInstall()
 		guide.storeTipShown()
 		guide.end()
-		assertEquals(listOf(false, false, false), guide.shows())
+		assertEquals(listOf(false, false), guide.shows())
 		assertFalse(guide.directPressCounted)
 	}
 
@@ -69,7 +69,7 @@ class FirstPlayGuideTest {
 		val guide = newInstall()
 		guide.playTipShown()
 		guide.end()
-		assertEquals(listOf(false, false, false), guide.shows())
+		assertEquals(listOf(false, false), guide.shows())
 		assertFalse(guide.directPressCounted)
 	}
 
@@ -79,7 +79,7 @@ class FirstPlayGuideTest {
 		guide.directPressRequestedSound()
 		assertFalse(guide.running)
 		assertTrue(guide.directPressCounted)
-		assertEquals(listOf(false, false, false), guide.shows())
+		assertEquals(listOf(false, false), guide.shows())
 	}
 
 	@Test fun turningOnAutoPlayEndsTheGuideWithoutCountingADirectPress() {
@@ -101,7 +101,7 @@ class FirstPlayGuideTest {
 		first.storeTipShown()
 		first.playTipShown()
 		val relaunched = guide().apply { recordLaunch { true } }
-		assertEquals(listOf(false, false, false), relaunched.shows())
+		assertEquals(listOf(false, false), relaunched.shows())
 	}
 
 	@Test fun aRelaunchStillShowsATipThatWasNotShownYet() {
@@ -115,7 +115,7 @@ class FirstPlayGuideTest {
 		val guide = guide()
 		guide.recordLaunch { true }
 		guide.settle(packCount = 0)
-		assertEquals(listOf(false, false, false), guide.shows())
+		assertEquals(listOf(false, false), guide.shows())
 		assertEquals(FirstPlayGuide.INSTALL_EXISTING, store.install)
 	}
 
@@ -124,33 +124,27 @@ class FirstPlayGuideTest {
 		guide.playTipShown()
 		guide.directPressRequestedSound()
 		guide.settle(packCount = 0)
-		assertEquals(listOf(false, false, false), guide.shows())
-	}
-
-	@Test fun deletingEveryPackAfterThePlayTipShowedHidesTheSteps() {
-		val guide = newInstall()
-		guide.playTipShown()
-		assertFalse("No tip is left to show, so the list shows no steps", guide.progressVisible)
+		assertEquals(listOf(false, false), guide.shows())
 	}
 
 	@Test fun packsWithoutAnEarlierLaunchRecordMakeAnExistingUser() {
 		val guide = guide()
 		guide.recordLaunch { false }
 		guide.settle(packCount = 2)
-		assertEquals(listOf(false, false, false), guide.shows())
+		assertEquals(listOf(false, false), guide.shows())
 	}
 
 	@Test fun nothingShowsBeforeThePackCountIsKnown() {
 		val guide = guide()
 		guide.recordLaunch { false }
-		assertEquals(listOf(false, false, false), guide.shows())
+		assertEquals(listOf(false, false), guide.shows())
 	}
 
 	@Test fun aLaunchRecordThatCannotBeReadMeansAnExistingUser() {
 		val guide = guide()
 		guide.recordLaunch { throw SecurityException("no access") }
 		guide.settle(packCount = 0)
-		assertEquals(listOf(false, false, false), guide.shows())
+		assertEquals(listOf(false, false), guide.shows())
 	}
 
 	@Test fun aGuideStateThatCannotBeReadShowsNothingAndDoesNotThrow() {
@@ -158,7 +152,7 @@ class FirstPlayGuideTest {
 		guide.recordLaunch { false }
 		guide.settle(packCount = 0)
 		guide.showAgain()
-		assertEquals(listOf(false, false, false), guide.shows())
+		assertEquals(listOf(false, false), guide.shows())
 	}
 
 	@Test fun showAgainTurnsBothTipsBackOnForAnExistingUser() {
@@ -168,7 +162,6 @@ class FirstPlayGuideTest {
 		assertTrue("The Store tip comes back when the list is empty", guide.storeTipDue(packCount = 0))
 		assertFalse("but not when there are packs", guide.storeTipDue(packCount = 3))
 		assertTrue(guide.playTipDue)
-		assertTrue(guide.progressVisible)
 	}
 
 	@Test fun showAgainAfterTheGuideEndedBringsTheTipsBackOnceMore() {
@@ -177,10 +170,10 @@ class FirstPlayGuideTest {
 		guide.playTipShown()
 		guide.directPressRequestedSound()
 		guide.showAgain()
-		assertEquals(listOf(true, true, true), guide.shows())
+		assertEquals(listOf(true, true), guide.shows())
 		guide.playTipShown()
 		guide.end()
-		assertEquals("Closing it again ends it again", listOf(false, false, false), guide.shows())
+		assertEquals("Closing it again ends it again", listOf(false, false), guide.shows())
 	}
 
 	@Test fun aReinstallStartsFromAnEmptyStateAsANewInstall() {
@@ -189,7 +182,7 @@ class FirstPlayGuideTest {
 			recordLaunch { false }
 			settle(packCount = 0)
 		}
-		assertEquals(listOf(true, true, true), reinstalled.shows())
+		assertEquals(listOf(true, true), reinstalled.shows())
 	}
 
 	@Test fun theFirstLaunchDecisionIsKeptOnLaterLaunches() {

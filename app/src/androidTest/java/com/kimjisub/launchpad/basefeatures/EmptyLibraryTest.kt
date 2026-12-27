@@ -44,6 +44,10 @@ import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.manager.FirstPlayGuide
+import com.kimjisub.launchpad.viewmodel.PlayNow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -83,10 +87,11 @@ class EmptyLibraryTest {
         compose.onNodeWithTag("empty_library").assertIsDisplayed()
         compose.onNodeWithTag("main_tab_library").assertDoesNotExist()
         compose.onNodeWithTag("main_left_panel").assertDoesNotExist()
-        compose.onNodeWithTag("empty_steps").assertIsDisplayed()
-        compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
+        compose.onNodeWithTag("empty_play_now").assertIsDisplayed()
+        compose.onNodeWithTag("empty_store").assertIsDisplayed()
+        compose.onNodeWithTag("empty_file").assertIsDisplayed()
         compose.onNodeWithText(screen.text(R.string.set_restore_title)).assertDoesNotExist()
-        val bounds = compose.onNodeWithTag("empty_get_pack").fetchSemanticsNode().boundsInRoot
+        val bounds = compose.onNodeWithTag("empty_play_now").fetchSemanticsNode().boundsInRoot
         val density = screen.onMain { screen.resumed().resources.displayMetrics.density }
         assertTrue("Primary action is shorter than 48dp", bounds.height / density >= 48)
         screen.capture("empty-library-first-action")
@@ -133,8 +138,8 @@ class EmptyLibraryTest {
             (screen.resumed() as MainActivity).setContent {
                 com.kimjisub.launchpad.ui.theme.UniPadTheme {
                     com.kimjisub.launchpad.ui.compose.EmptyLibraryScreen(
-                        showSteps = true, offline = false,
-                        onGetPack = {}, onOpenFile = {}, onGuide = {}, onSettings = {},
+                        playNow = PlayNow.State.Idle, offline = false,
+                        onPlayNow = {}, onCancelPlayNow = {}, onStore = {}, onOpenFile = {}, onGuide = {}, onSettings = {},
                         updateNotice = null, onCheckUpdate = { checks++ }, checkingUpdate = false,
                     )
                 }
@@ -152,11 +157,10 @@ class EmptyLibraryTest {
         assertEquals("Update text color in $parent", expected, layouts.single().layoutInput.style.color)
     }
 
-    @Test fun screenReaderFollowsHeaderStepsCopyAndActions() {
+    @Test fun screenReaderFollowsHeaderTitleAndActions() {
         screen.launch(MainActivity::class.java)
-        val expected = listOf(R.string.cd_logo, R.string.update_check, R.string.setting,
-            R.string.first_play_step_get, R.string.empty_title, R.string.empty_body,
-            R.string.empty_primary, R.string.empty_file, R.string.empty_guide).map(screen::text)
+        val expected = listOf(R.string.cd_logo, R.string.update_check, R.string.empty_guide, R.string.setting,
+            R.string.empty_title, R.string.empty_primary, R.string.store, R.string.empty_file).map(screen::text)
         screen.await("The empty screen reading order differs from $expected") {
             val names = com.kimjisub.launchpad.ScreenReaderOrder.read().map { it.name }
             var cursor = 0
@@ -165,19 +169,6 @@ class EmptyLibraryTest {
                 if (next < 0) false else { cursor += next + 1; true }
             }
         }
-    }
-
-    @Test fun endingTheGuideOnlyRemovesTheStepsOnReturn() {
-        screen.launch(MainActivity::class.java)
-        compose.onNodeWithTag("empty_steps").assertIsDisplayed()
-        guide.edit().putBoolean("ended", true).commit()
-        compose.onNodeWithTag("empty_settings").performClick()
-        compose.onNodeWithTag("main_tab_settings").assertIsSelected()
-        screen.device.pressBack()
-        screen.node(By.res("empty_get_pack"))
-        compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
-        compose.onNodeWithTag("empty_steps").assertDoesNotExist()
-        screen.capture("empty-library-guide-ended")
     }
 
     @Test fun settingsRecoveryShowsAnExplanationAndCancelKeepsTheFolderDisconnected() {
@@ -216,29 +207,51 @@ class EmptyLibraryTest {
             screen.node(By.text(screen.text(R.string.set_restore_title)))
             assertEquals(null, prefs.backupSafUri)
             screen.device.pressBack()
-            screen.node(By.res("empty_get_pack"))
-            compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
+            screen.node(By.res("empty_play_now"))
+            compose.onNodeWithTag("empty_play_now").assertIsDisplayed()
         } finally { prefs.backupSafUri = oldUri }
     }
 
-    @Test fun offlineNoticeKeepsTheSameActionsReachable() {
+    /** Every state keeps its action in the button's own place, with the store and the file still offered under it. */
+    @Test fun progressAndProblemsTakeTheButtonsPlace() {
+        var state by mutableStateOf<PlayNow.State>(PlayNow.State.Idle)
+        var offline by mutableStateOf(false)
+        val asked = mutableListOf<String>()
         screen.launch(MainActivity::class.java)
         screen.onMain {
             (screen.resumed() as MainActivity).setContent {
                 com.kimjisub.launchpad.ui.theme.UniPadTheme {
                     com.kimjisub.launchpad.ui.compose.EmptyLibraryScreen(
-                        showSteps = true, offline = true,
-                        onGetPack = {}, onOpenFile = {}, onGuide = {}, onSettings = {},
+                        playNow = state, offline = offline,
+                        onPlayNow = { asked += "play" }, onCancelPlayNow = { asked += "cancel" },
+                        onStore = { asked += "store" }, onOpenFile = { asked += "file" }, onGuide = {}, onSettings = {},
                         updateNotice = null, onCheckUpdate = null, checkingUpdate = false,
                         modifier = Modifier.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Horizontal)),
                     )
                 }
             }
         }
+        val button = compose.onNodeWithTag("empty_play_now").fetchSemanticsNode().boundsInRoot
+        screen.onMain { state = PlayNow.State.Receiving(0.42f) }
+        compose.onNodeWithTag("empty_play_now").assertDoesNotExist()
+        compose.onNodeWithText("42%").assertIsDisplayed()
+        assertEquals("The progress moved away from the button", button, compose.onNodeWithTag("empty_progress").fetchSemanticsNode().boundsInRoot)
+        screen.capture("empty-library-receiving")
+        compose.onNodeWithTag("empty_cancel").performClick()
+
+        screen.onMain { state = PlayNow.State.Failed }
+        compose.onNodeWithText(screen.text(R.string.empty_failed)).assertIsDisplayed()
+        compose.onNodeWithText(screen.text(R.string.update_retry)).assertIsDisplayed()
+        screen.capture("empty-library-failed")
+        compose.onNodeWithTag("empty_play_now").performClick()
+
+        screen.onMain { offline = true }
         compose.onNodeWithText(screen.text(R.string.offline_notice)).assertIsDisplayed()
-        compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
-        compose.onNodeWithText(screen.text(R.string.empty_file)).assertIsDisplayed()
+        compose.onNodeWithText(screen.text(R.string.empty_failed)).assertDoesNotExist()
+        compose.onNodeWithTag("empty_store").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("empty_file").assertIsDisplayed().performClick()
         screen.capture("empty-library-offline")
+        assertEquals(listOf("cancel", "play", "store", "file"), asked)
     }
 
     @Test fun captureGuardRejectsPortraitBlackAndMisplacedFrames() {
@@ -287,7 +300,7 @@ class EmptyLibraryTest {
                 val systemFontScale = screen.device.executeShellCommand("settings get system font_scale").trim().toFloatOrNull()
                 if (!configurationReady || systemFontScale != systemScale.toFloat() ||
                     screen.device.displayWidth != expectedSize.first || screen.device.displayHeight != expectedSize.second) return@await false
-                val button = screen.device.findObject(By.res("empty_get_pack")) ?: return@await false
+                val button = screen.device.findObject(By.res("empty_play_now")) ?: return@await false
                 val primary = try {
                     val label = screen.text(R.string.empty_primary)
                     if (button.text != label && button.findObject(By.text(label)) == null) return@await false
@@ -332,12 +345,12 @@ class EmptyLibraryTest {
                 screen.device.executeShellCommand("settings put system font_scale $scale")
                 DisplaySettings.withPhoneDisplay(screen.device, size, density) {
                     screen.launch(MainActivity::class.java)
-                    compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
+                    compose.onNodeWithTag("empty_play_now").assertIsDisplayed()
                     compose.onNodeWithText(screen.text(R.string.empty_title)).assertIsDisplayed()
                     if (scale == "2.0") compose.onNodeWithTag("empty_pads").assertDoesNotExist()
                     captureLayout("empty-library-$name-$language-$scale-start", size, density, language, scale)
-                    compose.onNodeWithText(screen.text(R.string.empty_guide)).performScrollTo().assertIsDisplayed()
-                    compose.onNodeWithTag("empty_get_pack").assertIsDisplayed()
+                    compose.onNodeWithTag("empty_file").performScrollTo().assertIsDisplayed()
+                    compose.onNodeWithTag("empty_play_now").assertIsDisplayed()
                     captureLayout("empty-library-$name-$language-$scale-end", size, density, language, scale)
                     screen.close()
                 }

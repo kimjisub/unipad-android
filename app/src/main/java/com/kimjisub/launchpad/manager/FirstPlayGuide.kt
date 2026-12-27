@@ -56,10 +56,6 @@ class FirstPlayGuide(private val store: Store) {
 	val running: Boolean
 		get() = read { store.install.let { it == INSTALL_NEW || it == INSTALL_EXISTING } && !store.ended }
 
-	/** The empty pack list's three steps, shown while the guide still has a tip to show. */
-	val progressVisible: Boolean
-		get() = read { running && !store.playTipShown }
-
 	fun storeTipDue(packCount: Int): Boolean = read { running && !store.storeTipShown && packCount == 0 }
 
 	fun storeTipShown() = guarded { store.storeTipShown = true }

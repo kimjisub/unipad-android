@@ -457,11 +457,16 @@
 	<string name="first_play_store_body">Toque em uma da lista para baixá-la aqui.</string>
 	<string name="first_play_store_net">É preciso conexão com a internet para baixar packs.</string>
 	<string name="first_play_store_hide">Ocultar dica</string>
+	<string name="first_play_phrase_hint">Toque no pad aceso</string>
+	<string name="first_play_phrase_done">Mandou bem!</string>
+	<string name="first_play_phrase_keep">Continuar tocando</string>
+	<string name="first_play_phrase_more">Buscar outra música</string>
 	<string name="store_listfail_title">Não foi possível carregar a lista de packs</string>
 
 	<string name="empty_title">Toque nos pads para tocar músicas</string>
-	<string name="empty_body">Baixe um pacote da Loja e comece a tocar. Não precisa de Launchpad.</string>
-	<string name="empty_primary">Baixar um pacote</string>
+	<string name="empty_primary">Tocar agora</string>
+	<string name="empty_preparing">Preparando</string>
+	<string name="empty_failed">Não foi possível baixar a música.</string>
 	<string name="empty_file">Abrir um arquivo</string>
 	<string name="empty_guide">Guia</string>
 	<string name="offline_notice">Você está offline. Conecte-se à internet para baixar pacotes.</string>

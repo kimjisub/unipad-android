@@ -46,6 +46,8 @@ class FakeNetwork(zip: ByteArray) {
 
     /** Uses the same subscription contract as the production Firebase catalogue. */
     class FakeCatalog : StoreCatalog {
+        /** The store code of the one pack listed. */
+        var code = FeatureScreen.STORE_ID
         var attached = false
             private set
         /** How many times the list was asked for, so a retry can be told from a list left open. */
@@ -58,7 +60,7 @@ class FakeNetwork(zip: ByteArray) {
             attaches++
             if (silent) return
             listener.onAdded(StoreVO(
-                code = FeatureScreen.STORE_ID, title = "Offline Store Fixture", producerName = "Synthetic",
+                code = code, title = "Offline Store Fixture", producerName = "Synthetic",
                 isAutoPlay = true, isLED = true, URL = "https://fixture.invalid/store.zip"
             ), "fixture")
             listener.onCount(1L)

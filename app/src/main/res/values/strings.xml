@@ -548,11 +548,16 @@
 	<string name="first_play_store_body">Tap one in the list to get it here.</string>
 	<string name="first_play_store_net">You need an internet connection to get packs.</string>
 	<string name="first_play_store_hide">Hide tip</string>
+	<string name="first_play_phrase_hint">Tap the glowing pad</string>
+	<string name="first_play_phrase_done">Nice playing!</string>
+	<string name="first_play_phrase_keep">Keep playing</string>
+	<string name="first_play_phrase_more">Find another song</string>
 	<string name="store_listfail_title">Couldn\'t load the pack list</string>
 
 	<string name="empty_title">Play songs by tapping the pads</string>
-	<string name="empty_body">Get a pack from the Store and play it right away. No Launchpad needed.</string>
-	<string name="empty_primary">Get a pack</string>
+	<string name="empty_primary">Play now</string>
+	<string name="empty_preparing">Getting it ready</string>
+	<string name="empty_failed">Couldn\'t get the song.</string>
 	<string name="empty_file">Open a file</string>
 	<string name="empty_guide">Guide</string>
 	<string name="offline_notice">You\'re offline. Connect to the internet to get packs.</string>

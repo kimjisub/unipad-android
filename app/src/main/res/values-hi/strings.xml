@@ -455,11 +455,16 @@
 	<string name="first_play_store_body">सूची में किसी एक पर टैप करें, वह यहीं मिलेगा।</string>
 	<string name="first_play_store_net">पैक पाने के लिए इंटरनेट कनेक्शन चाहिए।</string>
 	<string name="first_play_store_hide">टिप छिपाएँ</string>
+	<string name="first_play_phrase_hint">चमकता हुआ पैड टैप करें</string>
+	<string name="first_play_phrase_done">बहुत बढ़िया!</string>
+	<string name="first_play_phrase_keep">बजाते रहें</string>
+	<string name="first_play_phrase_more">दूसरा गाना खोजें</string>
 	<string name="store_listfail_title">पैक सूची लोड नहीं हो सकी</string>
 
 	<string name="empty_title">पैड टैप करके गाने बजाएँ</string>
-	<string name="empty_body">स्टोर से पैक लें और तुरंत बजाएँ। Launchpad की ज़रूरत नहीं है।</string>
-	<string name="empty_primary">पैक लें</string>
+	<string name="empty_primary">अभी बजाएँ</string>
+	<string name="empty_preparing">तैयार हो रहा है</string>
+	<string name="empty_failed">गाना नहीं मिल पाया।</string>
 	<string name="empty_file">फ़ाइल खोलें</string>
 	<string name="empty_guide">गाइड</string>
 	<string name="offline_notice">आप ऑफ़लाइन हैं। पैक लेने के लिए इंटरनेट से जुड़ें।</string>
