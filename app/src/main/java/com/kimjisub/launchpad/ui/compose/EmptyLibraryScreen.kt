@@ -160,7 +160,7 @@ fun EmptyLibraryScreen(
 @Composable
 private fun PlayNowProgress(fraction: Float?, onCancel: () -> Unit, scale: Float, modifier: Modifier) {
 	Row(
-		modifier.background(DarkSurfaceHighest, RoundedCornerShape(8.dp)).padding(start = 16.dp).testTag("empty_progress"),
+		modifier.testTag("empty_progress").background(DarkSurfaceHighest, RoundedCornerShape(8.dp)).padding(start = 16.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

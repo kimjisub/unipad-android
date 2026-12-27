@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -14,17 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -38,7 +39,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -64,15 +67,13 @@ fun FirstPhrasePanel(phrase: FirstPhrase, wide: Boolean, onClose: () -> Unit, on
 	val title = stringResource(if (done) R.string.first_play_phrase_done else R.string.first_play_phrase_hint)
 	val content: @Composable (Modifier) -> Unit = { fill ->
 		if (done) {
-			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				Icon(painterResource(R.drawable.sym_check), null, tint = PlayPalette.firstPlayStep, modifier = Modifier.size(24.dp))
-				WholeWordsText(title, textModifier = Modifier.semantics { heading() }, style = phraseText)
-			}
+			Icon(painterResource(R.drawable.sym_check), null, tint = PlayPalette.firstPlayStep, modifier = Modifier.size(28.dp))
+			FittedText(title, phraseText, maxLines = 2, heading = true)
 			PhraseAction(R.string.first_play_phrase_keep, BrandOrange, OnBrandOrange, "phrase_keep", onClose, fill)
 			PhraseAction(R.string.first_play_phrase_more, DarkSurfaceHighest, Color.White, "phrase_more", onFindSongs, fill)
 		} else {
 			PhraseDots(phrase.played, phrase.total)
-			WholeWordsText(title, textModifier = Modifier.semantics { heading() }, style = phraseText)
+			FittedText(title, phraseText, maxLines = 4, heading = true)
 		}
 		Box(
 			Modifier.size(48.dp).focusRing(CircleShape).clickable(role = Role.Button, onClick = onClose).testTag("phrase_close"),
@@ -93,12 +94,13 @@ fun FirstPhrasePanel(phrase: FirstPhrase, wide: Boolean, onClose: () -> Unit, on
 @Composable
 private fun PhraseDots(played: Int, total: Int) {
 	FlowRow(
-		Modifier.widthIn(max = 116.dp).testTag("phrase_dots").clearAndSetSemantics {
+		Modifier.testTag("phrase_dots").clearAndSetSemantics {
 			testTagsAsResourceId = true
 			progressBarRangeInfo = ProgressBarRangeInfo(played.toFloat(), 0f..total.toFloat(), (total - 1).coerceAtLeast(0))
 		},
 		horizontalArrangement = Arrangement.spacedBy(6.dp),
 		verticalArrangement = Arrangement.spacedBy(6.dp),
+		maxItemsInEachRow = 6,
 	) {
 		repeat(total) { index ->
 			Box(Modifier.size(8.dp).background(if (index < played) PlayPalette.firstPlayStep else Color.White.copy(alpha = 0.3f), CircleShape))
@@ -115,15 +117,33 @@ private fun PhraseAction(label: Int, fill: Color, text: Color, tag: String, onCl
 			.background(fill, RoundedCornerShape(8.dp))
 			.clickable(role = Role.Button, onClick = onClick)
 			.testTag(tag)
-			.padding(horizontal = 10.dp, vertical = 6.dp),
+			.padding(horizontal = 6.dp, vertical = 6.dp),
 		contentAlignment = Alignment.Center,
 	) {
-		// Shrinks before it breaks a word: the space beside the pads is narrow on a small phone.
-		BasicText(
+		FittedText(
 			stringResource(label),
-			style = TextStyle(color = text, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineBreak = phraseLineBreak),
+			TextStyle(color = text, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
 			maxLines = 2,
-			autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
 		)
 	}
 }
+
+/** [text] in [style], smaller only where a word would otherwise be cut in two or [maxLines] would not hold it. */
+@Composable
+private fun FittedText(text: String, style: TextStyle, maxLines: Int, heading: Boolean = false) {
+	BoxWithConstraints(contentAlignment = Alignment.Center) {
+		val locale = LocalConfiguration.current.locales[0]
+		val measurer = rememberTextMeasurer()
+		val size = remember(text, style, locale, measurer, constraints.maxWidth) {
+			val words = unbreakablePieces(text, locale)
+			generateSequence(style.fontSize.value) { it - 0.5f }.takeWhile { it > SMALLEST_TEXT }.firstOrNull { sp ->
+				val sized = style.copy(fontSize = sp.sp)
+				words.all { measurer.measure(it.trimEnd(), sized, softWrap = false).size.width <= constraints.maxWidth } &&
+					measurer.measure(text, sized, constraints = Constraints(maxWidth = constraints.maxWidth)).lineCount <= maxLines
+			} ?: SMALLEST_TEXT
+		}
+		WholeWordsText(text, textModifier = if (heading) Modifier.semantics { heading() } else Modifier, style = style.copy(fontSize = size.sp))
+	}
+}
+
+private const val SMALLEST_TEXT = 8f

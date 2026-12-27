@@ -1286,12 +1286,17 @@ class PlayActivity : BaseActivity() {
 							IntRect(topPos, IntSize(topPlaceable.width, topPlaceable.height)).takeIf { chainSides.top },
 							IntRect(bottomPos, IntSize(bottomPlaceable.width, bottomPlaceable.height)).takeIf { chainSides.bottom },
 						).filter { it.width > 0 && it.height > 0 }.minOfOrNull { it.left }?.minus(tipGap) ?: 0
-						// The first phrase must be seen, so without room beside the pads it takes the row above them.
-						val phraseInRow = vm.firstPhrase.onScreen && tipRight - tipLeft < PHRASE_MIN_WIDTH.roundToPx()
+						// The first phrase stands closer to the edge and the pads where the space is narrow, and takes
+						// the row above the pads only where there is one (an upright tablet, a tall split screen).
+						val phraseShown = vm.firstPhrase.onScreen
+						val spare = if (phraseShown && tipRight - tipLeft < PHRASE_WIDTH.roundToPx()) PHRASE_SPARE_GAP.roundToPx() else 0
+						val besideLeft = tipLeft - spare
+						val besideWidth = (tipRight + spare - besideLeft).coerceAtLeast(0)
+						val phraseInRow = phraseShown && besideWidth < PHRASE_MIN_WIDTH.roundToPx() && padY >= PHRASE_ROW_HEIGHT.roundToPx()
 						if (phraseAbove != phraseInRow) phraseAbove = phraseInRow
 						val tipPlaceable = measurables[10].measure(
 							Constraints(
-								maxWidth = if (phraseInRow) (constraints.maxWidth - tipLeft - rightInsetPx - tipGap).coerceAtLeast(0) else (tipRight - tipLeft).coerceAtLeast(0),
+								maxWidth = if (phraseInRow) (constraints.maxWidth - tipLeft - rightInsetPx - tipGap).coerceAtLeast(0) else besideWidth,
 								maxHeight = constraints.maxHeight,
 							)
 						)
@@ -1355,7 +1360,7 @@ class PlayActivity : BaseActivity() {
 								padY + tipTarget.x * cellHeight - outlineOutset,
 							)
 							if (phraseInRow) tipPlaceable.place((constraints.maxWidth - tipPlaceable.width) / 2, 0)
-							else if (tipRight > tipLeft) tipPlaceable.place(tipLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
+							else if (besideWidth > 0) tipPlaceable.place(besideLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
 							indicatorPlaceable.place(tipLeft, 0)
 						}
 					}
@@ -2610,8 +2615,12 @@ private data class ChallengeSpace(val pads: IntRect, val free: IntRect, val form
 
 /** Between the first-pad tip and the screen edge, and between it and the pads. */
 private val FIRST_PLAY_TIP_GAP = 16.dp
-// Narrower than this, the first phrase's words and buttons do not fit beside the pads.
-private val PHRASE_MIN_WIDTH = 96.dp
+// The first phrase's own width; with less beside the pads it gives up this much of the gap on each side.
+private val PHRASE_WIDTH = 116.dp
+private val PHRASE_SPARE_GAP = 8.dp
+// Narrower than this it goes above the pads, where that row is at least this high.
+private val PHRASE_MIN_WIDTH = 72.dp
+private val PHRASE_ROW_HEIGHT = 56.dp
 // Narrower than this, there is no room for the indicator beside the pads: its red mark is a 48 dp target.
 private val PLAY_INDICATOR_MIN_WIDTH = 48.dp
 // How long the screen reader's "all sounds are ready" stays reachable after it was announced.
