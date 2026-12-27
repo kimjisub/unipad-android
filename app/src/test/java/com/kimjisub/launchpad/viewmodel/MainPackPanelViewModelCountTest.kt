@@ -157,6 +157,34 @@ class MainPackPanelViewModelCountTest {
 		assertNoTables(pack)
 	}
 
+	/** A line the reader would report shows whether the file was read. */
+	@Test
+	fun lightsAreCounted_withoutReadingTheirFiles() {
+		val pack = install("Pack")
+		File(pack.rootFolder, "keyLed/1 2 2 1").writeText("not a light line\n")
+		val panel = openPanel(pack)
+
+		assertEquals(2, panel.soundCount)
+		assertEquals(2, panel.ledCount)
+		assertNull(pack.errorDetail)
+		assertNoTables(pack)
+	}
+
+	@Test
+	fun countsMatchAFullRead_whenSomeFilesAreNoLights() {
+		val pack = install("Pack")
+		val lights = File(pack.rootFolder, "keyLed")
+		// In turn: a second light of a pad, no pad, a chain, a pad and a loop the pack cannot have, no number.
+		for (name in listOf("1 1 1 1 b", "readme", "9 1 1", "1 9 1", "1 1 1 -1", "a 1 1")) File(lights, name).writeText("o 1 1 a 5\n")
+		assertTrue(File(lights, "1 3 3").mkdir())
+		val full = UniPackFolder(pack.rootFolder).load().loadDetail()
+		val panel = openPanel(pack)
+
+		assertEquals(2, full.ledTableCount)
+		assertEquals(full.ledTableCount, panel.ledCount)
+		assertEquals(full.soundCount, panel.soundCount)
+	}
+
 	@Test
 	fun everyPackSelectedOnTheList_letsItsTablesGo() {
 		val packs = listOf(install("A"), install("B"), install("C"))
