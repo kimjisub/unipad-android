@@ -56,9 +56,13 @@ class PackEditDeviceTest : BaseUITest() {
     }
 
     private fun save() {
+        val before = hashes()
         press(By.res("edit_save"))
-        // The save clears its working folder last, once the new files are in place and read back.
-        assertTrue("The save did not finish", waitUntil(20_000L) { !File(pack, ".unipad-edit").exists() && File(pack, "info").isFile })
+        // The save clears its working folder last, once the new files are in place and read back. The folder is
+        // also absent before the save starts, so a changed file has to be seen first. A file can move while it is read.
+        assertTrue("The save did not finish", waitUntil(20_000L) {
+            runCatching { hashes() != before }.getOrDefault(false) && !File(pack, ".unipad-edit").exists()
+        })
     }
 
     /** Answers the system picker with [file] instead of opening it. */

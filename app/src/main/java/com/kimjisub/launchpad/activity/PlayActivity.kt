@@ -689,16 +689,22 @@ class PlayActivity : BaseActivity() {
 		val content = findViewById<View>(android.R.id.content)
 		val lp = notice.layoutParams as? FrameLayout.LayoutParams ?: return
 		if (pads.width < NOTICE_MIN_WIDTH_DP * resources.displayMetrics.density) return
-		// The notice takes these margins as its own and adds the system bars to them.
 		val bars = ViewCompat.getRootWindowInsets(content)
 			?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) ?: Insets.NONE
+		// The notice takes these margins as its own and adds to them what the system bars still cover of the
+		// content: nothing at a bar the content already ends at, as at the bottom in portrait on Android 9.
+		val window = content.rootView
+		val at = IntArray(2).also(content::getLocationInWindow)
+		val coveredLeft = (bars.left - at[0]).coerceAtLeast(0)
+		val coveredRight = (bars.right - (window.width - at[0] - content.width)).coerceAtLeast(0)
+		val coveredBottom = (bars.bottom - (window.height - at[1] - content.height)).coerceAtLeast(0)
 		// On tablets a notice is centred on the window with a least width of its own; the pads may be neither.
 		lp.gravity = Gravity.BOTTOM or Gravity.START
 		notice.minimumWidth = minOf(notice.minimumWidth, pads.width)
-		lp.leftMargin = (pads.left - bars.left).coerceAtLeast(0)
-		lp.rightMargin = (content.width - pads.right - bars.right).coerceAtLeast(0)
+		lp.leftMargin = (pads.left - coveredLeft).coerceAtLeast(0)
+		lp.rightMargin = (content.width - pads.right - coveredRight).coerceAtLeast(0)
 		if (openMenu?.form == PlayMenuLayout.Form.STACKED) {
-			lp.bottomMargin = (content.height - pads.bottom - bars.bottom).coerceAtLeast(0)
+			lp.bottomMargin = (content.height - pads.bottom - coveredBottom).coerceAtLeast(0)
 		}
 		notice.layoutParams = lp
 	}
