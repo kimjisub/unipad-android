@@ -8,11 +8,6 @@ import com.kimjisub.launchpad.audio.OboeAudioEngine
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.unipack.UniPackFolder
-import com.kimjisub.launchpad.unipack.challenge.ListedSection
-import com.kimjisub.launchpad.unipack.challenge.SectionCatalog
-import com.kimjisub.launchpad.unipack.challenge.SectionFingerprint
-import com.kimjisub.launchpad.unipack.challenge.SectionInspector
-import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import com.kimjisub.launchpad.viewmodel.FirstPlayTip.Pad
 import io.mockk.every
@@ -72,12 +67,10 @@ class PlayActivityViewModelFirstPlayTipTest {
 
 	/**
 	 * A pack whose chain 1 has a sound on pad (4, 0) (row 5, column 1) and chain 2 on (1, 6); its other
-	 * pads are silent. With [listedSection] its auto play's one press is offered as a section challenge.
-	 * [moreSounds] adds keySound lines and [lights] keyLED files (name to text).
+	 * pads are silent. [moreSounds] adds keySound lines and [lights] keyLED files (name to text).
 	 */
 	private fun open(
 		newInstall: Boolean = true,
-		listedSection: Boolean = false,
 		moreSounds: String = "",
 		lights: Map<String, String> = emptyMap(),
 	) {
@@ -99,9 +92,8 @@ class PlayActivityViewModelFirstPlayTipTest {
 		}
 		// Keep a pending pad and an unread trailing delay while switching practice modes.
 		File(folder, "autoPlay").writeText("delay 60000\non 5 1\noff 5 1\ndelay 60000\n")
-		val sections = SectionCatalog(if (listedSection) listOf(listing(folder)) else emptyList())
 		vm = PlayActivityViewModel(mockk<UnipackRepository>(relaxed = true), UsageAnalytics { _, _ -> }, engine,
-			firstPlayGuide = guide, sections = sections)
+			firstPlayGuide = guide)
 		vm.unipack = UniPackFolder(folder).load().loadDetail()
 		vm.initState()
 		vm.setupCheckBoxListeners()
@@ -115,14 +107,6 @@ class PlayActivityViewModelFirstPlayTipTest {
 		main.runAll()
 		assertEquals(1, vm.unipack.soundGet(0, 4, 0)?.id)
 		vm.screenVisible = true
-	}
-
-	private fun listing(folder: File): ListedSection {
-		val pack = UniPackFolder(folder).load().loadDetail()
-		val press = pack.autoPlayTable!!.elements.indexOfFirst { it is AutoPlay.Element.On }
-		val section = (SectionInspector.inspect(pack, press, press) as SectionInspector.Result.Accepted).section
-		return ListedSection(1, section.chain, section.start, section.end, section.targets.size,
-			SectionFingerprint(SectionFingerprint.layout(pack, section), SectionFingerprint.sounds(pack, section)))
 	}
 
 	@After fun tearDown() {
@@ -370,22 +354,5 @@ class PlayActivityViewModelFirstPlayTipTest {
 		main.runAll()
 		assertTrue("Still owed on this screen until the first press", vm.firstPlayTipOnScreen)
 		assertFalse(guide.playTipDue)
-	}
-
-	@Test fun theSectionChallengeStillHidesTheTipWithoutCountingIt() {
-		open(listedSection = true)
-		assertTrue(vm.firstPlayTipOnScreen)
-		val deadline = System.nanoTime() + 5_000_000_000L
-		while (vm.challenge.offered == null && System.nanoTime() < deadline) {
-			main.runAll()
-			Thread.sleep(5)
-		}
-		vm.challenge.open()
-		main.runAll()
-		assertTrue(vm.challenge.active)
-		assertFalse(vm.firstPlayTipOnScreen)
-		vm.firstPlayTipTextDrawn()
-		assertTrue(guide.playTipDue)
-		assertTrue(vm.firstPlayTip.visible)
 	}
 }
