@@ -500,8 +500,9 @@ class WorkspaceManagerTest {
 		assertTrue(installs().isEmpty())
 		// The storage even gives the new pack the old one's numbers.
 		writePack(appWorkspace())
-		assertEquals(0, folders.sync(listOf(pack.path)))
+		folders.sync(listOf(pack.path))
 		assertNull(installs().single().folderId)
+		assertFalse(installs().single().lostFolder)
 	}
 
 	@Test

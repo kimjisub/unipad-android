@@ -72,17 +72,16 @@ class PackFolderStore(
 	private val seenHere = HashSet<String>()
 
 	/**
-	 * Registers the packs at [paths] that are not known yet, unfiled. Returns how many had a folder but
-	 * can no longer be shown to be the same install; those are unfiled too.
+	 * Registers the packs at [paths] that are not known yet, unfiled. One that had a folder but can no
+	 * longer be shown to be the same install is unfiled too, and marked [PackInstall.lostFolder].
 	 */
-	fun sync(paths: Collection<String>): Int {
+	fun sync(paths: Collection<String>) {
 		synchronized(lock) {
 			unsavedPaths += paths
-			val saved = readOrNull() ?: return 0
-			val enrolled = enrol(saved)
-			if (enrolled.organization == saved) forgetUnsaved() else save(enrolled.organization)
-			published.value = State.Ready(enrolled.organization)
-			return enrolled.unverified
+			val saved = readOrNull() ?: return
+			val now = enrol(saved)
+			if (now == saved) forgetUnsaved() else save(now)
+			published.value = State.Ready(now)
 		}
 	}
 
@@ -101,7 +100,7 @@ class PackFolderStore(
 			if (folder.exists()) return
 			installedHere -= folder.path
 			relocatedHere -= folder.path
-			val now = enrol(readOrNull() ?: return).organization
+			val now = enrol(readOrNull() ?: return)
 			if (now.installAt(folder.path) == null) return
 			val without = now.copy(revision = now.revision + 1, installs = now.installs.filter { it.path != folder.path })
 			if (save(without)) published.value = State.Ready(without)
@@ -111,7 +110,7 @@ class PackFolderStore(
 	/** The install at [folder] if it is still the one recorded, to be handed to [relocated] once moved. */
 	fun installToMove(folder: File): PackInstall? {
 		synchronized(lock) {
-			val now = enrol(readOrNull() ?: return null).organization
+			val now = enrol(readOrNull() ?: return null)
 			return now.installAt(folder.path)?.takeIf(::isStill)
 		}
 	}
@@ -149,8 +148,15 @@ class PackFolderStore(
 		val revision = now.revision + 1
 		val ids = moving.mapTo(HashSet()) { it.id }
 		Outcome.Done(Moved(moving.size, Undo(null, moving, revision))) to now.copy(
-			installs = now.installs.map { if (it.id in ids) it.copy(folderId = folderId, moved = revision) else it },
+			installs = now.installs.map { if (it.id in ids) it.copy(folderId = folderId, moved = revision, lostFolder = false) else it },
 		)
+	}
+
+	/** The person has seen that [seen] lost their folders. A write that fails only means being asked again. */
+	fun answered(seen: Collection<PackInstall>): Outcome<Unit> = change { now ->
+		val ids = seen.mapTo(HashSet()) { it.id }
+		val installs = now.installs.map { if (it.lostFolder && it.id in ids) it.copy(lostFolder = false) else it }
+		Outcome.Done(Unit) to now.copy(installs = installs).takeIf { installs != now.installs }
 	}
 
 	/** Deletes the folder [seen], which held [members]; the packs stay, unfiled. */
@@ -220,7 +226,7 @@ class PackFolderStore(
 	/** Reads, decides with [step], and writes the organization it returns, if any, as one new revision. */
 	private fun <T> change(step: (Organization) -> Pair<Outcome<T>, Organization?>): Outcome<T> {
 		synchronized(lock) {
-			val now = enrol(readOrNull() ?: return Outcome.Unreadable).organization
+			val now = enrol(readOrNull() ?: return Outcome.Unreadable)
 			val (outcome, next) = step(now)
 			if (next == null) {
 				published.value = State.Ready(now)
@@ -233,11 +239,8 @@ class PackFolderStore(
 		}
 	}
 
-	private class Enrolled(val organization: Organization, val unverified: Int)
-
 	/** [saved] with the packs at [unsavedPaths] as they are on the storage now. */
-	private fun enrol(saved: Organization): Enrolled {
-		var unverified = 0
+	private fun enrol(saved: Organization): Organization {
 		val updated = LinkedHashMap<String, PackInstall>()
 		saved.installs.associateByTo(updated) { it.path }
 		for (path in unsavedPaths) {
@@ -253,15 +256,15 @@ class PackFolderStore(
 				}
 				known != null && path !in installedHere && isSame(known, evidence) -> known.copy(evidence = evidence)
 				else -> {
-					if (known?.folderId != null && path !in installedHere) unverified++
-					PackInstall(unsavedIds.getOrPut(path to evidence, newId), path, evidence = evidence)
+					val lost = path !in installedHere && known != null && (known.folderId != null || known.lostFolder)
+					PackInstall(unsavedIds.getOrPut(path to evidence, newId), path, lostFolder = lost, evidence = evidence)
 				}
 			}
 			seenHere += install.id
 			updated[path] = install
 		}
 		val installs = updated.values.toList()
-		return Enrolled(if (installs == saved.installs) saved else saved.copy(revision = saved.revision + 1, installs = installs), unverified)
+		return if (installs == saved.installs) saved else saved.copy(revision = saved.revision + 1, installs = installs)
 	}
 
 	/** The record, or null after saying that it cannot be read. */

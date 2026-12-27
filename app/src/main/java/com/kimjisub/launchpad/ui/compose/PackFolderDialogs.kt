@@ -123,7 +123,7 @@ fun FolderDialogs(folders: LibraryFoldersViewModel, onDeletePack: (path: String)
 }
 
 /**
- * The folder dialogs' frame: the title and buttons stay, only what is between them scrolls. In the
+ * The folder dialogs' frame: the title, [footer] and buttons stay, only what is between them scrolls. In the
  * little height a sideways phone leaves over its keyboard the space around them shrinks first, and
  * [body] is told so.
  */
@@ -133,6 +133,7 @@ private fun FolderDialog(
 	title: String,
 	onDismiss: () -> Unit,
 	buttons: @Composable () -> Unit,
+	footer: (@Composable () -> Unit)? = null,
 	body: @Composable ColumnScope.(low: Boolean) -> Unit,
 ) {
 	// The window covers the screen and takes the keyboard's room off itself: left to the system it keeps the
@@ -175,8 +176,11 @@ private fun FolderDialog(
 						.verticalScroll(scroll)
 						.padding(horizontal = 24.dp),
 				) { body(low) }
+				if (footer != null) Box(Modifier.padding(start = 24.dp, end = 24.dp, top = if (low) 4.dp else 8.dp)) { footer() }
+				// Under a footer the buttons' own height is room enough.
+				val above = if (footer != null) 0.dp else if (low) 4.dp else 16.dp
 				FlowRow(
-					Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = if (low) 4.dp else 16.dp, bottom = if (low) 4.dp else 16.dp),
+					Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = above, bottom = if (low) 4.dp else 16.dp),
 					horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
 				) { buttons() }
 			}
@@ -337,10 +341,13 @@ private fun DeleteDialog(dialog: Dialog.Delete, folders: LibraryFoldersViewModel
 	FolderDialog(stringResource(R.string.folders_delete_only), folders::closeDialog, buttons = {
 		FolderButton(stringResource(R.string.cancel), FolderButtonKind.PLAIN, "folders_dialog_other") { folders.closeDialog() }
 		FolderButton(stringResource(R.string.folders_delete_only), FolderButtonKind.DANGER, "folders_dialog_confirm") { folders.confirmDelete() }
+	}, footer = if (dialog.count == 0) null else {
+		// What matters most is in view however long the name and large the text are.
+		{ Text(stringResource(R.string.folders_packs_kept), fontSize = 14.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 	}) {
 		val colors = MaterialTheme.colorScheme
 		val card = Modifier.fillMaxWidth().heightIn(min = 56.dp).background(colors.surfaceContainerHighest, MainRowShape).padding(horizontal = 16.dp, vertical = 10.dp)
-		Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+		Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			Row(card, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
 				Icon(painterResource(R.drawable.sym_folder), null, Modifier.size(24.dp), tint = colors.onSurface)
 				Column(Modifier.weight(1f)) {
@@ -356,7 +363,6 @@ private fun DeleteDialog(dialog: Dialog.Delete, folders: LibraryFoldersViewModel
 					Icon(painterResource(R.drawable.sym_inbox), null, Modifier.size(24.dp), tint = colors.onSurface)
 					Text(stringResource(R.string.folders_unfiled), fontSize = 15.sp, color = colors.onSurface)
 				}
-				Text(stringResource(R.string.folders_packs_kept), fontSize = 14.sp, color = colors.onSurfaceVariant)
 			}
 		}
 	}

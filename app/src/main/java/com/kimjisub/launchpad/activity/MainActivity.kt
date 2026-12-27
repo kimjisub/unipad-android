@@ -261,6 +261,8 @@ class MainActivity : BaseActivity() {
 	private var preview: PackPreviewController? = null
 	// Set while a Launchpad key moves the choice, so the preview waits for the choice to rest.
 	private var choosingByLaunchpad = false
+	// Set while the app chooses the pack just imported, which nobody asked to hear.
+	private var choosingByApp = false
 	private var mainTab by mutableStateOf(MainTab.LIBRARY)
 	private var storeScrollTopTrigger by mutableIntStateOf(0)
 	// Choosing the settings tab again closes the themes opened inside it.
@@ -401,10 +403,7 @@ class MainActivity : BaseActivity() {
 		lifecycleScope.launch {
 			snapshotFlow { selectedItem?.unipack }
 				.distinctUntilChangedBy { it?.getPathString() }
-				.collect { pack ->
-					preview?.select(pack?.getPathString(), pack?.autoPlayExist == true, byTouch = !choosingByLaunchpad)
-					choosingByLaunchpad = false
-				}
+				.collect(::tellPreview)
 		}
 		val updateConsent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
 			appUpdate?.onConsentResult(it.resultCode)
@@ -517,7 +516,7 @@ class MainActivity : BaseActivity() {
 			withContext(Dispatchers.Main) { totalPanelVM.update() }
 			val newList = ws.getUnipacks()
 			val paths = newList.map { it.unipack.getPathString() }
-			val unverified = folders.register(paths)
+			folders.register(paths)
 			firstPlayGuide.settle(newList.size)
 
 			val comparator: Comparator<UniPackItem> = currentSort?.let { sort ->
@@ -539,7 +538,7 @@ class MainActivity : BaseActivity() {
 				val selectedPath = selectedItem?.unipack?.getPathString()
 				unipackList.clear()
 				unipackList.addAll(sorted)
-				folders.onLibraryRead(paths, unverified)
+				folders.onLibraryRead(paths)
 
 				if (selectedPath != null) {
 					selectedItem = unipackList.firstOrNull { it.unipack.getPathString() == selectedPath }
@@ -687,6 +686,12 @@ class MainActivity : BaseActivity() {
 		if (selectedItem?.unipack?.getPathString() == before) choosingByLaunchpad = false
 	}
 
+	private fun tellPreview(chosen: UniPack?) {
+		preview?.select(chosen?.getPathString(), chosen?.autoPlayExist == true, byTouch = !choosingByLaunchpad, byApp = choosingByApp)
+		choosingByLaunchpad = false
+		choosingByApp = false
+	}
+
 	private fun currentClick() {
 		visibleItem(cursor().current())?.let { pressPlay(it) }
 	}
@@ -732,14 +737,18 @@ class MainActivity : BaseActivity() {
 		showSelectLPUI()
 	}
 
-	/** Shows the pack just imported once its result is closed and the list has it, whichever comes last. */
+	/** Shows the pack just imported, chosen, once its result is closed and the list has it, whichever comes last. */
 	private fun showImported() {
 		if (importResult != null) return
 		val item = unipackList.firstOrNull { it.unipack.getPathString() == importedPath } ?: return
 		importedPath = null
-		folders.showImported(item.unipack.getPathString(), item.unipack.displayTitle)
-		scrollToCenterIndex = visibleList.indexOf(item)
-		scrollToCenterTrigger++
+		val path = item.unipack.getPathString()
+		val before = selectedItem?.unipack?.getPathString()
+		if (searchOpen) closeSearch()
+		folders.showImported(path, item.unipack.displayTitle)
+		if (selectedItem?.unipack?.getPathString() != path) togglePlay(item, scrollToCenter = true)
+		// As with the Launchpad: a choice that did not change must not make the next one, by touch, silent.
+		choosingByApp = selectedItem?.unipack?.getPathString() != before
 	}
 
 	// UniPack import

@@ -151,7 +151,7 @@ class MainScreenReaderOrderTest : BaseUITest() {
 
     /** The list's name and tools, then rows that say the pack before anything else, then the guide actions. */
     private fun checkPackRows(list: List<ScreenReaderOrder.Stop>) {
-        val header = listOf(str(R.string.folders_back), str(R.string.folders_all), str(R.string.folders_select_packs))
+        val header = listOf(str(R.string.folders_all), str(R.string.folders_back), str(R.string.folders_select_packs))
         assertEquals(header, list.take(header.size).map { it.name })
         val afterControls = list.drop(header.size)
         val everything = afterControls.joinToString("\n")

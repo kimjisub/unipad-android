@@ -82,10 +82,8 @@ internal fun sortedFolders(folders: List<PackFolder>): List<PackFolder> {
 fun LibraryHeader(folders: LibraryFoldersViewModel, modifier: Modifier = Modifier) {
 	val place = folders.place
 	Row(modifier.fillMaxWidth().heightIn(min = MainTouchSize).testTag("folders_header"), verticalAlignment = Alignment.CenterVertically) {
-		if (place == Place.Overview) Spacer(Modifier.width(12.dp))
-		else FolderIconButton(R.drawable.sym_arrow_back, stringResource(R.string.folders_back), "folders_back") {
-			if (folders.picking != null) folders.stopPicking() else folders.open(Place.Overview)
-		}
+		if (folders.canGoBack) FolderIconButton(R.drawable.sym_arrow_back, stringResource(R.string.folders_back), "folders_back") { folders.back() }
+		else Spacer(Modifier.width(12.dp))
 		Text(
 			text = when (place) {
 				Place.Overview -> stringResource(R.string.folders_title)
@@ -100,11 +98,14 @@ fun LibraryHeader(folders: LibraryFoldersViewModel, modifier: Modifier = Modifie
 			modifier = Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 6.dp).semantics { heading() }.testTag("folders_place"),
 		)
 		if (place == Place.Overview) return@Row
-		if (folders.unreadable) {
+		// On the first list Back leaves the app, so the way to the folders is no arrow but says where it leads.
+		if (!folders.canGoBack) FolderButton(
+			stringResource(R.string.folders_back), FolderButtonKind.PLAIN, "folders_back", icon = R.drawable.sym_folder,
+		) { folders.open(Place.Overview) }
+		else if (folders.unreadable) {
 			FolderIconButton(R.drawable.sym_folder, stringResource(R.string.folders_read_again), "folders_read_again") { folders.readAgain() }
-			return@Row
 		}
-		if (folders.picking != null) return@Row
+		if (folders.unreadable || folders.picking != null) return@Row
 		FolderIconButton(R.drawable.sym_check_box, stringResource(R.string.folders_select_packs), "folders_select") { folders.startPicking() }
 		// Only a folder of the person's own can be renamed or deleted.
 		if (place is Place.Folder) {

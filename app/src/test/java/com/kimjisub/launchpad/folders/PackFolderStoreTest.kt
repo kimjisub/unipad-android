@@ -59,6 +59,8 @@ class PackFolderStoreTest {
 	private fun install(pack: File, from: PackFolderStore = store) = now(from).installAt(pack.path)!!
 	private fun folderOf(pack: File, from: PackFolderStore = store) = now(from).folder(install(pack, from).folderId)?.name
 
+	private fun lost(from: PackFolderStore = store) = now(from).installs.count { it.lostFolder }
+
 	private fun <T> done(outcome: Outcome<T>): T = (outcome as Outcome.Done).value
 	private fun folder(name: String) = done(store.create(name))
 	private fun put(folder: PackFolder?, vararg packs: File) = done(store.move(packs.map(::install), folder?.id))
@@ -82,7 +84,8 @@ class PackFolderStoreTest {
 		val a = pack("a")
 		val b = pack("b")
 		val before = contentHashes(packs, includeDirectories = true)
-		assertEquals(0, store.sync(paths(a, b)))
+		store.sync(paths(a, b))
+		assertEquals(0, lost())
 		assertNull(install(a).folderId)
 		put(folder("Practice"), a, b)
 		assertEquals(before, contentHashes(packs, includeDirectories = true))
@@ -97,7 +100,8 @@ class PackFolderStoreTest {
 		put(practice, a)
 
 		val next = restarted()
-		assertEquals(0, next.sync(paths(a)))
+		next.sync(paths(a))
+		assertEquals(0, lost(next))
 		assertEquals(listOf("연습", "새 곡"), now(next).folders.map { it.name })
 		assertEquals("연습", folderOf(a, next))
 		assertEquals(install(a).id, install(a, next).id)
@@ -174,11 +178,12 @@ class PackFolderStoreTest {
 		store.installed(a)
 		assertNull(folderOf(a))
 		assertNotEquals(old, install(a).id)
-		assertEquals("a pack the app installed is no surprise", 0, store.sync(paths(a)))
+		store.sync(paths(a))
+		assertEquals("a pack the app installed is no surprise", 0, lost())
 	}
 
 	@Test
-	fun aPackReplacedFromOutsideIsUnfiledAndReportedOnce() {
+	fun aPackReplacedFromOutsideIsUnfiledAndMarkedUntilAnswered() {
 		val a = pack("a")
 		val b = pack("b")
 		store.sync(paths(a, b))
@@ -191,11 +196,23 @@ class PackFolderStoreTest {
 		assertTrue(copy.renameTo(a))
 
 		val next = restarted()
-		assertEquals(1, next.sync(paths(a, b)))
+		next.sync(paths(a, b))
+		assertEquals(1, lost(next))
 		assertNull(folderOf(a, next))
 		assertEquals("Practice", folderOf(b, next))
-		assertEquals(0, next.sync(paths(a, b)))
+		next.sync(paths(a, b))
+		assertEquals(1, lost(next))
 		assertTrue(File(a, "info").exists())
+
+		val later = restarted()
+		later.sync(paths(a, b))
+		assertEquals("a restart is no answer", 1, lost(later))
+		val before = record.readText()
+		withoutWriting { assertSame(Outcome.WriteFailed, later.answered(listOf(install(a, later)))) }
+		assertEquals(before, record.readText())
+		done(later.answered(listOf(install(a, later))))
+		assertEquals(0, lost(later))
+		assertEquals(0, lost(restarted().apply { sync(paths(a, b)) }))
 	}
 
 	@Test
@@ -205,7 +222,8 @@ class PackFolderStoreTest {
 		put(folder("Practice"), a)
 		File(a, "autoPlay").writeText("o 1 1\n")
 		val next = restarted()
-		assertEquals(0, next.sync(paths(a)))
+		next.sync(paths(a))
+		assertEquals(0, lost(next))
 		assertEquals("Practice", folderOf(a, next))
 	}
 
@@ -215,11 +233,13 @@ class PackFolderStoreTest {
 		val a = pack("a")
 		store.sync(paths(a))
 		put(folder("Practice"), a)
-		assertEquals(0, store.sync(paths(a)))
+		store.sync(paths(a))
+		assertEquals(0, lost())
 		assertEquals("Practice", folderOf(a))
 
 		val next = restarted()
-		assertEquals(1, next.sync(paths(a)))
+		next.sync(paths(a))
+		assertEquals(1, lost(next))
 		assertNull(folderOf(a, next))
 		assertEquals("Practice", now(next).folders.single().name)
 	}
@@ -238,7 +258,7 @@ class PackFolderStoreTest {
 		assertEquals(id, install(moved).id)
 		assertEquals("Practice", folderOf(moved))
 		assertNull(now().installAt(a.path))
-		assertEquals(0, restarted().sync(paths(moved)))
+		assertEquals(0, lost(restarted().apply { sync(paths(moved)) }))
 	}
 
 	@Test
@@ -251,7 +271,8 @@ class PackFolderStoreTest {
 		val next = restarted()
 		next.sync(emptyList())
 		assertTrue(away.renameTo(card))
-		assertEquals(0, next.sync(paths(a)))
+		next.sync(paths(a))
+		assertEquals(0, lost(next))
 		assertEquals("Practice", folderOf(a, next))
 	}
 
@@ -427,7 +448,8 @@ class PackFolderStoreTest {
 		pack("a")
 		val id = withoutWriting {
 			store.installed(old)
-			assertEquals(0, store.sync(paths(old)))
+			store.sync(paths(old))
+			assertEquals(0, lost())
 			assertNull(folderOf(old))
 			install(old).id
 		}
@@ -435,7 +457,7 @@ class PackFolderStoreTest {
 		// The next change takes the registration along.
 		assertEquals(1, put(practice, old).count)
 		assertEquals(id, install(old).id)
-		assertEquals(0, restarted().sync(paths(old)))
+		assertEquals(0, lost(restarted().apply { sync(paths(old)) }))
 	}
 
 	@Test
@@ -456,7 +478,7 @@ class PackFolderStoreTest {
 		for (text in broken) {
 			record.writeText(text)
 			val next = restarted()
-			assertEquals(0, next.sync(paths(a)))
+			next.sync(paths(a))
 			assertSame(text, State.Unreadable, next.state.value)
 			next.installed(a)
 			next.removed(File(packs, "gone"))

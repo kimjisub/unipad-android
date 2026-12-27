@@ -9,6 +9,7 @@ import com.kimjisub.launchpad.midi.MidiConnection
 import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.unipack.UniPack
+import com.kimjisub.launchpad.unipack.runner.PackPreviewController
 import com.kimjisub.launchpad.viewmodel.LibraryFoldersViewModel
 import com.kimjisub.launchpad.viewmodel.MainTotalPanelViewModel
 import io.mockk.coEvery
@@ -165,6 +166,34 @@ class MainActivityListLedTest {
 	}
 
 	@Test
+	fun aPackJustImportedIsChosenWithTheSearchThatHidItClosed() {
+		@Suppress("UNCHECKED_CAST")
+		val list = field("unipackList").get(activity) as MutableList<UniPackItem>
+		list.addAll(listOf(pack("one"), pack("two")))
+		method("setSearchOpen", Boolean::class.javaPrimitiveType!!).invoke(activity, true)
+		method("updateSearchQuery", String::class.java).invoke(activity, "one")
+		field("importedPath").set(activity, "two")
+		method("showImported").invoke(activity)
+		assertEquals("two", (method("getSelectedItem").invoke(activity) as UniPackItem?)?.unipack?.title)
+		verify { folders.showImported("two", any()) }
+
+		// The app chose it, so it is not heard; the next choice, by touch, is.
+		val preview = mockk<PackPreviewController>(relaxed = true)
+		field("preview").set(activity, preview)
+		tellPreview(list[1])
+		verify { preview.select("two", any(), byTouch = true, byApp = true) }
+		tellPreview(list[0])
+		verify { preview.select("one", any(), byTouch = true, byApp = false) }
+
+		// Shown again while it is chosen: it stays chosen, and that is no choice the preview hears of.
+		field("importedPath").set(activity, "two")
+		method("showImported").invoke(activity)
+		assertEquals("two", (method("getSelectedItem").invoke(activity) as UniPackItem?)?.unipack?.title)
+		tellPreview(list[0])
+		verify(exactly = 2) { preview.select("one", any(), byTouch = true, byApp = false) }
+	}
+
+	@Test
 	fun refreshRequestedDuringARefresh_runsOnceMoreAfterIt() = runTest {
 		Dispatchers.setMain(StandardTestDispatcher(testScheduler))
 		val entered = CompletableDeferred<Unit>()
@@ -200,6 +229,8 @@ class MainActivityListLedTest {
 
 		verify(exactly = 1) { activity.startActivity(any()) }
 	}
+
+	private fun tellPreview(item: UniPackItem) = method("tellPreview", UniPack::class.java).invoke(activity, item.unipack)
 
 	private suspend fun joinRefreshes() {
 		while (true) {

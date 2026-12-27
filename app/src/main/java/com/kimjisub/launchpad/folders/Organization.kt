@@ -8,7 +8,8 @@ data class PackFolder(val id: String, val name: String)
 /**
  * One installed pack. [id] belongs to this install: a pack installed again under the same name gets
  * another one. [folderId] is null while the pack is unfiled, and [moved] is the [Organization.revision]
- * that last changed it (0: never moved).
+ * that last changed it (0: never moved). [lostFolder]: a filed pack was here before and nothing shows
+ * that this is the same one; it stays set until the person has answered.
  */
 @Serializable
 data class PackInstall(
@@ -16,6 +17,7 @@ data class PackInstall(
 	val path: String,
 	val folderId: String? = null,
 	val moved: Long = 0,
+	val lostFolder: Boolean = false,
 	val evidence: PackEvidence? = null,
 )
 

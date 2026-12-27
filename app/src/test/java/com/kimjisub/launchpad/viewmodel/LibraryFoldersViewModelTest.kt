@@ -61,7 +61,10 @@ class LibraryFoldersViewModelTest {
 		}
 	}
 
-	private fun LibraryFoldersViewModel.read(list: List<String> = paths) = onLibraryRead(list, register(list))
+	private fun LibraryFoldersViewModel.read(list: List<String> = paths) {
+		register(list)
+		onLibraryRead(list)
+	}
 
 	private fun LibraryFoldersViewModel.make(name: String): PackFolder {
 		askNewFolder()
@@ -79,6 +82,17 @@ class LibraryFoldersViewModelTest {
 	}
 
 	private fun LibraryFoldersViewModel.listed() = paths.filter(::shows)
+
+	/** Another pack in the place of each of [packs], as a file manager leaves it. */
+	private fun replace(vararg packs: String) = packs.forEach { path ->
+		val other = File(root, "new").apply { mkdirs() }
+		File(path).delete()
+		assertTrue(other.renameTo(File(path)))
+	}
+
+	/** The library as the app shows it when it is started again. */
+	private fun TestScope.restarted() =
+		LibraryFoldersViewModel(PackFolderStore({ record }, identity), UnconfinedTestDispatcher(testScheduler)).apply { read() }
 
 	private fun writable(yes: Boolean) = assertTrue(record.parentFile!!.setWritable(yes))
 
@@ -295,6 +309,26 @@ class LibraryFoldersViewModelTest {
 	}
 
 	@Test
+	fun closingAChangedListLetsTheSameMoveWork() = screen { vm ->
+		val live = vm.make("Live")
+		vm.onStale = { vm.read() }
+		vm.open(Place.All)
+		replace(pulse, night)
+		vm.move(live, pulse)
+		assertTrue(vm.dialog is Dialog.ListChanged)
+		vm.closeDialog()
+		assertNull(vm.dialog)
+		vm.move(live, pulse)
+		assertNull(vm.dialog)
+		assertEquals(live, vm.folderOf(pulse))
+
+		vm.askMove(night, "Night Session")
+		vm.choose(Destination(live.id))
+		vm.confirmMove()
+		assertEquals("read once for every pack", live, vm.folderOf(night))
+	}
+
+	@Test
 	fun aFolderMadeWhileMovingBecomesTheDestination() = screen { vm ->
 		vm.askMove(pulse, "Pulse Study")
 		vm.askNewFolder()
@@ -361,17 +395,58 @@ class LibraryFoldersViewModelTest {
 		val live = vm.make("Live")
 		vm.move(live, pulse, night)
 		vm.open(Place.All)
-		listOf(pulse, night).forEach { path ->
-			File(root, "new").mkdirs()
-			File(path).delete()
-			File(root, "new").renameTo(File(path))
-		}
+		replace(pulse, night)
 		vm.read()
 		assertEquals(2, (vm.notice as Notice.Unverified).count)
 		advanceTimeBy(60_000)
 		assertNotNull(vm.notice)
 		vm.open(Place.Unfiled)
 		assertEquals(paths, vm.listed())
+		assertNull(vm.notice)
+	}
+
+	@Test
+	fun askingForFoldersAgainWaitsForAScreenThatShowsIt() = screen { vm ->
+		vm.move(vm.make("Live"), pulse)
+		replace(pulse)
+		// The screen is closed between reading the packs and showing them.
+		vm.register(paths)
+		val next = restarted()
+		assertEquals(1, (next.notice as Notice.Unverified).count)
+		next.viewModelScope.cancel()
+
+		val later = restarted()
+		assertEquals("nobody has answered yet", 1, (later.notice as Notice.Unverified).count)
+		later.open(Place.Unfiled)
+		assertNull(later.notice)
+		later.read()
+		assertNull(later.notice)
+		later.viewModelScope.cancel()
+
+		val answered = restarted()
+		assertNull(answered.notice)
+		answered.viewModelScope.cancel()
+	}
+
+	@Test
+	fun askingForFoldersAgainComesBackAfterTheNoticeThatCoveredIt() = screen { vm ->
+		val live = vm.make("Live")
+		vm.move(live, pulse, night)
+		vm.open(Place.Folder(live.id))
+		replace(pulse, night)
+		vm.read()
+		// Opens Unfiled by itself, which is no answer to the question.
+		vm.showImported(warm, "Warm Up")
+		assertEquals("Warm Up", (vm.notice as Notice.Imported).title)
+		advanceTimeBy(LibraryFoldersViewModel.NOTICE_MS + 1)
+		assertEquals(2, (vm.notice as Notice.Unverified).count)
+
+		vm.move(live, pulse)
+		assertEquals(1, (vm.notice as Notice.Moved).count)
+		advanceTimeBy(LibraryFoldersViewModel.NOTICE_MS + 1)
+		assertEquals("only the pack still without its folder", 1, (vm.notice as Notice.Unverified).count)
+		vm.move(live, night)
+		advanceTimeBy(LibraryFoldersViewModel.NOTICE_MS + 1)
 		assertNull(vm.notice)
 	}
 

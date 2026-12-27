@@ -69,8 +69,8 @@ class LibraryFoldersViewModel(
 		class Deleted(val count: Int, override val undo: PackFolderStore.Undo) : Notice
 		class Restored(val restored: Int, val kept: Int) : Notice
 		class Imported(val path: String, val title: String) : Notice
-		/** Stays until it is answered or another list is opened: these packs lost their folder. */
-		class Unverified(val count: Int) : Notice
+		/** Stays until the person answers it or opens another list, also over a restart: these packs lost their folder. */
+		data class Unverified(val count: Int) : Notice
 	}
 
 	/** Null until the record has been read, and while it cannot be. */
@@ -84,11 +84,15 @@ class LibraryFoldersViewModel(
 		private set
 	var dialog by mutableStateOf<Dialog?>(null)
 		private set
-	var notice by mutableStateOf<Notice?>(null)
-		private set
+	// Those that go away by themselves. One of them only covers the question about lost folders for its time.
+	private var passing by mutableStateOf<Notice?>(null)
+	val notice: Notice? get() = passing ?: lostFolders().size.takeIf { it > 0 }?.let(Notice::Unverified)
 
 	/** The packs the library lists now. */
 	private var present by mutableStateOf<Set<String>>(emptySet())
+
+	// Answered on this screen, whether or not that could be written.
+	private var answered by mutableStateOf<Set<String>>(emptySet())
 
 	// Back from All packs returns to the folders only once another list was open; at the start it leaves the app.
 	private var wentAround by mutableStateOf(false)
@@ -106,6 +110,7 @@ class LibraryFoldersViewModel(
 
 	/** Whether the open list is packs to choose and play, which is all a controller may act on. */
 	val browsing: Boolean get() = picking == null && place != Place.Overview
+	/** Whether Back stays in the library; the header shows its arrow exactly then. */
 	val canGoBack: Boolean get() = picking != null || place is Place.Folder || place == Place.Unfiled || place == Place.All && wentAround
 	val currentFolder: PackFolder? get() = (place as? Place.Folder)?.let { organization?.folder(it.id) }
 	val hasFolders: Boolean get() = organization?.folders?.isNotEmpty() == true
@@ -116,15 +121,17 @@ class LibraryFoldersViewModel(
 
 	// Reading
 
-	/** Registers the packs just read from the storage. Returns how many need their folder chosen again. For an IO thread. */
-	fun register(paths: List<String>): Int = store.sync(paths)
+	/** Registers the packs just read from the storage. For an IO thread. */
+	fun register(paths: List<String>) = store.sync(paths)
 
 	/** The library now shows [paths], which [register] has seen. */
-	fun onLibraryRead(paths: List<String>, unverified: Int = 0) {
+	fun onLibraryRead(paths: List<String>) {
 		present = paths.toSet()
 		show(store.state.value)
-		if (unverified > 0 && !unreadable) post(Notice.Unverified(unverified))
 	}
+
+	/** The packs listed now that lost their folder, until the person has answered. */
+	private fun lostFolders() = organization?.installs.orEmpty().filter { it.lostFolder && it.path in present && it.id !in answered }
 
 	private fun show(state: PackFolderStore.State) {
 		when (state) {
@@ -141,7 +148,7 @@ class LibraryFoldersViewModel(
 				organization = state.organization
 				if (dialog == Dialog.Unreadable) dialog = null
 				// The open folder was deleted elsewhere. An open dialog or choice finds that out by itself.
-				if (place is Place.Folder && currentFolder == null && dialog == null && !busy) open(Place.Overview)
+				if (place is Place.Folder && currentFolder == null && dialog == null && !busy) goTo(Place.Overview)
 			}
 		}
 	}
@@ -167,16 +174,26 @@ class LibraryFoldersViewModel(
 		busy = true
 		viewModelScope.launch {
 			val paths = present
-			val unverified = withContext(io) { store.sync(paths) }
+			withContext(io) { store.sync(paths) }
 			busy = false
-			onLibraryRead(paths.toList(), unverified)
+			onLibraryRead(paths.toList())
 			if (unreadable) dialog = Dialog.Unreadable
 		}
 	}
 
 	// Going around
 
+	/** The person opens [place], which also answers the question about lost folders when they could see it. */
 	fun open(place: Place) {
+		if (notice is Notice.Unverified) {
+			val seen = lostFolders()
+			answered = answered + seen.map { it.id }
+			viewModelScope.launch(io) { store.answered(seen) }
+		}
+		goTo(place)
+	}
+
+	private fun goTo(place: Place) {
 		if (this.place != Place.All || place != Place.All) wentAround = true
 		picking = null
 		dismissNotice()
@@ -218,30 +235,29 @@ class LibraryFoldersViewModel(
 
 	private fun post(next: Notice) {
 		noticeTimer?.cancel()
-		notice = next
-		if (next is Notice.Unverified) return
+		passing = next
 		noticeTimer = viewModelScope.launch {
 			delay(NOTICE_MS)
-			notice = null
+			passing = null
 		}
 	}
 
 	fun dismissNotice() {
 		noticeTimer?.cancel()
-		notice = null
+		passing = null
 	}
 
 	/** A pack has just been imported: it is unfiled, so a folder's list would not show it. */
 	fun showImported(path: String, title: String) {
 		if (organization == null) return
-		if (!shows(path)) open(Place.Unfiled)
+		if (!shows(path)) goTo(Place.Unfiled)
 		picking = null
 		post(Notice.Imported(path, title))
 	}
 
 	/** Makes sure the pack at [path] is in the open list. */
 	fun reveal(path: String) {
-		if (picking != null || !shows(path)) open(Place.All)
+		if (picking != null || !shows(path)) goTo(Place.All)
 	}
 
 	// Picking packs
@@ -255,7 +271,7 @@ class LibraryFoldersViewModel(
 
 	/** Picks packs for the empty folder that is open, from all packs. */
 	fun startPickingInto(folder: PackFolder) {
-		open(Place.All)
+		goTo(Place.All)
 		picking = Picking(into = folder.id)
 	}
 
@@ -269,7 +285,7 @@ class LibraryFoldersViewModel(
 	fun stopPicking() {
 		val into = picking?.into
 		picking = null
-		if (into != null) open(if (organization?.folder(into) != null) Place.Folder(into) else Place.Overview)
+		if (into != null) goTo(if (organization?.folder(into) != null) Place.Folder(into) else Place.Overview)
 	}
 
 	fun movePicked() {
@@ -289,10 +305,10 @@ class LibraryFoldersViewModel(
 			else -> null
 		}
 		// Without folders to show, only All packs is left.
-		if (open == Dialog.Unreadable && unreadable) open(Place.All)
+		if (open == Dialog.Unreadable && unreadable) goTo(Place.All)
 		if (open is Dialog.ListChanged) {
 			if (picking != null) stopPicking()
-			if (place is Place.Folder && currentFolder == null) open(Place.Overview)
+			if (place is Place.Folder && currentFolder == null) goTo(Place.Overview)
 		}
 	}
 
@@ -346,7 +362,7 @@ class LibraryFoldersViewModel(
 				open.thenMove != null -> dialog = open.thenMove.copy(to = Destination(folder.id))
 				open.folder == null -> {
 					dialog = null
-					open(Place.Folder(folder.id))
+					goTo(Place.Folder(folder.id))
 				}
 				else -> dialog = null
 			}
@@ -360,7 +376,7 @@ class LibraryFoldersViewModel(
 			dialog = null
 			val into = picking?.into
 			picking = null
-			if (into != null) open(if (organization?.folder(into) != null) Place.Folder(into) else Place.Overview)
+			if (into != null) goTo(if (organization?.folder(into) != null) Place.Folder(into) else Place.Overview)
 			if (moved.undo != null) post(Notice.Moved(moved.count, organization?.folder(to.folderId)?.name, moved.undo))
 		}
 	}
@@ -369,7 +385,7 @@ class LibraryFoldersViewModel(
 		val open = dialog as? Dialog.Delete ?: return
 		change(open, { store.delete(open.folder, open.members) }) { undo ->
 			dialog = null
-			open(Place.Unfiled)
+			goTo(Place.Unfiled)
 			post(Notice.Deleted(open.count, undo))
 		}
 	}
@@ -380,7 +396,7 @@ class LibraryFoldersViewModel(
 		dismissNotice()
 		change(null, { store.undo(undo) }, isUndo = true) { undone ->
 			dialog = null
-			undone.folder?.let { open(Place.Folder(it.id)) }
+			undone.folder?.let { goTo(Place.Folder(it.id)) }
 			if (undone.restored + undone.kept > 0) post(Notice.Restored(undone.restored, undone.kept))
 		}
 	}
@@ -393,10 +409,9 @@ class LibraryFoldersViewModel(
 	fun pickAgain() {
 		val open = dialog as? Dialog.ListChanged ?: return
 		dialog = null
-		onStale()
-		if (place is Place.Folder && currentFolder == null) open(Place.Overview)
+		if (place is Place.Folder && currentFolder == null) goTo(Place.Overview)
 		if (!open.picking) return
-		if (place == Place.Overview) open(Place.All)
+		if (place == Place.Overview) goTo(Place.All)
 		picking = Picking(into = picking?.into?.takeIf { organization?.folder(it) != null })
 		onPickingStart()
 	}
@@ -412,7 +427,11 @@ class LibraryFoldersViewModel(
 			when (outcome) {
 				is Outcome.Done -> done(outcome.value)
 				Outcome.NameTaken -> dialog = (from as Dialog.Name).copy(taken = true)
-				Outcome.Changed -> dialog = Dialog.ListChanged(picking = from is Dialog.Move)
+				Outcome.Changed -> {
+					dialog = Dialog.ListChanged(picking = from is Dialog.Move)
+					// However the dialog is left, the next choice is made from the list as it is.
+					onStale()
+				}
 				Outcome.WriteFailed -> dialog = Dialog.WriteFailed(from, isUndo) { change(from, block, isUndo, done) }
 				Outcome.Unreadable -> dialog = Dialog.Unreadable
 			}

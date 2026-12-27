@@ -9,7 +9,8 @@ import java.util.concurrent.Executor
  * Choosing a row by touch starts the preview at once; moving the choice with a Launchpad starts it
  * once the choice has rested for [dwellMs], so passing rows stay silent. It does not start by itself
  * while [Platform.autoStartAllowed] says no (silent ringer, no media volume, other music, touch
- * exploration); the row's control still starts it. Everything that ends it goes through [stop].
+ * exploration), nor when the app itself chose the row; the row's control still starts it.
+ * Everything that ends it goes through [stop].
  */
 class PackPreviewController(
 	private val platform: Platform,
@@ -56,12 +57,12 @@ class PackPreviewController(
 	private val silent = HashSet<String>()
 	private val dwell = Runnable { begin() }
 
-	/** The chosen pack changed to [path] (null: nothing chosen). */
-	fun select(path: String?, hasAutoPlay: Boolean, byTouch: Boolean) {
+	/** The chosen pack changed to [path] (null: nothing chosen). [byApp]: nobody asked to hear it. */
+	fun select(path: String?, hasAutoPlay: Boolean, byTouch: Boolean, byApp: Boolean = false) {
 		if (path == display.path) return
 		stop()
 		show(Display(path, if (path == null || !hasAutoPlay || path in silent) State.HIDDEN else State.STOPPED))
-		if (display.state == State.HIDDEN || !platform.autoStartAllowed()) return
+		if (byApp || display.state == State.HIDDEN || !platform.autoStartAllowed()) return
 		if (byTouch) begin() else main.postDelayed(dwell, dwellMs)
 	}
 

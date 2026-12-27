@@ -1,12 +1,16 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.util.TypedValue
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiObject2
+import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.db.AppDatabase
 import com.kimjisub.launchpad.folders.PackFolderStore
+import com.kimjisub.launchpad.unipack.runner.PackPreviewController
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,6 +32,8 @@ import java.security.MessageDigest
 class PackFoldersTest {
     private lateinit var screen: FeatureScreen
     private val record by lazy { File(screen.context.filesDir, "pack-folders/organization.json") }
+    /** Where an archive that comes without a file name is imported to. */
+    private val imported by lazy { File(screen.workspace, "UniPack") }
     private val packs by lazy { NAMES.map { File(screen.workspace, "folders-pack-$it") } }
 
     @Before fun setUp() {
@@ -49,7 +55,7 @@ class PackFoldersTest {
 
     private fun removeFixtures() {
         record.parentFile!!.apply { setWritable(true); deleteRecursively() }
-        packs.forEach { it.deleteRecursively(); screen.repo.delete(it.name) }
+        (packs + imported).forEach { it.deleteRecursively(); screen.repo.delete(it.name) }
     }
 
     @Test fun packsAreFiledRenamedAndTakenBackWithoutTouchingTheirFiles() {
@@ -110,8 +116,9 @@ class PackFoldersTest {
 
         // The same record read by a new store, as after a restart.
         val again = PackFolderStore({ record }, com.kimjisub.launchpad.folders.StoragePackIdentity)
-        assertEquals("The storage gave other numbers for the same packs", 0, again.sync(packs.map { it.path }))
+        again.sync(packs.map { it.path })
         val organization = (again.state.value as PackFolderStore.State.Ready).organization
+        assertFalse("The storage gave other numbers for the same packs", organization.installs.any { it.lostFolder })
         assertEquals("Evening", organization.folder(organization.installAt(packs[0].path)!!.folderId)!!.name)
         play(packs[0])
     }
@@ -132,7 +139,10 @@ class PackFoldersTest {
         screen.node(By.text(screen.text(R.string.folders_write_failed)))
         assertEquals(before, record.readText())
         tap("folders_dialog_other")
-        assertTrue("The destination was dropped", screen.node(By.res("folders_destination").hasDescendant(By.text("Practice"))).isChecked)
+        // The dialog is a new window: its first accessibility read may come before it says what is chosen.
+        screen.await("The destination was dropped") {
+            screen.node(By.res("folders_destination").hasDescendant(By.text("Practice"))).isChecked
+        }
         assertTrue(record.parentFile!!.setWritable(true))
         tap("folders_dialog_confirm")
         screen.node(By.text(screen.plural(R.plurals.folders_moved, 1, "Practice")))
@@ -203,6 +213,82 @@ class PackFoldersTest {
         screen.click(By.text("공연"))
         screen.node(By.res("main_pack_${packs[2].name}"))
         assertEquals(setOf(packs[2].name), rows())
+    }
+
+    @Test fun theFirstScreenNamesTheWayToTheFolders() {
+        openLibrary()
+        val named = By.res("folders_back").hasDescendant(By.text(screen.text(R.string.folders_back)))
+        screen.node(named)
+        screen.capture("first-screen")
+        tap("folders_back")
+        tap("folders_row_all")
+        screen.node(By.res("main_pack_${packs[0].name}"))
+        // From here Back leads to the folders too, so the way there is the back arrow.
+        screen.await("The word stayed beside a Back that does the same") { !screen.has(named) }
+        screen.device.pressBack()
+        screen.node(By.res("folders_place").text(screen.text(R.string.folders_title)))
+    }
+
+    @Test fun anImportedPackIsChosenWithoutPlayingItsPreview() {
+        screen.install()
+        val archive = File(screen.context.cacheDir, "folders-import.zip").apply { writeBytes(screen.zip()) }
+        screen.pack().deleteRecursively()
+        try {
+            openLibrary()
+            val main = screen.resumed() as MainActivity
+            screen.onMain {
+                MainActivity::class.java.getDeclaredMethod("importUniPack", android.net.Uri::class.java).apply { isAccessible = true }
+                    .invoke(main, android.net.Uri.fromFile(archive))
+            }
+            screen.node(By.text(screen.text(R.string.importComplete)))
+            screen.click(By.text(screen.text(android.R.string.ok)))
+            screen.node(By.res("folders_notice"))
+            screen.node(By.res("main_detail_${imported.name}"))
+            assertTrue("The imported pack's row is not shown", imported.name in rows())
+            assertFalse("The preview started by itself",
+                screen.within(1500) { screen.onMain { main.previewState } == PackPreviewController.State.PLAYING })
+            screen.capture("imported-chosen")
+        } finally {
+            archive.delete()
+        }
+    }
+
+    @Test fun deletingAFolderSaysThePacksStayEvenInLargeText() {
+        val store: PackFolderStore = GlobalContext.get().get()
+        store.sync(packs.map { it.path })
+        val folder = (store.create("주말 공연을 앞두고 저녁마다 한 곡씩 차근차근 연습하는 새로운 곡 모음") as PackFolderStore.Outcome.Done).value
+        val installs = (store.state.value as PackFolderStore.State.Ready).organization.installs
+        store.move(installs.filter { install -> packs.any { it.path == install.path } }, folder.id)
+        // 360 x 640 dp, the lowest screen the library is laid out for.
+        DisplaySettings.withPhoneDisplay(screen.device, 720 to 1280, 320) {
+            val previous = screen.device.executeShellCommand("settings get system font_scale").trim()
+            try {
+                // The turn to landscape ends before the text size changes; together they can hold back the window.
+                screen.launch(MainActivity::class.java)
+                screen.freshControls()
+                screen.device.executeShellCommand("settings put system font_scale 1.3")
+                screen.await("The large text or the low screen did not reach the library") {
+                    screen.onMain { screen.resumed().resources.configuration.run { fontScale == 1.3f && screenHeightDp <= 360 } }
+                }
+                tap("folders_back")
+                screen.await("The folder is not in the list") {
+                    screen.has(By.text(folder.name)) || screen.node(By.res("folders_overview")).scroll(Direction.DOWN, 1f) && false
+                }
+                screen.click(By.text(folder.name))
+                tap("folders_menu")
+                tap("folders_menu_delete")
+                screen.node(By.res("folders_dialog_confirm").hasDescendant(By.text(screen.text(R.string.folders_delete_only))))
+                screen.capture("delete-large-text")
+                val lineHeight = screen.onMain {
+                    TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14f, screen.resumed().resources.displayMetrics)
+                }
+                val line = screen.node(By.text(screen.text(R.string.folders_packs_kept))).visibleBounds
+                assertTrue("The line is cut off: $line", line.height() >= lineHeight)
+            } finally {
+                screen.device.executeShellCommand(
+                    if (previous == "null") "settings delete system font_scale" else "settings put system font_scale $previous")
+            }
+        }
     }
 
     private fun openLibrary() {
