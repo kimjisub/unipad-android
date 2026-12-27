@@ -531,6 +531,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             if (rotateDisplay) DisplaySettings.keepUserRotation(screen.device, "lock $expected")
             awaitSideBarAndCutout(expected)
             screen.instrumentation.waitForIdleSync()
+            screen.awaitScreenDrawn("$name-side-bar-$orientation")
             ready()
             val controls = screen.freshControls()
             val safe = screen.onMain { freeArea(screen.resumed().window.decorView)!! }
@@ -615,6 +616,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             }
         }
         screen.instrumentation.waitForIdleSync()
+        screen.awaitScreenDrawn("$name-bottom-bar")
         ready()
         screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true)).forEach(::scrollToEnd)
         val controls = screen.freshControls()

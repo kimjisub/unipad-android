@@ -548,6 +548,11 @@ had its window laid out at 0x0 and never resized, which left the screen black. T
 system, not on the app, and leaves every check of the app's screens as it was. When the system's "isn't responding"
 dialog is on screen, the failure of that wait, of the navigation bar wait and of the screen readiness
 check names the process it is for; the dialog is never answered or closed.
+After the same overlay changes and a rotation, that phone's System UI also took up to 35 seconds
+to lay out its navigation bar again. Meanwhile every screenshot was black and a tap on the app was
+lost, although the app's window already read as laid out and focused. So the side-bar and
+bottom-bar checks first wait, up to 60 seconds, until a screenshot shows more than black, and fail
+naming that wait if it never does.
 `midiSelectRotatesAfterReopeningFromReverseLandscape`, `…Again`, `…ThirdTime` and `…FourthTime`
 repeat that sequence three times each, twelve rounds in all; one round took 63 to 103 seconds on an
 Android 12 phone and the runner itself 140 to 170, so each runs alone within the connected runner's

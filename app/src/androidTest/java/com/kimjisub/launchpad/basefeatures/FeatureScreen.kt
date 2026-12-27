@@ -37,6 +37,7 @@ import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.SystemWindowState
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.TestUniPack
 import com.kimjisub.launchpad.activity.MainActivity
@@ -635,6 +636,33 @@ class FeatureScreen {
         clickText(id)
         await("Options remained on screen") { !has(By.text(text(id))) }
     }
+    /**
+     * Waits until the screen shows more than black. After a navigation overlay change and a rotation,
+     * System UI on an Android 12 One UI phone took up to 35 seconds to lay out its navigation bar
+     * again. Until it did, every screenshot was black and a tap on the app was lost, while the app's
+     * own window already read as laid out, focused and holding its new insets. Checks of what the
+     * screen shows wait this out before reading or pressing anything.
+     */
+    fun awaitScreenDrawn(name: String) {
+        val started = SystemClock.elapsedRealtime()
+        var screenshots = 0
+        val drawn = within(SCREEN_DRAWN_WAIT_MS) {
+            screenshots++
+            val shot = automation().takeScreenshot() ?: return@within false
+            try {
+                !isBlack(shot)
+            } finally {
+                shot.recycle()
+            }
+        }
+        val waited = SystemClock.elapsedRealtime() - started
+        if (!drawn) {
+            capture("missing-drawn-$name-${SystemClock.uptimeMillis()}")
+            throw AssertionError("Screen stayed black for ${waited}ms before $name" + SystemWindowState.describeNotResponding(device))
+        }
+        if (screenshots > 1) println("screen_drawn $name after $screenshots screenshots, $waited ms")
+    }
+
     fun capture(name: String) {
         val folder = CAPTURES
         assertTrue("Screenshot was not saved", TestCaptures.screenshot(device, "$folder/$name.png"))
@@ -704,6 +732,22 @@ class FeatureScreen {
     }
     companion object {
         const val PACK_ID = "basefeatures-pack"
+        private const val SCREEN_DRAWN_WAIT_MS = 60000L
+        private const val BLACK_CHANNEL_MAX = 8
+        private const val BLACK_SAMPLE_STEP = 16
+
+        /** Whether every sampled pixel of [shot] is black. */
+        internal fun isBlack(shot: Bitmap): Boolean {
+            val row = IntArray(shot.width)
+            for (y in 0 until shot.height step BLACK_SAMPLE_STEP) {
+                shot.getPixels(row, 0, shot.width, 0, y, shot.width, 1)
+                for (x in row.indices step BLACK_SAMPLE_STEP) {
+                    val pixel = row[x]
+                    if (maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) > BLACK_CHANNEL_MAX) return false
+                }
+            }
+            return true
+        }
         private const val CAPTURES = "basefeatures-captures"
         // Allows rounding of a colour channel in the screenshot; the default theme's pressed and dark pads differ by 16 or more.
         private const val PIXEL_TOLERANCE = 3
