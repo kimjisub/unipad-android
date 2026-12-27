@@ -143,7 +143,9 @@ class PackFolderStore(
 	fun move(seen: Collection<PackInstall>, folderId: String?): Outcome<Moved> = change { now ->
 		if (folderId != null && now.folder(folderId) == null) return@change Outcome.Changed to null
 		if (seen.any { pack -> asSeen(pack, now)?.let(::isStill) != true }) return@change Outcome.Changed to null
-		val moving = seen.filter { it.folderId != folderId }
+		val chosen = seen.mapTo(HashSet()) { it.id }
+		// As recorded now, for the undo: the question about a lost folder may be answered since [seen].
+		val moving = now.installs.filter { it.id in chosen && it.folderId != folderId }
 		if (moving.isEmpty()) return@change Outcome.Done(Moved(0, null)) to null
 		val revision = now.revision + 1
 		val ids = moving.mapTo(HashSet()) { it.id }
@@ -179,7 +181,7 @@ class PackFolderStore(
 		if (undo.folder != null && now.folder(undo.folder.id) != null) return@change Outcome.Changed to null
 		val folder = undo.folder?.let { it.copy(name = FolderNames.free(it.name, now.folders.map(PackFolder::name))) }
 		val folders = now.folders + listOfNotNull(folder)
-		val back = HashMap<String, String?>()
+		val back = HashMap<String, PackInstall>()
 		var restored = 0
 		var kept = 0
 		for (before in undo.packs) {
@@ -188,7 +190,7 @@ class PackFolderStore(
 			val here = File(current.path).exists()
 			if (here && !isStill(current)) continue
 			if (current.moved == undo.revision && (before.folderId == null || folders.any { it.id == before.folderId })) {
-				back[current.id] = before.folderId
+				back[current.id] = before
 				if (here) restored++
 			} else if (here) kept++
 		}
@@ -197,7 +199,9 @@ class PackFolderStore(
 		val revision = now.revision + 1
 		Outcome.Done(undone) to now.copy(
 			folders = folders,
-			installs = now.installs.map { if (it.id in back) it.copy(folderId = back[it.id], moved = revision) else it },
+			installs = now.installs.map { pack ->
+				back[pack.id]?.let { pack.copy(folderId = it.folderId, moved = revision, lostFolder = it.lostFolder) } ?: pack
+			},
 		)
 	}
 

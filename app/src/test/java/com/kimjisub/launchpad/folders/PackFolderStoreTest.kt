@@ -66,6 +66,15 @@ class PackFolderStoreTest {
 	private fun put(folder: PackFolder?, vararg packs: File) = done(store.move(packs.map(::install), folder?.id))
 	private fun remove(folder: PackFolder) = done(store.delete(folder, now().members(folder.id)))
 
+	/** Leaves the same bytes and times in new files, as a copying tool does. */
+	private fun replaceFromOutside(pack: File) {
+		val copy = File(root, "copy")
+		pack.copyRecursively(copy)
+		pack.walkTopDown().forEach { File(copy, it.relativeTo(pack).path).setLastModified(it.lastModified()) }
+		pack.deleteRecursively()
+		assertTrue(copy.renameTo(pack))
+	}
+
 	private fun <T> withoutWriting(block: () -> T): T {
 		val folder = record.parentFile!!
 		assertTrue(folder.setWritable(false))
@@ -188,12 +197,7 @@ class PackFolderStoreTest {
 		val b = pack("b")
 		store.sync(paths(a, b))
 		put(folder("Practice"), a, b)
-		// The same bytes and times in new files, as a copying tool leaves them.
-		val copy = File(root, "copy")
-		a.copyRecursively(copy)
-		a.walkTopDown().forEach { File(copy, it.relativeTo(a).path).setLastModified(it.lastModified()) }
-		a.deleteRecursively()
-		assertTrue(copy.renameTo(a))
+		replaceFromOutside(a)
 
 		val next = restarted()
 		next.sync(paths(a, b))
@@ -213,6 +217,22 @@ class PackFolderStoreTest {
 		done(later.answered(listOf(install(a, later))))
 		assertEquals(0, lost(later))
 		assertEquals(0, lost(restarted().apply { sync(paths(a, b)) }))
+	}
+
+	@Test
+	fun aPackReplacedAgainBeforeTheAnswerIsStillMarked() {
+		val a = pack("a")
+		store.sync(paths(a))
+		put(folder("Practice"), a)
+		replaceFromOutside(a)
+		store.sync(paths(a))
+		val first = install(a).id
+		replaceFromOutside(a)
+
+		val next = restarted()
+		next.sync(paths(a))
+		assertNotEquals(first, install(a, next).id)
+		assertEquals(1, lost(next))
 	}
 
 	@Test
@@ -333,6 +353,43 @@ class PackFolderStoreTest {
 		val undone = done(store.undo(undo))
 		assertEquals(0 to 1, undone.restored to undone.kept)
 		assertEquals("One", folderOf(a))
+	}
+
+	@Test
+	fun undoOfAMoveMarksThePacksItPutsBackAsBeforeAndNoOthers() {
+		val a = pack("a")
+		val b = pack("b")
+		val c = pack("c")
+		store.sync(paths(a, b, c))
+		put(folder("Practice"), a, b)
+		replaceFromOutside(a)
+		replaceFromOutside(b)
+		store.sync(paths(a, b, c))
+		assertEquals(2, lost())
+
+		val undo = put(folder("One"), a, b, c).undo!!
+		assertEquals(0, lost())
+		put(folder("Two"), b)
+		val undone = done(store.undo(undo))
+		assertEquals(2 to 1, undone.restored to undone.kept)
+		assertEquals(listOf(true, false, false), listOf(a, b, c).map { install(it).lostFolder })
+		assertEquals("Two", folderOf(b))
+		assertTrue("also after a restart", install(a, restarted().apply { sync(paths(a, b, c)) }).lostFolder)
+	}
+
+	@Test
+	fun undoOfAMoveDoesNotAskAgainWhatWasAnsweredBeforeTheMove() {
+		val a = pack("a")
+		store.sync(paths(a))
+		put(folder("Practice"), a)
+		replaceFromOutside(a)
+		store.sync(paths(a))
+		// Chosen before the answer, moved after it.
+		val chosen = install(a)
+		done(store.answered(listOf(chosen)))
+		val undo = done(store.move(listOf(chosen), folder("One").id)).undo!!
+		assertEquals(1, done(store.undo(undo)).restored)
+		assertEquals(0, lost())
 	}
 
 	@Test
