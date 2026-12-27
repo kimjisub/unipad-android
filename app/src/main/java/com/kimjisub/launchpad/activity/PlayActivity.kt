@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
@@ -162,10 +163,9 @@ import com.kimjisub.launchpad.midi.MidiConnection.removeController
 import com.kimjisub.launchpad.midi.controller.ControllerInputHold
 import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
+import com.kimjisub.launchpad.service.BackgroundPlayService
 import com.kimjisub.launchpad.ui.compose.LogoLedImage
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
-import com.kimjisub.launchpad.ui.compose.ChallengeForm
-import com.kimjisub.launchpad.ui.compose.SectionChallengeOverlay
 import com.kimjisub.launchpad.ui.compose.FirstPlayTipForm
 import com.kimjisub.launchpad.ui.compose.FirstPlayTipOutline
 import com.kimjisub.launchpad.ui.compose.FirstPlayTipText
@@ -322,7 +322,13 @@ class PlayActivity : BaseActivity() {
 	private var launchpadOutputEnabled = false
 
 	private val audioManager: AudioManager by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
-	private val audioFocus by lazy { AudioFocusController(audioManager) { vm.audioFocusPolicy.onFocusChange(it) } }
+	private val audioFocus by lazy {
+		AudioFocusController(audioManager) {
+			vm.audioFocusPolicy.onFocusChange(it)
+			// Another app took the sound (a call, music): playing on out of sight ends with it.
+			if (it != AudioManager.AUDIOFOCUS_GAIN) inputHold.endHidden()
+		}
+	}
 	private val audioOutputReceiver = AudioOutputReceiver { vm.interruptPlayback() }
 	private val windowFocusHandler = Handler(Looper.getMainLooper())
 	private val windowFocusInterruption = WindowFocusInterruption(
@@ -330,9 +336,48 @@ class PlayActivity : BaseActivity() {
 		cancel = { windowFocusHandler.removeCallbacks(it) },
 		interrupt = { vm.interruptPlayback() },
 	)
-	// A virtual MIDI app beside this screen keeps playing it while that app's window has focus.
-	private val inputHold = ControllerInputHold(
+	// Playing on while hidden: the service that keeps the app in the foreground, and its idle limit.
+	private val backgroundPlay: BackgroundPlay = BackgroundPlay(
+		clock = { SystemClock.elapsedRealtime() },
+		schedule = { task, delay -> windowFocusHandler.postDelayed(task, delay) },
+		cancel = { windowFocusHandler.removeCallbacks(it) },
+		service = object : BackgroundPlay.Service {
+			override fun start(session: Long) = BackgroundPlayService.start(
+				this@PlayActivity,
+				BackgroundPlayService.Request(session, vm.unipack.title) { backgroundPlay.stopped(it) },
+			)
+
+			override fun stop(session: Long) = BackgroundPlayService.stop(session)
+		},
+		onEnded = {
+			inputHold.endHidden()
+			backgroundPlay.end()
+		},
+	)
+
+	// A virtual MIDI app beside this screen keeps playing it while that app's window has focus, and
+	// goes on playing it out of sight while that app is full screen, at Home or with the phone locked.
+	private val inputHold: ControllerInputHold = ControllerInputHold(
 		keepWhileUnfocused = { MidiConnection.virtualTransportAttached && isInMultiWindowMode },
+		pausesBesideOtherApp = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q,
+		hidden = object : ControllerInputHold.Hidden {
+			override fun allowed() = MidiConnection.virtualTransportAttached
+
+			// Not for a screen being recreated, nor before the pack and its sounds are set up. Auto play
+			// stops as on any switch away, also when a window over the screen only pauses it.
+			override fun begin(): Boolean {
+				if (isChangingConfigurations || !vm.uiLoaded || !backgroundPlay.begin()) return false
+				vm.playingHidden = true
+				vm.pauseAutoPlayWhileHidden()
+				return true
+			}
+
+			override fun end(outOfSight: Boolean) {
+				backgroundPlay.end()
+				vm.playingHidden = false
+				if (outOfSight) closeOutput()
+			}
+		},
 		target = object : ControllerInputHold.Target {
 			// The screen stays on while it takes input, including while held beside the other app.
 			override fun take(redraw: Boolean) {
@@ -400,11 +445,7 @@ class PlayActivity : BaseActivity() {
 			val seq = vm.traceLogSequence[chain]
 			val buttonX = vm.unipack.buttonX
 			val buttonY = vm.unipack.buttonY
-			// The challenge's marks are numbers on pads too; the trace comes back with free play.
-			if (vm.challenge.active) {
-				clearClassicTraceLog()
-				traceLogOverlayView?.setData(emptyList(), buttonX, buttonY)
-			} else if (p.traceLogClassic) {
+			if (p.traceLogClassic) {
 				traceLogOverlayView?.setData(emptyList(), buttonX, buttonY)
 				renderClassicTraceLog(chain, seq)
 			} else {
@@ -445,8 +486,6 @@ class PlayActivity : BaseActivity() {
 
 		override fun cancelPadTouches() = padTouch.cancel()
 
-		override fun closeScreen() = finish()
-
 		override fun onRequestRelayout() {
 			layoutArea?.let { area ->
 				vm.uiLoaded = false
@@ -472,7 +511,7 @@ class PlayActivity : BaseActivity() {
 
 		vm = ViewModelProvider(
 			this,
-			PlayActivityViewModel.Factory(unipackRepo, usageAnalytics, playCrashKeys, getKoin().getOrNull<SoundRunner.Engine>() ?: SoundRunner.OboeEngine, firstPlayGuide, getKoin().get())
+			PlayActivityViewModel.Factory(unipackRepo, usageAnalytics, playCrashKeys, getKoin().getOrNull<SoundRunner.Engine>() ?: SoundRunner.OboeEngine, firstPlayGuide)
 		)[PlayActivityViewModel::class.java]
 		vm.bindPreferences(p)
 		vm.requestAudioFocus = { audioFocus.request() }
@@ -498,8 +537,6 @@ class PlayActivity : BaseActivity() {
 				BackHandler(enabled = true) {
 					if (vm.packFailureTitle != null) {
 						finish()
-					} else if (vm.challenge.active) {
-						vm.challenge.back()
 					} else if (vm.isOptionWindowVisible) {
 						when (vm.menuPage) {
 							MenuPage.RETRY_CONFIRM -> vm.menuPage = MenuPage.SOUND_FAILURES
@@ -736,8 +773,8 @@ class PlayActivity : BaseActivity() {
 	 * output is lost, which opens the menu where they are listed. The box leaves once neither is left.
 	 *
 	 * Where the space left of the pads is too narrow it sits above them; where it fits
-	 * nowhere, or while the section challenge is open, the box is not drawn. Its announcer stays on screen
-	 * in every case, so screen readers are told each change, the press and auto play guidance included.
+	 * nowhere, the box is not drawn. Its announcer stays on screen in every case, so screen readers are
+	 * told each change, the press and auto play guidance included.
 	 */
 	@Composable
 	private fun PlayIndicator() {
@@ -791,11 +828,11 @@ class PlayActivity : BaseActivity() {
 		val unread = vm.unipack.issueLineCount
 		val problem = outputLost || failed > 0 || unread > 0
 		// A lost output is both told and marked. So that a screen reader meets it at one stop, the mark is
-		// not read itself: the announcer lies over it and opens the menu as the mark does. The open menu and
-		// the section challenge cover the mark, so the announcer then waits in its corner instead.
+		// not read itself: the announcer lies over it and opens the menu as the mark does. The open menu
+		// covers the mark, so the announcer then waits in its corner instead.
 		var markArea by remember { mutableStateOf<IntRect?>(null) }
 		val announcerOverMark = markArea?.takeIf {
-			outputLost && indicatorDrawn && !vm.challenge.active && !vm.isOptionWindowVisible
+			outputLost && indicatorDrawn && !vm.isOptionWindowVisible
 		}
 		SideEffect {
 			announcerText = announcement
@@ -815,7 +852,7 @@ class PlayActivity : BaseActivity() {
 			}
 		) {
 			AnimatedVisibility(
-				visible = (loading || problem) && !vm.challenge.active,
+				visible = loading || problem,
 				enter = fadeIn(tween(200)),
 				exit = fadeOut(tween(200)),
 			) {
@@ -897,11 +934,11 @@ class PlayActivity : BaseActivity() {
 
 	/**
 	 * The play indicator's announcer: the only live region of the play screen, so screen readers hear a line
-	 * when the kind of state changes. It is drawn last, above the section challenge's card and the menu,
-	 * because a screen reader leaves out what lies fully under another element: it stays on screen while
-	 * the indicator is hidden or has no room, and a change is told the moment it happens. It lies over the
-	 * red mark while that marks a lost output, and is a 1 dp corner otherwise. The mark's box is measured
-	 * from the left edge, so it is placed from there in right-to-left layouts too.
+	 * when the kind of state changes. It is drawn last, above the menu, because a screen reader leaves out
+	 * what lies fully under another element: it stays on screen while the indicator is hidden or has no
+	 * room, and a change is told the moment it happens. It lies over the red mark while that marks a lost
+	 * output, and is a 1 dp corner otherwise. The mark's box is measured from the left edge, so it is
+	 * placed from there in right-to-left layouts too.
 	 */
 	@Composable
 	private fun BoxScope.PlayAnnouncer() {
@@ -968,12 +1005,6 @@ class PlayActivity : BaseActivity() {
 		// The chain buttons stay in view beside the open menu but take no press then, so neither Tab nor a
 		// screen reader must reach them.
 		LaunchedEffect(menuOpen, startReady) { setChainsReachable(!menuOpen) }
-		// A finger dragged onto the target is not a new press, and the target itself speaks for the pads.
-		LaunchedEffect(vm.challenge.active, startReady) {
-			applySlideMode()
-			padsContainer?.importantForAccessibility =
-				if (vm.challenge.active) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-		}
 		// The menu goes where the closed screen leaves room around the pads; where that is too little, the
 		// pads move aside while it is open. The menu shown last is kept for its way out.
 		var screenSize by remember { mutableStateOf(IntSize.Zero) }
@@ -991,7 +1022,6 @@ class PlayActivity : BaseActivity() {
 		val movedStage = shownMenu?.menu?.stage?.takeIf { it != padStage }
 		val stageShift = animateFloatAsState(if (menuOpen && movedStage != null) 1f else 0f, tween(250), label = "play_stage")
 		val stageMoved by remember { derivedStateOf { stageShift.value > 0f } }
-		var challengeSpace by remember { mutableStateOf<ChallengeSpace?>(null) }
 
 		Box(modifier = Modifier.fillMaxSize().acceptEveryTouch().onSizeChanged { screenSize = it }.onPlaced { screenCoordinates = it }) {
 			// Background - always visible
@@ -1067,7 +1097,7 @@ class PlayActivity : BaseActivity() {
 							// A lost output the indicator has no room for keeps the menu button and its "!" on
 							// screen through "Hide UI", as the indicator itself stays in a wider window.
 							val chromeShown = vm.optionViewVisible || ((vm.playbackAudioUnavailable || vm.unipack.issues.isNotEmpty() || vm.soundLoadReport?.failures?.isNotEmpty() == true) && !indicatorDrawn)
-							if (!vm.isOptionWindowVisible && chromeShown && !vm.challenge.active) {
+							if (!vm.isOptionWindowVisible && chromeShown) {
 								ChromeColumn()
 							} else {
 								Spacer(modifier = Modifier.size(0.dp))
@@ -1200,8 +1230,7 @@ class PlayActivity : BaseActivity() {
 						// The indicator starts at the top of the same free space and never reaches the pads or chains.
 						// Where that space is too narrow it takes the left end of the row above them, in its short
 						// form and clear of the logo, the menu column and the cutout; where that row is too low for
-						// it as well, it is not drawn. Its announcer is placed in every case. The section challenge
-						// takes the screen while it is open and tells its own preparation.
+						// it as well, it is not drawn. Its announcer is placed in every case.
 						val indicatorWidth = tipRight - tipLeft
 						val beside = indicatorWidth >= PLAY_INDICATOR_MIN_WIDTH.roundToPx()
 						val indicatorPlaceable = if (beside) {
@@ -1234,18 +1263,6 @@ class PlayActivity : BaseActivity() {
 							IntRect(minOf(all.left, part.left), minOf(all.top, part.top), maxOf(all.right, part.right), maxOf(all.bottom, part.bottom))
 						}?.translate(IntOffset(paddingPx, topInsetPx + paddingPx)) ?: IntRect.Zero
 						if (padStage != stage) padStage = stage
-						if (vm.challenge.active) {
-							val gap = CHALLENGE_GAP.roundToPx()
-							val left = IntRect((leftInsetPx - paddingPx).coerceAtLeast(0), 0, (tipRight + tipGap - gap).coerceAtLeast(0), constraints.maxHeight)
-							val top = IntRect(0, 0, constraints.maxWidth, (above - gap).coerceAtLeast(0))
-							val form = ChallengeForm.choose(left.width.coerceAtLeast(0).toDp(), top.height.toDp())
-							val space = ChallengeSpace(padBounds, when (form) {
-								ChallengeForm.TOP -> top
-								ChallengeForm.SIDE -> left.copy(left = (left.right - CHALLENGE_MAX_WIDTH.roundToPx()).coerceAtLeast(left.left))
-								else -> left
-							}, form)
-							if (space != challengeSpace) challengeSpace = space
-						}
 						layout(constraints.maxWidth, constraints.maxHeight) {
 							padPlaceable.place(padX, padY)
 							overlayPlaceable.place(padX, padY)
@@ -1265,12 +1282,6 @@ class PlayActivity : BaseActivity() {
 							indicatorPlaceable.place(tipLeft, 0)
 						}
 					}
-					challengeSpace?.let { space ->
-						SectionChallengeOverlay(
-							vm.challenge, vm.unipack.displayTitle, vm.unipack.buttonX, vm.unipack.buttonY,
-							pads = space.pads, free = space.free, form = space.form,
-						)
-					}
 				}
 				// A press outside the menu closes it. It goes at once with the menu, so a pad pressed while the
 				// menu fades out plays.
@@ -1287,7 +1298,7 @@ class PlayActivity : BaseActivity() {
 
 			// Loading overlay while the pack itself is read. Once its pads and sounds are mapped the pads are
 			// usable, and sound preparation shows in the play indicator instead.
-			if (vm.unipackLoading && !vm.challenge.active) {
+			if (vm.unipackLoading) {
 				Box(
 					modifier = Modifier.fillMaxSize(),
 					contentAlignment = Alignment.Center,
@@ -1500,10 +1511,6 @@ class PlayActivity : BaseActivity() {
 					})
 				}
 			}
-			// Only in the menu of a pack with a listed section.
-			if (vm.challenge.offered != null) add(PlayMenuRow(
-				stringResource(string.challenge_menu), R.drawable.sym_flag, "play_challenge", enabled = !vm.autoMappingActive,
-			) { vm.challenge.open() })
 		}
 		val switches = listOfNotNull(
 			menuSwitch(vm.scbLed, string.led, if (vm.scbLed.checked) R.drawable.sym_lightbulb_fill1 else R.drawable.sym_lightbulb),
@@ -1807,7 +1814,7 @@ class PlayActivity : BaseActivity() {
 			setupPads(buttonSize.x, buttonSize.y)
 			setupChains(buttonSize.chain)
 			padTouch.setGrid(vm.unipack.buttonX, vm.unipack.buttonY)
-			applySlideMode()
+			padTouch.slide = p.slideMode
 			theme?.traceLog?.let { traceLogOverlayView?.setTraceColor(it) }
 			// A recreated activity keeps the retained trace log and redraws LEDs lit before it was rebuilt.
 			if (vm.isTraceLogSequenceInitialized) uiCallback.updateTraceLogOverlay() else vm.traceLogInit()
@@ -2015,21 +2022,19 @@ class PlayActivity : BaseActivity() {
 		override fun onAttach() {
 			// A USB device connecting to a screen paused beside another app follows the USB rules.
 			inputHold.reevaluate()
-			vm.challenge.otherInput()
 			if (!inputHold.receiving) return
 			redrawAllLaunchpadLeds(); vm.chainBtnsRefresh(); vm.refreshWatermark()
 		}
 		override fun onDetach() {
 			vm.releaseControllerPads()
-			vm.challenge.otherInput()
 			inputHold.reevaluate()
 		}
-		override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) = vm.controllerPadTouch(x, y, upDown)
+		override fun onPadTouch(x: Int, y: Int, upDown: Boolean, velocity: Int) {
+			backgroundPlay.input()
+			vm.controllerPadTouch(x, y, upDown)
+		}
 		override fun onFunctionKeyTouch(f: Int, upDown: Boolean) {
-			if (vm.challenge.active) {
-				if (upDown) vm.challenge.otherInput()
-				return
-			}
+			backgroundPlay.input()
 			if (upDown) {
 				if (!vm.isOptionWindowVisible) {
 					when (f) {
@@ -2056,6 +2061,7 @@ class PlayActivity : BaseActivity() {
 			}
 		}
 		override fun onChainTouch(c: Int, upDown: Boolean) {
+			backgroundPlay.input()
 			if (!vm.isOptionWindowVisible && upDown) vm.selectChain(c)
 		}
 		override fun onUnknownEvent(cmd: Int, sig: Int, note: Int, velocity: Int) {
@@ -2102,11 +2108,7 @@ class PlayActivity : BaseActivity() {
 		if (!audioFocus.request()) vm.interruptPlayback()
 		inputHold.onResume()
 		// The setting may have changed in SettingsActivity while this activity sat in the back stack.
-		applySlideMode()
-	}
-
-	private fun applySlideMode() {
-		padTouch.slide = p.slideMode && !vm.challenge.active
+		padTouch.slide = p.slideMode
 	}
 
 	override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -2131,24 +2133,32 @@ class PlayActivity : BaseActivity() {
 
 	override fun onStart() {
 		super.onStart()
-		inputHold.onStart()
+		// Visible first, so the stream kept open while playing out of sight is not closed in between.
 		vm.screenVisible = true
+		inputHold.onStart()
 		audioOutputReceiver.start(this)
 	}
 
 	// Hidden screens also stop the audio stream. Returning reconnects it, but keeps the song suspended.
+	// Played out of sight by a virtual MIDI app, they keep it open until that ends.
 	override fun onStop() {
 		super.onStop()
 		inputHold.onStop()
+		vm.screenVisible = false
+		if (!inputHold.playingHidden) closeOutput()
+	}
+
+	private fun closeOutput() {
 		audioOutputReceiver.stop(this)
 		audioFocus.abandon()
 		vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_LOSS)
-		vm.screenVisible = false
 		vm.ledInit()
 	}
 
 	override fun onDestroy() {
 		super.onDestroy()
+		inputHold.endHidden()
+		backgroundPlay.end()
 		windowFocusInterruption.cancelPending()
 		vm.requestAudioFocus = null
 		vm.uiCallback = null
@@ -2161,13 +2171,6 @@ class PlayActivity : BaseActivity() {
 }
 
 private val PLAY_AREA_PADDING = 8.dp
-/** Between the section challenge's panel and the pads, and the widest the panel gets beside them. */
-private val CHALLENGE_GAP = 12.dp
-private val CHALLENGE_MAX_WIDTH = 280.dp
-
-/** Where the section challenge draws: the pad grid and the free space beside or above it. */
-private data class ChallengeSpace(val pads: IntRect, val free: IntRect, val form: ChallengeForm)
-
 /** Between the first-pad tip and the screen edge, and between it and the pads. */
 private val FIRST_PLAY_TIP_GAP = 16.dp
 // Narrower than this, there is no room for the indicator beside the pads: its red mark is a 48 dp target.

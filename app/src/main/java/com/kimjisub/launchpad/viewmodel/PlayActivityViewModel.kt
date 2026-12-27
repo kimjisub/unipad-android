@@ -31,11 +31,6 @@ import com.kimjisub.launchpad.tool.UniPackAutoMapper
 import com.kimjisub.launchpad.tool.AutoPlayFileReplacer
 import com.kimjisub.launchpad.unipack.UniPack
 import com.kimjisub.launchpad.unipack.UniPackFolder
-import com.kimjisub.launchpad.unipack.challenge.FoundSection
-import com.kimjisub.launchpad.unipack.challenge.ListedSections
-import com.kimjisub.launchpad.unipack.challenge.SectionCatalog
-import com.kimjisub.launchpad.unipack.challenge.SectionFingerprint
-import com.kimjisub.launchpad.unipack.challenge.SectionTarget
 import com.kimjisub.launchpad.unipack.runner.AudioEngineOwnership
 import com.kimjisub.launchpad.unipack.runner.AutoPlayRunner
 import com.kimjisub.launchpad.unipack.runner.ChainObserver
@@ -51,13 +46,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
 enum class PlayMode {
@@ -76,7 +69,6 @@ class PlayActivityViewModel(
 	private val crashKeys: PlayCrashKeys = PlayCrashKeys(FirebaseCrashContext),
 	private val appVisible: StateFlow<Boolean> = AppVisibility.process.visible,
 	firstPlayGuide: FirstPlayGuide? = null,
-	private val sections: SectionCatalog = SectionCatalog(ListedSections.all),
 ) : ViewModel() {
 
 	/** What screen readers are told about auto play and its sounds; nothing of it is drawn. */
@@ -125,10 +117,6 @@ class PlayActivityViewModel(
 
 		// A few milliseconds of main-thread work per task, so touches get through a large LED backlog.
 		const val LED_CHANGES_PER_DRAIN = 1024
-
-		// Section challenge: how long preparing waits for the audio output to open.
-		private const val OUTPUT_WAIT_TRIES = 50
-		private const val OUTPUT_WAIT_MS = 100L
 	}
 
 	// Compose checkbox state holder
@@ -174,7 +162,6 @@ class PlayActivityViewModel(
 		fun sendGuideLedToLaunchpad(x: Int, y: Int, velocity: Int)
 		fun cancelPadTouches() {}
 		fun onRequestRelayout()
-		fun closeScreen() {}
 	}
 
 	var uiCallback: UiCallback? = null
@@ -222,11 +209,11 @@ class PlayActivityViewModel(
 
 	/**
 	 * The first-pad tip is drawn: it is still owed, and nothing else is showing which pad to press. The
-	 * section challenge and the practice modes light their own next pad, so the tip waits, still owed,
-	 * until they are closed; a direct press that requests a sound meanwhile still ends it.
+	 * practice modes light their own next pad, so the tip waits, still owed, until they are turned
+	 * off; a direct press that requests a sound meanwhile still ends it.
 	 */
 	val firstPlayTipOnScreen: Boolean
-		get() = firstPlayTip.visible && !challenge.active && playMode != PlayMode.GuidePlay && playMode != PlayMode.StepPractice
+		get() = firstPlayTip.visible && playMode != PlayMode.GuidePlay && playMode != PlayMode.StepPractice
 
 	/** The tip's words were drawn: counted as shown only while the tip is on the screen. */
 	fun firstPlayTipTextDrawn() {
@@ -427,20 +414,28 @@ class PlayActivityViewModel(
 	var screenVisible = false
 		set(value) {
 			field = value
-			if (!value) {
-				challenge.pause()
-				soundRunner?.cancelPendingWormholes()
-			}
+			if (!value) soundRunner?.cancelPendingWormholes()
 			syncLedRunner()
 			syncSoundStream()
 		}
 
+	// Set while the screen is hidden but goes on playing a virtual MIDI app's input; the stream and
+	// the lights stay as when visible.
+	var playingHidden = false
+		set(value) {
+			field = value
+			syncLedRunner()
+			syncSoundStream()
+		}
+
+	private val outputOpen get() = screenVisible || playingHidden
+
 	private fun syncSoundStream() {
-		if (screenVisible) soundRunner?.resumeStream() else soundRunner?.pauseStream()
+		if (outputOpen) soundRunner?.resumeStream() else soundRunner?.pauseStream()
 	}
 
 	private fun syncLedRunner() {
-		if (screenVisible && scbLed.isChecked()) ledRunner?.launch() else ledRunner?.stop()
+		if (outputOpen && scbLed.isChecked()) ledRunner?.launch() else ledRunner?.stop()
 	}
 
 	// The activity supplies a fresh system request for each explicit start/resume.
@@ -449,7 +444,6 @@ class PlayActivityViewModel(
 	val audioFocusPolicy = AudioFocusPolicy(object : AudioFocusPolicy.Target {
 		override fun onFocusGained() { audioFocusDenied = false }
 		override fun pauseAutoPlay() {
-			challenge.pause()
 			suspendAutoPlay()
 		}
 		override fun silence() = silenceAllInputs()
@@ -467,6 +461,17 @@ class PlayActivityViewModel(
 	}
 
 	fun interruptPlayback() = audioFocusPolicy.onFocusChange(android.media.AudioManager.AUDIOFOCUS_LOSS)
+
+	/**
+	 * The screen was hidden while it goes on playing a virtual MIDI app's input: auto play and its
+	 * pads stop as on any switch to another app, and resume only when pressed again after returning.
+	 * What the other app holds keeps playing.
+	 */
+	fun pauseAutoPlayWhileHidden() {
+		suspendAutoPlay()
+		releaseAutoPlayPads()
+		autoPlayRemoveGuide()
+	}
 
 	private fun acquirePlaybackAudio(): Boolean {
 		val allowed = requestAudioFocus?.invoke() ?: audioFocusPolicy.hasFocus
@@ -545,7 +550,6 @@ class PlayActivityViewModel(
 		chain.range = 0 until unipack.chain
 		channelManager = ChannelManager(unipack.buttonX, unipack.buttonY)
 		log("[04] Start ledTask (isKeyLed = ${unipack.keyLedExist})")
-		challenge.packOpened()
 	}
 
 	fun setupCheckBoxVisibility() {
@@ -711,7 +715,6 @@ class PlayActivityViewModel(
 					// A report already settled a partial failure; this callback only records
 					// success when no compatibility failure was reported.
 					playSession.loadSucceeded()
-					soundsSettled.value = true
 					viewModelScope.launch {
 						progress.applyNow()
 						soundLoadingActive = false
@@ -722,7 +725,6 @@ class PlayActivityViewModel(
 
 				override fun onException(throwable: Throwable) {
 					playSession.loadFailed(UsageErrorType.SOUND_ENGINE)
-					soundsSettled.value = true
 					viewModelScope.launch {
 						progress.applyNow()
 						soundLoadingActive = false
@@ -753,7 +755,7 @@ class PlayActivityViewModel(
 					}
 
 				// Record chain change
-				if (scbRecord.isChecked() && !challenge.active) {
+				if (scbRecord.isChecked()) {
 					val currTime = SystemClock.elapsedRealtime()
 					addLog("d ${currTime - recPrevEventMs}")
 					addLog("chain ${curr + 1}")
@@ -808,10 +810,6 @@ class PlayActivityViewModel(
 	/** User-selected chains outside the pack do nothing; scripted chain changes retain their clamping. */
 	fun selectChain(c: Int) {
 		if (c !in chain.range) return
-		if (challenge.active) {
-			challenge.chainRequested()
-			return
-		}
 		soundRunner?.cancelPendingWormholes()
 		chain.value = c
 	}
@@ -868,10 +866,6 @@ class PlayActivityViewModel(
 
 	/** A pad the person pressed or released on the screen. */
 	fun padTouch(x: Int, y: Int, upDown: Boolean, pointerId: Long = 0) {
-		if (challenge.active) {
-			if (upDown) challenge.press(x, y, pointerId) else challenge.release(pointerId)
-			return
-		}
 		if (upDown && isOptionWindowVisible) return
 		padEvent(x, y, upDown, PlayTrigger.PAD, InputSource.SCREEN, pointerId = pointerId)
 	}
@@ -887,10 +881,6 @@ class PlayActivityViewModel(
 	 * window stays cancelled until its release, even if the window closes first.
 	 */
 	fun controllerPadTouch(x: Int, y: Int, upDown: Boolean) {
-		if (challenge.active) {
-			if (upDown) challenge.otherInput()
-			return
-		}
 		val pad = x to y
 		if (upDown) {
 			if (isOptionWindowVisible) controllerCancelledPads += pad
@@ -1116,10 +1106,6 @@ class PlayActivityViewModel(
 	}
 
 	fun toggleOptionWindow(bool: Boolean = !isOptionWindowVisible) {
-		if (bool && challenge.active) {
-			challenge.otherInput()
-			return
-		}
 		val opening = bool && !isOptionWindowVisible
 		// A closed menu opens at its first page next time; the indicator's red mark opens it at the list itself.
 		if (!bool) menuPage = MenuPage.MAIN
@@ -1205,7 +1191,7 @@ class PlayActivityViewModel(
 	// autoPlay
 
 	fun switchPlayMode(mode: PlayMode) {
-		if ((autoMappingActive || challenge.active) && mode != PlayMode.None) return
+		if (autoMappingActive && mode != PlayMode.None) return
 		// With the output lost nothing can sound and the menu offers to load the pack again: the chosen
 		// mode can still be turned off (choosing it again does), but no other mode can start.
 		if (audioOutputLost && mode != PlayMode.None && mode != playMode) return
@@ -1333,7 +1319,7 @@ class PlayActivityViewModel(
 	}
 
 	fun autoPlayResume() {
-		if (autoMappingActive || challenge.active) return
+		if (autoMappingActive) return
 		log("autoPlayResume")
 		val runner = autoPlayRunner ?: return
 		// Nothing can sound until the output opens again; the menu offers to load the pack again.
@@ -1540,136 +1526,6 @@ class PlayActivityViewModel(
 		created = autoPlayRunner
 	}
 
-	// Section challenge
-
-	private val soundsSettled = MutableStateFlow(false)
-
-	/** What free play looked like when the challenge was opened. */
-	private class FreePlay(val chain: Int, val feedbackLight: Boolean, val led: Boolean)
-	private var freePlay: FreePlay? = null
-
-	// Leave the existing playback scope untouched until the challenge is first used.
-	val challenge: SectionChallenge by lazy { createChallenge() }
-
-	private fun createChallenge() = SectionChallenge(viewModelScope, object : SectionChallenge.Host {
-		override suspend fun findSection(): FoundSection? = withContext(Dispatchers.IO) {
-			try {
-				sections.find(unipack)
-			} catch (e: CancellationException) {
-				throw e
-			} catch (e: Exception) {
-				Log.err("Section lookup failed", e)
-				null
-			}
-		}
-
-		override suspend fun prepare(found: FoundSection): SectionChallenge.Preparation {
-			soundsSettled.first { it }
-			val content = withContext(Dispatchers.IO) { checkSection(found) }
-			if (content != SectionChallenge.Preparation.READY) return content
-			// Returning to the screen reopens the output on another thread. A hidden screen keeps it
-			// closed, so only the time the screen is shown counts toward giving up.
-			var waited = 0
-			while (waited < OUTPUT_WAIT_TRIES) {
-				if (outputToken() != null) return SectionChallenge.Preparation.READY
-				delay(OUTPUT_WAIT_MS)
-				if (screenVisible) waited++
-			}
-			return SectionChallenge.Preparation.FAILED
-		}
-
-		override fun outputToken(): Int? = soundRunner?.outputToken()
-
-		override fun silence() {
-			silenceAllInputs()
-			padInit()
-		}
-
-		override fun enter(found: FoundSection) {
-			freePlay = FreePlay(chain.value, scbFeedbackLight.checked, scbLed.checked)
-			if (playMode != PlayMode.None) switchPlayMode(PlayMode.None)
-			freePlay?.let(::restoreLights)
-			silence()
-			toggleOptionWindow(false)
-			chain.value = found.section.chain
-			uiCallback?.updateTraceLogOverlay()
-		}
-
-		override suspend fun leave(): Boolean {
-			val path = unipack.getPathString()
-			val packThere = withContext(Dispatchers.IO) { File(path).isDirectory }
-			freePlay?.let {
-				chain.value = it.chain
-				restoreLights(it)
-			}
-			freePlay = null
-			return packThere
-		}
-
-		override fun left() {
-			uiCallback?.updateTraceLogOverlay()
-			refreshWatermark()
-		}
-
-		override fun dropTouches() {
-			uiCallback?.cancelPadTouches()
-		}
-
-		override fun play(target: SectionTarget): Boolean {
-			val c = chain.value
-			unipack.soundPush(c, target.x, target.y, target.num)
-			unipack.ledPush(c, target.x, target.y, target.num)
-			if (soundRunner?.soundOn(target.x, target.y, followWormhole = false) != true) return false
-			playSession.playTriggered(PlayTrigger.PAD, InputSource.SCREEN)
-			if (scbFeedbackLight.isChecked()) {
-				channelManager.add(target.x, target.y, Channel.PRESSED, ChannelManager.NO_COLOR, LED_RED)
-				uiCallback?.setLedPad(target.x, target.y)
-			}
-			ledRunner?.eventOn(target.x, target.y, SystemClock.elapsedRealtime())
-			return true
-		}
-
-		override fun release(x: Int, y: Int) {
-			soundRunner?.soundOff(x, y)
-			ledRunner?.eventOff(x, y, SystemClock.elapsedRealtime())
-			channelManager.remove(x, y, Channel.PRESSED)
-			uiCallback?.setLedPad(x, y)
-		}
-
-		override fun requestOutput(): Boolean = acquirePlaybackAudio()
-
-		override fun closeScreen() {
-			uiCallback?.closeScreen()
-		}
-	})
-
-	private fun restoreLights(state: FreePlay) {
-		if (scbFeedbackLight.checked != state.feedbackLight) scbFeedbackLight.forceSetChecked(state.feedbackLight)
-		if (scbLed.checked != state.led) scbLed.forceSetChecked(state.led)
-	}
-
-	/** Whether the section is still what was listed, and every sound it needs is loaded. */
-	private fun checkSection(found: FoundSection): SectionChallenge.Preparation {
-		val now = SectionCatalog.matchLayout(unipack, found.listing)?.section ?: return SectionChallenge.Preparation.NO_SECTION
-		try {
-			// The same files with other bytes: the copy on the device was damaged.
-			if (SectionFingerprint.sounds(unipack, now) != found.listing.fingerprint.sounds) return SectionChallenge.Preparation.DAMAGED
-		} catch (e: IOException) {
-			Log.err("Section sounds could not be read", e)
-			return SectionChallenge.Preparation.FAILED
-		}
-		val reasons = soundLoadReport?.failures.orEmpty().associate { it.file.absolutePath to it.reason }
-		for (target in now.targets) {
-			val sound = unipack.soundGet(now.chain, target.x, target.y, target.num) ?: return SectionChallenge.Preparation.NO_SECTION
-			if (sound.id >= 0) continue
-			return when (reasons[sound.file.absolutePath]) {
-				SoundRunner.FailureReason.DECODE, SoundRunner.FailureReason.UNREADABLE -> SectionChallenge.Preparation.DAMAGED
-				else -> SectionChallenge.Preparation.FAILED
-			}
-		}
-		return SectionChallenge.Preparation.READY
-	}
-
 	fun autoMapping() = changeAutoPlay(restore = false)
 
 	fun restoreAutoPlay() = changeAutoPlay(restore = true)
@@ -1677,7 +1533,7 @@ class PlayActivityViewModel(
 	private fun changeAutoPlay(restore: Boolean) {
 		val folder = unipack as? UniPackFolder ?: return
 		val file = folder.autoPlayFile ?: return
-		if (autoMappingActive || challenge.active || (restore && !autoPlayBackupAvailable)) return
+		if (autoMappingActive || (restore && !autoPlayBackupAvailable)) return
 
 		autoMappingActive = true
 		autoMappingProgress = 0
@@ -1720,7 +1576,6 @@ class PlayActivityViewModel(
 			}
 			autoPlayBackupAvailable = true
 			initAutoPlayRunner()
-			challenge.packOpened()
 			uiCallback?.showToast(if (restore) string.autoPlayRestored else string.autoMappingSaved)
 		}
 	}
@@ -1743,11 +1598,10 @@ class PlayActivityViewModel(
 		private val crashKeys: PlayCrashKeys,
 		private val soundEngine: SoundRunner.Engine = SoundRunner.OboeEngine,
 		private val firstPlayGuide: FirstPlayGuide? = null,
-		private val sections: SectionCatalog = SectionCatalog(ListedSections.all),
 	) : ViewModelProvider.Factory {
 		@Suppress("UNCHECKED_CAST")
 		override fun <T : ViewModel> create(modelClass: Class<T>): T {
-			return PlayActivityViewModel(unipackRepo, usage, soundEngine, crashKeys = crashKeys, firstPlayGuide = firstPlayGuide, sections = sections) as T
+			return PlayActivityViewModel(unipackRepo, usage, soundEngine, crashKeys = crashKeys, firstPlayGuide = firstPlayGuide) as T
 		}
 	}
 }

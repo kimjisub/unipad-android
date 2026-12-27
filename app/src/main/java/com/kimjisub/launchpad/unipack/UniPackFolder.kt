@@ -156,6 +156,19 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	}
 
 	/**
+	 * Counts the lights by their file names without reading the files. A light show can run to hundreds of
+	 * thousands of lines, and on Android every regex match of a line holds native memory until the garbage
+	 * collector gets to it: a few such packs chosen in a row on the pack list took over 3 GB.
+	 */
+	override fun loadCounts(): UniPack {
+		if (!criticalError && !detailLoaded) {
+			keySound()
+			keyLed(countOnly = true)
+		}
+		return this
+	}
+
+	/**
 	 * Reads what a preview needs, the sound table and auto play, without the lights. A pack read this
 	 * way is the preview's own copy; the play screen reads its pack again in full.
 	 */
@@ -354,7 +367,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		}
 	}
 
-	private fun keyLed() {
+	private fun keyLed(countOnly: Boolean = false) {
 		clearIssues(PackFile.KEY_LED)
 		issueSource = PackIssue(PackFile.KEY_LED)
 		val keyLedDir = keyLedDir ?: return
@@ -400,6 +413,10 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 						continue
 					} catch (e: IndexOutOfBoundsException) {
 						report("keyLed : [$fileName] format is incorrect")
+						continue
+					}
+					if (countOnly) {
+						if (file.canRead()) ledTableCount++
 						continue
 					}
 					val ledList = ArrayList<LedAnimation.LedEvent>()
