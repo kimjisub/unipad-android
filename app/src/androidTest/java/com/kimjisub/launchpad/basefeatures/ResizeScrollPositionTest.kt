@@ -8,6 +8,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -168,9 +171,16 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
         }
     }
 
-    @Test fun settingsKeepsItsScrollOffset() = withTablet {
+    /**
+     * Every settings category fits a tablet's window, so this one runs on a phone's display: on its
+     * side it is too short for the community places, and upright or on a larger display they all fit.
+     */
+    @Test fun settingsKeepsItsScrollOffset() = withDisplay(PHONE_WIDE) {
         screen.launch(SettingsActivity::class.java)
-        verifyRoundTrips("settings", lazy = false)
+        compose.onNode(hasText(screen.text(R.string.community)) and hasClickAction()).performScrollTo().performClick()
+        // The categories beside the content scroll too.
+        scrolled = hasScrollAction() and hasAnyDescendant(hasText(screen.text(R.string.discord)))
+        verifyRoundTrips("settings", lazy = false, display = PHONE_WIDE, larger = PHONE_LARGER)
     }
 
     @Test fun playOptionsKeepTheirScrollOffset() = withTablet {
@@ -212,13 +222,17 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
     /** Whether the screen under check scrolls a lazy list, which is then the only list it scrolls. */
     private var lazyList = false
 
+    /** What the screen under check scrolls, where that is neither its lazy list nor its last scrolling part. */
+    private var scrolled: SemanticsMatcher? = null
+
     // The main screen also scrolls its tool rail and its information panel; only the pack list
     // scrolls to an index.
-    private fun scroll() = compose.onAllNodes(if (lazyList) hasScrollToIndexAction() else hasScrollAction())
+    private fun scroll() = compose.onAllNodes(scrolled ?: if (lazyList) hasScrollToIndexAction() else hasScrollAction())
         .let { it[it.fetchSemanticsNodes().lastIndex] }
     private fun offset(): Float = scroll().fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
-    private fun verifyRoundTrips(name: String, lazy: Boolean) {
+    /** Turns the [display] upright and back, then makes it [larger] and restores it: the position must stay. */
+    private fun verifyRoundTrips(name: String, lazy: Boolean, display: String = TABLET, larger: String = TABLET_LARGER) {
         lazyList = lazy
         compose.waitForIdle()
         if (lazy) scroll().performScrollToIndex(if (name == "store") 22 else 12)
@@ -239,15 +253,16 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
                 visibleTexts().count { it.text.startsWith("Resize Pack") })
             assertTrue("The original pack must also be visible", visibleTexts().any { it.text == FeatureScreen.TITLE })
         }
+        if (name == "settings") assertEquals("All content must fit the taller window, which then moves it to the top", 0f, tallRange, 0f)
         rotate(portrait = false)
         awaitViewport(name, viewport)
         screen.capture("resize-$name-after-rotation")
         assertEquals("$name lost scroll position after rotation", before, offset(), 0.02f)
         assertEquals("$name changed the first visible row", firstRow, firstVisibleRow(name, lazy))
-        screen.device.executeShellCommand("wm size 2560x3200")
+        screen.device.executeShellCommand("wm size $larger")
         settle()
         screen.capture("resize-$name-wide")
-        screen.device.executeShellCommand("wm size 1600x2560")
+        screen.device.executeShellCommand("wm size $display")
         settle()
         awaitViewport(name, viewport)
         screen.capture("resize-$name-after-window-resize")
@@ -331,7 +346,7 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
 
     private fun windowWidthDp(): Int = screen.onMain { screen.resumed().resources.configuration.screenWidthDp }
 
-    private fun withTablet(action: () -> Unit) = withDisplay("1600x2560", action)
+    private fun withTablet(action: () -> Unit) = withDisplay(TABLET, action)
 
     /** Runs [action] on a display of [size] pixels at density 320 in landscape, then restores it. */
     private fun withDisplay(size: String, action: () -> Unit) {
@@ -353,10 +368,14 @@ class ResizeScrollPositionTest : PlaybackScreenTest() {
     }
 
     private companion object {
+        const val TABLET = "1600x2560"
+        const val TABLET_LARGER = "2560x3200"
         /** A phone display at density 320: about 713dp beside the navigation bar in landscape. */
         const val PHONE_WIDE = "720x1600"
         /** The same phone narrowed to about 433dp, below the width where the panel goes under the list. */
         const val PHONE_NARROW = "720x1040"
+        /** A larger display that still counts as a phone's: 540dp on its shorter side. */
+        const val PHONE_LARGER = "1080x1920"
         /** How long a keyboard put away is watched after the window takes each new width; the app answers a move within a frame or two. */
         const val KEYBOARD_WATCH_MILLIS = 3000L
 

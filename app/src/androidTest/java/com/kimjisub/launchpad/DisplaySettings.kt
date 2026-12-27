@@ -25,6 +25,9 @@ internal object DisplaySettings {
      */
     internal const val ROTATION_READ_LAG_MS = 300L
     private const val ROTATION_READ_POLL_MS = 50L
+    /** How long a rotation lock left by a screen that just closed may take to go back (see [awaitRotationThatSurvivesResize]). */
+    internal const val ROTATION_SETTLE_MS = 10000L
+    private const val ROTATION_SETTLE_POLL_MS = 250L
     private val SIZE = Regex("""(\d+)x(\d+)""")
     private val ROTATION_FIELDS = listOf("mDisplayRotation", "mRotation")
         .map { Regex("\\b$it=ROTATION_(0|90|180|270)\\b") }
@@ -151,13 +154,15 @@ internal object DisplaySettings {
     /**
      * Below Android 13 a size or density change makes the navigation bar re-lock a locked rotation to
      * the natural one, and nothing reports when it has, so only a setting that re-locking leaves as
-     * it is (auto-rotate on, or locked to the natural rotation) is changed around; any other lock is
-     * refused before anything changes.
+     * it is (auto-rotate on, or locked to the natural rotation) is changed around; any other lock still
+     * set after [awaitRotationThatSurvivesResize] is refused before anything changes.
      */
     private fun <T> withSizeAndDensity(device: UiDevice, size: Pair<Int, Int>, density: Int, block: () -> T): T {
-        val autoRotate = device.executeShellCommand("settings get system accelerometer_rotation").trim()
-        val userRotation = device.executeShellCommand("settings get system user_rotation").trim()
-        check(autoRotate == "1" || userRotation in setOf("0", "null")) {
+        val (autoRotate, userRotation) = awaitRotationThatSurvivesResize(read = {
+            device.executeShellCommand("settings get system accelerometer_rotation").trim() to
+                device.executeShellCommand("settings get system user_rotation").trim()
+        })
+        check(survivesResize(autoRotate, userRotation)) {
             "Display rotation is locked to $userRotation, which a size or density change before Android 13 " +
                 "re-locks to ${Surface.ROTATION_0}; turn auto-rotate on or lock it to ${Surface.ROTATION_0} first"
         }
@@ -170,6 +175,31 @@ internal object DisplaySettings {
             setSize(device, previous.sizeOverride)
             setDensity(device, previous.densityOverride)
         }
+    }
+
+    /** Auto-rotate on, or a lock to the natural rotation: the settings a re-lock leaves as they are. */
+    internal fun survivesResize(autoRotate: String, userRotation: String): Boolean =
+        autoRotate == "1" || userRotation in setOf("0", "null")
+
+    /**
+     * Reads the auto-rotate switch and the user rotation ([read], as `settings` stores them) until they
+     * are a setting [withSizeAndDensity] may change around ([survivesResize]), for at most
+     * [ROTATION_SETTLE_MS], and returns the last read. A landscape screen that just closed can leave the
+     * rotation it showed in the setting for a while: on a Samsung Android 12 phone `user_rotation` read 3
+     * for about 5 s after the play screen closed, then 0 again, with auto-rotate off throughout.
+     */
+    internal fun awaitRotationThatSurvivesResize(
+        read: () -> Pair<String, String>,
+        now: () -> Long = SystemClock::elapsedRealtime,
+        sleep: (Long) -> Unit = SystemClock::sleep,
+    ): Pair<String, String> {
+        val deadline = now() + ROTATION_SETTLE_MS
+        var setting = read()
+        while (!survivesResize(setting.first, setting.second) && now() < deadline) {
+            sleep(ROTATION_SETTLE_POLL_MS)
+            setting = read()
+        }
+        return setting
     }
 
     /**

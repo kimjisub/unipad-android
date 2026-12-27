@@ -468,15 +468,17 @@ class AppUpdateNoticeTest : BaseUITest() {
 		assertEquals((listOf(title) + buttons.toList()).map { str(it) }.toSet(), texts)
 	}
 
-	/** With large text the choices scroll inside the dialog. */
+	/**
+	 * With large text the choices scroll inside the dialog. Right after going back, the first list on
+	 * screen can be a panel that is closing; [scrollUntilFound] looks again when it goes away.
+	 */
 	private fun findText(res: Int): UiObject2? = findText(str(res))
 
 	private fun findText(value: String): UiObject2? {
 		val text = By.text(value)
 		device.findObject(text)?.let { return it }
 		device.findObject(By.desc(value))?.let { return it }
-		return device.findObject(By.scrollable(true))
-			?.scrollUntil(Direction.DOWN, Until.findObject(text))
+		return scrollUntilFound(By.scrollable(true), Direction.DOWN, text)
 	}
 
 	private fun <T> onMain(block: () -> T): T {

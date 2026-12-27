@@ -160,11 +160,12 @@ resumed activity's locale, layout size and focus state.
 The language/skin check waits for the initial Settings window to be laid out and focused,
 and for the requested locale to reach a ready Settings window before scrolling. It still
 checks Korean and English text, fresh-screen scroll position, the requested skin preference after the Apply handler runs and
-rendered pad pixels. The ZIP check always opens the real picker drawer, selects Downloads
-inside that drawer and confirms the Downloads toolbar before selecting the ZIP. Root titles
-come from the download provider's resources in the configured device languages and its
-untranslated default: the provider can retain an earlier translation after a system language
-change (a Korean-only Galaxy Note10 still showed "Downloads" after English had been removed). Both lookups stay scoped
+rendered pad pixels. The ZIP check always opens the real picker drawer, selects the Downloads root
+inside that drawer and confirms its toolbar title before selecting the ZIP. That root's title is
+read from the Downloads provider's own text, in the configured device languages and its
+untranslated default, so the check runs in any system language without changing it: the provider
+can retain an earlier translation after a system language change (a Korean-only Galaxy Note10
+still showed "Downloads" after English had been removed). Both lookups stay scoped
 to the picker drawer or toolbar. The Store guide uses the tagged Get a pack button, since
 the progress step can have the same text. A failed-list check saves its screen, hierarchy
 and catalogue attachment state before asserting. The ZIP check still checks the result text, pack title, Play now action and imported pack id; a result dialog

@@ -9,7 +9,8 @@ import kotlin.math.abs
 /**
  * The play screen's first-pad tip for one screen session, over the guide state in [guide] (none
  * when null). It shows once, when the pack is ready to play, and outlines one pad whose sound is
- * loaded on the current chain, or none when no such pad is known. The tip never presses, plays or
+ * loaded on the current chain (one that also lights, when there is one), or none when no such pad
+ * is known. The tip never presses, plays or
  * moves anything itself; it only follows what the person and the pack do.
  */
 class FirstPlayTip(private val guide: FirstPlayGuide?) {
@@ -80,13 +81,21 @@ class FirstPlayTip(private val guide: FirstPlayGuide?) {
 	companion object {
 		/**
 		 * The ready pad nearest the tip, which sits left of the grid: the leftmost column first, then
-		 * the pad closest to the middle row. Null when no pad of the chain has a loaded sound.
+		 * the pad closest to the middle row. A ready pad that also [lights] comes before every ready pad
+		 * that does not, so a press shows something even with the sound down; without one, the nearest
+		 * ready pad. Null when no pad of the chain has a loaded sound.
 		 */
-		fun nearestReadyPad(rows: Int, columns: Int, ready: (x: Int, y: Int) -> Boolean): Pad? {
+		fun nearestReadyPad(
+			rows: Int,
+			columns: Int,
+			lights: (x: Int, y: Int) -> Boolean = { _, _ -> false },
+			ready: (x: Int, y: Int) -> Boolean,
+		): Pad? {
 			val middle = (rows - 1) / 2.0
-			return (0 until columns).asSequence().flatMap { y ->
+			val readyPads = (0 until columns).asSequence().flatMap { y ->
 				(0 until rows).sortedBy { x -> abs(x - middle) }.asSequence().map { x -> Pad(x, y) }
-			}.firstOrNull { ready(it.x, it.y) }
+			}.filter { ready(it.x, it.y) }
+			return readyPads.firstOrNull { lights(it.x, it.y) } ?: readyPads.firstOrNull()
 		}
 	}
 }

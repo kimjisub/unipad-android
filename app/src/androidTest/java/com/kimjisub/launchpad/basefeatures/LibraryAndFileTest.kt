@@ -147,7 +147,9 @@ class LibraryAndFileTest {
             try {
                 screen.launch(MainActivity::class.java)
                 screen.clickText(R.string.empty_file)
-                // The provider can retain its root title from before the system language changed.
+                // The picker lists the Downloads root under the title its provider gives it, so the
+                // title is read from that provider rather than written here. The provider can retain
+                // its root title from before the system language changed.
                 val downloads = downloadsRootTitles()
                 val picker = "com.google.android.documentsui"
                 // Always navigate to the known destination. A previous picker can remember Downloads,

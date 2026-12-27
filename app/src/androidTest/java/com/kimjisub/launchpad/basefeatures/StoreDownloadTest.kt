@@ -41,7 +41,7 @@ class StoreDownloadTest {
             screen.controlsWhereLaidOut()
             screen.click(By.res("empty_get_pack"))
             screen.node(By.text("Offline Store Fixture")).click()
-            screen.clickDescription(R.string.download)
+            screen.clickWhenStationary(screen.storeDownloadButton())
             if (android.os.Build.VERSION.SDK_INT >= 33 && !notificationsAllowed(screen)) allowNotifications(screen)
             screen.node(By.text(screen.text(R.string.downloaded)))
             val folder = File(screen.workspace, FeatureScreen.STORE_ID)
