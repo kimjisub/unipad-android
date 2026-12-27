@@ -81,6 +81,12 @@ abstract class UniPack {
 	}
 
 	/**
+	 * Reads only [soundCount] and [ledTableCount], for a pack that is only shown. The tables it may leave
+	 * behind are incomplete, so call [releaseDetail] after it.
+	 */
+	open fun loadCounts(): UniPack = loadDetail()
+
+	/**
 	 * Drops the sound, LED and autoplay tables [loadDetail] read, keeping [soundCount] and
 	 * [ledTableCount]. For a pack that is only shown: a large pack's tables run to megabytes.
 	 */
