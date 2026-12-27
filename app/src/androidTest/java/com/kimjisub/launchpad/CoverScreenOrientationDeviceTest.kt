@@ -50,16 +50,18 @@ class CoverScreenOrientationDeviceTest {
 
     /** A device without a hinge keeps its one screen, and every step then checks that it stays landscape. */
     private fun pose(state: Int) {
-        if (!foldable) return
-        device.executeShellCommand("cmd device_state state $state")
-        device.wakeUp()
-        device.executeShellCommand("wm dismiss-keyguard")
+        if (foldable) device.executeShellCommand("cmd device_state state $state")
     }
 
     private fun awaitOrientation(scenario: ActivityScenario<out ComponentActivity>, expected: Int, step: String) {
         val deadline = SystemClock.elapsedRealtime() + 20_000
         var orientation: Int
         do {
+            if (foldable) {
+                // Folding locks the device a moment later, and a screen behind the lock learns of the fold once shown.
+                device.wakeUp()
+                device.executeShellCommand("wm dismiss-keyguard")
+            }
             SystemClock.sleep(500)
             orientation = Int.MIN_VALUE
             scenario.onActivity { orientation = it.requestedOrientation }
