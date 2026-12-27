@@ -49,6 +49,10 @@ object DisplayOverlays {
     private const val EXTRA_NAVIGATION_BAR = "ITYPE_EXTRA_NAVIGATION_BAR"
     private val NAVIGATION_BAR_SOURCE =
         Regex("""InsetsSource [^\n]*type=(ITYPE_NAVIGATION_BAR|$EXTRA_NAVIGATION_BAR|navigationBars) frame=\[(-?\d+),(-?\d+)]\[(-?\d+),(-?\d+)][^\n]*""")
+    /** The window a source provider's block in `dumpsys window displays` names, such as `NavigationBar0`. */
+    private val PROVIDER_WINDOW = Regex("""mWindowContainer=Window\{\S+ u\d+ ([^\}\n]+)\}""")
+    /** SystemUI's own navigation bar window, `NavigationBar0` on the default display. */
+    private const val SYSTEM_UI_NAVIGATION_BAR_WINDOW = "NavigationBar"
 
     fun <T> with(device: UiDevice, vararg overlays: String, block: () -> T): T {
         val previous = overlays.map(::categoryOf).associateWith { enabledIn(device, it) }
@@ -87,8 +91,10 @@ object DisplayOverlays {
     /**
      * Waits until SystemUI reports the navigation mode the overlays now define and the navigation bar
      * window is as thick as that mode makes it: a bar along the bottom takes the bar height for the
-     * display's orientation, a bar on a side takes the bar width. Each different state it reads is
-     * logged, so a run that passes slowly shows what the system went through as well.
+     * display's orientation, a bar on a side takes the bar width, and a tablet's taskbar takes the
+     * taskbar height. Which of these the bar is follows the window that provides it, not the display
+     * size alone. Each different state it reads is logged, so a run that passes slowly shows what the
+     * system went through as well.
      */
     private fun awaitNavigationBar(device: UiDevice, step: String) {
         val mode = lookup(device, "integer/config_navBarInteractionMode")
@@ -99,8 +105,9 @@ object DisplayOverlays {
         val scale = settings.density / 160f
         val (displayWidth, displayHeight) = settings.size
         val longestSide = maxOf(displayWidth, displayHeight)
-        // From Android 12L, three-button navigation on a tablet is provided by the taskbar.
-        // Its inset uses taskbar_frame_height, not the phone navigation_bar_height resources.
+        // From Android 12L, three-button navigation on a tablet is provided by the taskbar, unless
+        // System UI's own navigation bar window provides it (see systemUiBar below). The taskbar's
+        // inset uses taskbar_frame_height, not the phone navigation_bar_height resources.
         val tablet = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2 &&
             minOf(displayWidth, displayHeight) / scale >= TASKBAR_MIN_SMALLEST_WIDTH_DP
         val taskbarHeightDp = if (tablet) dip(lookup(device, "dimen/taskbar_frame_height")) else null
@@ -117,13 +124,19 @@ object DisplayOverlays {
             val reported = device.executeShellCommand("settings get secure navigation_mode").trim()
             // On an Android 13 tablet the ITYPE_NAVIGATION_BAR source stays empty and the taskbar is
             // reported as ITYPE_EXTRA_NAVIGATION_BAR, which apps receive as their navigation bar inset.
-            val sources = NAVIGATION_BAR_SOURCE.findAll(device.executeShellCommand("dumpsys window displays")).toList()
+            val displays = device.executeShellCommand("dumpsys window displays")
+            val sources = NAVIGATION_BAR_SOURCE.findAll(displays).toList()
             val readEnd = SystemClock.elapsedRealtime()
             val source = sources.firstOrNull { it.frame().let { (l, t, r, b) -> r > l && b > t } } ?: sources.firstOrNull()
             val type = source?.groupValues?.get(1)
             val bar = source?.frame()
             val flags = source?.value.orEmpty().substringAfter("flags=", "").substringBefore(' ')
-            state = "mode=$reported type=$type bar=$bar flags=$flags sources=${sources.map { it.groupValues[1] to it.frame() }}"
+            val provider = bar?.let { providerWindow(displays, it) }
+            // A display the size of a tablet is not enough for a taskbar: Samsung's System UI on a
+            // phone keeps its own navigation bar at any density, sized by the phone resources.
+            val systemUiBar = provider?.startsWith(SYSTEM_UI_NAVIGATION_BAR_WINDOW) == true
+            state = "mode=$reported type=$type bar=$bar flags=$flags window=$provider " +
+                "sources=${sources.map { it.groupValues[1] to it.frame() }}"
             val giveUp = wait.giveUpAfter(state, readStart, readEnd)
             if (wait.changed) Log.i(TAG, "Navigation bar $step, ${readEnd - readStart}ms read: $state")
             if (reported == mode && bar != null) {
@@ -135,6 +148,7 @@ object DisplayOverlays {
                     // The Android 13 taskbar keeps the same height in gesture navigation: it has no
                     // transient form yet, so only the reported mode tells the two apart.
                     type == EXTRA_NAVIGATION_BAR -> checkNotNull(taskbarHeightDp) { "Taskbar inset on a display that is not a tablet: $state" }
+                    systemUiBar -> if (width >= longestSide) landscapeHeightDp else heightDp
                     tablet && mode == "0" -> taskbarHeightDp!!
                     tablet && mode == "2" && "ANIMATE_RESIZING" in flags -> transientTaskbarHeightDp
                     tablet && mode == "2" && "SUPPRESS_SCRIM" in flags && "INSETS_ROUNDED_CORNER" in flags -> taskbarHeightDp!!
@@ -207,6 +221,16 @@ object DisplayOverlays {
     }
 
     private fun dip(value: String) = value.removeSuffix("dip").toFloat()
+
+    /**
+     * The window that provides the navigation source covering [frame]: the `mWindowContainer` of the
+     * `InsetsSourceProvider` block whose source has that frame, or null where the dump names none.
+     */
+    private fun providerWindow(displays: String, frame: List<Int>): String? =
+        displays.split("InsetsSourceProvider").drop(1).firstNotNullOfOrNull { block ->
+            val source = NAVIGATION_BAR_SOURCE.find(block.substringBefore("mWindowContainer="))
+            if (source?.frame() == frame) PROVIDER_WINDOW.find(block)?.groupValues?.get(1) else null
+        }
 
     private fun MatchResult.frame() = groupValues.drop(2).map(String::toInt)
 

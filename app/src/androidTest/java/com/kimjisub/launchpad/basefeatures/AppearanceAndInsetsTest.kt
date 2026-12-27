@@ -59,12 +59,13 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             val reopenedSettings = screen.resumed()
             assertNotSame("Settings did not create a new screen", previousSettings, reopenedSettings)
             assertTrue("Previous Settings was not destroyed", screen.onMain { previousSettings.isDestroyed })
-            val topRow = screen.node(By.text(screen.text(R.string.midi_connect_title)))
+            // Read the Device row now: opening Information replaces it, and a gone node cannot be read.
+            val topRow = screen.node(By.text(screen.text(R.string.midi_connect_title))).text
             screen.clickText(R.string.settings_info)
             assertNotNull("Settings scroll container missing", screen.device.findObject(By.scrollable(true)))
             val languageVisible = screen.device.hasObject(By.text("English"))
             screen.capture("settings-english-fresh-top")
-            android.util.Log.i("LanguageRowRegression", "fresh_settings=true locale=en top_row=${topRow.text} language_visible=$languageVisible")
+            android.util.Log.i("LanguageRowRegression", "fresh_settings=true locale=en top_row=$topRow language_visible=$languageVisible")
             assertNotNull("English language row missing", screen.scrollTo(By.text("English"), Direction.DOWN))
             android.util.Log.i("LanguageRowRegression", "language_row_found=true direction=DOWN")
             screen.capture("settings-english-language-row")

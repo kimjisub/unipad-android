@@ -42,6 +42,7 @@ import com.kimjisub.launchpad.unipack.runner.ChainObserver
 import com.kimjisub.launchpad.unipack.runner.LedChangeQueue
 import com.kimjisub.launchpad.unipack.runner.LedRunner
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
+import com.kimjisub.launchpad.unipack.struct.LedAnimation
 import com.kimjisub.launchpad.unipack.struct.Sound
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -218,6 +219,19 @@ class PlayActivityViewModel(
 		}
 	var optionViewVisible by mutableStateOf(true)
 	val firstPlayTip = FirstPlayTip(firstPlayGuide)
+
+	/**
+	 * The first-pad tip is drawn: it is still owed, and nothing else is showing which pad to press. The
+	 * section challenge and the practice modes light their own next pad, so the tip waits, still owed,
+	 * until they are closed; a direct press that requests a sound meanwhile still ends it.
+	 */
+	val firstPlayTipOnScreen: Boolean
+		get() = firstPlayTip.visible && !challenge.active && playMode != PlayMode.GuidePlay && playMode != PlayMode.StepPractice
+
+	/** The tip's words were drawn: counted as shown only while the tip is on the screen. */
+	fun firstPlayTipTextDrawn() {
+		if (firstPlayTipOnScreen) firstPlayTip.textDrawn()
+	}
 
 	/** "No sound?" help, from the first-pad tip or the menu's "Playing help" row. */
 	var soundHelpVisible by mutableStateOf(false)
@@ -421,12 +435,23 @@ class PlayActivityViewModel(
 			syncSoundStream()
 		}
 
+	// Set while the screen is hidden but goes on playing a virtual MIDI app's input; the stream and
+	// the lights stay as when visible.
+	var playingHidden = false
+		set(value) {
+			field = value
+			syncLedRunner()
+			syncSoundStream()
+		}
+
+	private val outputOpen get() = screenVisible || playingHidden
+
 	private fun syncSoundStream() {
-		if (screenVisible) soundRunner?.resumeStream() else soundRunner?.pauseStream()
+		if (outputOpen) soundRunner?.resumeStream() else soundRunner?.pauseStream()
 	}
 
 	private fun syncLedRunner() {
-		if (screenVisible && scbLed.isChecked()) ledRunner?.launch() else ledRunner?.stop()
+		if (outputOpen && scbLed.isChecked()) ledRunner?.launch() else ledRunner?.stop()
 	}
 
 	// The activity supplies a fresh system request for each explicit start/resume.
@@ -453,6 +478,18 @@ class PlayActivityViewModel(
 	}
 
 	fun interruptPlayback() = audioFocusPolicy.onFocusChange(android.media.AudioManager.AUDIOFOCUS_LOSS)
+
+	/**
+	 * The screen was hidden while it goes on playing a virtual MIDI app's input: auto play and its
+	 * pads stop as on any switch to another app, and resume only when pressed again after returning.
+	 * What the other app holds keeps playing.
+	 */
+	fun pauseAutoPlayWhileHidden() {
+		challenge.pause()
+		suspendAutoPlay()
+		releaseAutoPlayPads()
+		autoPlayRemoveGuide()
+	}
 
 	private fun acquirePlaybackAudio(): Boolean {
 		val allowed = requestAudioFocus?.invoke() ?: audioFocusPolicy.hasFocus
@@ -754,9 +791,27 @@ class PlayActivityViewModel(
 		}
 	}
 
-	/** A pad whose next sound on the current chain is loaded, for the first-pad tip's outline. */
+	/**
+	 * A pad whose next sound on the current chain is loaded, for the first-pad tip's outline; one whose
+	 * next press also turns on a light of the pack first, so the press shows on a muted phone.
+	 */
 	private fun readySoundPad(): FirstPlayTip.Pad? =
-		FirstPlayTip.nearestReadyPad(unipack.buttonX, unipack.buttonY, ::soundReady)
+		FirstPlayTip.nearestReadyPad(unipack.buttonX, unipack.buttonY, lights = ::pressLights, ready = ::soundReady)
+
+	/**
+	 * The next press of (x, y) on the current chain plays a pack light that turns a pad of the on-screen
+	 * grid on in a colour that shows; a light only for the round buttons or the logo, or one in black or
+	 * transparent, does not count. It only looks, moving no queue; a light queue caught mid-turn by a
+	 * press counts as no light.
+	 */
+	private fun pressLights(x: Int, y: Int): Boolean = runCatching {
+		val next: LedAnimation? = unipack.ledAnimationTable?.getOrNull(chain.value)?.getOrNull(x)?.getOrNull(y)?.firstOrNull()
+		next?.ledEvents?.any { event ->
+			event is LedAnimation.LedEvent.On &&
+				event.x in 0 until unipack.buttonX && event.y in 0 until unipack.buttonY &&
+				event.color ushr 24 != 0 && event.color and 0xFFFFFF != 0
+		} == true
+	}.getOrDefault(false)
 
 	/** Pressing (x, y) now hands a loaded sound to the audio engine (see [SoundRunner.soundOn]). */
 	private fun soundReady(x: Int, y: Int): Boolean =

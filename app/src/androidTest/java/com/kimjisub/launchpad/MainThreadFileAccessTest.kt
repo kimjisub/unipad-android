@@ -75,7 +75,7 @@ class MainThreadFileAccessTest : BaseUITest() {
 
         val row = By.res("main_pack_$LEGACY_PACK")
         val listed = device.wait(Until.hasObject(row), MAIN_TIMEOUT) ||
-            device.findObject(By.scrollable(true))?.scrollUntil(Direction.DOWN, Until.findObject(row)) != null
+            scrollUntilFound(By.scrollable(true), Direction.DOWN, row) != null
         assertTrue("Pack moved out of the old Unipad folder is not listed", listed)
         assertFalse("Old Unipad folder still holds the pack", File(legacyDir, LEGACY_PACK).exists())
         assertNoWatchedViolations()
@@ -142,7 +142,7 @@ class MainThreadFileAccessTest : BaseUITest() {
         val autoMapping = By.text(str(R.string.autoMapping))
         val running = By.text(str(R.string.autoMappingRunning))
         val row = device.wait(Until.findObject(autoMapping), 1000L)
-            ?: device.findObject(By.res("play_options"))?.scrollUntil(Direction.DOWN, Until.findObject(autoMapping))
+            ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, autoMapping)
         assertNotNull("Auto Mapping is not offered", row)
 
         watchMainThread()
