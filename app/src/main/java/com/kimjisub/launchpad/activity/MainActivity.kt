@@ -11,6 +11,7 @@ import com.kimjisub.launchpad.viewmodel.StoreViewModel
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
 import org.koin.android.ext.android.inject
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
@@ -70,6 +71,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -273,6 +275,14 @@ class MainActivity : BaseActivity() {
 		ViewModelProvider(this, StoreViewModel.Factory(application, catalog, accounting, ws, p, usageAnalytics))[StoreViewModel::class.java]
 	}
 	private val notificationPermission = NotificationPermissionAsker(this)
+
+	// "Play now" opens its pack for a result: after the first phrase the person may ask for the store.
+	private val firstPhraseScreen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+		if (it.resultCode == PlayActivity.RESULT_FIND_SONGS) openStore(fromGuide = false)
+	}
+
+	/** No packs yet, or the first one is about to be played: the library does not flash in between. */
+	private val showsEmptyLibrary: Boolean get() = listLoaded && (unipackList.isEmpty() || store.playNow.opening)
 
 	// Firebase
 	private val fbStoreCount: FirebaseManager by lazy {
@@ -562,6 +572,16 @@ class MainActivity : BaseActivity() {
 		}
 	}
 
+	/** The pack "Play now" received, opened with its first phrase. */
+	private fun playFirstPhrase(path: String) {
+		if (playOpening) return
+		playOpening = true
+		preview?.handOver(path)
+		firstPhraseScreen.launch(
+			Intent(this, PlayActivity::class.java).putExtra("path", path).putExtra(PlayActivity.EXTRA_FIRST_PHRASE, true),
+		)
+	}
+
 	private fun deselect(): Boolean {
 		return if (selectedItem != null) {
 			selectedItem = null
@@ -570,7 +590,7 @@ class MainActivity : BaseActivity() {
 		} else false
 	}
 
-	/** Only the empty library's Get a pack action starts the store's first-play tip. */
+	/** Only the empty library's Store action starts the store's first-play tip. */
 	private fun openStore(fromGuide: Boolean) {
 		storeGuideVisit = StoreGuideVisit(firstPlayGuide, fromGuide)
 		store.toggle(null)
@@ -788,6 +808,7 @@ class MainActivity : BaseActivity() {
 		super.onResume()
 		resumed = true
 		playOpening = false
+		store.playNow.returned()
 		// A play screen left before it took what the preview handed it (back while loading, a failed load).
 		AudioEngineOwnership.shared.releaseUnclaimed(SoundRunner.OboeEngine)
 		controller = midiController
@@ -798,6 +819,7 @@ class MainActivity : BaseActivity() {
 	override fun onPause() {
 		super.onPause()
 		resumed = false
+		store.playNow.watched = false
 		preview?.stop()
 		removeController(midiController)
 		fbStoreCount.attachEventListener(false)
@@ -850,6 +872,13 @@ class MainActivity : BaseActivity() {
 		LaunchedEffect(mainTab) {
 			store.visible = mainTab == MainTab.STORE
 		}
+		// The play screen opens by itself only for a person who is still looking at the empty library.
+		val updateDialog = appUpdate?.state?.collectAsState()?.value?.dialog
+		val playNowWatched = library && resumed && showsEmptyLibrary && listIdle() && updateDialog == null
+		SideEffect { store.playNow.watched = playNowWatched }
+		LaunchedEffect(store.playNow.state) {
+			store.playNow.takeReady()?.let(::playFirstPhrase)
+		}
 		val downloadingItem = store.storeItems.firstOrNull { it.downloading }
 		val storeRail = when {
 			downloadingItem != null -> StoreRailState.Downloading(downloadingItem.downloadFraction)
@@ -867,7 +896,7 @@ class MainActivity : BaseActivity() {
 				.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))
 				.semantics { testTagsAsResourceId = true },
 		) {
-			if (!library || !listLoaded || unipackList.isNotEmpty()) MainRail(
+			if (!library || !showsEmptyLibrary) MainRail(
 				selectedTab = mainTab,
 				onTabSelect = ::selectTab,
 				tools = if (library) MainRailTools(
@@ -967,12 +996,15 @@ class MainActivity : BaseActivity() {
 			)
 		}
 		Box(modifier = Modifier.fillMaxSize()) {
+			val online = rememberInternetAvailable()
 			// Until the library is first read it is not known which of the two screens it needs.
 			if (!listLoaded) MainLoading()
-			else if (unipackList.isEmpty()) EmptyLibraryScreen(
-				showSteps = firstPlayGuide.progressVisible,
-				offline = !rememberInternetAvailable(),
-				onGetPack = onStoreClick,
+			else if (showsEmptyLibrary) EmptyLibraryScreen(
+				playNow = store.playNow.state,
+				offline = !online,
+				onPlayNow = { store.startPlayNow(online) },
+				onCancelPlayNow = store::cancelPlayNow,
+				onStore = onStoreClick,
 				onOpenFile = onLoadUniPackClick,
 				onGuide = { browse(GET_STARTED_URL) },
 				onSettings = { selectTab(MainTab.SETTINGS) },

@@ -237,6 +237,52 @@ class StoreViewModelRetryTest {
         assertEquals(1, catalog.attached)
     }
 
+    @Test fun playNowReadsTheCatalogueAndWaitsForItsPack() {
+        vm.startPlayNow(online = true)
+        assertEquals(1, catalog.attached)
+        catalog.listener.onAdded(StoreVO(code = "another"), "another")
+        assertEquals(PlayNow.State.Receiving(null), vm.playNow.state)
+        assertFalse("another pack was fetched", vm.downloading)
+        scheduler.advanceTimeBy(15001)
+        assertEquals("a store without the pack must not wait forever", PlayNow.State.Failed, vm.playNow.state)
+    }
+
+    @Test fun playNowOfflineAsksForNothing() {
+        vm.startPlayNow(online = false)
+        assertEquals(PlayNow.State.Failed, vm.playNow.state)
+        assertEquals(0, catalog.attached)
+    }
+
+    @Test fun playNowSaysSoWhenTheCatalogueCannotBeReadAndTriesItAgain() {
+        vm.startPlayNow(online = true)
+        catalog.listener.onFailed()
+        assertEquals(PlayNow.State.Failed, vm.playNow.state)
+        vm.startPlayNow(online = true)
+        assertEquals(2, catalog.attached)
+        assertTrue(vm.playNow.receiving)
+    }
+
+    @Test fun playNowFollowsADownloadAlreadyOnItsWay() {
+        vm.open()
+        catalog.listener.onAdded(StoreVO(code = FirstPlayPack.code), "starter")
+        val item = vm.storeItems.single()
+        item.downloading = true
+        item.downloadFraction = 0.42f
+        vm.startPlayNow(online = true)
+        assertEquals(PlayNow.State.Receiving(0.42f), vm.playNow.state)
+        assertEquals(1, catalog.attached)
+    }
+
+    @Test fun cancellingBeforeThePackArrivesFetchesNothing() {
+        vm.startPlayNow(online = true)
+        vm.cancelPlayNow()
+        catalog.listener.onAdded(StoreVO(code = FirstPlayPack.code), "starter")
+        assertEquals(PlayNow.State.Idle, vm.playNow.state)
+        assertFalse(vm.downloading)
+        scheduler.advanceTimeBy(15001)
+        assertEquals(PlayNow.State.Idle, vm.playNow.state)
+    }
+
     private data class Read(val result: CompletableDeferred<List<UniPackItem>>, val job: Job)
 
     private fun controlledReads(): Channel<Read> = Channel<Read>(Channel.UNLIMITED).also { reads ->

@@ -444,11 +444,16 @@
 	<string name="first_play_store_body">I-tap ang isa sa listahan para makuha ito rito.</string>
 	<string name="first_play_store_net">Kailangan ng koneksyon sa internet para makakuha ng packs.</string>
 	<string name="first_play_store_hide">Itago ang tip</string>
+	<string name="first_play_phrase_hint">I-tap ang umiilaw na pad</string>
+	<string name="first_play_phrase_done">Ang galing!</string>
+	<string name="first_play_phrase_keep">Tumugtog pa</string>
+	<string name="first_play_phrase_more">Humanap ng ibang kanta</string>
 	<string name="store_listfail_title">Hindi ma-load ang listahan ng packs</string>
 
 	<string name="empty_title">Tumugtog ng mga kanta sa pag-tap sa mga pad</string>
-	<string name="empty_body">Kumuha ng pack sa Store at tumugtog agad. Hindi kailangan ng Launchpad.</string>
-	<string name="empty_primary">Kumuha ng pack</string>
+	<string name="empty_primary">Tumugtog na</string>
+	<string name="empty_preparing">Inihahanda</string>
+	<string name="empty_failed">Hindi nakuha ang kanta.</string>
 	<string name="empty_file">Magbukas ng file</string>
 	<string name="empty_guide">Gabay</string>
 	<string name="offline_notice">Offline ka. Kumonekta sa internet para makakuha ng mga pack.</string>

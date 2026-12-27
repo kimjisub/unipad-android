@@ -453,11 +453,16 @@
 	<string name="first_play_store_body">Chạm vào một bài trong danh sách để tải tại đây.</string>
 	<string name="first_play_store_net">Cần kết nối internet để tải pack.</string>
 	<string name="first_play_store_hide">Ẩn mẹo</string>
+	<string name="first_play_phrase_hint">Chạm vào pad đang sáng</string>
+	<string name="first_play_phrase_done">Chơi hay lắm!</string>
+	<string name="first_play_phrase_keep">Chơi tiếp</string>
+	<string name="first_play_phrase_more">Tìm bài khác</string>
 	<string name="store_listfail_title">Không tải được danh sách pack</string>
 
 	<string name="empty_title">Chạm vào pad để chơi nhạc</string>
-	<string name="empty_body">Tải gói từ Cửa hàng và chơi ngay. Không cần Launchpad.</string>
-	<string name="empty_primary">Tải gói</string>
+	<string name="empty_primary">Chơi ngay</string>
+	<string name="empty_preparing">Đang chuẩn bị</string>
+	<string name="empty_failed">Không tải được bài hát.</string>
 	<string name="empty_file">Mở tệp</string>
 	<string name="empty_guide">Hướng dẫn</string>
 	<string name="offline_notice">Bạn đang ngoại tuyến. Kết nối internet để tải gói.</string>

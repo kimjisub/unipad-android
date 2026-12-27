@@ -42,6 +42,7 @@ import com.kimjisub.launchpad.unipack.runner.ChainObserver
 import com.kimjisub.launchpad.unipack.runner.LedChangeQueue
 import com.kimjisub.launchpad.unipack.runner.LedRunner
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
+import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import com.kimjisub.launchpad.unipack.struct.LedAnimation
 import com.kimjisub.launchpad.unipack.struct.Sound
 import kotlinx.coroutines.CancellationException
@@ -219,6 +220,34 @@ class PlayActivityViewModel(
 		}
 	var optionViewVisible by mutableStateOf(true)
 	val firstPlayTip = FirstPlayTip(firstPlayGuide)
+
+	/** The phrase "Play now" opens the pack with; off for every other way in. */
+	val firstPhrase = FirstPhrase(firstPlayGuide)
+
+	/**
+	 * Turns step practice on for the phrase once the sounds are ready and the screen is showing. A pack
+	 * without a usable auto play, or a mode chosen meanwhile, leaves the pack to the first-pad tip.
+	 */
+	private fun beginFirstPhrase() {
+		if (firstPhrase.stage != FirstPhrase.Stage.WAITING || soundRunner == null || !soundResultsSettled || !screenVisible) return
+		val presses = unipack.autoPlayTable?.elements.orEmpty().count { it is AutoPlay.Element.On && it.currChain in chain.range }
+		if (presses > 0 && playMode == PlayMode.None) {
+			switchPlayMode(PlayMode.StepPractice)
+			if (playMode == PlayMode.StepPractice) return firstPhrase.begin(minOf(FirstPlayPack.phrasePresses, presses))
+		}
+		firstPhrase.skip()
+		firstPlayTip.start(::readySoundPad)
+	}
+
+	/** Step practice makes no sound by itself, so the phrase goes on where it was once the screen has the audio again. */
+	fun resumeFirstPhrase() {
+		if (firstPhrase.playing && interruptedMode != null && screenVisible) autoPlayResume()
+	}
+
+	/** The phrase's close button and "keep playing": free play, with practice and its lights off. */
+	fun closeFirstPhrase() {
+		if (firstPhrase.playing) switchPlayMode(PlayMode.None) else firstPhrase.close()
+	}
 
 	/**
 	 * The first-pad tip is drawn: it is still owed, and nothing else is showing which pad to press. The
@@ -433,6 +462,7 @@ class PlayActivityViewModel(
 			}
 			syncLedRunner()
 			syncSoundStream()
+			beginFirstPhrase()
 		}
 
 	// Set while the screen is hidden but goes on playing a virtual MIDI app's input; the stream and
@@ -739,7 +769,9 @@ class PlayActivityViewModel(
 						progress.applyNow()
 						soundLoadingActive = false
 						soundResultsSettled = true
-						if (enable && soundLoadReport?.allFailed != true) firstPlayTip.start(::readySoundPad)
+						if (!enable || soundLoadReport?.allFailed == true) firstPhrase.skip()
+						else if (firstPhrase.stage == FirstPhrase.Stage.WAITING) beginFirstPhrase()
+						else firstPlayTip.start(::readySoundPad)
 					}
 				}
 
@@ -976,6 +1008,7 @@ class PlayActivityViewModel(
 				// A person's new press can request output; automatic input must stay suspended.
 				if (!audioFocusPolicy.hasFocus &&
 					(pressedBy != PlayTrigger.PAD || !acquirePlaybackAudio())) return
+				if (pressedBy == PlayTrigger.PAD) resumeFirstPhrase()
 				heldPads.getOrPut(x to y) { mutableSetOf() }.add(input)
 				padOutputOwner[x to y] = input
 				playSession.playTriggered(pressedBy, source)
@@ -1148,6 +1181,7 @@ class PlayActivityViewModel(
 		if (!bool) menuPage = MenuPage.MAIN
 		isOptionWindowVisible = bool
 		if (opening) {
+			if (firstPhrase.stage == FirstPhrase.Stage.DONE) firstPhrase.close()
 			// Cancel the gesture as well as its output so a held finger cannot slide onto another pad.
 			uiCallback?.cancelPadTouches()
 			controllerCancelledPads += controllerHeldPads
@@ -1242,22 +1276,9 @@ class PlayActivityViewModel(
 			return
 		}
 
+		firstPhrase.modeChanged(mode.takeIf { it != PlayMode.None })
 		if (mode == PlayMode.None) {
-			autoPlayAwaitingSounds = false
-			interruptedMode = null
-			runner.practiceGuide = false
-			runner.stepMode = false
-			runner.resetStepState()
-			runner.playmode = false
-			autoPlayRemoveGuide()
-			if (runner.active) runner.stop()
-			resetPadsAfterAutoPlay()
-			isPracticeMode = false
-			isAutoPlayPlaying = false
-			scbAutoPlay.setCheckedSilently(false)
-			autoPlayControlVisible = false
-			restorePlaybackLights()
-			refreshWatermark()
+			stopPlayMode(runner)
 			return
 		}
 
@@ -1276,6 +1297,25 @@ class PlayActivityViewModel(
 		}
 		// Only auto play ends the first-pad tip; in the practice modes the person still presses the pads.
 		if (mode == PlayMode.AutoPlay) firstPlayTip.autoPlayStarted()
+		refreshWatermark()
+	}
+
+	/** [keepPressedLights] leaves the lights of the person's own last press to play out. */
+	private fun stopPlayMode(runner: AutoPlayRunner, keepPressedLights: Boolean = false) {
+		autoPlayAwaitingSounds = false
+		interruptedMode = null
+		runner.practiceGuide = false
+		runner.stepMode = false
+		runner.resetStepState()
+		runner.playmode = false
+		autoPlayRemoveGuide()
+		if (runner.active) runner.stop()
+		if (keepPressedLights) releaseAutoPlayPads() else resetPadsAfterAutoPlay()
+		isPracticeMode = false
+		isAutoPlayPlaying = false
+		scbAutoPlay.setCheckedSilently(false)
+		autoPlayControlVisible = false
+		restorePlaybackLights()
 		refreshWatermark()
 	}
 
@@ -1517,6 +1557,13 @@ class PlayActivityViewModel(
 					guideEvent { autoPlayGuidePad(x, y, false) }
 				}
 
+				override fun onStepPadPlayed(x: Int, y: Int) {
+					viewModelScope.launch {
+						val runner = created
+						if (runner != null && runner === autoPlayRunner && firstPhrase.padPlayed()) stopPlayMode(runner, keepPressedLights = true)
+					}
+				}
+
 				override fun onGuideLedUpdate(x: Int, y: Int, velocity: Int) {
 					guideEvent { uiCallback?.sendGuideLedToLaunchpad(x, y, velocity) }
 				}
@@ -1545,6 +1592,7 @@ class PlayActivityViewModel(
 					viewModelScope.launch {
 						// Completion may have been queued before the same runner was restarted.
 						if (runner !== autoPlayRunner || runGeneration != runner.runGeneration) return@launch
+						firstPhrase.modeChanged(null)
 						releaseAutoPlayPads()
 						interruptedMode = null
 						isAutoPlayPlaying = false
@@ -1749,6 +1797,7 @@ class PlayActivityViewModel(
 	}
 
 	override fun onCleared() {
+		firstPhrase.close()
 		playSession.ended()
 		autoPlayRunner?.stop()
 		ledRunner?.stop()

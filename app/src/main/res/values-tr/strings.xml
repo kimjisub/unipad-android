@@ -455,11 +455,16 @@
 	<string name="first_play_store_body">Buraya indirmek için listeden birine dokunun.</string>
 	<string name="first_play_store_net">Paket indirmek için internet bağlantısı gerekir.</string>
 	<string name="first_play_store_hide">İpucunu gizle</string>
+	<string name="first_play_phrase_hint">Yanan pad\'e dokunun</string>
+	<string name="first_play_phrase_done">Harika çaldınız!</string>
+	<string name="first_play_phrase_keep">Çalmaya devam et</string>
+	<string name="first_play_phrase_more">Başka şarkı bul</string>
 	<string name="store_listfail_title">Paket listesi yüklenemedi</string>
 
 	<string name="empty_title">Padlere dokunarak şarkı çalın</string>
-	<string name="empty_body">Mağazadan bir paket indirip hemen çalın. Launchpad gerekmez.</string>
-	<string name="empty_primary">Paket indir</string>
+	<string name="empty_primary">Hemen çal</string>
+	<string name="empty_preparing">Hazırlanıyor</string>
+	<string name="empty_failed">Şarkı indirilemedi.</string>
 	<string name="empty_file">Dosya aç</string>
 	<string name="empty_guide">Kılavuz</string>
 	<string name="offline_notice">Çevrimdışısınız. Paket indirmek için internete bağlanın.</string>

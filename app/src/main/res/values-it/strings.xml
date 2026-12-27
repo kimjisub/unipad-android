@@ -457,11 +457,16 @@
 	<string name="first_play_store_body">Toccane uno nell\'elenco per scaricarlo qui.</string>
 	<string name="first_play_store_net">Serve una connessione Internet per scaricare i pack.</string>
 	<string name="first_play_store_hide">Nascondi suggerimento</string>
+	<string name="first_play_phrase_hint">Tocca il pad illuminato</string>
+	<string name="first_play_phrase_done">Ben suonato!</string>
+	<string name="first_play_phrase_keep">Continua a suonare</string>
+	<string name="first_play_phrase_more">Trova un altro brano</string>
 	<string name="store_listfail_title">Impossibile caricare l\'elenco dei pack</string>
 
 	<string name="empty_title">Suona i brani toccando i pad</string>
-	<string name="empty_body">Scarica un pacchetto dallo Store e suona subito. Non serve un Launchpad.</string>
-	<string name="empty_primary">Scarica un pacchetto</string>
+	<string name="empty_primary">Suona subito</string>
+	<string name="empty_preparing">Preparazione</string>
+	<string name="empty_failed">Impossibile scaricare il brano.</string>
 	<string name="empty_file">Apri un file</string>
 	<string name="empty_guide">Guida</string>
 	<string name="offline_notice">Sei offline. Connettiti a Internet per scaricare pacchetti.</string>

@@ -75,7 +75,6 @@ class StoreGuideVisitTest {
 		assertFalse(guide.running)
 		assertFalse(guide.playTipDue)
 		assertFalse(guide.directPressCounted)
-		assertFalse(guide.progressVisible)
 	}
 
 	@Test fun aRelaunchDoesNotBringBackATipAlreadyShown() {

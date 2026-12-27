@@ -191,6 +191,7 @@ import com.kimjisub.launchpad.service.BackgroundPlayService
 import com.kimjisub.launchpad.ui.compose.LogoLedImage
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.compose.ChallengeForm
+import com.kimjisub.launchpad.ui.compose.FirstPhrasePanel
 import com.kimjisub.launchpad.ui.compose.SectionChallengeOverlay
 import com.kimjisub.launchpad.ui.compose.FirstPlayTipForm
 import com.kimjisub.launchpad.ui.compose.FirstPlayTipOutline
@@ -251,6 +252,14 @@ import org.koin.android.ext.android.getKoin
 
 class PlayActivity : BaseActivity() {
 
+	companion object {
+		/** Opens the pack with its first phrase lit pad by pad; only "Play now" on the empty library asks for it. */
+		const val EXTRA_FIRST_PHRASE = "first_phrase"
+
+		/** The person wants another song after the phrase: the main screen shows its store. */
+		const val RESULT_FIND_SONGS = RESULT_FIRST_USER
+	}
+
 	private lateinit var vm: PlayActivityViewModel
 
 	// Dialog state
@@ -290,6 +299,8 @@ class PlayActivity : BaseActivity() {
 	private var controlsTopAtChange: Int? = null
 	/** The play indicator sits above the pads in its short form: the space beside them is too narrow. */
 	private var indicatorAbove by mutableStateOf(false)
+	/** The first phrase lies in a row above the pads: the space beside them is too narrow for it. */
+	private var phraseAbove by mutableStateOf(false)
 	/**
 	 * The play indicator's box is drawn. Where it fits neither beside nor above the pads it is not, and
 	 * the menu button's "!" alone tells a failure or a lost output. Written while the play screen is measured.
@@ -565,6 +576,9 @@ class PlayActivity : BaseActivity() {
 			finish()
 			return
 		}
+		// Asked for once: neither a recreated screen nor opening the pack again to retry its sounds starts it over.
+		if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_FIRST_PHRASE, false)) vm.firstPhrase.request()
+		intent.removeExtra(EXTRA_FIRST_PHRASE)
 
 		setContent {
 			PlayTheme {
@@ -573,6 +587,8 @@ class PlayActivity : BaseActivity() {
 						finish()
 					} else if (vm.challenge.active) {
 						vm.challenge.back()
+					} else if (!vm.isOptionWindowVisible && vm.firstPhrase.onScreen) {
+						vm.closeFirstPhrase()
 					} else if (vm.isOptionWindowVisible) {
 						when (vm.menuPage) {
 							MenuPage.RETRY_CONFIRM -> vm.menuPage = MenuPage.SOUND_FAILURES
@@ -1169,7 +1185,17 @@ class PlayActivity : BaseActivity() {
 							val tipWords = tipForm == FirstPlayTipForm.FULL || tipForm == FirstPlayTipForm.SHORT
 							val tipVisible = vm.firstPlayTipOnScreen
 							if (tipVisible && tip.target != null && tipWords) FirstPlayTipOutline() else Spacer(Modifier.size(0.dp))
-							if (tipVisible) {
+							if (vm.firstPhrase.onScreen) {
+								FirstPhrasePanel(
+									phrase = vm.firstPhrase,
+									wide = phraseAbove,
+									onClose = vm::closeFirstPhrase,
+									onFindSongs = {
+										setResult(RESULT_FIND_SONGS)
+										finish()
+									},
+								)
+							} else if (tipVisible) {
 								FirstPlayTipText(
 									outlined = tip.target != null,
 									onHelp = { vm.soundHelpVisible = true },
@@ -1260,8 +1286,19 @@ class PlayActivity : BaseActivity() {
 							IntRect(topPos, IntSize(topPlaceable.width, topPlaceable.height)).takeIf { chainSides.top },
 							IntRect(bottomPos, IntSize(bottomPlaceable.width, bottomPlaceable.height)).takeIf { chainSides.bottom },
 						).filter { it.width > 0 && it.height > 0 }.minOfOrNull { it.left }?.minus(tipGap) ?: 0
+						// The first phrase stands closer to the edge and the pads where the space is narrow, and takes
+						// the row above the pads only where there is one (an upright tablet, a tall split screen).
+						val phraseShown = vm.firstPhrase.onScreen
+						val spare = if (phraseShown && tipRight - tipLeft < PHRASE_WIDTH.roundToPx()) PHRASE_SPARE_GAP.roundToPx() else 0
+						val besideLeft = tipLeft - spare
+						val besideWidth = (tipRight + spare - besideLeft).coerceAtLeast(0)
+						val phraseInRow = phraseShown && besideWidth < PHRASE_MIN_WIDTH.roundToPx() && padY >= PHRASE_ROW_HEIGHT.roundToPx()
+						if (phraseAbove != phraseInRow) phraseAbove = phraseInRow
 						val tipPlaceable = measurables[10].measure(
-							Constraints(maxWidth = (tipRight - tipLeft).coerceAtLeast(0), maxHeight = constraints.maxHeight)
+							Constraints(
+								maxWidth = if (phraseInRow) (constraints.maxWidth - tipLeft - rightInsetPx - tipGap).coerceAtLeast(0) else besideWidth,
+								maxHeight = constraints.maxHeight,
+							)
 						)
 						val padBounds = IntRect(IntOffset(padX, padY), IntSize(padPlaceable.width, padPlaceable.height))
 						// The top of the pads, or of the chain strip above them when it is shown.
@@ -1322,7 +1359,8 @@ class PlayActivity : BaseActivity() {
 								padX + tipTarget.y * cellWidth - outlineOutset,
 								padY + tipTarget.x * cellHeight - outlineOutset,
 							)
-							if (tipRight > tipLeft) tipPlaceable.place(tipLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
+							if (phraseInRow) tipPlaceable.place((constraints.maxWidth - tipPlaceable.width) / 2, 0)
+							else if (besideWidth > 0) tipPlaceable.place(besideLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
 							indicatorPlaceable.place(tipLeft, 0)
 						}
 					}
@@ -1423,7 +1461,8 @@ class PlayActivity : BaseActivity() {
 	private fun ChromeColumn() {
 		val accentColor = theme?.checkbox?.let { Color(it) } ?: PlayPalette.accent
 		val progressFraction = if (vm.autoPlayProgressMax > 0) vm.autoPlayProgress.toFloat() / vm.autoPlayProgressMax else 0f
-		val showTransport = vm.autoPlayControlVisible
+		// The first phrase is step practice with nothing to steer: the lit pad is the only control.
+		val showTransport = vm.autoPlayControlVisible && !vm.firstPhrase.playing
 
 		Column(
 			modifier = Modifier.testTag("play_controls").semantics { testTagsAsResourceId = true }
@@ -2512,7 +2551,8 @@ class PlayActivity : BaseActivity() {
 			inputHold.onFocusChanged(hasFocus)
 			// A covering window can swallow the finger's release, even if focus returns quickly.
 			if (!hasFocus) padTouch.cancel()
-			else if (!audioFocus.request()) vm.interruptPlayback()
+			else if (audioFocus.request()) vm.resumeFirstPhrase()
+			else vm.interruptPlayback()
 		}
 	}
 
@@ -2575,6 +2615,12 @@ private data class ChallengeSpace(val pads: IntRect, val free: IntRect, val form
 
 /** Between the first-pad tip and the screen edge, and between it and the pads. */
 private val FIRST_PLAY_TIP_GAP = 16.dp
+// The first phrase's own width; with less beside the pads it gives up this much of the gap on each side.
+private val PHRASE_WIDTH = 116.dp
+private val PHRASE_SPARE_GAP = 8.dp
+// Narrower than this it goes above the pads, where that row is at least this high.
+private val PHRASE_MIN_WIDTH = 72.dp
+private val PHRASE_ROW_HEIGHT = 56.dp
 // Narrower than this, there is no room for the indicator beside the pads: its red mark is a 48 dp target.
 private val PLAY_INDICATOR_MIN_WIDTH = 48.dp
 // How long the screen reader's "all sounds are ready" stays reachable after it was announced.

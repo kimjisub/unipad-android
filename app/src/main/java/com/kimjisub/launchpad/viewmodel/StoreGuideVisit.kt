@@ -7,7 +7,7 @@ import com.kimjisub.launchpad.manager.FirstPlayGuide
 
 /**
  * The first-play guide during one visit to the Store. Only a visit from the empty pack list's
- * "get a pack" button (`fromGuide`) shows the pick-a-song tip, and only the first time; the guide's
+ * store button (`fromGuide`) shows the pick-a-song tip, and only the first time; the guide's
  * steps belong to this tip only. That button is on the empty list
  * only, so such a visit starts with no packs.
  *
