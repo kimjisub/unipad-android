@@ -66,10 +66,9 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		val INFO_KEYS = setOf("title", "producerName", "buttonX", "buttonY", "chain")
 		const val LOGO_TOKEN = "l"
 		val AUTO_TOKENS = setOf("auto", "a")
-		val RGB_TOKEN = Regex("[0-9a-fA-F]{1,6}")
 
 		fun rgbColor(token: String): Int {
-			if (!RGB_TOKEN.matches(token)) throw NumberFormatException("Expected one to six ASCII hex digits")
+			if (token.length !in 1..6 || !token.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) throw NumberFormatException("Expected one to six ASCII hex digits")
 			return token.toInt(16) + -0x1000000
 		}
 
@@ -384,7 +383,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 				if (file.isFile) {
 					val fileName: String = originalName.trim()
 					issueSource = PackIssue(PackFile.KEY_LED, fileName = originalName, line = originalName)
-					val split1 = fileName.trim().split(TOKEN_SPLIT).toTypedArray()
+					val split1 = fileName.trim().splitTokens().toTypedArray()
 					var c: Int
 					var x: Int
 					var y: Int
@@ -433,7 +432,7 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 							issueSource = issueSource.copy(lineNumber = ++lineNumber, line = raw)
 							val s = raw.trimLine()
 							if (s.isEmpty()) continue@loop
-							val split2 = s.trim().split(TOKEN_SPLIT).toTypedArray()
+							val split2 = s.trim().splitTokens().toTypedArray()
 							var option: String
 							var ledX = -1L
 							var ledY = -1L

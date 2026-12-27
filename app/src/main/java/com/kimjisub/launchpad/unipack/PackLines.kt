@@ -9,19 +9,54 @@ import com.kimjisub.launchpad.unipack.struct.Sound
  */
 
 /**
- * Tokeniser shared by the text tables. `\s` in Java regex is ASCII-only, so a line separated by a
+ * What separates the tokens of a text table. `\s` in Java regex is ASCII-only, so a line separated by a
  * no-break space (U+00A0) or an ideographic space (U+3000, Korean IME) was one token and dropped,
- * while iOS and web split it. The class lists the Unicode space separators explicitly.
+ * while iOS and web split it. The class lists the Unicode spaces explicitly; U+0085, U+2028 and U+2029
+ * are in Android's `\s` but not in the JVM's.
+ *
+ * For a name or one edited line. Whole files are split by [splitTokens]: on Android every match holds
+ * native memory until the garbage collector frees it, and a light show runs to hundreds of thousands of lines.
  */
-internal val TOKEN_SPLIT = Regex("[\\s\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000]+")
+internal val TOKEN_SPLIT = Regex("[\\s\\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]+")
+
+/** Whether [TOKEN_SPLIT] matches [c]. */
+internal fun isTokenGap(c: Char): Boolean = when (c) {
+	' ', in '\t'..'\r' -> true
+	'\u0085', '\u00A0', '\u1680', in '\u2000'..'\u200A', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000' -> true
+	else -> false
+}
+
+/** `split(TOKEN_SPLIT)` without a regex: a gap at either end leaves an empty token there. */
+internal fun String.splitTokens(): List<String> {
+	val tokens = ArrayList<String>(6)
+	var start = 0
+	var i = 0
+	while (i < length) {
+		if (!isTokenGap(this[i])) {
+			i++
+			continue
+		}
+		tokens.add(substring(start, i))
+		while (i < length && isTokenGap(this[i])) i++
+		start = i
+	}
+	tokens.add(substring(start))
+	return tokens
+}
 
 /** trim() plus the UTF-8 BOM, which Windows Notepad puts before the first key. */
 internal fun String.trimLine(): String = trim { it.isWhitespace() || it == '\uFEFF' }
 
-private val INTEGER_TOKEN = Regex("[+-]?[0-9]+")
+/** `[+-]?[0-9]+`; toInt() alone would also take the digits of other scripts. */
+private fun isInteger(token: String): Boolean {
+	val digits = if (token.startsWith('+') || token.startsWith('-')) 1 else 0
+	if (token.length == digits) return false
+	for (i in digits until token.length) if (token[i] !in '0'..'9') return false
+	return true
+}
 
 internal fun packInt(token: String): Int {
-	if (!INTEGER_TOKEN.matches(token)) throw NumberFormatException("Expected ASCII decimal digits")
+	if (!isInteger(token)) throw NumberFormatException("Expected ASCII decimal digits")
 	return token.toInt()
 }
 
@@ -66,7 +101,7 @@ internal sealed interface KeySoundLine {
 		fun read(line: String, grid: PackGrid): KeySoundLine {
 			val s = line.trimLine()
 			if (s.isEmpty()) return Skipped
-			val split = s.split(TOKEN_SPLIT)
+			val split = s.splitTokens()
 			if (split.size <= 2) return Skipped
 			return try {
 				val c = zeroBased(split[0])
@@ -115,7 +150,7 @@ internal sealed interface AutoPlayLine {
 		fun read(line: String, grid: PackGrid): AutoPlayLine {
 			val s = line.trimLine()
 			if (s.isEmpty()) return Blank
-			val split = s.split(TOKEN_SPLIT)
+			val split = s.splitTokens()
 			return try {
 				when (val option = split[0]) {
 					"on", "o", "touch", "t", "off", "f" -> {
