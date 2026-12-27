@@ -109,8 +109,8 @@ class PlayRightAwayTest {
         screen.capture("play-now-receiving")
         network.downloadRelease!!.countDown()
         screen.awaitActivity(PlayActivity::class.java)
-        assertEquals(File(screen.workspace, FirstPlayPack.code).path, screen.onMain { screen.vm().unipack.getPathString() })
         screen.await("the phrase did not start by itself") { phrase().playing && litPads().size == 1 }
+        assertEquals(File(screen.workspace, FirstPlayPack.code).path, screen.onMain { screen.vm().unipack.getPathString() })
         screen.node(By.text(screen.text(R.string.first_play_phrase_hint)))
         screen.capture("play-now-phrase")
         assertEquals(FirstPlayPack.phrasePresses, playPhrase())
