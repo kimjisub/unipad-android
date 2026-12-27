@@ -12,7 +12,6 @@ import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.ActivityReadiness
-import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.LegacyStorage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.manager.WorkspaceManager
@@ -252,7 +251,7 @@ class LibraryAndFileTest {
         screen.await("A left click did not close the dialog") { !screen.device.hasObject(question) }
         assertTrue("Right or middle click deleted the pack", screen.pack().exists())
     }
-    private fun deleteTitle() = AppLanguage.localized(screen.context).getString(R.string.deletePackTitle, FeatureScreen.TITLE)
+    private fun deleteTitle() = screen.text(R.string.pack_files_deleted)
     private fun history(id: String): Pair<Long, Boolean>? =
         AppDatabase.getInstance(screen.context).openHelper.readableDatabase
             .query("SELECT openCount, bookmark FROM Unipack WHERE id=?", arrayOf(id)).use {

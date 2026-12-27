@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
+import com.kimjisub.launchpad.folders.PackFolderStore
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PackStaging
 import com.kimjisub.launchpad.manager.PackArchive
@@ -33,11 +34,14 @@ import java.util.concurrent.ConcurrentHashMap
  * - temporary archives live in the cache's staging folder, which the next start clears;
  * - [awaitResume] runs only where a stop leaves every pack whole at either end: before each pack
  *   and before each file copied into a staging folder or a partial entry, never between a pack's
- *   last file and its rename or the deletion of its source.
+ *   last file and its rename or the deletion of its source;
+ * - [packFolders] hears of every pack put in or taken out: a pack moved to another folder of the app keeps
+ *   its place in the library's folders, a copy or a restored pack is a new one.
  */
 class SafMigrationHelper(
 	private val context: Context,
 	private val awaitResume: () -> Unit = {},
+	private val packFolders: PackFolderStore? = null,
 ) {
 
 	data class TransferResult(
@@ -78,6 +82,7 @@ class SafMigrationHelper(
 					skipped++
 				} else {
 					copyThroughStaging(targetDir, dest) { FileManager.copyDocumentTreeToFile(context, folder, it, checkpoint) }
+					packFolders?.installed(dest)
 					transferred++
 					if (deleteSource) folder.delete()
 				}
@@ -120,7 +125,10 @@ class SafMigrationHelper(
 					writeBackup(targetTreeDoc, folder.name, partialSuffix = "", create = DocumentFile::createDirectory) { dir ->
 						FileManager.copyDirectoryToDocumentTree(context, folder, dir, checkpoint)
 					}
-					if (deleteSource) deleteMovedSource(folder)
+					if (deleteSource) {
+						deleteMovedSource(folder)
+						packFolders?.removed(folder)
+					}
 					transferred++
 				}
 			} catch (e: Exception) {
@@ -168,7 +176,10 @@ class SafMigrationHelper(
 							} ?: throw IOException("openOutputStream returned null")
 						}
 					}
-					if (deleteSource) deleteMovedSource(folder)
+					if (deleteSource) {
+						deleteMovedSource(folder)
+						packFolders?.removed(folder)
+					}
 					transferred++
 				}
 			} catch (e: Exception) {
@@ -221,6 +232,7 @@ class SafMigrationHelper(
 							PackArchive.extract(tempZip, staged, checkpoint)
 						}
 					}
+					packFolders?.installed(dest)
 					transferred++
 					if (deleteSource) doc.delete()
 				}
@@ -261,8 +273,17 @@ class SafMigrationHelper(
 				if (dest.exists()) {
 					skipped++
 				} else {
+					val install = if (deleteSource) packFolders?.installToMove(folder) else null
 					copyThroughStaging(targetDir, dest) { FileManager.copyDirectory(folder, it, checkpoint) }
-					if (deleteSource) deleteMovedSource(folder)
+					if (deleteSource) {
+						try {
+							deleteMovedSource(folder)
+						} catch (e: IOException) {
+							packFolders?.installed(dest)
+							throw e
+						}
+						packFolders?.relocated(install, dest)
+					} else packFolders?.installed(dest)
 					transferred++
 				}
 			} catch (e: Exception) {

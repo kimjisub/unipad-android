@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">Pack</string>
+	<string name="folders_all">Tutti i pack</string>
+	<string name="folders_unfiled">Senza cartella</string>
+	<string name="folders_section">Cartelle</string>
+	<string name="folders_create">Crea cartella</string>
+	<string name="folders_back">Elenco cartelle</string>
+	<string name="folders_empty">Ancora nessun pack</string>
+	<string name="folders_choose_packs">Scegli i pack</string>
+	<string name="folders_select_packs">Seleziona i pack</string>
+	<string name="folders_menu">Menu cartella</string>
+	<string name="folders_move">Sposta nella cartella</string>
+	<string name="folders_rename">Rinomina</string>
+	<string name="folders_delete_only">Elimina solo la cartella</string>
+	<string name="folders_name">Nome della cartella</string>
+	<string name="folders_save">Salva</string>
+	<string name="folders_create_confirm">Crea</string>
+	<string name="folders_name_taken">Questo nome è già in uso. Scegline un altro.</string>
+	<string name="folders_current">Posizione attuale</string>
+	<string name="folders_move_confirm">Sposta</string>
+	<string name="folders_undo">Annulla operazione</string>
+	<string name="folders_dismiss">Chiudi</string>
+	<string name="folders_packs_kept">I tuoi pack restano</string>
+	<string name="folders_write_failed">Modifiche alle cartelle non salvate</string>
+	<string name="folders_write_failed_text">I tuoi pack e l\'organizzazione attuale non sono cambiati.</string>
+	<string name="folders_read_failed">Impossibile leggere le cartelle</string>
+	<string name="folders_read_failed_text">Puoi ancora aprire i pack da Tutti i pack.</string>
+	<string name="folders_show_all">Mostra tutti i pack</string>
+	<string name="folders_changed">L\'elenco è cambiato</string>
+	<string name="folders_changed_text">Scegli di nuovo i pack e la cartella.</string>
+	<string name="folders_select_again">Scegli di nuovo</string>
+	<string name="folders_show_unfiled">Mostra senza cartella</string>
+	<string name="folders_read_again">Rileggi le cartelle</string>
+	<string name="folders_imported">%1$s importato</string>
+	<string name="pack_files_deleted">I file del pack verranno eliminati</string>
+	<string name="folders_deleted_empty">Cartella eliminata</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="many">%1$d pack</item>
+		<item quantity="other">%1$d pack</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="many">%1$d pack</item>
+		<item quantity="other">%1$d pack</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="one">%1$d selezionato</item>
+		<item quantity="many">%1$d selezionati</item>
+		<item quantity="other">%1$d selezionati</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="one">%1$d pack selezionato</item>
+		<item quantity="many">%1$d pack selezionati</item>
+		<item quantity="other">%1$d pack selezionati</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="one">%1$d pack spostato in %2$s</item>
+		<item quantity="many">%1$d pack spostati in %2$s</item>
+		<item quantity="other">%1$d pack spostati in %2$s</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="one">Cartella eliminata · %1$d pack è senza cartella</item>
+		<item quantity="many">Cartella eliminata · %1$d pack sono senza cartella</item>
+		<item quantity="other">Cartella eliminata · %1$d pack sono senza cartella</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="one">%1$d pack ripristinato</item>
+		<item quantity="many">%1$d pack ripristinati</item>
+		<item quantity="other">%1$d pack ripristinati</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="one">%1$d pack spostato resta nella cartella attuale</item>
+		<item quantity="many">%1$d pack spostati restano nella cartella attuale</item>
+		<item quantity="other">%1$d pack spostati restano nella cartella attuale</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="one">Scegli di nuovo la cartella per %1$d pack</item>
+		<item quantity="many">Scegli di nuovo la cartella per %1$d pack</item>
+		<item quantity="other">Scegli di nuovo la cartella per %1$d pack</item>
+	</plurals>
+</resources>

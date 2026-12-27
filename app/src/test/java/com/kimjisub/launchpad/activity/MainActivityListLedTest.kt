@@ -9,6 +9,7 @@ import com.kimjisub.launchpad.midi.MidiConnection
 import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.unipack.UniPack
+import com.kimjisub.launchpad.viewmodel.LibraryFoldersViewModel
 import com.kimjisub.launchpad.viewmodel.MainTotalPanelViewModel
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -41,6 +42,7 @@ class MainActivityListLedTest {
 	private lateinit var driver: DriverRef
 	private lateinit var workspace: WorkspaceManager
 	private lateinit var mainController: MidiController
+	private lateinit var folders: LibraryFoldersViewModel
 
 	@Before
 	fun setUp() {
@@ -49,12 +51,18 @@ class MainActivityListLedTest {
 			override fun postToMainThread(runnable: Runnable) = runnable.run()
 			override fun isMainThread() = true
 		})
-		activity = spyk(MainActivity())
+		// The list's derived states read the activity they were made in, not the spy copied from it.
+		val original = MainActivity()
+		activity = spyk(original)
 		workspace = mockk()
 		every { workspace.migrateOldAppStorageFolder() } just Runs
 		every { activity.ws } returns workspace
 		every { activity.firstPlayGuide } returns mockk(relaxed = true)
 		field("totalPanelVM").set(activity, mockk<MainTotalPanelViewModel>(relaxed = true))
+		folders = mockk(relaxed = true)
+		every { folders.browsing } returns true
+		every { folders.shows(any()) } returns true
+		listOf(original, activity).forEach { field("folders").set(it, folders) }
 		mainController = method("getMidiController").invoke(activity) as MidiController
 		driver = mockk(relaxed = true)
 		mockkObject(MidiConnection)
@@ -137,6 +145,23 @@ class MainActivityListLedTest {
 		verify { driver.sendFunctionKeyLed(0, 63) }
 		method("prev").invoke(activity)
 		assertEquals("one", (method("getSelectedItem").invoke(activity) as UniPackItem).unipack.title)
+	}
+
+	@Test
+	fun theLaunchpadMovesOnlyThroughTheOpenFolder() {
+		@Suppress("UNCHECKED_CAST")
+		val list = field("unipackList").get(activity) as MutableList<UniPackItem>
+		every { folders.shows("one") } returns false
+		list.addAll(listOf(pack("one"), pack("two"), pack("three")))
+		method("next").invoke(activity)
+		assertEquals("two", (method("getSelectedItem").invoke(activity) as UniPackItem).unipack.title)
+
+		// Among the folders themselves, or while packs are picked, there is nothing to choose or play.
+		every { folders.browsing } returns false
+		method("next").invoke(activity)
+		assertEquals("two", (method("getSelectedItem").invoke(activity) as UniPackItem).unipack.title)
+		method("showSelectLPUI").invoke(activity)
+		verify { driver.sendFunctionKeyLed(0, 5); driver.sendFunctionKeyLed(1, 5); driver.sendFunctionKeyLed(2, 0) }
 	}
 
 	@Test

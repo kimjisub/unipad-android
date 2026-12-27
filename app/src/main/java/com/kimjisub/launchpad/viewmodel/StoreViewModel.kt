@@ -231,6 +231,7 @@ class StoreViewModel(
 			usage = usageAnalytics.packImport(PackImportSource.STORE),
 			scope = viewModelScope,
 			resolveUrl = downloadSource::resolve,
+			onPlaced = { ws.packFolders.installed(it) },
 		)
 		return true
 	}

@@ -319,7 +319,7 @@ class MainActivityTest : BaseUITest() {
     }
 
     /** The delete confirmation's title, which names the test pack. */
-    private fun deleteTitle(): String = AppLanguage.localized(context).getString(R.string.deletePackTitle, TestUniPack.TITLE)
+    private fun deleteTitle(): String = str(R.string.pack_files_deleted)
 
     @Test
     fun testStoreActivityNavigation() {

@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Environment
 import com.kimjisub.launchpad.adapter.UniPackItem
 import com.kimjisub.launchpad.db.repository.UnipackRepository
+import com.kimjisub.launchpad.folders.PackFolderStore
 import com.kimjisub.launchpad.unipack.UniPack
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,7 @@ class WorkspaceManager(val context: Context) : KoinComponent {
 	}
 
 	val repo: UnipackRepository by inject()
+	val packFolders: PackFolderStore by inject()
 	val preferenceManager by lazy { PreferenceManager(context) }
 
 	data class Workspace(
@@ -257,6 +259,7 @@ class WorkspaceManager(val context: Context) : KoinComponent {
 			Log.err("deleteUnipack: files remain at ${unipack.getPathString()}")
 			return DeleteResult.FILE_DELETE_FAILED
 		}
+		packFolders.removed(File(unipack.getPathString()))
 		if (hasUnipackFolder(unipack.id)) return DeleteResult.DELETED
 
 		val rowDeleted = try {

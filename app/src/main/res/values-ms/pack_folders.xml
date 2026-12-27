@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">Pack</string>
+	<string name="folders_all">Semua pack</string>
+	<string name="folders_unfiled">Tanpa folder</string>
+	<string name="folders_section">Folder</string>
+	<string name="folders_create">Cipta folder</string>
+	<string name="folders_back">Senarai folder</string>
+	<string name="folders_empty">Belum ada pack</string>
+	<string name="folders_choose_packs">Pilih pack</string>
+	<string name="folders_select_packs">Pilih beberapa pack</string>
+	<string name="folders_menu">Menu folder</string>
+	<string name="folders_move">Alih ke folder</string>
+	<string name="folders_rename">Tukar nama</string>
+	<string name="folders_delete_only">Padam folder sahaja</string>
+	<string name="folders_name">Nama folder</string>
+	<string name="folders_save">Simpan</string>
+	<string name="folders_create_confirm">Cipta</string>
+	<string name="folders_name_taken">Nama ini telah digunakan. Pilih nama lain.</string>
+	<string name="folders_current">Lokasi semasa</string>
+	<string name="folders_move_confirm">Alih</string>
+	<string name="folders_undo">Buat asal</string>
+	<string name="folders_dismiss">Tutup</string>
+	<string name="folders_packs_kept">Pack anda dikekalkan</string>
+	<string name="folders_write_failed">Perubahan folder tidak dapat disimpan</string>
+	<string name="folders_write_failed_text">Pack dan susunan semasa tidak berubah.</string>
+	<string name="folders_read_failed">Maklumat folder tidak dapat dibaca</string>
+	<string name="folders_read_failed_text">Pack masih boleh dibuka dari Semua pack.</string>
+	<string name="folders_show_all">Tunjukkan semua pack</string>
+	<string name="folders_changed">Senarai telah berubah</string>
+	<string name="folders_changed_text">Pilih semula pack dan folder.</string>
+	<string name="folders_select_again">Pilih semula</string>
+	<string name="folders_show_unfiled">Tunjukkan Tanpa folder</string>
+	<string name="folders_read_again">Baca semula maklumat folder</string>
+	<string name="folders_imported">%1$s diimport</string>
+	<string name="pack_files_deleted">Fail pack akan dipadam</string>
+	<string name="folders_deleted_empty">Folder dipadam</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="other">%1$d pack</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="other">%1$d pack</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="other">%1$d dipilih</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="other">%1$d pack dipilih</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="other">%1$d pack dialihkan ke %2$s</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="other">Folder dipadam · %1$d pack ada di Tanpa folder</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="other">%1$d pack dipulihkan</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="other">%1$d pack yang dialihkan kekal di folder semasanya</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="other">Pilih semula folder untuk %1$d pack</item>
+	</plurals>
+</resources>
