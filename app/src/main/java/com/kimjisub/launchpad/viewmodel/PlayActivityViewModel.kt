@@ -435,12 +435,23 @@ class PlayActivityViewModel(
 			syncSoundStream()
 		}
 
+	// Set while the screen is hidden but goes on playing a virtual MIDI app's input; the stream and
+	// the lights stay as when visible.
+	var playingHidden = false
+		set(value) {
+			field = value
+			syncLedRunner()
+			syncSoundStream()
+		}
+
+	private val outputOpen get() = screenVisible || playingHidden
+
 	private fun syncSoundStream() {
-		if (screenVisible) soundRunner?.resumeStream() else soundRunner?.pauseStream()
+		if (outputOpen) soundRunner?.resumeStream() else soundRunner?.pauseStream()
 	}
 
 	private fun syncLedRunner() {
-		if (screenVisible && scbLed.isChecked()) ledRunner?.launch() else ledRunner?.stop()
+		if (outputOpen && scbLed.isChecked()) ledRunner?.launch() else ledRunner?.stop()
 	}
 
 	// The activity supplies a fresh system request for each explicit start/resume.
@@ -467,6 +478,18 @@ class PlayActivityViewModel(
 	}
 
 	fun interruptPlayback() = audioFocusPolicy.onFocusChange(android.media.AudioManager.AUDIOFOCUS_LOSS)
+
+	/**
+	 * The screen was hidden while it goes on playing a virtual MIDI app's input: auto play and its
+	 * pads stop as on any switch to another app, and resume only when pressed again after returning.
+	 * What the other app holds keeps playing.
+	 */
+	fun pauseAutoPlayWhileHidden() {
+		challenge.pause()
+		suspendAutoPlay()
+		releaseAutoPlayPads()
+		autoPlayRemoveGuide()
+	}
 
 	private fun acquirePlaybackAudio(): Boolean {
 		val allowed = requestAudioFocus?.invoke() ?: audioFocusPolicy.hasFocus

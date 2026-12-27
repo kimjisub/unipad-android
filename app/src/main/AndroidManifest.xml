@@ -27,6 +27,9 @@
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
 	<!-- Download/import progress notifications; without it they are dropped on Android 13+ -->
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<!-- Keeps playing a virtual MIDI app's input while the play screen is hidden -->
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
 	<!-- Names the app that offers each virtual MIDI device in the device list. -->
 	<queries>
@@ -138,6 +141,12 @@
 			android:name="com.google.android.gms.oss.licenses.v2.OssLicensesMenuActivity"
 			android:theme="@style/SettingTheme"
 			tools:replace="android:theme" />
+
+		<service
+			android:name=".service.BackgroundPlayService"
+			android:exported="false"
+			android:foregroundServiceType="mediaPlayback"
+			android:stopWithTask="true" />
 
 		<service
 			android:name=".service.MyFirebaseMessagingService"
