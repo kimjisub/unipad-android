@@ -267,10 +267,13 @@ class FeatureScreen {
     /** Back first goes up a folder; leave only while the system document picker is still in front. */
     fun dismissDocumentPicker(maxBackPresses: Int = 6, disappearanceTimeoutMs: Long = 1000) {
         val picker = By.pkg(Pattern.compile(".*documentsui"))
-        repeat(maxBackPresses) {
+        repeat(maxBackPresses) { pressed ->
             if (!has(picker)) return
             device.pressBack()
-            if (device.wait(Until.gone(picker), disappearanceTimeoutMs)) return
+            if (device.wait(Until.gone(picker), disappearanceTimeoutMs)) {
+                println("Document picker closed after ${pressed + 1} Back presses")
+                return
+            }
         }
         assertFalse("Document picker stayed open after $maxBackPresses Back presses", has(picker))
     }
