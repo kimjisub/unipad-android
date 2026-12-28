@@ -103,7 +103,8 @@ class AccessibilityClickTest {
             val oldButton = screen.node(selector)
             screen.device.setOrientationLeft()
             // Replace the picker while rotated so the first lookup has the original, invalid window.
-            screen.device.pressBack()
+            // The picker can reopen in a subfolder, where Back only goes up a level.
+            screen.dismissDocumentPicker()
             screen.awaitActivity(MainActivity::class.java)
             screen.clickText(R.string.empty_file)
             screen.node(selector)
@@ -121,9 +122,7 @@ class AccessibilityClickTest {
             screen.capture("rotated-picker-reacquired")
             ActivityReadiness.captureState(screen.context, screen.device, "basefeatures-captures", "rotated-picker-reacquired")
         } finally {
-            repeat(2) {
-                if (screen.device.hasObject(By.pkg("com.google.android.documentsui"))) screen.device.pressBack()
-            }
+            runCatching { screen.dismissDocumentPicker() }
             screen.device.setOrientationNatural()
             screen.device.unfreezeRotation()
             screen.close()
@@ -144,7 +143,7 @@ class AccessibilityClickTest {
             // Keep the raw node: replacement happens after UiObject2's freshness check.
             val oldNode = screen.node(selector).accessibilityNodeInfo
             screen.device.setOrientationLeft()
-            screen.device.pressBack()
+            screen.dismissDocumentPicker()
             screen.awaitActivity(MainActivity::class.java)
             screen.device.setOrientationNatural()
             screen.clickText(R.string.empty_file)
@@ -162,7 +161,7 @@ class AccessibilityClickTest {
             assertEquals("Only one click may be accepted", 1, accepted)
             screen.node(By.res(picker, "roots_list"))
         } finally {
-            repeat(2) { if (screen.device.hasObject(By.pkg(picker))) screen.device.pressBack() }
+            runCatching { screen.dismissDocumentPicker() }
             screen.device.setOrientationNatural()
             screen.device.unfreezeRotation()
             screen.close()
