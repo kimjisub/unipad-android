@@ -103,7 +103,9 @@ class AccessibilityClickTest {
             val oldButton = screen.node(selector)
             screen.device.setOrientationLeft()
             // Replace the picker while rotated so the first lookup has the original, invalid window.
-            // The picker can reopen in a subfolder, where Back only goes up a level.
+            // The picker can reopen in a subfolder, where Back only goes up a level. Right after the
+            // rotation its window has no readable root yet, which would read as already closed.
+            screen.node(By.pkg(picker))
             screen.dismissDocumentPicker()
             screen.awaitActivity(MainActivity::class.java)
             screen.clickText(R.string.empty_file)
@@ -143,6 +145,8 @@ class AccessibilityClickTest {
             // Keep the raw node: replacement happens after UiObject2's freshness check.
             val oldNode = screen.node(selector).accessibilityNodeInfo
             screen.device.setOrientationLeft()
+            // As above: wait for the rotated picker to be readable, then leave it from any folder.
+            screen.node(By.pkg(picker))
             screen.dismissDocumentPicker()
             screen.awaitActivity(MainActivity::class.java)
             screen.device.setOrientationNatural()
