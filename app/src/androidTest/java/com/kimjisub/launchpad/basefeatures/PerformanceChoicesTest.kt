@@ -3,6 +3,8 @@ package com.kimjisub.launchpad.basefeatures
 import android.content.Context
 import android.graphics.Point
 import android.media.AudioManager
+import android.os.Build
+import android.view.accessibility.AccessibilityManager
 import android.widget.TextView
 import android.os.Process
 import androidx.test.platform.app.InstrumentationRegistry
@@ -168,12 +170,29 @@ class PerformanceChoicesTest : PlaybackScreenTest() {
             assertTrue(screen.onMain { vm.traceLogSequence[1].isNotEmpty() })
             screen.clickDescription(R.string.menu)
             screen.scrollTo(By.text(screen.text(R.string.trace_clear_all)), Direction.DOWN)
-            screen.await("Clear notice remained over the menu") { !screen.has(By.res(Pattern.compile(".*:id/snackbar_text"))) }
+            val noticeMs = clearNoticeDurationMs()
+            if (!screen.within(noticeMs + NOTICE_EXIT_MS) { !screen.has(By.res(Pattern.compile(".*:id/snackbar_text"))) }) {
+                screen.capture("clear-notice-remained")
+                throw AssertionError("Clear notice remained over the menu longer than its $noticeMs ms on screen")
+            }
             screen.click(By.text(screen.text(R.string.trace_clear_all)))
             screen.await("Clear did not remove traces while recording was off") { screen.onMain { vm.traceLogSequence.all { it.isEmpty() } } }
             assertFalse("Clear must preserve recording off", screen.onMain { vm.scbTraceLog.checked })
             screen.capture("trace-menu-after-clear")
         } finally { prefs.restore(PreferenceManager::traceLogClassic, old) }
+    }
+
+    /**
+     * How long the clear notice stays up. From Android 10 a short Material notice lasts as long as the
+     * reader asked text to stay on screen (Accessibility, "Time to take action"), which can be far longer
+     * than its own 1.5 s: 20 s on some lent phones.
+     */
+    private fun clearNoticeDurationMs(): Long {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return SHORT_NOTICE_MS.toLong()
+        val accessibility = screen.context.getSystemService(AccessibilityManager::class.java)
+        return accessibility.getRecommendedTimeoutMillis(
+            SHORT_NOTICE_MS, AccessibilityManager.FLAG_CONTENT_ICONS or AccessibilityManager.FLAG_CONTENT_TEXT,
+        ).toLong()
     }
 
     @Test fun openingPacksKeepsLoweredSystemVolumeAndPackLightDefaults() {
@@ -203,5 +222,12 @@ class PerformanceChoicesTest : PlaybackScreenTest() {
             assertEquals(1, manager.getStreamVolume(AudioManager.STREAM_MUSIC))
             screen.capture("unlit-pack-lowered-volume")
         } finally { manager.setStreamVolume(AudioManager.STREAM_MUSIC, old, 0) }
+    }
+
+    private companion object {
+        /** Material's LENGTH_SHORT. */
+        const val SHORT_NOTICE_MS = 1500
+        /** Room for the notice to slide out; with the default setting the whole wait stays at the former 10 s. */
+        const val NOTICE_EXIT_MS = 8500L
     }
 }

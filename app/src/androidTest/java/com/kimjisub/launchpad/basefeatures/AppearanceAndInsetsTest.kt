@@ -46,7 +46,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             var settings = screen.launch(SettingsActivity::class.java)
             screen.node(By.text(screen.text(R.string.midi_connect_title)))
             // The language row is in the Information category; Settings open on Device.
-            screen.clickText(R.string.settings_info)
+            screen.clickSettingsCategory(R.string.settings_info)
             localeManager.applicationLocales = LocaleList(Locale.KOREAN)
             screen.awaitActivity(SettingsActivity::class.java, "ko")
             assertNotNull("Korean language row missing", screen.scrollTo(By.text("한국어"), Direction.DOWN))
@@ -64,7 +64,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             assertTrue("Previous Settings was not destroyed", screen.onMain { previousSettings.isDestroyed })
             // Read the Device row now: opening Information replaces it, and a gone node cannot be read.
             val topRow = screen.node(By.text(screen.text(R.string.midi_connect_title))).text
-            screen.clickText(R.string.settings_info)
+            screen.clickSettingsCategory(R.string.settings_info)
             assertNotNull("Settings scroll container missing", screen.device.findObject(By.scrollable(true)))
             val languageVisible = screen.device.hasObject(By.text("English"))
             screen.capture("settings-english-fresh-top")
@@ -73,7 +73,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             android.util.Log.i("LanguageRowRegression", "language_row_found=true direction=DOWN")
             screen.capture("settings-english-language-row")
             assertEquals("en", screen.onMain { screen.resumed().resources.configuration.locales[0].language })
-            screen.clickText(R.string.settings_theme)
+            screen.clickSettingsCategory(R.string.settings_theme)
             screen.node(By.desc(screen.text(R.string.theme_add_title)))
             val choices = ThemeTool.getThemePackList(screen.context)
             val selected = choices.first { it.id != theme }
@@ -82,7 +82,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             screen.await("Selected skin was not persisted after Apply") { prefs.selectedTheme == selected.id }
             assertEquals(selected.id, prefs.selectedTheme)
             screen.device.pressBack()
-            screen.clickText(R.string.settings_theme)
+            screen.clickSettingsCategory(R.string.settings_theme)
             screen.assertAppliedSkinOffersNoApply(
                 applied = selected.name, other = choices.first { it.id != selected.id }.name,
                 message = "Applied skin offered Apply again",

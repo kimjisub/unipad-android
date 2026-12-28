@@ -76,6 +76,12 @@ class ImportFailureTest {
 	}
 
 	@Test
+	fun anArchiveHoldingSeveralPacksSaysSo() {
+		val files = packFiles("First").mapKeys { "First/${it.key}" } + packFiles("Second").mapKeys { "Second/${it.key}" }
+		assertEquals(ImportFailure.MULTIPLE_PACKS, failureOf(packZip("Pack", files = files)))
+	}
+
+	@Test
 	fun aPackWithMalformedInfoIsAnOtherFailure() {
 		val files = packFiles("Pack") + ("info" to "title=Pack\nproducerName=Tester\nbuttonX=8\nbuttonY=8\nchain=99\n".toByteArray())
 		assertEquals(ImportFailure.OTHER, failureOf(packZip("Pack", files = files)))
