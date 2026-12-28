@@ -25077,6 +25077,636 @@
       }
     },
     {
+      "id": "RUN-G619",
+      "items": [
+        "RS-05",
+        "RS-06",
+        "RS-07",
+        "RL-03"
+      ],
+      "title": "a second input on another chain does not stop the first input's endless sound and light",
+      "area": "G6",
+      "layer": "run",
+      "basis": [
+        {
+          "type": "decision",
+          "ref": "meta/unipack-conformance/GRAMMAR.md G6 RS-05, RS-06, RS-07, RL-03",
+          "note": "a second input on another chain does not stop the first input's endless sound and light"
+        }
+      ],
+      "expectedFailing": [
+        "android"
+      ],
+      "scenario": [
+        {
+          "do": "watchStops"
+        },
+        {
+          "do": "press",
+          "x": 0,
+          "y": 0,
+          "input": "pointer:1"
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        },
+        {
+          "do": "chain",
+          "c": 1
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        },
+        {
+          "do": "press",
+          "x": 0,
+          "y": 0,
+          "input": "pointer:2"
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        },
+        {
+          "do": "release",
+          "x": 0,
+          "y": 0,
+          "input": "pointer:2"
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        },
+        {
+          "do": "release",
+          "x": 0,
+          "y": 0,
+          "input": "pointer:1"
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        }
+      ],
+      "screenInputs": true,
+      "expectation": "determined",
+      "files": [
+        {
+          "path": "info",
+          "text": "title=Conformance\nproducerName=UniPad Conformance\nbuttonX=4\nbuttonY=3\nchain=2\nsquareButton=true"
+        },
+        {
+          "path": "keySound",
+          "text": "1 1 1 a.wav 0\n2 1 1 b.wav 0"
+        },
+        {
+          "path": "sounds/a.wav",
+          "asset": "tone-440"
+        },
+        {
+          "path": "sounds/b.wav",
+          "asset": "tone-660"
+        },
+        {
+          "path": "sounds/c.wav",
+          "asset": "silence-10ms"
+        },
+        {
+          "path": "keyLed/1 1 1 0",
+          "text": "o 1 1 FF0000\nd 1000\nf 1 1"
+        },
+        {
+          "path": "keyLed/2 1 1 0",
+          "text": "o 2 2 00FF00\nd 1000\nf 2 2"
+        }
+      ],
+      "fingerprint": "d7996925e4fd673898539b91f024cc6810fbbb0fcb3a82bc9b93437bb63bc629",
+      "expected": {
+        "checkpoints": [
+          [
+            [
+              "sound",
+              0,
+              0,
+              0,
+              "a.wav",
+              -1
+            ],
+            [
+              "ledOn",
+              0,
+              0,
+              "ffff0000",
+              4
+            ]
+          ],
+          [],
+          [
+            [
+              "sound",
+              1,
+              0,
+              0,
+              "b.wav",
+              -1
+            ],
+            [
+              "ledOn",
+              1,
+              1,
+              "ff00ff00",
+              4
+            ]
+          ],
+          [
+            [
+              "soundStop",
+              1,
+              0,
+              0,
+              "b.wav"
+            ],
+            [
+              "ledOff",
+              1,
+              1
+            ]
+          ],
+          [
+            [
+              "soundStop",
+              0,
+              0,
+              0,
+              "a.wav"
+            ],
+            [
+              "ledOff",
+              0,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "RUN-G620",
+      "items": [
+        "RS-05",
+        "RL-03",
+        "RA-02",
+        "PB-04"
+      ],
+      "title": "turning autoPlay off keeps the endless sound and light of a pad the player holds",
+      "area": "G6",
+      "layer": "run",
+      "basis": [
+        {
+          "type": "decision",
+          "ref": "meta/unipack-conformance/GRAMMAR.md G6 RS-05, RL-03, RA-02, PB-04",
+          "note": "turning autoPlay off keeps the endless sound and light of a pad the player holds"
+        }
+      ],
+      "expectedFailing": [
+        "android",
+        "web"
+      ],
+      "scenario": [
+        {
+          "do": "watchStops"
+        },
+        {
+          "do": "press",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        },
+        {
+          "do": "autoplay",
+          "toPads": true
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        },
+        {
+          "do": "autoplayOff"
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        },
+        {
+          "do": "release",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        }
+      ],
+      "screenInputs": true,
+      "expectation": "determined",
+      "files": [
+        {
+          "path": "info",
+          "text": "title=Conformance\nproducerName=UniPad Conformance\nbuttonX=4\nbuttonY=3\nchain=2\nsquareButton=true"
+        },
+        {
+          "path": "keySound",
+          "text": "1 1 1 a.wav 0"
+        },
+        {
+          "path": "sounds/a.wav",
+          "asset": "tone-440"
+        },
+        {
+          "path": "sounds/b.wav",
+          "asset": "tone-660"
+        },
+        {
+          "path": "sounds/c.wav",
+          "asset": "silence-10ms"
+        },
+        {
+          "path": "keyLed/1 1 1 0",
+          "text": "o 1 1 FF0000\nd 1000\nf 1 1"
+        },
+        {
+          "path": "autoPlay",
+          "text": "on 1 2\nd 300\noff 1 2\nd 1000"
+        }
+      ],
+      "fingerprint": "0e80669987de6735dbe3a0c73d02231343b9a83d9768209500f6359ac6596542",
+      "expected": {
+        "checkpoints": [
+          [
+            [
+              "sound",
+              0,
+              0,
+              0,
+              "a.wav",
+              -1
+            ],
+            [
+              "ledOn",
+              0,
+              0,
+              "ffff0000",
+              4
+            ]
+          ],
+          [
+            [
+              "autoOn",
+              0,
+              1
+            ]
+          ],
+          [],
+          [
+            [
+              "soundStop",
+              0,
+              0,
+              0,
+              "a.wav"
+            ],
+            [
+              "ledOff",
+              0,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "RUN-G621",
+      "items": [
+        "RS-05",
+        "RS-07",
+        "RA-02",
+        "PB-04"
+      ],
+      "title": "turning autoPlay off stops the endless sound autoPlay took over on a pad the player holds",
+      "area": "G6",
+      "layer": "run",
+      "basis": [
+        {
+          "type": "decision",
+          "ref": "meta/unipack-conformance/GRAMMAR.md G6 RS-05, RS-07, RA-02, PB-04",
+          "note": "turning autoPlay off stops the endless sound autoPlay took over on a pad the player holds"
+        }
+      ],
+      "expectedFailing": [
+        "web"
+      ],
+      "scenario": [
+        {
+          "do": "watchStops"
+        },
+        {
+          "do": "press",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        },
+        {
+          "do": "autoplay",
+          "toPads": true
+        },
+        {
+          "do": "advance",
+          "ms": 320
+        },
+        {
+          "do": "observe"
+        },
+        {
+          "do": "autoplayOff"
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        },
+        {
+          "do": "release",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "do": "advance",
+          "ms": 20
+        },
+        {
+          "do": "observe"
+        }
+      ],
+      "screenInputs": true,
+      "expectation": "determined",
+      "files": [
+        {
+          "path": "info",
+          "text": "title=Conformance\nproducerName=UniPad Conformance\nbuttonX=4\nbuttonY=3\nchain=2\nsquareButton=true"
+        },
+        {
+          "path": "keySound",
+          "text": "1 1 1 a.wav 0"
+        },
+        {
+          "path": "sounds/a.wav",
+          "asset": "tone-440"
+        },
+        {
+          "path": "sounds/b.wav",
+          "asset": "tone-660"
+        },
+        {
+          "path": "sounds/c.wav",
+          "asset": "silence-10ms"
+        },
+        {
+          "path": "autoPlay",
+          "text": "d 300\non 1 1\nd 5000\noff 1 1"
+        }
+      ],
+      "fingerprint": "33706882211bc68418c1c8ebc73029972c36f4612cd84e4dd2486d70ac1b1abd",
+      "expected": {
+        "checkpoints": [
+          [
+            [
+              "sound",
+              0,
+              0,
+              0,
+              "a.wav",
+              -1
+            ]
+          ],
+          [
+            [
+              "autoOn",
+              0,
+              0
+            ],
+            [
+              "soundStop",
+              0,
+              0,
+              0,
+              "a.wav"
+            ],
+            [
+              "sound",
+              0,
+              0,
+              0,
+              "a.wav",
+              -1
+            ]
+          ],
+          [
+            [
+              "soundStop",
+              0,
+              0,
+              0,
+              "a.wav"
+            ]
+          ],
+          []
+        ]
+      }
+    },
+    {
+      "id": "KS-G626",
+      "items": [
+        "S-11"
+      ],
+      "title": "a parent step that stays inside sounds finds the file the author named",
+      "area": "G6",
+      "layer": "parse",
+      "basis": [
+        {
+          "type": "decision",
+          "ref": "meta/unipack-conformance/GRAMMAR.md G6 S-11",
+          "note": "a parent step that stays inside sounds finds the file the author named"
+        }
+      ],
+      "expectedFailing": [
+        "android",
+        "ios"
+      ],
+      "expectation": "determined",
+      "files": [
+        {
+          "path": "info",
+          "text": "title=Conformance\nproducerName=UniPad Conformance\nbuttonX=4\nbuttonY=3\nchain=2\nsquareButton=true"
+        },
+        {
+          "path": "keySound",
+          "text": "1 1 1 fx/../a.wav\n1 2 1 fx\\..\\fx\\s.wav"
+        },
+        {
+          "path": "sounds/a.wav",
+          "asset": "tone-440"
+        },
+        {
+          "path": "sounds/fx/s.wav",
+          "asset": "tone-440"
+        }
+      ],
+      "fingerprint": "6679be2c30cbff25a7be545e7985768b694798874096d129c669d5fddedc3153",
+      "expected": {
+        "loaded": true,
+        "info": {
+          "title": "Conformance",
+          "producerName": "UniPad Conformance",
+          "buttonX": 4,
+          "buttonY": 3,
+          "chain": 2,
+          "squareButton": true
+        },
+        "sounds": [
+          {
+            "c": 0,
+            "x": 0,
+            "y": 0,
+            "queue": [
+              {
+                "file": "a.wav",
+                "loop": 0,
+                "wormhole": -1
+              }
+            ]
+          },
+          {
+            "c": 0,
+            "x": 1,
+            "y": 0,
+            "queue": [
+              {
+                "file": "fx/s.wav",
+                "loop": 0,
+                "wormhole": -1
+              }
+            ]
+          }
+        ],
+        "keyLedExist": false,
+        "leds": [],
+        "autoPlay": null,
+        "errors": []
+      }
+    },
+    {
+      "id": "KS-G627",
+      "items": [
+        "S-11"
+      ],
+      "title": "a name that leaves sounds is a missing sound, never a file outside it or a clamped path",
+      "area": "G6",
+      "layer": "parse",
+      "basis": [
+        {
+          "type": "decision",
+          "ref": "meta/unipack-conformance/GRAMMAR.md G6 S-11",
+          "note": "a name that leaves sounds is a missing sound, never a file outside it or a clamped path"
+        }
+      ],
+      "expectedFailing": [
+        "android",
+        "ios"
+      ],
+      "expectation": "determined",
+      "files": [
+        {
+          "path": "info",
+          "text": "title=Conformance\nproducerName=UniPad Conformance\nbuttonX=4\nbuttonY=3\nchain=2\nsquareButton=true"
+        },
+        {
+          "path": "keySound",
+          "text": "1 1 1 ../a.wav\n1 2 1 fx/../../a.wav"
+        },
+        {
+          "path": "sounds/a.wav",
+          "asset": "tone-440"
+        },
+        {
+          "path": "sounds/fx/s.wav",
+          "asset": "tone-440"
+        },
+        {
+          "path": "a.wav",
+          "asset": "tone-660"
+        }
+      ],
+      "fingerprint": "2690a8b18701a69f1b3d9eec5be479ecd81da76c22ded18dd79453d1e7e2cc6f",
+      "expected": {
+        "loaded": true,
+        "info": {
+          "title": "Conformance",
+          "producerName": "UniPad Conformance",
+          "buttonX": 4,
+          "buttonY": 3,
+          "chain": 2,
+          "squareButton": true
+        },
+        "sounds": [],
+        "keyLedExist": false,
+        "leds": [],
+        "autoPlay": null,
+        "errors": [
+          "keySound:missing-file",
+          "keySound:missing-file"
+        ]
+      }
+    },
+    {
       "id": "SAFE-C001",
       "area": "audio-cost",
       "layer": "parse",
