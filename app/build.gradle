@@ -326,14 +326,23 @@ dependencies {
 
 
 	// Firebase (using BOM for version management)
-	implementation platform('com.google.firebase:firebase-bom:34.18.0')
+	// 35.3.0 carries the Realtime Database fix for malformed server messages (firebase-android-sdk#8764)
+	// and the Performance fix for a request finished on two threads (firebase-android-sdk#8642).
+	implementation platform('com.google.firebase:firebase-bom:35.3.0')
 	implementation 'com.google.firebase:firebase-firestore'
 	implementation 'com.google.firebase:firebase-database'
 	implementation 'com.google.firebase:firebase-messaging'
 	implementation 'com.google.firebase:firebase-perf'
-	implementation 'com.google.firebase:firebase-crashlytics'
+	// Crashlytics stays on 21.0.1, the last release before 21.1.0 started uploading heap dumps of
+	// out-of-memory exits on Android 17+ and attaching logs and custom keys to those exits. Its only
+	// app-side switch is the whole crash collection setting, so a newer version would collect more.
+	implementation('com.google.firebase:firebase-crashlytics') {
+		version { strictly '21.0.1' }
+	}
 	// Native crashes (Android's drawing thread, the Oboe audio engine) with the same keys and logs.
-	implementation 'com.google.firebase:firebase-crashlytics-ndk'
+	implementation('com.google.firebase:firebase-crashlytics-ndk') {
+		version { strictly '21.0.1' }
+	}
 	implementation 'com.google.firebase:firebase-analytics'
 	constraints {
 		// Firestore's gRPC and the Analytics measurement libraries still bring Guava 32.1.3,
