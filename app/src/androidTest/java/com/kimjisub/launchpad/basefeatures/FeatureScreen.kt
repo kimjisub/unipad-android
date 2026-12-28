@@ -322,6 +322,33 @@ class FeatureScreen {
     }
     fun clickText(id: Int) = click(By.text(text(id)))
     /**
+     * Chooses a category in Settings. The category list is the leftmost scrolling part of Settings, and
+     * in a short window (a phone on its side) its last categories are below its edge: the category is
+     * scrolled into view first, down and then up, as a user would, and only then tapped.
+     */
+    fun clickSettingsCategory(id: Int) {
+        val category = By.text(text(id))
+        for (direction in listOf(Direction.DOWN, Direction.UP)) {
+            var canScroll = true
+            var gestures = 0
+            while (canScroll && gestures++ < 10 && freshNode(category) == null) {
+                canScroll = try {
+                    val list = withResponsiveInput {
+                        clearNodeCache()
+                        device.findObjects(By.pkg(context.packageName).scrollable(true)).minByOrNull { it.visibleBounds.left }
+                    } ?: break
+                    list.scroll(direction, 0.8f)
+                } catch (_: StaleObjectException) {
+                    // The screen was replaced during this gesture; look at the new one again.
+                    true
+                }
+            }
+            if (freshNode(category) != null) break
+        }
+        // Fails, with a capture of the screen, when the category is in neither direction.
+        click(category)
+    }
+    /**
      * On the skin screen, selecting the applied skin [applied] must not offer Apply. Tapping the skin
      * already selected changes nothing on screen, so the tap is proven handled by first selecting
      * [other], whose Apply must appear, and then waiting for the applied skin to take that Apply away.
