@@ -24,6 +24,7 @@ import com.kimjisub.launchpad.network.accounting.StoreDownloadSource
 import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.UniPackDownloader
+import com.kimjisub.launchpad.unipack.Mp3EditionExpander
 import com.kimjisub.launchpad.unipack.UniPack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -231,6 +232,8 @@ class StoreViewModel(
 			usage = usageAnalytics.packImport(PackImportSource.STORE),
 			scope = viewModelScope,
 			resolveUrl = downloadSource::resolve,
+			smallerEdition = downloadSource::smallerEdition,
+			expandEdition = { folder, interrupted -> Mp3EditionExpander().expand(folder, interrupted) },
 		)
 		return true
 	}

@@ -35,6 +35,14 @@ class UniPackDownloader(
 	/** Waits before a broken connection is tried again; tests replace it. */
 	waitBeforeRetry: suspend (Long) -> Unit = { delay(it) },
 	resolveUrl: suspend (String) -> String = { it },
+	/**
+	 * The address of the pack's smaller edition beside the resolved original, or null when it has
+	 * none. That edition is tried first; if it cannot be received, unpacked, [expandEdition]ed or
+	 * read as a pack, everything it left is removed and the original is received as before.
+	 */
+	smallerEdition: (String) -> String? = { null },
+	/** Restores the unpacked smaller edition to the original pack's form; throws when it cannot. */
+	expandEdition: (File, () -> Boolean) -> Unit = { _, _ -> },
 ) {
 	companion object {
 		private const val PROGRESS_UPDATE_INTERVAL_MS = 20
@@ -78,65 +86,98 @@ class UniPackDownloader(
 				withContext(Dispatchers.Main) { onInstallStart() }
 
 				val workspace = workspace()
-				val downloadFolder = PackStaging.create(workspace)
-				download = downloadFolder
-				val unipackFile = File(downloadFolder, ARCHIVE_NAME)
 
-				stage = FailureStage.NETWORK
-				PackDownload(resolveUrl(url), unipackFile, contentResolver, waitBeforeRetry, object : PackDownload.Listener {
-					private var prevPercent = -1
-					private var prevMillis = 0L
+				// Receives [source] and unpacks it into a staging folder checked as a pack; [expand]
+				// runs on the unpacked folder before that check.
+				suspend fun receiveAndUnpack(source: String, expand: ((File) -> Unit)?): File {
+					stage = FailureStage.FILE
+					val downloadFolder = PackStaging.create(workspace)
+					download = downloadFolder
+					val unipackFile = File(downloadFolder, ARCHIVE_NAME)
 
-					override fun onStage(newStage: FailureStage) {
-						stage = newStage
-					}
+					stage = FailureStage.NETWORK
+					PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, object : PackDownload.Listener {
+						private var prevPercent = -1
+						private var prevMillis = 0L
 
-					override suspend fun onStart(contentLength: Long) {
-						withContext(Dispatchers.Main) {
-							onGetFileSize(fileSize(contentLength), contentLength, preKnownFileSize)
+						override fun onStage(newStage: FailureStage) {
+							stage = newStage
 						}
-						prevMillis = SystemClock.elapsedRealtime()
-					}
 
-					override suspend fun onReceived(received: Long, contentLength: Long) {
-						val millis = SystemClock.elapsedRealtime()
-						if (millis - prevMillis <= PROGRESS_UPDATE_INTERVAL_MS) return
-						val fileSize = fileSize(contentLength)
-						val percent = fraction(received, fileSize)?.let { (it * PERCENT_MULTIPLIER).toInt() } ?: -1
-						withContext(Dispatchers.Main) { onDownloadProgress(percent, received, fileSize) }
-						prevMillis = millis
-
-						if (prevPercent != percent) {
-							withContext(Dispatchers.Main) { onDownloadProgressPercent(percent, received, fileSize) }
-							prevPercent = percent
+						override suspend fun onStart(contentLength: Long) {
+							withContext(Dispatchers.Main) {
+								onGetFileSize(fileSize(contentLength), contentLength, preKnownFileSize)
+							}
+							prevMillis = SystemClock.elapsedRealtime()
 						}
+
+						override suspend fun onReceived(received: Long, contentLength: Long) {
+							val millis = SystemClock.elapsedRealtime()
+							if (millis - prevMillis <= PROGRESS_UPDATE_INTERVAL_MS) return
+							val fileSize = fileSize(contentLength)
+							val percent = fraction(received, fileSize)?.let { (it * PERCENT_MULTIPLIER).toInt() } ?: -1
+							withContext(Dispatchers.Main) { onDownloadProgress(percent, received, fileSize) }
+							prevMillis = millis
+
+							if (prevPercent != percent) {
+								withContext(Dispatchers.Main) { onDownloadProgressPercent(percent, received, fileSize) }
+								prevPercent = percent
+							}
+						}
+
+						// -1 (chunked) or 0 with no pre-known size gave Infinity%
+						private fun fileSize(contentLength: Long) =
+							contentLength.coerceAtLeast(preKnownFileSize).coerceAtLeast(0L)
+					}).receive()
+
+					withContext(Dispatchers.Main) { onImportStart(unipackFile) }
+
+					val stagedFolder = PackStaging.create(workspace)
+					staged = stagedFolder
+					PackArchive.extract(unipackFile, stagedFolder)
+					FileManager.removeDoubleFolder(stagedFolder.path)
+					// The archive is no longer needed; freeing its space first leaves room for decoding.
+					download = null
+					PackStaging.discard(downloadFolder)
+					expand?.invoke(stagedFolder)
+					// load() runs checkFile + info; without it every parser returned early and criticalError
+					// was always false, so any archive installed as a pack.
+					val checked = try {
+						UniPackFolder(stagedFolder).load().loadDetail()
+					} catch (e: OutOfMemoryError) {
+						// A very large pack can exhaust the heap while parsing. Use the normal failure
+						// path so the screen is notified and staging is discarded in finally.
+						throw UniPackCriticalErrorException("Not enough memory to validate this pack", e)
 					}
-
-					// -1 (chunked) or 0 with no pre-known size gave Infinity%
-					private fun fileSize(contentLength: Long) =
-						contentLength.coerceAtLeast(preKnownFileSize).coerceAtLeast(0L)
-				}).receive()
-
-				withContext(Dispatchers.Main) { onImportStart(unipackFile) }
-
-				val stagedFolder = PackStaging.create(workspace)
-				staged = stagedFolder
-				PackArchive.extract(unipackFile, stagedFolder)
-				FileManager.removeDoubleFolder(stagedFolder.path)
-				// load() runs checkFile + info; without it every parser returned early and criticalError
-				// was always false, so any archive installed as a pack.
-				val checked = try {
-					UniPackFolder(stagedFolder).load().loadDetail()
-				} catch (e: OutOfMemoryError) {
-					// A very large pack can exhaust the heap while parsing. Use the normal failure
-					// path so the screen is notified and staging is discarded in finally.
-					throw UniPackCriticalErrorException("Not enough memory to validate this pack", e)
+					if (checked.criticalError) {
+						val errorMsg = checked.errorDetail ?: "Unknown error"
+						Log.err(errorMsg)
+						throw UniPackCriticalErrorException(errorMsg)
+					}
+					return stagedFolder
 				}
-				if (checked.criticalError) {
-					val errorMsg = checked.errorDetail ?: "Unknown error"
-					Log.err(errorMsg)
-					throw UniPackCriticalErrorException(errorMsg)
-				}
+
+				val original = resolveUrl(url)
+				val stagedFolder = smallerEdition(original)?.let { edition ->
+					fun giveUp(e: Throwable): File? {
+						// A cancelled download stays cancelled; anything else falls back to the original.
+						ensureActive()
+						Log.err("Smaller edition failed, receiving the original: $edition", e)
+						staged?.let(PackStaging::discard)
+						staged = null
+						download?.let(PackStaging::discard)
+						download = null
+						return null
+					}
+					try {
+						receiveAndUnpack(edition) { folder -> expandEdition(folder) { !isActive } }
+					} catch (e: Exception) {
+						giveUp(e)
+					} catch (e: OutOfMemoryError) {
+						// One long sound decoded whole can exhaust the heap; the original needs no decoding.
+						giveUp(e)
+					}
+				} ?: receiveAndUnpack(original, null)
 
 				ensureActive()
 				val folder = FileManager.moveToNextFolder(stagedFolder, workspace, folderName)
