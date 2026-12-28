@@ -35,6 +35,9 @@ class LogoLedPixelsTest {
         assertTrue(logoPixelMatches(argb(0xFF, 0x29, 0x3B, 0x51), unlit))
         assertTrue(logoPixelMatches(argb(0xFF, 0x2B, 0x39, 0x53), unlit))
         assertTrue(logoPixelMatches(0xFF283951.toInt(), 0xFF293A52.toInt()))
+        // The Compose capture of a 0xFF333333 tint on another Android 12 phone; two steps is still wrong.
+        assertTrue(logoPixelMatches(0xFF323232.toInt(), 0xFF333333.toInt()))
+        assertFalse(logoPixelMatches(0xFF313131.toInt(), 0xFF333333.toInt()))
     }
 
     @Test

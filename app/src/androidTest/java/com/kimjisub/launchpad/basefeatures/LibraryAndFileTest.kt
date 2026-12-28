@@ -140,8 +140,10 @@ class LibraryAndFileTest {
             try {
                 screen.launch(MainActivity::class.java)
                 screen.clickText(R.string.empty_file)
-                // These are system picker labels; the dedicated emulator's system language is English.
                 val picker = "com.google.android.documentsui"
+                // The picker lists the Downloads root under the title its provider gives it in the
+                // system language, so the title is read from that provider rather than written here.
+                val downloads = downloadsRootTitle()
                 // Always navigate to the known destination. A previous picker can remember Downloads,
                 // while its replacement initially shows Recent; neither idle nor an old title proves it.
                 // DocumentsUI can rotate as it opens, leaving touch coordinates transformed for
@@ -152,8 +154,8 @@ class LibraryAndFileTest {
                 println("DocumentsUI roots opened: rotation=${screen.device.displayRotation}")
                 screen.capture("file-picker-roots")
                 ActivityReadiness.captureState(screen.context, screen.device, "basefeatures-captures", "file-picker-roots")
-                screen.click(By.text("Downloads").hasAncestor(By.res(picker, "roots_list")))
-                screen.node(By.text("Downloads").hasAncestor(By.res(picker, "toolbar")))
+                screen.click(By.text(downloads).hasAncestor(By.res(picker, "roots_list")))
+                screen.node(By.text(downloads).hasAncestor(By.res(picker, "toolbar")))
                 screen.capture("file-picker-downloads")
                 ActivityReadiness.captureState(screen.context, screen.device, "basefeatures-captures", "file-picker-downloads")
                 // Select explicitly: a delayed injected tap can become a long press and leave
@@ -178,6 +180,29 @@ class LibraryAndFileTest {
             }
         } finally {
             resolver.delete(uri, null, null)
+        }
+    }
+
+    /**
+     * The title the system file picker shows for the Downloads root, in the system language.
+     * The picker reads it from the Downloads documents provider, which answers only the picker
+     * itself; its title is that provider's `root_downloads` text (AOSP DownloadStorageProvider and
+     * its vendor copies). If it cannot be read the test stops here rather than open another root.
+     */
+    private fun downloadsRootTitle(): String {
+        val authority = "com.android.providers.downloads.documents"
+        val packages = screen.context.packageManager
+        val provider = packages.resolveContentProvider(authority, 0)
+            ?: throw AssertionError("No provider for $authority is visible; cannot name the picker's Downloads root")
+        val system = screen.context.getSystemService(android.app.LocaleManager::class.java).systemLocales
+        val configuration = android.content.res.Configuration().apply { setLocales(system) }
+        val resources = screen.context.createPackageContext(provider.packageName, 0)
+            .createConfigurationContext(configuration).resources
+        @Suppress("DiscouragedApi") // Another package's text has no R constant here.
+        val id = resources.getIdentifier("root_downloads", "string", provider.packageName)
+        if (id == 0) throw AssertionError("${provider.packageName} has no root_downloads text; cannot name the picker's Downloads root")
+        return resources.getString(id).also {
+            println("Downloads root title for $system from ${provider.packageName}: $it")
         }
     }
 
