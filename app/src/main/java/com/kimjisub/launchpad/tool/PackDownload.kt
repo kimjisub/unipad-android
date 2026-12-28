@@ -38,6 +38,8 @@ internal class PackDownload(
 	private val contentResolver: ContentResolver,
 	private val waitBeforeRetry: suspend (Long) -> Unit,
 	private val listener: Listener,
+	/** False for a source with a fallback of its own: a broken connection then fails at once. */
+	retryConnections: Boolean = true,
 ) {
 	interface Listener {
 		/** What the download does from now on; an error thrown until the next call belongs to it. */
@@ -49,6 +51,8 @@ internal class PackDownload(
 		/** [received] counts from the start of the archive, also after resuming. */
 		suspend fun onReceived(received: Long, contentLength: Long)
 	}
+
+	private val maxRetries = if (retryConnections) MAX_RETRIES else 0
 
 	/** Where requests go: a redirect replaces it, so it is followed only once. */
 	private val source = FileApi.Source(url)
@@ -70,7 +74,7 @@ internal class PackDownload(
 				resume = false
 			} catch (e: IOException) {
 				currentCoroutineContext().ensureActive()
-				if (stage != FailureStage.NETWORK || !isConnectionFailure(e) || retries == MAX_RETRIES) throw e
+				if (stage != FailureStage.NETWORK || !isConnectionFailure(e) || retries >= maxRetries) throw e
 				val wait = FIRST_RETRY_WAIT_MS shl retries++
 				Log.err("Download interrupted at $received of $contentLength bytes, retry $retries in $wait ms", e)
 				waitBeforeRetry(wait)

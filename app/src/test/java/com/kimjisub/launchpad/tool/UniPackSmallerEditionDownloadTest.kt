@@ -107,6 +107,25 @@ class UniPackSmallerEditionDownloadTest {
 	}
 
 	@Test
+	fun brokenEditionTransferIsNotTriedAgainAndTheOriginalIsReceived() {
+		server.createContext("/variants/mp3-192k/pack.zip") { exchange ->
+			requested += exchange.requestURI.path
+			// Announces the whole archive, sends half and closes: a broken connection.
+			exchange.sendResponseHeaders(200, editionZip.size.toLong())
+			runCatching { exchange.responseBody.write(editionZip, 0, editionZip.size / 2) }
+			runCatching { exchange.close() }
+		}
+		serve("/store/pack.zip", 200, packZip("Original"))
+		val result = Recorder()
+
+		env.finish(download(result))
+
+		assertNull(result.error)
+		assertEquals(expectedHashes("Original"), contentHashes(result.installedFolder!!))
+		assertEquals(listOf("/variants/mp3-192k/pack.zip", "/store/pack.zip"), requested)
+	}
+
+	@Test
 	fun editionThatCannotBeDecodedLeavesNothingAndInstallsTheOriginal() {
 		serve("/variants/mp3-192k/pack.zip", 200, editionZip)
 		serve("/store/pack.zip", 200, packZip("Original"))

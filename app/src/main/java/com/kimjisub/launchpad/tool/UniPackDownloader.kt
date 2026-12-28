@@ -128,7 +128,8 @@ class UniPackDownloader(
 						// -1 (chunked) or 0 with no pre-known size gave Infinity%
 						private fun fileSize(contentLength: Long) =
 							contentLength.coerceAtLeast(preKnownFileSize).coerceAtLeast(0L)
-					}).receive()
+					// The edition is asked for once; the original stands behind any failure of it.
+					}, retryConnections = expand == null).receive()
 
 					withContext(Dispatchers.Main) { onImportStart(unipackFile) }
 

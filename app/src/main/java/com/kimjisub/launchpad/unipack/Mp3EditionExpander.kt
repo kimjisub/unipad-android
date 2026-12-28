@@ -9,6 +9,9 @@ import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 
 /**
  * Turns an unpacked store pack received in its smaller MP3 edition back into the pack people
@@ -22,8 +25,13 @@ import java.nio.charset.CodingErrorAction
  * keySound that is not UTF-8, or a rewritten line that would no longer find its sound. The caller
  * then discards the folder and receives the original pack. [interrupted] is polled between files
  * and inside each decode.
+ *
+ * Up to [parallelism] files are decoded at once. Each worker decodes one file, writes it and only
+ * then takes the next, so at most that many decoded files are held in memory. The first failure
+ * stops the others before their next file and is the one reported.
  */
 internal class Mp3EditionExpander(
+	private val parallelism: Int = defaultParallelism(),
 	// The decoder that plays packs, so its checks of the device's decoder are shared.
 	private val decode: (File, () -> Boolean) -> DecodedAudio? = OboeAudioEngine::decodeOnly,
 ) {
@@ -54,16 +62,7 @@ internal class Mp3EditionExpander(
 		// Resolved before any file changes, the way the pack reader will resolve them.
 		val rewritten = keySound?.let { rewriteKeySound(it, SoundFileIndex(soundsDirs), targets) }
 
-		for ((mp3, wav) in targets) {
-			if (interrupted()) throw Failure("Interrupted")
-			val audio = try {
-				decode(mp3, interrupted)
-			} catch (e: Exception) {
-				throw Failure("Could not decode ${mp3.name}", e)
-			} ?: throw Failure("Could not decode ${mp3.name}")
-			writePcm16Wave(wav, audio)
-			if (!mp3.delete()) throw Failure("Could not remove ${mp3.name}")
-		}
+		decodeAll(targets.entries.toList(), interrupted)
 
 		if (keySound != null && rewritten != null) {
 			val (text, expected) = rewritten
@@ -79,6 +78,42 @@ internal class Mp3EditionExpander(
 			}
 		}
 		return targets.size
+	}
+
+	private fun decodeAll(targets: List<Map.Entry<File, File>>, interrupted: () -> Boolean) {
+		val next = AtomicInteger()
+		val failure = AtomicReference<Throwable?>()
+		val stop = { failure.get() != null || interrupted() }
+		fun work() {
+			while (true) {
+				val index = next.getAndIncrement()
+				if (index >= targets.size) return
+				val (mp3, wav) = targets[index]
+				try {
+					if (stop()) throw Failure("Interrupted")
+					val audio = try {
+						decode(mp3, stop)
+					} catch (e: Exception) {
+						throw Failure("Could not decode ${mp3.name}", e)
+					} ?: throw Failure("Could not decode ${mp3.name}")
+					writePcm16Wave(wav, audio)
+					if (!mp3.delete()) throw Failure("Could not remove ${mp3.name}")
+				} catch (e: Throwable) {
+					// Out of memory too: the folder is discarded and the original received instead.
+					if (!failure.compareAndSet(null, e) && e !== failure.get()) failure.get()?.addSuppressed(e)
+					return
+				}
+			}
+		}
+		val workers = (1 until parallelism.coerceIn(1, targets.size)).map { thread(name = "edition-decode-$it") { work() } }
+		work()
+		workers.forEach(Thread::join)
+		when (val e = failure.get()) {
+			null -> Unit
+			is IOException -> throw e
+			is OutOfMemoryError -> throw e
+			else -> throw Failure("Could not store the decoded sounds", e)
+		}
 	}
 
 	/** A folder whose names were changed to fit storage keeps a mapping this does not update. */
@@ -130,12 +165,35 @@ internal class Mp3EditionExpander(
 		return result.toString().toByteArray(Charsets.UTF_8) to expected
 	}
 
-	private companion object {
-		const val MP3 = ".mp3"
-		const val WAV = ".wav"
-		val LINE_END = Regex("\r\n|\r|\n")
+	companion object {
+		private const val MP3 = ".mp3"
+		private const val WAV = ".wav"
+		private const val MAX_PARALLEL = 4
+		private val LINE_END = Regex("\r\n|\r|\n")
 
 		// The columns as the pack reader splits them (see UniPackFolder), with a leading BOM not part of the first.
-		val TOKEN = Regex("[^\\s\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\uFEFF]+")
+		private val TOKEN = Regex("[^\\s\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\uFEFF]+")
+
+		/** min(4, big cores): decoding on the little cores of a big.LITTLE phone only slows the rest. */
+		fun defaultParallelism(): Int = minOf(MAX_PARALLEL, bigCores(cpuMaxFrequencies()))
+
+		/**
+		 * Cores faster than the slowest cluster, or every core when all are alike or their
+		 * frequencies cannot be read.
+		 */
+		internal fun bigCores(maxFrequencies: List<Long?>): Int {
+			val known = maxFrequencies.filterNotNull()
+			if (known.isEmpty() || known.size != maxFrequencies.size) return maxFrequencies.size.coerceAtLeast(1)
+			val slowest = known.min()
+			return known.count { it > slowest }.takeIf { it > 0 } ?: known.size
+		}
+
+		private fun cpuMaxFrequencies(): List<Long?> = (0 until Runtime.getRuntime().availableProcessors()).map { cpu ->
+			try {
+				File("/sys/devices/system/cpu/cpu$cpu/cpufreq/cpuinfo_max_freq").readText().trim().toLong()
+			} catch (_: Exception) {
+				null
+			}
+		}
 	}
 }
