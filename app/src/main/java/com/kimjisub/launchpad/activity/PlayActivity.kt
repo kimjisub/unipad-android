@@ -1027,7 +1027,7 @@ class PlayActivity : BaseActivity() {
 	@Composable
 	private fun PlayScreen() {
 		val density = LocalDensity.current
-		val paddingPx = with(density) { PLAY_AREA_PADDING.toPx().toInt() }
+		val paddingPx = PlayLayout.paddingPx(density)
 		val chromeStripPx = with(density) { CHROME_STRIP.roundToPx() }
 		// The play area spans the window's width so the pads centre on its centre line; the cutout
 		// and a 3-button bar, which take one side only, are kept clear through the side margin.
@@ -1073,7 +1073,7 @@ class PlayActivity : BaseActivity() {
 						.fillMaxSize()
 						.windowInsetsPadding(safeDrawing.only(WindowInsetsSides.Vertical))
 						.onSizeChanged { playAreaSize = it }
-						.padding(PLAY_AREA_PADDING)
+						.padding(PlayLayout.PADDING)
 				) {
 					// Custom layout that centers pads independently and positions chains relative to pads
 					Layout(
@@ -2499,7 +2499,6 @@ class PlayActivity : BaseActivity() {
 	// endregion
 }
 
-private val PLAY_AREA_PADDING = 8.dp
 /** Between the first-pad tip and the screen edge, and between it and the pads. */
 private val FIRST_PLAY_TIP_GAP = 16.dp
 // Narrower than this, there is no room for the indicator beside the pads: its red mark is a 48 dp target.
