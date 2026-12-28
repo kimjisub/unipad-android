@@ -29,6 +29,7 @@ import com.kimjisub.launchpad.midi.VirtualMidiFixture
 import com.kimjisub.launchpad.midi.driver.Matrix
 import com.kimjisub.launchpad.midi.driver.Noting
 import com.kimjisub.launchpad.service.BackgroundPlayService
+import com.kimjisub.launchpad.splitscreen.stackAndTaskLines
 import com.kimjisub.launchpad.splitscreen.stackIds
 import com.kimjisub.launchpad.splitscreen.stackOfTask
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
@@ -698,9 +699,8 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		// The windows top first, then the one with focus.
 		val windows = screen.device.executeShellCommand("dumpsys window windows").lines()
 			.filter { "Window #" in it || "mCurrentFocus" in it || "mFocusedApp" in it }.joinToString("\n") { it.trim() }
-		val stacks = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) "" else stackList().lines()
-			.filter { it.trimStart().startsWith("Stack id") || it.trimStart().startsWith("taskId") }
-			.joinToString("") { "\n" + it.trim() }
+		val stacks = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) "" else stackAndTaskLines(stackList())
+			.joinToString("") { "\n" + it }
 		return "play screen $playScreen; other app's pad ${pad ?: "not shown"}\n$windows$stacks"
 	}
 
