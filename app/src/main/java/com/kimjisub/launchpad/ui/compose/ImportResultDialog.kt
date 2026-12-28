@@ -310,6 +310,7 @@ private fun FailureCause(failure: ImportFailure, onOpenPackStructure: () -> Unit
 		ImportFailure.NOT_ZIP -> R.string.import_not_zip
 		ImportFailure.NOT_UNIPACK -> R.string.import_not_unipack
 		ImportFailure.CANNOT_OPEN -> R.string.import_cannot_open
+		ImportFailure.MULTIPLE_PACKS -> R.string.import_multiple_packs
 		ImportFailure.OTHER -> return
 	}
 	Text(
