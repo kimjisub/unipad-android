@@ -55,12 +55,14 @@ class LaunchpadMK3 : DriverRef() {
 	}
 
 	override fun getSignal(cmd: Int, sig: Int, note: Int, velocity: Int) {
-		if (cmd == 9) {
+		if (cmd == 9 || cmd == 8) {
+			// A note-off releases like a note-on with velocity 0, whatever its release velocity.
+			val down = cmd == 9 && velocity != 0
 			val x = 9 - note / 10
 			val y = note % 10
 			// Notes 91..98 (x = 0) are the top row and would map to pad row -1 (same as #52 in MK2).
 			if (x in 1..8 && y in 1..8)
-				onPadTouch(x - 1, y - 1, velocity != 0, velocity)
+				onPadTouch(x - 1, y - 1, down, if (down) velocity else 0)
 		} else if (cmd == 11 && sig == -80) {
 			if (note in 91..98) {
 				onFunctionKeyTouch(note - 91, velocity != 0)
