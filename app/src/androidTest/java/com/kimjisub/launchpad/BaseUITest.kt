@@ -229,13 +229,16 @@ abstract class BaseUITest {
     /** A string in the app language, as the screens show it. */
     protected fun str(resId: Int): String = AppLanguage.localized(context).getString(resId)
 
+    /** The enabled apps that resolve the given `cmd package query-activities` arguments. */
+    protected fun handlersOf(query: String): List<String> =
+        device.executeShellCommand("cmd package query-activities --brief $query")
+            .lines()
+            .mapNotNull { Regex("""^\s+([\w.]+)/\S+$""").find(it)?.groupValues?.get(1) }
+            .distinct()
+
     /** Runs [block] with every app that resolves the given `cmd package query-activities` arguments disabled. */
     protected fun withoutHandlers(vararg queries: String, block: () -> Unit) {
-        val packages = queries.flatMap { query ->
-            device.executeShellCommand("cmd package query-activities --brief $query")
-                .lines()
-                .mapNotNull { Regex("""^\s+([\w.]+)/\S+$""").find(it)?.groupValues?.get(1) }
-        }.distinct()
+        val packages = queries.flatMap(::handlersOf).distinct()
         try {
             packages.forEach { device.executeShellCommand("pm disable-user --user 0 $it") }
             block()

@@ -60,6 +60,10 @@ class StoreGuideTest {
     @Before
     fun newInstallWithAnEmptyLibrary() {
         ActivityReadiness.wakeForTest(screen.device)
+        // Starting a download asks for notifications on Android 13+, and that system window would cover the Store.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            screen.instrumentation.uiAutomation.grantRuntimePermission(screen.context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
         screen.install()
@@ -126,9 +130,6 @@ class StoreGuideTest {
 
     /** After the download, "Play now" opens that pack, and the guide's first-pad tip follows. */
     @Test fun playNowOpensTheDownloadedPackWithTheFirstPadTip() {
-        if (Build.VERSION.SDK_INT >= 33) {
-            screen.instrumentation.uiAutomation.grantRuntimePermission(screen.context.packageName, Manifest.permission.POST_NOTIFICATIONS)
-        }
         openStoreFromTheEmptyList()
         screen.node(By.text(STORE_TITLE)).click()
         screen.clickWhenStationary(screen.storeDownloadButton())

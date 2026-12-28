@@ -425,8 +425,8 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `SettingsTest.testSettingsPersistence` | Changed slide setting survives cleared-task relaunch. |
 | `SettingsTest.showFirstPlayTipsAgainOpensNothingAndChangesNoOtherSetting` | Settings › Play's first row turns both first-play tips back on without opening anything or changing another setting. |
 | `SettingsTest.testInfoRowsFollowDeviceLanguage` | Language/push identifier hints use translated resources. |
-| `SettingsTest.testLanguageRowOpensSystemAppLanguageScreen` | On API 33+ the language row opens the system's language screen for UniPad, which lists Korean and stays open; Back returns to Settings. Below 33 tapping it leaves Settings open. |
-| `SettingsTest.testLinksWithoutHandlingAppKeepSettingsOpen` | Missing URL/mail handlers leave Settings open with an error. |
+| `SettingsTest.testLanguageRowOpensSystemAppLanguageScreen` | On API 33+ the language row opens the system's language screen for UniPad, which lists Korean (any entry starting with `한국어`, since Samsung adds the region) and stays open; Back returns to Settings. Below 33 tapping it leaves Settings open. |
+| `SettingsTest.testLinksWithoutHandlingAppKeepSettingsOpen` | Missing URL/mail handlers leave Settings open with an error. If the system enables a disabled handler again at the tap (Samsung re-enables Gmail), that tap is not counted: the handler is closed and disabled again and the tap repeated, at most three times, and a handler that keeps returning fails the test. |
 | `SettingsTest.testOpenSourceLicenseRowOpensLicenseList` | The license row opens the library's current license screen, which shows the bundled list; Back returns to Settings. |
 | Every `BackupFolderTest` case | Starts with Documents/Unipad holding one backed-up folder and no saved folder or permission; removes both after. |
 | `BackupFolderTest.connectMakesTheMissingFolderBeforeThePickerOpens` | With no Documents/Unipad, Connect makes it before the system folder picker opens in Documents; choosing it there connects it. On Android 10 it checks App Storage and the absence of folder backup settings instead. |

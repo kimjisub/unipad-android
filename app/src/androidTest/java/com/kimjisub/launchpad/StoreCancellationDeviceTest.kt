@@ -146,10 +146,12 @@ class StoreCancellationDeviceTest {
             fun progressNotifications() = notifications.activeNotifications.filter {
                 it.notification.extras.getString(android.app.Notification.EXTRA_TITLE) == "Cancellation fixture"
             }
-            fun captureNotifications(name: String) {
+            // The panel's own view ids differ between system UIs (One UI has no AOSP
+            // notification_stack_scroller), so the panel counts as open once it shows [shownTitle].
+            fun captureNotifications(name: String, shownTitle: String) {
                 assertTrue(device.openNotification())
-                assertTrue("notification panel did not open", device.wait(
-                    Until.hasObject(By.res("com.android.systemui", "notification_stack_scroller")), 10000))
+                assertTrue("notification panel did not show '$shownTitle'", device.wait(
+                    Until.hasObject(By.pkg("com.android.systemui").textContains(shownTitle)), 10000))
                 capture(name)
                 device.pressBack()
             }
@@ -201,7 +203,7 @@ class StoreCancellationDeviceTest {
                 progressNotifications().any { it.isOngoing }
             }
             capture("downloading")
-            captureNotifications("notifications-downloading")
+            captureNotifications("notifications-downloading", "Cancellation fixture")
             evidence("partial-before=${partial.length()} existing=$before")
             val other = Recorder()
             UniPackDownloader(context, "$id-other", "${server.url}other", { workspace }, "$id-other", listener = other,
@@ -220,7 +222,7 @@ class StoreCancellationDeviceTest {
             capture("after-cancel")
             await("cancelled ZIP remained after read error") { !partial.exists() }
             await("cancelled progress notification remained") { progressNotifications().isEmpty() }
-            captureNotifications("notifications-after-cancel")
+            captureNotifications("notifications-after-cancel", "$id-other")
             assertTrue("another download's completed notification was removed", notifications.activeNotifications.any {
                 it.notification.extras.getString(android.app.Notification.EXTRA_TITLE) == "$id-other" && !it.isOngoing
             })

@@ -93,13 +93,18 @@ class SearchKeyboardLayoutTest : PlaybackScreenTest() {
                 if (button != null && button.boundsInWindow.bottom + windowTop <= keyboardTop &&
                     button.boundsInWindow.height >= button.size.height - 1f) break
                 val touchSlop = screen.onMain { android.view.ViewConfiguration.get(screen.context).scaledTouchSlop }
-                val clippedAtTop = button != null && button.positionInWindow.y + windowTop < field.bottom + 12
-                val remaining = if (clippedAtTop) field.bottom + 12 - button.positionInWindow.y - windowTop
+                // The results list can begin below the search field; a drag that starts between them moves nothing.
+                val listTop = button?.let { node -> generateSequence(node) { it.parent }
+                    .firstOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null } }
+                    ?.let { it.boundsInWindow.top.toInt() + windowTop }
+                val visibleTop = maxOf(field.bottom, listTop ?: field.bottom)
+                val clippedAtTop = button != null && button.positionInWindow.y + windowTop < visibleTop + 12
+                val remaining = if (clippedAtTop) visibleTop + 12 - button.positionInWindow.y - windowTop
                     else (button?.let { it.positionInWindow.y + windowTop + it.size.height } ?: screen.device.displayHeight.toFloat()) - keyboardTop + 8
                 val maxDistance = keyboardTop - field.top - 16
                 assertTrue("No room for a physical drag: field=$field keyboardTop=$keyboardTop touchSlop=$touchSlop", maxDistance >= touchSlop + 12)
                 val distance = (remaining.toInt() + touchSlop).coerceIn(touchSlop + 12, maxDistance)
-                val start = if (clippedAtTop) field.bottom + 8 else keyboardTop - 8
+                val start = if (clippedAtTop) visibleTop + 8 else keyboardTop - 8
                 val end = if (clippedAtTop) minOf(keyboardTop - 8, start + distance) else start - distance
                 // Start in the results and keep the finger down while passing over the search field.
                 // A long physical drag distinguishes limited gesture travel from a clipped button.
@@ -109,7 +114,7 @@ class SearchKeyboardLayoutTest : PlaybackScreenTest() {
                 val scroll = button?.let { node -> generateSequence(node) { it.parent }
                     .firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) } }
                 println("SearchInputTrace current=${screen.device.currentPackageName} focus=${screen.onMain { screen.resumed().window.decorView.hasWindowFocus() }} scroll=${scroll?.value?.invoke()}/${scroll?.maxValue?.invoke()}")
-                println("font=$fontScale drag=$drag from=(${field.centerX()},$start) to=(${field.centerX()},$end) field=$field button=$bounds keyboardTop=$keyboardTop")
+                println("font=$fontScale drag=$drag from=(${field.centerX()},$start) to=(${field.centerX()},$end) field=$field listTop=$listTop button=$bounds keyboardTop=$keyboardTop")
                 if (bounds != null && bounds == previousBounds) break
                 previousBounds = bounds
             }
