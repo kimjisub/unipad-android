@@ -110,22 +110,18 @@ class ApiSkipTest(unittest.TestCase):
                 checker.judge_starts(path, ['app'], lines, reasons)
             self.assertTrue(reasons)
 
-    def test_connected_xml_assumption_is_a_skip_only_for_the_named_older_api(self):
-        code, output = self.judge(31, outcome='failure', detail=ASSUMPTION)
+    def test_the_connected_reporter_writes_the_assumption_as_a_skip(self):
+        # As the connected XML reporter writes it (an Android 12 phone, December 2026).
+        code, output = self.judge(31, outcome='skipped', detail=ASSUMPTION)
         self.assertEqual(0, code, output)
-        self.assertIn('total_passed=0', output)
         self.assertIn('total_skipped=1', output)
-        self.assertIn('raw_xml_failures=1', output)
-        self.assertIn('xml_assumption_failures=1', output)
-        self.assertEqual(1, self.judge(37, outcome='failure', detail=ASSUMPTION)[0])
 
-    def test_xml_assumption_never_masks_another_failure(self):
-        for detail in ('', 'java.lang.AssertionError: ' + checker.LOCALE_API_REASON,
-                       ASSUMPTION + '\tSuppressed: java.lang.AssertionError: cleanup failed\n'):
-            self.assertEqual(1, self.judge(31, outcome='failure', detail=detail)[0])
-        self.assertEqual(1, self.judge(31, outcome='failure', detail=ASSUMPTION, extra_error=True)[0])
-        self.assertEqual(1, self.judge(31, outcome='failure', name='other', detail=ASSUMPTION)[0])
-
+    def test_an_assumption_written_as_a_failure_is_a_failure(self):
+        # An older reporter wrote the assumption as a failure; nothing turns that into a skip.
+        for api in (31, 37):
+            code, output = self.judge(api, outcome='failure', detail=ASSUMPTION)
+            self.assertEqual(1, code, output)
+            self.assertIn('total_failure=1', output)
 
 if __name__ == '__main__':
     unittest.main()
