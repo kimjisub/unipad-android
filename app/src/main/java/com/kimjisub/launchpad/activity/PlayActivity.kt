@@ -960,8 +960,10 @@ class PlayActivity : BaseActivity() {
 	 * when the kind of state changes. It is drawn last, above the menu, because a screen reader leaves out
 	 * what lies fully under another element: it stays on screen while the indicator is hidden or has no
 	 * room, and a change is told the moment it happens. It lies over the red mark while that marks a lost
-	 * output, and is a 1 dp corner otherwise. The mark's box is measured from the left edge, so it is
-	 * placed from there in right-to-left layouts too.
+	 * output, and is a 1 dp corner otherwise. That corner is kept inside the system bars and the display
+	 * cutout: the screen is drawn edge to edge, and a navigation bar on the left would otherwise lie over
+	 * it. The mark's box is measured from the left edge, so it is placed from there in right-to-left
+	 * layouts too.
 	 */
 	@Composable
 	private fun BoxScope.PlayAnnouncer() {
@@ -972,7 +974,7 @@ class PlayActivity : BaseActivity() {
 			Modifier
 				.align(AbsoluteAlignment.TopLeft)
 				.then(
-					if (area == null) Modifier.size(1.dp)
+					if (area == null) Modifier.windowInsetsPadding(WindowInsets.safeDrawing).size(1.dp)
 					else Modifier.absoluteOffset { area.topLeft }.size(with(density) { DpSize(area.width.toDp(), area.height.toDp()) })
 				)
 				.testTag("play_indicator_announcer")
