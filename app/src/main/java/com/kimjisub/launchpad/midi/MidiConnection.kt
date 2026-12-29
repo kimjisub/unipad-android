@@ -695,6 +695,13 @@ object MidiConnection {
 		return false
 	}
 
+	private fun looksLikeMidiDeviceSafely(device: UsbDevice): Boolean = try {
+		looksLikeMidiDevice(device)
+	} catch (e: RuntimeException) {
+		Log.err("USB device check failed", e)
+		false
+	}
+
 	private fun initDevice(device: UsbDevice?) {
 		if (device == null) {
 			Log.midiDetail("USB 에러 : device == null")
@@ -704,13 +711,15 @@ object MidiConnection {
 			Log.midiDetail("Disconnect virtual MIDI before reconnecting USB")
 			return
 		}
-		if (!dualPadModeEnabled && sessions.isNotEmpty()) {
-			// Single-pad mode: a new attach replaces whatever is connected, as on main.
-			for (old in sessions.values.toList()) teardownSession(old, notify = true)
-		}
-
 		if (sessions.containsKey(device.deviceId)) {
 			Log.midiDetail("Device ${device.deviceId} already connected, skipping")
+			return
+		}
+		// The attach intent's filter also lets audio devices (headsets, hubs with sound) through.
+		// While a pad is connected, only a device that looks like a MIDI controller may join or
+		// replace it; with nothing connected the device is still tried, as before.
+		if (sessions.isNotEmpty() && !looksLikeMidiDeviceSafely(device)) {
+			Log.midiDetail("Device ${device.deviceId} is not a MIDI controller, keeping the connected pad")
 			return
 		}
 
@@ -838,6 +847,12 @@ object MidiConnection {
 		}
 		session.usbDeviceConnection = connection
 		session.transportLease = transportLease
+
+		if (!dualPadModeEnabled && sessions.isNotEmpty()) {
+			// Single-pad mode: a new device replaces whatever is connected, but only once it is
+			// open, so an attach that fails above leaves the connected pad playing.
+			for (old in sessions.values.toList()) teardownSession(old, notify = true)
+		}
 
 		// Defer USB interface claim - MIDI API needs the interface first for SysEx
 		session.pendingUsbClaim = {
