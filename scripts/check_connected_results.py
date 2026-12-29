@@ -2,7 +2,8 @@
 
 Gradle can finish successfully although the app APK never installed and no app test ran.
 A run passes only when every module reports exactly as many tests as its sources declare,
-none of them failed, errored or was skipped, and Gradle printed no install failure.
+none failed or errored, every skip is explicitly allowed for the device API, and Gradle
+printed no install failure. Without --device-api (or CONNECTED_TEST_DEVICE_API), all skips fail.
 
 The expected count is the number of `@Test` annotations under `<module>/src/androidTest`.
 Counting the sources means the number can never fall behind newly added tests.
@@ -23,6 +24,7 @@ Usage: check_connected_results.py [--expected-only | --plan | --suite FILE] [--g
 Prints `key=value` lines and exits 1 when the run must not count as a success.
 """
 import argparse
+import os
 from collections import Counter, namedtuple
 from pathlib import Path
 import re
@@ -44,10 +46,59 @@ SUITE_RUNNER = re.compile(r"@(?:org\.junit\.runner\.)?RunWith\(\s*(?:org\.junit\
 LOG_PROCESS = re.compile(r"^\S+\s+\S+\s+(\d+)\s+\d+\s+[A-Z]\s+")
 RUN_START = re.compile(r"\bTestRunner\s*: run started: (\d+) tests")
 TEST_START = re.compile(r"\bTestRunner\s*: started: (.+)\(([^()]+)\)\s*$")
+TEST_IGNORED = re.compile(r"\bTestRunner\s*: ignored: (.+)\(([^()]+)\)\s*$")
+
+
+# Keep this list narrow: an assumption is allowed only for the named platform-language check.
+LOCALE_API_REASON = "Requires API 33: LocaleManager.applicationLocales"
+API_SKIPS = {
+    "com.kimjisub.launchpad.basefeatures.AppearanceAndInsetsTest#languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin": (33, LOCALE_API_REASON),
+}
+
+
+def judge_outcomes(label, cases, device_api, lines, reasons):
+    outcomes = count_outcomes(cases)
+    lines += [f"{label}_{outcome}={count}" for outcome, count in outcomes.items()]
+    lines += [f"{label}_executed={len(cases) - outcomes['skipped']}",
+              f"{label}_passed={len(cases) - sum(outcomes.values())}"]
+    reasons += [f"{label}: {outcomes[outcome]} {outcome}" for outcome in ("failure", "error") if outcomes[outcome]]
+    unexpected = 0
+    for case in cases:
+        if case.outcome != "skipped":
+            continue
+        name = f"{case.classname}#{case.name}"
+        policy = API_SKIPS.get(name)
+        if policy and device_api is not None and device_api < policy[0]:
+            lines.append(f"allowed_skip={name}: {policy[1]} (device API {device_api})")
+        else:
+            unexpected += 1
+            lines.append(f"unexpected_skip={name}")
+    if unexpected:
+        reasons.append(f"{label}: {unexpected} skipped")
 
 
 SourceClass = namedtuple("SourceClass", "module path names unnamed suppressions")
-Case = namedtuple("Case", "classname name outcome")
+Case = namedtuple("Case", "classname name outcome xml_assumption_failure", defaults=[False])
+
+
+def platform_locale_assumption(element):
+    failures = element.findall('failure')
+    if len(failures) != 1 or element.find('error') is not None or element.find('skipped') is not None:
+        return False
+    trace = (failures[0].text or '').splitlines()
+    return bool(trace and trace[0] == 'org.junit.AssumptionViolatedException: ' + LOCALE_API_REASON
+                and all(not line.strip() or line.startswith('\tat ') for line in trace[1:]))
+
+
+def device_cases(cases, device_api):
+    """Preserve ordinary failures; only the exact older-API assumption becomes a skip."""
+    result = []
+    for case in cases:
+        policy = API_SKIPS.get(f'{case.classname}#{case.name}')
+        if case.xml_assumption_failure and policy and device_api is not None and device_api < policy[0]:
+            case = case._replace(outcome='skipped')
+        result.append(case)
+    return result
 
 
 def source_files(module):
@@ -88,7 +139,8 @@ def reported_cases(module):
             continue
         for element in elements:
             outcome = next((name for name in OUTCOMES if element.find(name) is not None), None)
-            cases.append(Case(element.get("classname"), element.get("name"), outcome))
+            cases.append(Case(element.get("classname"), element.get("name"), outcome,
+                              platform_locale_assumption(element)))
     return cases, unreadable
 
 
@@ -106,12 +158,12 @@ def duplicate_cases(cases):
             for (classname, name), count in sorted(counts.items()) if count > 1]
 
 
-def judge_module(module, lines, reasons):
+def judge_module(module, lines, reasons, device_api=None):
     expected = expected_tests(module)
     cases, unreadable = reported_cases(module)
-    discovered, outcomes = len(cases), count_outcomes(cases)
+    cases = device_cases(cases, device_api)
+    discovered = len(cases)
     lines += [f"{module}_expected={expected}", f"{module}_discovered={discovered}"]
-    lines += [f"{module}_{outcome}={count}" for outcome, count in outcomes.items()]
     reasons += unreadable + duplicate_cases(cases)
     classes = source_classes([module])
     expected_names = {(classname, name) for classname, source in classes.items() for name in source.names}
@@ -124,7 +176,7 @@ def judge_module(module, lines, reasons):
         reasons.append(f"{module}: no JUnit results (sources have {expected})")
     elif discovered != expected:
         reasons.append(f"{module}: discovered {discovered} tests, sources have {expected}")
-    reasons += [f"{module}: {count} {outcome}" for outcome, count in outcomes.items() if count]
+    judge_outcomes(module, cases, device_api, lines, reasons)
 
 
 def resolve_selection(selectors, classes):
@@ -201,13 +253,14 @@ def suite_expected(suite, modules):
     return 0
 
 
-def judge_selection(selectors, modules, lines, reasons):
+def judge_selection(selectors, modules, lines, reasons, device_api=None):
     classes = source_classes(modules)
     selection, unresolved = resolve_selection(selectors, classes)
     reasons += unresolved
     cases = []
     for module in modules:
         module_cases, unreadable = reported_cases(module)
+        module_cases = device_cases(module_cases, device_api)
         cases += module_cases
         reasons += unreadable
     reasons += duplicate_cases(cases)
@@ -231,8 +284,7 @@ def judge_selection(selectors, modules, lines, reasons):
             if suppressions:
                 reason += "; the class has " + ", ".join(suppressions) + ", which skips it on older devices"
             reasons.append(reason)
-        outcomes = count_outcomes(ran)
-        reasons += [f"{selector}: {count} {outcome}" for outcome, count in outcomes.items() if count]
+        judge_outcomes(selector, ran, device_api, lines, reasons)
     unselected = [f"{case.classname}#{case.name}" for case in cases if case not in claimed]
     if unselected:
         reasons.append(f"{len(unselected)} tests ran outside the selection: " + ", ".join(unselected))
@@ -255,7 +307,7 @@ def start_records(text):
             pending = True
         process = LOG_PROCESS.match(line)
         run = RUN_START.search(line)
-        start = TEST_START.search(line)
+        start = TEST_START.search(line) or TEST_IGNORED.search(line)
         if pending and run:
             if not process:
                 reasons.append("collection runner has no process id")
@@ -290,20 +342,28 @@ def judge_starts(path, modules, lines, reasons):
     reasons += errors
     starts = Counter((match.group(2), match.group(1))
                      for line in executed if (match := TEST_START.search(line)))
+    ignored = Counter((match.group(2), match.group(1))
+                      for line in executed if (match := TEST_IGNORED.search(line)))
     collection = Counter((match.group(2), match.group(1))
-                         for line in collected if (match := TEST_START.search(line)))
+                         for line in collected if (match := TEST_START.search(line) or TEST_IGNORED.search(line)))
     lines += [f"collection_starts={sum(collection.values())}", f"collection_starts_unique={len(collection)}"]
     for (classname, name), count in sorted(collection.items()):
         if count > 1:
             reasons.append(f"duplicate collection test {classname}#{name}: {count} starts")
-    reported = {(case.classname, case.name) for module in modules for case in reported_cases(module)[0]}
+    cases = [case for module in modules for case in reported_cases(module)[0]]
+    reported = {(case.classname, case.name) for case in cases}
+    skipped = {(case.classname, case.name) for case in cases if case.outcome == 'skipped'}
     lines += [f"test_starts={sum(starts.values())}", f"test_starts_unique={len(starts)}"]
-    for (classname, name), count in sorted(starts.items()):
+    lines.append(f"test_ignored={sum(ignored.values())}")
+    for classname, name in sorted(ignored.keys() - skipped):
+        reasons.append(f"ignored test without skipped JUnit result {classname}#{name}")
+    events = starts + ignored
+    for (classname, name), count in sorted(events.items()):
         if count > 1:
             reasons.append(f"duplicate test start {classname}#{name}: {count} starts")
         if (classname, name) not in reported:
             reasons.append(f"test start without JUnit result {classname}#{name}")
-    for classname, name in sorted(reported - starts.keys()):
+    for classname, name in sorted(reported - events.keys()):
         reasons.append(f"missing test start {classname}#{name}")
 
 
@@ -316,6 +376,29 @@ def install_failures(gradle_output):
             if INSTALL_FAILURE.search(line)]
 
 
+def xml_counters_match(modules):
+    """Do not normalize assumptions when XML metadata reports unaccounted-for failures."""
+    seen = False
+    for module in modules:
+        for report in Path(module, RESULTS).rglob('TEST-*.xml'):
+            seen = True
+            try:
+                root = ET.parse(report).getroot()
+                suites = [root] if root.tag == 'testsuite' else root.findall('testsuite')
+                if not suites:
+                    return False
+                cases = list(root.iter('testcase'))
+                for counter, tag in (('tests', None), ('failures', 'failure'),
+                                     ('errors', 'error'), ('skipped', 'skipped')):
+                    declared = sum(int(suite.attrib[counter]) for suite in suites)
+                    actual = len(cases) if tag is None else sum(case.find(tag) is not None for case in cases)
+                    if declared != actual:
+                        return False
+            except (ET.ParseError, OSError, KeyError, ValueError):
+                return False
+    return seen
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--expected-only", action="store_true",
@@ -324,6 +407,8 @@ def main():
                         help="print modules, suite exclusions and an optional selection regex, then exit")
     parser.add_argument("--suite", metavar="FILE",
                         help="print the number of tests the JUnit suite in FILE runs, then exit")
+    parser.add_argument("--device-api", type=int, default=os.environ.get("CONNECTED_TEST_DEVICE_API"),
+                        help="device SDK level; permits only named API-specific assumptions (also CONNECTED_TEST_DEVICE_API)")
     parser.add_argument("--test-starts", help="streamed TestRunner log to check for repeated or missing starts")
     parser.add_argument("--gradle-output", help="Gradle console output to scan for install failures")
     parser.add_argument("--test", action="append", default=[], metavar="CLASS[#METHOD]",
@@ -339,15 +424,30 @@ def main():
     if args.plan:
         return plan_selection(args.test, args.modules)
     lines, reasons = [], []
+    if args.device_api is not None:
+        if args.device_api < 24:
+            parser.error("--device-api must be at least the app minimum (24)")
+        lines.append(f"device_api={args.device_api}")
     if args.test:
-        judge_selection(args.test, args.modules, lines, reasons)
+        judge_selection(args.test, args.modules, lines, reasons, args.device_api)
     else:
         for module in args.modules:
-            judge_module(module, lines, reasons)
+            judge_module(module, lines, reasons, args.device_api)
+    cases = device_cases([case for module in args.modules for case in reported_cases(module)[0]], args.device_api)
+    outcomes = count_outcomes(cases)
+    assumptions = sum(case.outcome == 'skipped' and case.xml_assumption_failure for case in cases)
+    raw_failures = sum(case.outcome == 'failure' or case.xml_assumption_failure for case in cases)
+    lines += [f'raw_xml_failures={raw_failures}', f'xml_assumption_failures={assumptions}']
+    lines += [f"total_discovered={len(cases)}", f"total_executed={len(cases) - outcomes['skipped']}",
+              f"total_passed={len(cases) - sum(outcomes.values())}"]
+    lines += [f"total_{outcome}={count}" for outcome, count in outcomes.items()]
     if args.test_starts:
         judge_starts(args.test_starts, args.modules, lines, reasons)
     if args.gradle_output:
         reasons += install_failures(args.gradle_output)
+    if assumptions and not reasons and args.gradle_output:
+        if not xml_counters_match(args.modules):
+            reasons.append('JUnit XML totals are missing or do not match cases')
     lines.append("verdict=" + ("fail" if reasons else "pass"))
     lines += [f"reason={reason}" for reason in reasons]
     print("\n".join(lines))
