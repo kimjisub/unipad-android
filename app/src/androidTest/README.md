@@ -128,7 +128,7 @@ than inferred from the time Android takes to deliver a physical tap.
 `UsbPeripheralPortsTest` opens real Android MIDI ports against `PeripheralMidiPeer`, a service
 in a separate process of the test APK. It checks byte-stream round trips, exclusive input-port
 occupancy, a missing light port, cancellation before a delayed open callback, peer process death,
-and final releases. It also makes the peer stop reading, like a computer with no program reading
+final releases, and a MIDI identity request between two lights answered once as a Launchpad MK2. It also makes the peer stop reading, like a computer with no program reading
 MIDI, and checks that the release and overflow deadlines still hand the connection back. The production endpoint filter rejects this virtual service. These checks do
 not establish USB peripheral support, desktop compatibility, or USB cable latency.
 

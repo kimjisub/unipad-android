@@ -167,6 +167,18 @@ half of a round trip as one-way time.
    synchronised measurement, and includes the screen's refresh and the music program's buffer.
    Record **not measured** unless that equipment was used, and describe it if it was.
 
+### 8. A light show program finds the phone
+
+While connected, the phone answers the MIDI identity request (`F0 7E 7F 06 01 F7`, or `00` in place
+of `7F`) as a Launchpad MK2: `F0 7E 00 06 02 00 20 29 69 00 00 00 00 01 03 08 F7`. Programs that list
+only the Launchpads that answer, such as Amethyst, need it. The tool above cannot send SysEx.
+
+1. With the phone connected, open a light show program that finds Launchpads this way. Record its
+   name and version.
+2. Expected: it lists the phone as a Launchpad MK2, and its lights appear on the phone.
+3. Open the program before pressing **Connect** on the phone, then connect. The phone does not
+   answer until it is connected; record whether and when the program lists it.
+
 ## Windows (not yet checked)
 
 These steps have not been run on Windows. Treat every Windows result as unverified until a run
@@ -198,3 +210,4 @@ its evidence files.
 | 7.1 Inside the phone | figures, missing 0, out of order 0 | | | |
 | 7.2 Round trip | not measured | | | |
 | 7.3 Touch to sound, light to screen | not measured | | | |
+| 8. Light show program lists the phone | listed as Launchpad MK2, lights arrive | | | |
