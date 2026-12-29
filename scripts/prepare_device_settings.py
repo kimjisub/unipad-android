@@ -44,6 +44,13 @@ DEFAULT_SIZE_SETTING = ("secure", "default_display_size_forced")
 # and `wm density <the chosen density>`.
 CHOSEN_DENSITY_PROPERTY = "persist.sys.display_density"
 PANEL_DENSITY_PROPERTY = "ro.sf.init.lcd_density"
+# The navigation mode the display tests switch (`DisplayOverlays`): the framework navigation overlay
+# and, on Samsung's Android 12, its own gesture preference, which One UI reads to choose the mode. The
+# tests put back what they found, but a run stopped inside one leaves the phone in the test's mode, and
+# the preference alone without the matching overlay gives a bar of the wrong size. Both are recorded
+# before the run and written back after it, the preference first as the tests do.
+SAMSUNG_GESTURES = ("global", "navigation_bar_gesture_while_hidden")
+NAVIGATION_OVERLAY = "com.android.internal.systemui.navbar."
 PROBE = "com.kimjisub.launchpad.dev.test/com.kimjisub.launchpad.DeviceSettingsProbe"
 # Packages whose processes run the tests, Orchestrator first so it cannot start the next test. A run
 # stopped by a time limit or a signal ends Gradle on the computer, but the instrumentation it started
@@ -142,6 +149,53 @@ class DeviceSettings:
     def rotation_snapshot(self):
         return {key: self.adb("shell", "settings", "get", "system", key) for key in ROTATION_SETTINGS}
 
+    def navigation_snapshot(self):
+        """Samsung's gesture preference (`null` where the phone has none) and the enabled navigation
+        overlay (None where none is enabled, or below Android 8, which has no `cmd overlay`)."""
+        overlays = self.adb("shell", "cmd", "overlay", "list", ";", "true").splitlines()
+        enabled = (line.strip()[3:].strip() for line in overlays if line.strip().startswith("[x]"))
+        return {"samsung_gestures": self.adb("shell", "settings", "get", *SAMSUNG_GESTURES),
+                "overlay": next((name for name in enabled if name.startswith(NAVIGATION_OVERLAY)), None)}
+
+    def restore_settings(self, prepared):
+        """Write the font and animation settings back to what preparation left where they differ: a run
+        stopped inside a test leaves its font size (the largest, 2.0) and Gradle's animations off (0).
+        What was found, for the record."""
+        found = {f"{namespace}.{key}": self.adb("shell", "settings", "get", namespace, key)
+                 for namespace, key in SETTINGS}
+        changed = {key: value for key, value in found.items() if value != prepared[key]}
+        for full_key in changed:
+            namespace, key = full_key.split(".")
+            if prepared[full_key] == "null":
+                self.adb("shell", "settings", "delete", namespace, key)
+            else:
+                self.adb("shell", "settings", "put", namespace, key, prepared[full_key])
+        restored = {f"{namespace}.{key}": self.adb("shell", "settings", "get", namespace, key)
+                    for namespace, key in SETTINGS}
+        if restored != {key: prepared[key] for key in restored}:
+            raise RuntimeError(f"Font and animation settings were not restored: {prepared} -> {restored}")
+        return {"status": "restored" if changed else "unchanged", "found": changed}
+
+    def restore_navigation(self, original):
+        """Write the recorded navigation mode back where it differs; what was found, for the record."""
+        found = self.navigation_snapshot()
+        gestures = original["samsung_gestures"]
+        if found["samsung_gestures"] != gestures:
+            if gestures == "null":
+                self.adb("shell", "settings", "delete", *SAMSUNG_GESTURES)
+            else:
+                self.adb("shell", "settings", "put", *SAMSUNG_GESTURES, gestures)
+        overlay = original["overlay"]
+        if found["overlay"] != overlay:
+            if overlay is None:
+                self.adb("shell", "cmd", "overlay", "disable", found["overlay"])
+            else:
+                self.adb("shell", "cmd", "overlay", "enable-exclusive", "--category", overlay)
+        restored = self.navigation_snapshot()
+        if restored != original:
+            raise RuntimeError(f"Navigation settings were not restored: {original} -> {restored}")
+        return {"status": "unchanged" if found == original else "restored", "found": found}
+
     def unlock_rotation(self, record):
         """Move a lock to a rotation other than the natural one to the natural rotation, recording it
         in `rotation_prepared`; `finish` writes the recorded lock back."""
@@ -179,6 +233,8 @@ class DeviceSettings:
                    f"reset={changes} verified_at={record.get('verified_at', 'pending')} "
                    + (f"rotation_prepared={record['rotation_prepared']['user_rotation']} "
                       if "rotation_prepared" in record else "")
+                   + f"settings_restore={record.get('settings_restore', {}).get('status', 'pending')} "
+                   + f"navigation_restore={record.get('navigation_restore', {}).get('status', 'pending')} "
                    + f"rotation_restore={record.get('rotation_restore_status', 'pending')} "
                    + (f"display_restore={display_restore} " if display_restore else "")
                    + f"test_apps={record.get('test_apps_stop', {}).get('status', 'pending')}")
@@ -190,6 +246,7 @@ class DeviceSettings:
         try:
             record["before"] = self.snapshot()
             record["rotation_before"] = self.rotation_snapshot()
+            record["navigation_before"] = self.navigation_snapshot()
             before = record["before"]
             if "resolution_error" in before:
                 raise RuntimeError(f"{before['resolution_error']}: the display size and density cannot be "
@@ -300,6 +357,27 @@ class DeviceSettings:
                 record["display_restore"] = self.restore_display(before)
             except (subprocess.SubprocessError, RuntimeError) as error:
                 record["display_restore"] = {"status": "failed", "error": str(error)}
+                errors.append(error)
+        prepared = record.get("after")
+        if prepared is None:
+            # Preparation stopped before it had the settings at their defaults.
+            record["settings_restore"] = {"status": "not_saved"}
+        else:
+            try:
+                record["settings_restore"] = self.restore_settings(prepared["values"])
+            except (subprocess.SubprocessError, RuntimeError) as error:
+                record["settings_restore"] = {"status": "failed", "error": str(error)}
+                errors.append(error)
+        # Before the rotation: a navigation overlay change relaunches the home screen, and the rotation
+        # restore below reads its result back last.
+        navigation = record.get("navigation_before")
+        if navigation is None:
+            record["navigation_restore"] = {"status": "not_saved"}
+        else:
+            try:
+                record["navigation_restore"] = self.restore_navigation(navigation)
+            except (subprocess.SubprocessError, RuntimeError) as error:
+                record["navigation_restore"] = {"status": "failed", "error": str(error)}
                 errors.append(error)
         original = record.get("rotation_before")
         if original is None:

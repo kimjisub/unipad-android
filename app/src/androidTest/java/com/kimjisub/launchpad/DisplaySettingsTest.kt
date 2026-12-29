@@ -93,6 +93,21 @@ class DisplaySettingsTest {
         assertEquals(null, DisplaySettings.lockedRotation("0", "4"))
     }
 
+    @Test fun aRestoredLockTheScreenInFrontDoesNotShowIsNamedAsTheCause() {
+        // A run started with `./gradlew` alone from a lock of 270 degrees: the lock holds, a phone's
+        // home screen shows 0.
+        val cause = DisplaySettings.restoreLockedRotationFailure(locked = 3, current = 3, shown = 0, writes = 0)
+        assertTrue(cause, cause.startsWith("Display did not return to the rotation lock 3 "))
+        assertTrue(cause, "(last read: lock 3, display rotation 0, after 0 writes)" in cause)
+        assertTrue(cause, "shows only the natural rotation" in cause && "scripts/ci-connected-tests.sh" in cause)
+        // A lock that did not hold, the natural lock, or a display that turned: no such cause.
+        for ((current, shown, locked) in listOf(Triple(0, 0, 3), Triple(null, 0, 3), Triple(0, 1, 0), Triple(1, 1, 1))) {
+            val failure = DisplaySettings.restoreLockedRotationFailure(locked, current, shown, writes = 3)
+            assertFalse(failure, "natural rotation" in failure)
+            assertTrue(failure, failure.endsWith("after 3 writes)"))
+        }
+    }
+
     @Test fun aLateReadBackRightAfterAWriteIsReadAgainNotWrittenOver() {
         val display = FakeRotation(lateBy = 145)
         display.await()
