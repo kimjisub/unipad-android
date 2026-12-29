@@ -119,6 +119,25 @@ object PlayMenuLayout {
 		return beside.maxByOrNull { it.second }?.first ?: full(safe, needs)
 	}
 
+	/**
+	 * [menu] while a notice lies at [notice], over the window's bottom: the parts under it end above it.
+	 * Stacked parts with nothing of the pads between them both give way, in proportion to what they
+	 * scroll, so the lower one keeps its bar whole too.
+	 */
+	fun clearOf(notice: IntRect, menu: Menu, needs: Needs): Menu {
+		val end = notice.top - needs.gap
+		fun IntRect.above() = if (notice.overlaps(this)) copy(bottom = end.coerceIn(top, bottom)) else this
+		if (menu.form != Form.FULL_STACKED || !notice.overlaps(menu.switches)) {
+			return menu.copy(list = menu.list.above(), switches = menu.switches.above())
+		}
+		val listRows = menu.list.height - needs.bar
+		val scrolled = (listRows + menu.switches.height - needs.bar).coerceAtLeast(1)
+		val room = (end - menu.list.top - 2 * needs.bar - needs.gap).coerceAtLeast(0)
+		val list = menu.list.copy(bottom = menu.list.top + needs.bar + (room.toLong() * listRows / scrolled).toInt())
+		val top = list.bottom + needs.gap
+		return menu.copy(list = list, switches = menu.switches.copy(top = top, bottom = max(top, end)))
+	}
+
 	private fun rowsOf(count: Int, columns: Int) = (count + columns - 1) / columns
 
 	private fun rowsHeight(needs: Needs, columns: Int) = needs.problems[columns - 1] + rowsOf(needs.rows, columns) * needs.rowHeight

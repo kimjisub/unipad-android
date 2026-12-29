@@ -301,8 +301,6 @@ internal fun PlayMenu(
 	page: (@Composable ColumnScope.() -> Unit)?,
 ) {
 	val density = LocalDensity.current
-	fun IntRect.clear(): IntRect =
-		if (obstacle != null && obstacle.overlaps(this)) copy(bottom = (obstacle.top - needs.gap).coerceIn(top, bottom)) else this
 	Box(Modifier.fillMaxSize()) {
 		Boards(menu, needs, colors, open, whole = page != null)
 		// Inside the margins, so what waits in the window's corner for screen readers stays clear of the menu.
@@ -329,8 +327,9 @@ internal fun PlayMenu(
 					.size(rect.width.toDp(), rect.height.toDp())
 					.semantics { isTraversalGroup = true; traversalIndex = index }
 			}
-			val list = menu.list.clear()
-			val switches = menu.switches.clear()
+			val clear = if (obstacle == null) menu else PlayMenuLayout.clearOf(obstacle, menu, needs)
+			val list = clear.list
+			val switches = clear.switches
 			Column(part(list, 0f)) {
 				if (listPage != null) listPage()
 				else {

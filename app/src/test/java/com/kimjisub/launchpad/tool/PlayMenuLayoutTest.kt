@@ -194,6 +194,32 @@ class PlayMenuLayoutTest {
 		assertNull("A 360 dp square has no room for pads beside the menu", choose(Screen("360x320", 360, 320)).stage)
 	}
 
+	/** A notice of several lines, 128 dp high, over a window where the menu covers the pads. */
+	@Test
+	fun aNoticeOverASmallWindowLeavesEveryBarWholeAboveIt() {
+		for ((w, h) in listOf(320 to 360, 360 to 320, 480 to 320, 280 to 653)) {
+			val needs = needs()
+			val menu = choose(Screen("${w}x$h", w, h))
+			if (menu.stage != null) continue
+			val notice = IntRect(0, h - 128, w, h)
+			val clear = PlayMenuLayout.clearOf(notice, menu, needs)
+			val what = "${w}x$h ${menu.form}: $clear"
+			assertTrue("$what is under the notice", clear.list.bottom <= notice.top && clear.switches.bottom <= notice.top)
+			assertTrue("$what: parts overlap", !clear.list.overlaps(clear.switches))
+			val stacked = menu.form.stacked
+			assertTrue("$what: a bar is cut", clear.list.height >= needs.bar * (if (stacked) 1 else 2) &&
+				clear.switches.height >= if (stacked) needs.bar else PlayMenuLayout.buttonsHeight(needs, clear.switches.width))
+		}
+	}
+
+	@Test
+	fun aNoticeOverThePadsLeavesTheMenuWhereItIs() {
+		val phone = screen("740x360")
+		val menu = choose(phone)
+		val pads = menu.stage!!
+		assertEquals(menu, PlayMenuLayout.clearOf(IntRect(pads.left, pads.bottom - 56, pads.right, pads.bottom), menu, needs()))
+	}
+
 	/** Under a problem, a very low window still shows a mode and that more follow. */
 	@Test
 	fun aVeryLowWindowStillShowsTheModesUnderAProblem() {
