@@ -93,15 +93,20 @@ class AudioEngineOwnership {
 	 * Releases what nobody came for, on [streamThread]: sounds handed to a play screen that never took
 	 * them (it was left while loading, or failed to load) and the output a preview left open. Nothing is
 	 * touched while a preview runs or a play screen holds the engine.
+	 *
+	 * A play screen of [forPack] that is closing late lets go only of what was meant for its own pack:
+	 * sounds handed over for another pack, chosen and played in the meantime, stay for that play screen
+	 * with the output. Without [forPack] whatever was left goes.
 	 */
-	fun releaseUnclaimed(engine: SoundRunner.Engine, streamThread: Executor = AudioStreamThread) {
-		streamThread.execute { releaseUnclaimedNow(engine) }
+	fun releaseUnclaimed(engine: SoundRunner.Engine, streamThread: Executor = AudioStreamThread, forPack: String? = null) {
+		streamThread.execute { releaseUnclaimedNow(engine, forPack) }
 	}
 
 	/** [releaseUnclaimed] on the stream thread itself. */
-	internal fun releaseUnclaimedNow(engine: SoundRunner.Engine) {
+	internal fun releaseUnclaimedNow(engine: SoundRunner.Engine, forPack: String? = null) {
 		val (sounds, close) = synchronized(lock) {
 			if (playScreens > 0 || preview != null) return
+			if (forPack != null && handover.let { it != null && it.packPath != forPack }) return
 			val sounds = handover?.sounds?.values.orEmpty()
 			handover = null
 			val close = previewOutput
