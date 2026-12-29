@@ -17,6 +17,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
@@ -148,10 +149,23 @@ class StoreCancellationDeviceTest {
             }
             // The panel's own view ids differ between system UIs (One UI has no AOSP
             // notification_stack_scroller), so the panel counts as open once it shows [shownTitle].
+            // In landscape the panel fits only a few cards, and system cards (do not disturb,
+            // wireless debugging, the test services) can push the app's card below the bottom
+            // edge, out of the accessibility tree: scroll the panel's lists until it appears.
             fun captureNotifications(name: String, shownTitle: String) {
+                val shown = By.pkg("com.android.systemui").textContains(shownTitle)
                 assertTrue(device.openNotification())
-                assertTrue("notification panel did not show '$shownTitle'", device.wait(
-                    Until.hasObject(By.pkg("com.android.systemui").textContains(shownTitle)), 10000))
+                val until = SystemClock.elapsedRealtime() + 10000
+                var found = device.wait(Until.hasObject(shown), 1000)
+                while (!found && SystemClock.elapsedRealtime() < until) {
+                    device.findObjects(By.pkg("com.android.systemui").scrollable(true)).forEach {
+                        runCatching { it.scroll(Direction.DOWN, 0.5f) }
+                    }
+                    found = device.wait(Until.hasObject(shown), 1000)
+                }
+                assertTrue("notification panel did not show '$shownTitle'; it showed " +
+                    device.findObjects(By.pkg("com.android.systemui").text(java.util.regex.Pattern.compile(".+", java.util.regex.Pattern.DOTALL)))
+                        .mapNotNull { runCatching { it.text }.getOrNull() }, found)
                 capture(name)
                 device.pressBack()
             }
