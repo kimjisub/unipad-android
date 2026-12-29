@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad.tool
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -314,4 +315,28 @@ class PlayLayoutTest {
         }
     }
 
+    /**
+     * At 450 dpi (2.8125) the 8 dp padding is 22.5 px, which `Modifier.padding` lays out as 23 px a
+     * side. Sized from 22 px, a 4 x 3 stretched pack on a 1080 px tall phone got 259 px pads, four
+     * of them 1036 px in the 1034 px the padding leaves, so the bottom row ended 1 px below the
+     * space touches are divided over.
+     */
+    @Test
+    fun fractionalDensities_sizeThePadsForThePaddingAsLaidOut() {
+        val density = Density(2.8125f)
+        assertEquals(23, PlayLayout.paddingPx(density))
+        for (dpi in listOf(240, 280, 320, 360, 400, 420, 440, 450, 480, 560, 600, 640)) {
+            val scale = dpi / 160f
+            val laidOut = Math.round(8 * scale)
+            val padding = PlayLayout.paddingPx(Density(scale))
+            for (height in listOf(720, 1080, 1200, 1440, 1600)) for ((rows, columns) in listOf(4 to 3, 8 to 8, 8 to 10)) {
+                val size = PlayLayout.buttonSize(
+                    PlayLayout.Area(2400 - 2 * padding, height - 2 * padding, strip), rows, columns,
+                    square = false, sides = PlayLayout.chainSides(false, chains = 8),
+                )
+                assertTrue("$rows x $columns at $dpi dpi, $height px: ${size.y * rows} px of pads in ${height - 2 * laidOut} px",
+                    size.y * rows <= height - 2 * laidOut)
+            }
+        }
+    }
 }
