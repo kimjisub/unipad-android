@@ -59,10 +59,13 @@ class AudioOutputFailureTest {
     @After fun tearDown() {
         startGate.countDown()
         try {
-            screen.close()
+            if (::screen.isInitialized) screen.close()
         } finally {
-            unloadKoinModules(doubles)
-            AppLanguage.set(originalLanguage)
+            try {
+                if (::doubles.isInitialized) unloadKoinModules(doubles)
+            } finally {
+                AppLanguage.set(originalLanguage)
+            }
         }
     }
 

@@ -17,4 +17,11 @@ internal fun stackOfTask(list: String, task: Int): Int {
 internal fun stackIds(list: String): Set<Int> =
 	list.lineSequence().mapNotNull { STACK_HEADER.find(it.trim())?.groupValues?.get(1)?.toInt() }.toSet()
 
+/**
+ * The stack header and task lines of `am stack list`, trimmed and in order, so each task follows
+ * the stack that holds it; the other lines (configurations, activities) are left out.
+ */
+internal fun stackAndTaskLines(list: String): List<String> =
+	list.lineSequence().map { it.trim() }.filter { STACK_HEADER.containsMatchIn(it) || it.startsWith("taskId=") }.toList()
+
 private val STACK_HEADER = Regex("""^(?:Stack|RootTask) id=(\d+)""")

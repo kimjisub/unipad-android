@@ -22,9 +22,9 @@ internal interface AudioPacketSource : Closeable {
 }
 
 /**
- * Opens the file's first audio track with the platform extractor. When that extractor finds no
- * audio track and the file is Opus in MP4 (Android 9 and earlier type it application/octet-stream),
- * the packets are read from the MP4 sample tables instead.
+ * Opens the file's first usable audio track with the platform extractor. Older extractors may
+ * report Opus in MP4 as application/octet-stream or audio/unknown, without audio metadata.
+ * When no usable track is found, the MP4 Opus reader validates the file and reads its sample tables.
  */
 internal fun openAudioPacketSource(file: File): AudioPacketSource? {
     val extractor = MediaExtractor()
@@ -32,7 +32,11 @@ internal fun openAudioPacketSource(file: File): AudioPacketSource? {
         extractor.setDataSource(file.absolutePath)
         for (i in 0 until extractor.trackCount) {
             val format = extractor.getTrackFormat(i)
-            if (format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
+            val mime = format.getString(MediaFormat.KEY_MIME)
+            if (mime?.startsWith("audio/") == true && mime != "audio/unknown" &&
+                format.containsKey(MediaFormat.KEY_SAMPLE_RATE) && format.getInteger(MediaFormat.KEY_SAMPLE_RATE) > 0 &&
+                format.containsKey(MediaFormat.KEY_CHANNEL_COUNT) && format.getInteger(MediaFormat.KEY_CHANNEL_COUNT) > 0
+            ) {
                 extractor.selectTrack(i)
                 return ExtractorPacketSource(extractor, format)
             }

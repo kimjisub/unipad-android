@@ -1,0 +1,6 @@
+- Removed Section challenge.
+- Fixed silent Opus .m4a sounds on Samsung phones with Android 9.
+- With a Launchpad emulator app on the same phone, sound keeps playing on Home, lock screen, or when that app is full screen; stop it from the notification.
+- Launchpads release pads on standard note-off; a USB device UniPad can't use no longer disconnects your Launchpad.
+- Fixed UniPad closing after selecting several packs with long light shows.
+- AutoPlay, practice, layout and accessibility fixes.

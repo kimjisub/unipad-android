@@ -123,6 +123,7 @@
 	<string name="import_not_zip">ไม่ใช่ไฟล์ zip</string>
 	<string name="import_not_unipack">ไม่ใช่ UniPack</string>
 	<string name="import_cannot_open">เปิดไฟล์นี้ไม่ได้</string>
+	<string name="import_multiple_packs">มี UniPack มากกว่าหนึ่งรายการ</string>
 	<string name="import_pick_another">เลือกไฟล์อื่น</string>
 	<string name="import_pack_structure">โครงสร้างแพ็ก</string>
 	<string name="close">ปิด</string>

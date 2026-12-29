@@ -123,6 +123,7 @@
 	<string name="import_not_zip">ZIPファイルではありません</string>
 	<string name="import_not_unipack">UniPackではありません</string>
 	<string name="import_cannot_open">このファイルを開けません</string>
+	<string name="import_multiple_packs">複数のUniPackが入っています</string>
 	<string name="import_pick_another">別のファイルを選ぶ</string>
 	<string name="import_pack_structure">パックの構成</string>
 	<string name="close">閉じる</string>

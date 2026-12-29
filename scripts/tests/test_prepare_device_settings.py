@@ -455,19 +455,62 @@ class DeviceSettingsTest(unittest.TestCase):
             device.finish()
         self.assertIn("final_error", json.loads(device.path.read_text()))
 
-    def test_rotation_is_preserved_instead_of_normalized_and_restored_after_instrumentation(self):
+    def test_natural_rotation_lock_is_kept_and_restored_after_instrumentation(self):
         device, values, calls = self.device()
-        values["system.user_rotation"] = "2"
         device.prepare()
-        self.assertEqual(values["system.user_rotation"], "2")
+        self.assertEqual(values["system.user_rotation"], "0")
         self.assertFalse(any(args[2] == "put" for args in calls))
         values["system.user_rotation"] = "3"
         device.finish()
-        self.assertEqual(values["system.user_rotation"], "2")
+        self.assertEqual(values["system.user_rotation"], "0")
         record = json.loads(device.path.read_text())
-        self.assertEqual(record["rotation_before"]["user_rotation"], "2")
+        self.assertNotIn("rotation_prepared", record)
         self.assertEqual(record["rotation_before_restore"]["user_rotation"], "3")
         self.assertEqual(record["rotation_restore_status"], "restored")
+
+    def test_other_rotation_lock_runs_at_the_natural_rotation_and_is_restored_after_instrumentation(self):
+        # A phone left locked in reverse landscape: below Android 13 the display tests refuse that
+        # lock, and the landscape checks could not turn the display from it.
+        device, values, calls = self.device()
+        values["system.user_rotation"] = "3"
+        device.prepare()
+        self.assertEqual((values["system.accelerometer_rotation"], values["system.user_rotation"]), ("0", "0"))
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["rotation_before"], {"accelerometer_rotation": "0", "user_rotation": "3"})
+        self.assertEqual(record["rotation_prepared"], {"accelerometer_rotation": "0", "user_rotation": "0"})
+        self.assertIn("rotation_prepared=0 ", (device.directory / "device-settings-summary.txt").read_text())
+        self.assertNotIn(("shell", "settings", "put", "system", "accelerometer_rotation", "1"), calls)
+        values["system.user_rotation"] = "1"
+        device.finish()
+        self.assertEqual((values["system.accelerometer_rotation"], values["system.user_rotation"]), ("0", "3"))
+        self.assertEqual(json.loads(device.path.read_text())["rotation_restore_status"], "restored")
+
+    def test_rotation_lock_that_does_not_move_fails_preparation_and_is_still_restored(self):
+        device, values, _ = self.device()
+        values["system.user_rotation"] = "2"
+        real_adb = device.adb
+
+        def adb(*args, **kwargs):
+            if args == ("shell", "settings", "put", "system", "user_rotation", "0"):
+                return ""  # The phone ignores the write.
+            return real_adb(*args, **kwargs)
+        device.adb = adb
+        with self.assertRaisesRegex(RuntimeError, "stayed locked to 2"):
+            device.prepare()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["status"], "failed")
+        self.assertEqual(record["rotation_prepared"]["user_rotation"], "2")
+        device.finish()
+        self.assertEqual(values["system.user_rotation"], "2")
+        self.assertEqual(json.loads(device.path.read_text())["rotation_restore_status"], "restored")
+
+    def test_unreadable_resolution_changes_no_rotation(self):
+        device, values, calls = self.device(samsung_density="abc")
+        values["system.user_rotation"] = "3"
+        with self.assertRaises(RuntimeError):
+            device.prepare()
+        self.assertEqual(values["system.user_rotation"], "3")
+        self.assertFalse(any(args[:3] == ("shell", "settings", "put") for args in calls))
 
     def test_enabled_auto_rotation_keeps_its_saved_angle_too(self):
         device, values, _ = self.device()

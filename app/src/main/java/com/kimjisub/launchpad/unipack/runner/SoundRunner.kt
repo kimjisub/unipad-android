@@ -50,9 +50,9 @@ class SoundRunner(
 
 	private var stopKey: Array<Array<Array<Int>>>
 
-	// Stop key of the infinite loop the press of each held pad (x, y) started, 0 when none. Its release
-	// stops that voice even when the chain or the pad's next sound changed while it was held.
-	private val heldLoop = Array(unipack.buttonX) { IntArray(unipack.buttonY) }
+	private data class HeldPad(val x: Int, val y: Int, val owner: Any)
+	// Releases follow their press, even if another input plays the same pad on a different chain.
+	private val heldLoops = mutableMapOf<HeldPad, Int>()
 	@Volatile
 	private var engineStarted = false
 
@@ -176,165 +176,186 @@ class SoundRunner(
 		// runner's first start. release() gives the engine back.
 		ownership.playScreenOpening()
 		handover = ownership.takeHandover()
-		chain.addSelectionObserver(cancelWormholesOnChainSelection)
-		val table = unipack.soundTable
-		// Take references before playback can rotate a pad's mapping during asynchronous loading.
-		val pending = mutableListOf<PendingSound>()
-		if (table != null) {
-			for (i in 0 until unipack.chain)
-				for (j in 0 until unipack.buttonX)
-					for (k in 0 until unipack.buttonY)
-						for ((line, sound) in (table[i][j][k] ?: continue).withIndex()) {
-							pending.add(PendingSound(sound, i, j, k, line))
-						}
-		}
-		val soundsToLoad = pending.map { it.sound }
+		try {
+			chain.addSelectionObserver(cancelWormholesOnChainSelection)
+			val table = unipack.soundTable
+			// Take references before playback can rotate a pad's mapping during asynchronous loading.
+			val pending = mutableListOf<PendingSound>()
+			if (table != null) {
+				for (i in 0 until unipack.chain)
+					for (j in 0 until unipack.buttonX)
+						for (k in 0 until unipack.buttonY)
+							for ((line, sound) in (table[i][j][k] ?: continue).withIndex()) {
+								pending.add(PendingSound(sound, i, j, k, line))
+							}
+			}
+			val soundsToLoad = pending.map { it.sound }
 
-		stopKey = Array(unipack.chain) {
-			Array(unipack.buttonX) {
-				Array(unipack.buttonY) {
-					0
+			stopKey = Array(unipack.chain) {
+				Array(unipack.buttonX) {
+					Array(unipack.buttonY) {
+						0
+					}
 				}
 			}
-		}
 
-		loadJob = scope.launch(Dispatchers.IO) {
-			try {
-				// Paths are resolved here, off the caller's thread. A file shared by several pads or chains
-				// is one file to prepare and counts once.
-				val uniqueFiles = soundsToLoad.groupBy { it.file.absolutePath }
-				Log.play("soundCount: ${soundsToLoad.size}, files: ${uniqueFiles.size}")
-				loadingListener.onStart(uniqueFiles.size)
-				// Each chain's files in the order its pads list them; the visible chain's next file goes first.
-				val chainFiles = Array(unipack.chain) { LinkedHashSet<String>() }
-				for (p in pending) chainFiles[p.chain].add(p.sound.file.absolutePath)
-				chainFiles.forEachIndexed { c, files -> chainFileCounts.set(c, files.size) }
-				val started = withContext(streamThread.asCoroutineDispatcher()) {
-					synchronized(engineLock) {
-						if (destroyed) return@withContext null
-						// start() also creates the native engine the sounds load into, so it runs even when
-						// the screen was hidden first; the stream is then closed again until resumeStream().
-						engine.start().also {
-							engineStarted = it
-							if (it) ownership.playScreenOutputTaken()
-							streamOpen = it
-							applyStreamState()
+			loadJob = scope.launch(Dispatchers.IO) {
+				try {
+					// Paths are resolved here, off the caller's thread. A file shared by several pads or chains
+					// is one file to prepare and counts once.
+					val uniqueFiles = soundsToLoad.groupBy { it.file.absolutePath }
+					Log.play("soundCount: ${soundsToLoad.size}, files: ${uniqueFiles.size}")
+					loadingListener.onStart(uniqueFiles.size)
+					// Each chain's files in the order its pads list them; the visible chain's next file goes first.
+					val chainFiles = Array(unipack.chain) { LinkedHashSet<String>() }
+					for (p in pending) chainFiles[p.chain].add(p.sound.file.absolutePath)
+					chainFiles.forEachIndexed { c, files -> chainFileCounts.set(c, files.size) }
+					val started = withContext(streamThread.asCoroutineDispatcher()) {
+						synchronized(engineLock) {
+							if (destroyed) return@withContext null
+							// start() also creates the native engine the sounds load into, so it runs even when
+							// the screen was hidden first; the stream is then closed again until resumeStream().
+							engine.start().also {
+								engineStarted = it
+								if (it) ownership.playScreenOutputTaken()
+								streamOpen = it
+								applyStreamState()
+							}
 						}
+					} ?: return@launch
+					if (!started) {
+						throw AudioOutputUnavailableException()
 					}
-				} ?: return@launch
-				if (!started) {
-					throw AudioOutputUnavailableException()
-				}
 
-				// Sounds the preview of this pack already prepared are used as they are; any it prepared that
-				// this plan does not admit, or a handover meant for another pack, are released.
-				val handed = handover?.takeIf { it.packPath == unipack.getPathString() }?.sounds.orEmpty()
-				val unused = HashMap(handover?.sounds.orEmpty()).apply { keys.retainAll { it !in handed } }
+					// Sounds the preview of this pack already prepared are used as they are; any it prepared that
+					// this plan does not admit, or a handover meant for another pack, are released.
+					val handed = handover?.takeIf { it.packPath == unipack.getPathString() }?.sounds.orEmpty()
+					val unused = HashMap(handover?.sounds.orEmpty()).apply { keys.retainAll { it !in handed } }
 
-				val references = pending.map { AudioReference(it.chain, it.x, it.y, it.line, it.sound.file.absolutePath) }
-				// Inspect and reserve the complete plan before any decoder can run. Neither a decoder's
-				// completion order nor an allocation failure can change a later admission decision.
-				val plan = AudioSelector.select(references, AudioPackBounds(unipack.chain, unipack.buttonX, unipack.buttonY)) {
-					ensureActive()
-					engine.inspect(File(it))
-				}
-				val failures = mutableListOf<FileFailure>()
-				var loadedFiles = 0
-				// Auto play waits for these files only, whatever their result; the other files never hold it back.
-				val autoPlayFiles = autoPlayFiles(pending).filterTo(HashSet()) { it in uniqueFiles }
-				val autoPlayWaiting = HashSet(autoPlayFiles)
-				var autoPlayLoaded = 0
-				fun reportAutoPlaySounds() = loadingListener.onAutoPlaySoundsSettled(AutoPlaySounds(autoPlayFiles.size, autoPlayLoaded))
-				if (autoPlayWaiting.isEmpty()) reportAutoPlaySounds()
-				// Gives every sound of the file its result at once, whichever chain or pad uses it.
-				fun settle(selection: AudioSelection, soundId: Int, reason: FailureReason?): Boolean {
-					val sounds = uniqueFiles.getValue(selection.identity)
-					synchronized(engineLock) {
-						if (destroyed) return false
-						sounds.forEach { it.id = if (reason == null) soundId else Sound.UNDECODABLE }
+					val references = pending.map { AudioReference(it.chain, it.x, it.y, it.line, it.sound.file.absolutePath) }
+					// Inspect and reserve the complete plan before any decoder can run. Neither a decoder's
+					// completion order nor an allocation failure can change a later admission decision.
+					val plan = AudioSelector.select(references, AudioPackBounds(unipack.chain, unipack.buttonX, unipack.buttonY)) {
+						ensureActive()
+						engine.inspect(File(it))
 					}
-					if (reason == null) {
-						loadedFiles++
-						chainFiles.forEachIndexed { c, files -> if (selection.identity in files) chainFilesLoaded.incrementAndGet(c) }
-						loadingListener.onFileLoaded()
-					} else {
-						failures.add(FileFailure(File(selection.identity), reason, selection.exclusion, sounds.first().originalName))
+					val failures = mutableListOf<FileFailure>()
+					var loadedFiles = 0
+					// Auto play waits for these files only, whatever their result; the other files never hold it back.
+					val autoPlayFiles = autoPlayFiles(pending).filterTo(HashSet()) { it in uniqueFiles }
+					val autoPlayWaiting = HashSet(autoPlayFiles)
+					var autoPlayLoaded = 0
+					fun reportAutoPlaySounds() = loadingListener.onAutoPlaySoundsSettled(AutoPlaySounds(autoPlayFiles.size, autoPlayLoaded))
+					if (autoPlayWaiting.isEmpty()) reportAutoPlaySounds()
+					// Gives every sound of the file its result at once, whichever chain or pad uses it.
+					fun settle(selection: AudioSelection, soundId: Int, reason: FailureReason?): Boolean {
+						val sounds = uniqueFiles.getValue(selection.identity)
+						synchronized(engineLock) {
+							if (destroyed) return false
+							sounds.forEach { it.id = if (reason == null) soundId else Sound.UNDECODABLE }
+						}
+						if (reason == null) {
+							loadedFiles++
+							chainFiles.forEachIndexed { c, files -> if (selection.identity in files) chainFilesLoaded.incrementAndGet(c) }
+							loadingListener.onFileLoaded()
+						} else {
+							failures.add(FileFailure(File(selection.identity), reason, selection.exclusion, sounds.first().originalName))
+						}
+						loadingListener.onProgressTick()
+						if (autoPlayWaiting.remove(selection.identity)) {
+							if (reason == null) autoPlayLoaded++
+							if (autoPlayWaiting.isEmpty()) reportAutoPlaySounds()
+						}
+						return true
 					}
-					loadingListener.onProgressTick()
-					if (autoPlayWaiting.remove(selection.identity)) {
-						if (reason == null) autoPlayLoaded++
-						if (autoPlayWaiting.isEmpty()) reportAutoPlaySounds()
+					// Files the plan already turned away have their result before any decoding starts.
+					val waiting = LinkedHashMap<String, AudioSelection>()
+					for (selection in plan.files) {
+						val exclusion = selection.exclusion
+						if (exclusion == null) waiting[selection.identity] = selection
+						else if (!settle(selection, Sound.UNDECODABLE, failureReason(exclusion))) return@launch
 					}
-					return true
-				}
-				// Files the plan already turned away have their result before any decoding starts.
-				val waiting = LinkedHashMap<String, AudioSelection>()
-				for (selection in plan.files) {
-					val exclusion = selection.exclusion
-					if (exclusion == null) waiting[selection.identity] = selection
-					else if (!settle(selection, Sound.UNDECODABLE, failureReason(exclusion))) return@launch
-				}
-				for ((path, id) in handed) if (path !in waiting) unused[path] = id
-				if (unused.isNotEmpty()) synchronized(engineLock) {
-					if (destroyed) return@launch
-					unused.values.forEach(engine::unloadSound)
-				}
-				// One decoder at a time keeps PCM growth, down-mixing and the native copy from overlapping
-				// across files. Real-device peak-memory verification remains necessary.
-				while (waiting.isNotEmpty()) {
-					// A decoder keeps the process in binder calls without a pause, so Android cannot freeze it
-					// once it is cached and kills it within seconds. The load waits for the screen instead;
-					// see decodeWhileVisible for the file in progress when the screen is hidden.
-					streamPaused.first { !it }
-					ensureActive()
-					// The chain on screen goes first. A chain change during a decode takes effect from the
-					// next file: the file in progress is finished rather than restarted.
-					val identity = chainFiles.getOrNull(chain.value)?.firstOrNull { it in waiting } ?: waiting.keys.first()
-					val selection = waiting.remove(identity)!!
-					val file = File(identity)
-					var reason: FailureReason?
-					var soundId = Sound.UNDECODABLE
-					val handedId = handed[identity]
-					if (handedId != null) {
-						if (!settle(selection, handedId, null)) return@launch
-						continue
+					for ((path, id) in handed) if (path !in waiting) unused[path] = id
+					if (unused.isNotEmpty()) synchronized(engineLock) {
+						if (destroyed) return@launch
+						unused.values.forEach(engine::unloadSound)
 					}
-					try {
-						val decoded = try {
-							decodeWhileVisible(file)
+					// One decoder at a time keeps PCM growth, down-mixing and the native copy from overlapping
+					// across files. Real-device peak-memory verification remains necessary.
+					while (waiting.isNotEmpty()) {
+						// A decoder keeps the process in binder calls without a pause, so Android cannot freeze it
+						// once it is cached and kills it within seconds. The load waits for the screen instead;
+						// see decodeWhileVisible for the file in progress when the screen is hidden.
+						streamPaused.first { !it }
+						ensureActive()
+						// The chain on screen goes first. A chain change during a decode takes effect from the
+						// next file: the file in progress is finished rather than restarted.
+						val identity = chainFiles.getOrNull(chain.value)?.firstOrNull { it in waiting } ?: waiting.keys.first()
+						val selection = waiting.remove(identity)!!
+						val file = File(identity)
+						var reason: FailureReason?
+						var soundId = Sound.UNDECODABLE
+						val handedId = handed[identity]
+						if (handedId != null) {
+							if (!settle(selection, handedId, null)) return@launch
+							continue
+						}
+						try {
+							val decoded = try {
+								decodeWhileVisible(file)
+							} catch (e: CancellationException) {
+								throw e
+							} catch (e: Exception) {
+								Log.err("Sound decode failed: ${file.name}", e)
+								null
+							}
+							ensureActive()
+							soundId = synchronized(engineLock) {
+								if (destroyed) return@launch
+								decoded?.let(engine::load) ?: Sound.UNDECODABLE
+							}
+							reason = if (soundId < 0) FailureReason.DECODE else null
 						} catch (e: CancellationException) {
 							throw e
-						} catch (e: Exception) {
-							Log.err("Sound decode failed: ${file.name}", e)
-							null
+						} catch (_: OutOfMemoryError) {
+							reason = FailureReason.MEMORY
 						}
-						ensureActive()
-						soundId = synchronized(engineLock) {
-							if (destroyed) return@launch
-							decoded?.let(engine::load) ?: Sound.UNDECODABLE
-						}
-						reason = if (soundId < 0) FailureReason.DECODE else null
-					} catch (e: CancellationException) {
-						throw e
-					} catch (_: OutOfMemoryError) {
-						reason = FailureReason.MEMORY
+						if (!settle(selection, soundId, reason)) return@launch
 					}
-					if (!settle(selection, soundId, reason)) return@launch
+					ensureActive()
+					val report = LoadReport(plan.files.size, loadedFiles, failures.toList(), plan.reservedCost)
+					loadingListener.onReport(report)
+					// Even when no sound could be prepared, the pads, chains and lights stay usable.
+					loadingListener.onEnd()
+				} catch (e: CancellationException) {
+					// destroy() cancelled the load; this is not a loading failure to report.
+					throw e
+				} catch (e: Throwable) {
+					// OutOfMemoryError and UnsatisfiedLinkError are Errors, not RuntimeExceptions, and
+					// used to take the process down instead of reaching onException.
+					Log.err("[08] doInBackground", e)
+					loadingListener.onException(e)
 				}
-				ensureActive()
-				val report = LoadReport(plan.files.size, loadedFiles, failures.toList(), plan.reservedCost)
-				loadingListener.onReport(report)
-				// Even when no sound could be prepared, the pads, chains and lights stay usable.
-				loadingListener.onEnd()
-			} catch (e: CancellationException) {
-				// destroy() cancelled the load; this is not a loading failure to report.
-				throw e
-			} catch (e: Throwable) {
-				// OutOfMemoryError and UnsatisfiedLinkError are Errors, not RuntimeExceptions, and
-				// used to take the process down instead of reaching onException.
-				Log.err("[08] doInBackground", e)
-				loadingListener.onException(e)
 			}
+		} catch (e: Throwable) {
+			// No screen holds this runner, so destroy() never comes: the engine is given back here, or every
+			// later preview would wait for it until the app restarts.
+			chain.removeSelectionObserver(cancelWormholesOnChainSelection)
+			closing = true
+			streamThread.execute {
+				try {
+					synchronized(engineLock) {
+						destroyed = true
+						handover?.sounds?.values?.forEach(engine::unloadSound)
+					}
+				} catch (t: Throwable) {
+					Log.err("Releasing a play screen that failed to open failed", t)
+				} finally {
+					ownership.playScreenReleased()
+					ownership.releaseUnclaimedNow(engine, packPath())
+				}
+			}
+			throw e
 		}
 	}
 
@@ -380,15 +401,13 @@ class SoundRunner(
 		}
 	}
 
-	fun soundOn(x: Int, y: Int, followWormhole: Boolean = true) {
+	fun soundOn(x: Int, y: Int, followWormhole: Boolean = true, owner: Any = Unit) {
 		val restarted = stopKey[chain.value][x][y]
 		// Until the engine has started nothing can be playing, and when its native library failed
 		// to load, any call into it throws and would take the app down.
 		if (engineStarted) engine.stopVoice(restarted)
-		// A press made on another chain while the pad is still held replaces its key below; stop
-		// that earlier loop now, as a press on the same chain does, or nothing could stop it.
-		if (heldLoop[x][y] != restarted) soundOff(x, y)
-		heldLoop[x][y] = 0
+		heldLoops.entries.removeAll { it.value == restarted }
+		soundOff(x, y, owner)
 		val sound: Sound = unipack.soundGet(chain.value, x, y) ?: return
 		// An unavailable sound keeps only its own turn silent, including during loading: the pad
 		// still moves on to its next sound and still follows the sound's chain move.
@@ -401,7 +420,7 @@ class SoundRunner(
 				loop = sound.loop.coerceAtLeast(Int.MIN_VALUE.toLong()).toInt(),
 			)
 			stopKey[chain.value][x][y] = key
-			heldLoop[x][y] = if (sound.loop == -1L) key else 0
+			if (sound.loop == -1L) heldLoops[HeldPad(x, y, owner)] = key
 		}
 		unipack.soundPush(chain.value, x, y)
 		// Auto play has its own chain commands; live input alone schedules the delayed move.
@@ -424,16 +443,14 @@ class SoundRunner(
 		}
 	}
 
-	fun soundOff(x: Int, y: Int) {
-		val key = heldLoop[x][y]
-		if (key == 0) return
-		heldLoop[x][y] = 0
+	fun soundOff(x: Int, y: Int, owner: Any = Unit) {
+		val key = heldLoops.remove(HeldPad(x, y, owner)) ?: return
 		engine.stopVoice(key)
 	}
 
 	/** Silences every voice, including infinite loops, while keeping the stream and sounds loaded. */
 	fun stopAll() {
-		cancelPendingWormholes()
+		heldLoops.clear()
 		if (engineStarted) engine.stopAllVoices()
 	}
 
@@ -446,7 +463,6 @@ class SoundRunner(
 	 */
 	@MainThread
 	fun pauseStream() {
-		cancelPendingWormholes()
 		if (closing || streamPaused.value) return
 		streamPaused.value = true
 		onStreamThread { applyStreamState() }
@@ -526,9 +542,16 @@ class SoundRunner(
 			releaseEngine()
 		} finally {
 			ownership.playScreenReleased()
-			// The output a preview left open, when this screen never opened it as its own.
-			ownership.releaseUnclaimedNow(engine)
+			// The output a preview left open, when this screen never opened it as its own. A handover for
+			// another pack, played while this screen was closing, stays for that pack's screen.
+			ownership.releaseUnclaimedNow(engine, packPath())
 		}
+	}
+
+	private fun packPath(): String? = try {
+		unipack.getPathString()
+	} catch (_: RuntimeException) {
+		null
 	}
 
 	private fun releaseEngine() {

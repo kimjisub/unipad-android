@@ -84,6 +84,15 @@ class DisplaySettingsTest {
      * in about a quarter of writes, and matched within 145 ms. Such a read is not Android replacing
      * the rotation, so it is read again and the rotation is written only once.
      */
+    @Test fun theLockedRotationComesFromTheSettingsOnlyWithAutoRotateOff() {
+        assertEquals(null, DisplaySettings.lockedRotation("1", "3"))
+        assertEquals(3, DisplaySettings.lockedRotation("0", "3"))
+        assertEquals(0, DisplaySettings.lockedRotation("0", "0"))
+        // Settings absent on a fresh device: auto-rotate off by default, natural rotation.
+        assertEquals(0, DisplaySettings.lockedRotation("null", "null"))
+        assertEquals(null, DisplaySettings.lockedRotation("0", "4"))
+    }
+
     @Test fun aLateReadBackRightAfterAWriteIsReadAgainNotWrittenOver() {
         val display = FakeRotation(lateBy = 145)
         display.await()

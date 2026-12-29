@@ -24,12 +24,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
@@ -225,8 +223,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.round
-import androidx.core.graphics.Insets
-import androidx.core.view.WindowInsetsCompat
 import com.kimjisub.launchpad.tool.PlayMenuLayout
 import com.kimjisub.launchpad.ui.compose.PlayMenu
 import com.kimjisub.launchpad.ui.compose.PlayMenuContent
@@ -261,10 +257,6 @@ class PlayActivity : BaseActivity() {
 	private var theme by mutableStateOf<IThemeResources?>(null)
 	private var logoLedColor by mutableIntStateOf(0)
 	private var startReady by mutableStateOf(false)
-	/** The open menu as drawn last, so a notice can keep to the pads between its parts. */
-	private var openMenu: PlayMenuLayout.Menu? = null
-	/** A page of the menu lies over the pads as well. */
-	private var pageCoversPads = false
 	/** Where the notice showing now sits in the window, so the open menu can keep its rows clear of it. */
 	private data class NoticePosition(val view: View, val bounds: IntRect)
 	private var noticeInWindow by mutableStateOf<NoticePosition?>(null)
@@ -302,6 +294,8 @@ class PlayActivity : BaseActivity() {
 	private lateinit var padViews: Array<Array<PadView?>>
 	private lateinit var chainViews: Array<ChainView?>
 	private var traceLogOverlayView: TraceLogOverlayView? = null
+	private val playNoticesDelegate = lazy { PlayNotices(findViewById(android.R.id.content)) }
+	private val playNotices by playNoticesDelegate
 	// Pad touches of both input modes; internal so tests can check which mode is applied.
 	internal val padTouch = PadTouchTracker { pointerId, x, y, down -> vm.padTouch(x, y, down, pointerId) }
 	// Activity-scoped, unlike vm.uiLoaded: a recreated activity must rebuild its views even
@@ -653,10 +647,7 @@ class PlayActivity : BaseActivity() {
 	 * menu's parts, which take no touch then: over the menu it would take the tap meant for a row.
 	 */
 	private fun showNotice(text: CharSequence) {
-		val snackbar = Snackbar.make(findViewById(android.R.id.content), text, Snackbar.LENGTH_SHORT)
-		keepToThePads(snackbar.view)
-		trackNoticePosition(snackbar)
-		snackbar.show()
+		playNotices.show(text, ::trackNoticePosition)
 	}
 
 	/**
@@ -681,32 +672,6 @@ class PlayActivity : BaseActivity() {
 				}
 			}
 		})
-	}
-
-	private fun keepToThePads(notice: View) {
-		if (!vm.isOptionWindowVisible || pageCoversPads) return
-		val pads = openMenu?.stage ?: return
-		val content = findViewById<View>(android.R.id.content)
-		val lp = notice.layoutParams as? FrameLayout.LayoutParams ?: return
-		if (pads.width < NOTICE_MIN_WIDTH_DP * resources.displayMetrics.density) return
-		val bars = ViewCompat.getRootWindowInsets(content)
-			?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) ?: Insets.NONE
-		// The notice takes these margins as its own and adds to them what the system bars still cover of the
-		// content: nothing at a bar the content already ends at, as at the bottom in portrait on Android 9.
-		val window = content.rootView
-		val at = IntArray(2).also(content::getLocationInWindow)
-		val coveredLeft = (bars.left - at[0]).coerceAtLeast(0)
-		val coveredRight = (bars.right - (window.width - at[0] - content.width)).coerceAtLeast(0)
-		val coveredBottom = (bars.bottom - (window.height - at[1] - content.height)).coerceAtLeast(0)
-		// On tablets a notice is centred on the window with a least width of its own; the pads may be neither.
-		lp.gravity = Gravity.BOTTOM or Gravity.START
-		notice.minimumWidth = minOf(notice.minimumWidth, pads.width)
-		lp.leftMargin = (pads.left - coveredLeft).coerceAtLeast(0)
-		lp.rightMargin = (content.width - pads.right - coveredRight).coerceAtLeast(0)
-		if (openMenu?.form == PlayMenuLayout.Form.STACKED) {
-			lp.bottomMargin = (content.height - pads.bottom - coveredBottom).coerceAtLeast(0)
-		}
-		notice.layoutParams = lp
 	}
 
 	private suspend fun initTheme() {
@@ -943,8 +908,10 @@ class PlayActivity : BaseActivity() {
 	 * when the kind of state changes. It is drawn last, above the menu, because a screen reader leaves out
 	 * what lies fully under another element: it stays on screen while the indicator is hidden or has no
 	 * room, and a change is told the moment it happens. It lies over the red mark while that marks a lost
-	 * output, and is a 1 dp corner otherwise. The mark's box is measured from the left edge, so it is
-	 * placed from there in right-to-left layouts too.
+	 * output, and is a 1 dp corner otherwise. That corner is kept inside the system bars and the display
+	 * cutout: the screen is drawn edge to edge, and a navigation bar on the left would otherwise lie over
+	 * it. The mark's box is measured from the left edge, so it is placed from there in right-to-left
+	 * layouts too.
 	 */
 	@Composable
 	private fun BoxScope.PlayAnnouncer() {
@@ -955,7 +922,7 @@ class PlayActivity : BaseActivity() {
 			Modifier
 				.align(AbsoluteAlignment.TopLeft)
 				.then(
-					if (area == null) Modifier.size(1.dp)
+					if (area == null) Modifier.windowInsetsPadding(WindowInsets.safeDrawing).size(1.dp)
 					else Modifier.absoluteOffset { area.topLeft }.size(with(density) { DpSize(area.width.toDp(), area.height.toDp()) })
 				)
 				.testTag("play_indicator_announcer")
@@ -987,7 +954,7 @@ class PlayActivity : BaseActivity() {
 	@Composable
 	private fun PlayScreen() {
 		val density = LocalDensity.current
-		val paddingPx = with(density) { PLAY_AREA_PADDING.toPx().toInt() }
+		val paddingPx = PlayLayout.paddingPx(density)
 		val chromeStripPx = with(density) { CHROME_STRIP.roundToPx() }
 		// The play area spans the window's width so the pads centre on its centre line; the cutout
 		// and a 3-button bar, which take one side only, are kept clear through the side margin.
@@ -1022,7 +989,6 @@ class PlayActivity : BaseActivity() {
 			val needs = rememberPlayMenuNeeds(content)
 			val menu = remember(screenSize, menuInsets, padStage, needs) { PlayMenuLayout.choose(screenSize, menuInsets, padStage, needs) }
 			lastMenu[0] = ShownPlayMenu(content, needs, menu)
-			SideEffect { openMenu = menu }
 		}
 		val shownMenu = lastMenu[0]
 		val movedStage = shownMenu?.menu?.stage?.takeIf { it != padStage }
@@ -1054,7 +1020,7 @@ class PlayActivity : BaseActivity() {
 						.then(if (stageMoved && movedStage != null) Modifier.moveStage(padStage, movedStage) { stageShift.value } else Modifier)
 						.windowInsetsPadding(safeDrawing.only(WindowInsetsSides.Vertical))
 						.onSizeChanged { playAreaSize = it }
-						.padding(PLAY_AREA_PADDING)
+						.padding(PlayLayout.PADDING)
 				) {
 					// Custom layout that centers pads independently and positions chains relative to pads
 					Layout(
@@ -1582,7 +1548,12 @@ class PlayActivity : BaseActivity() {
 		}
 		val tracePage: (@Composable ColumnScope.() -> Unit)? =
 			if (vm.menuPage == MenuPage.TRACE) { { TracePage(colors) } } else null
-		SideEffect { pageCoversPads = page != null }
+		// Notices keep to the pads until the menu has finished fading out.
+		val noticeRoom = shown.menu.stage?.takeIf { page == null }?.let { PlayNotices.Room(it, menuBelow = shown.menu.form.stacked) }
+		SideEffect { playNotices.keepTo(noticeRoom) }
+		DisposableEffect(Unit) {
+			onDispose { playNotices.keepTo(null) }
+		}
 		PlayMenu(
 			shown.menu, shown.needs, shown.content, colors,
 			open = vm.isOptionWindowVisible,
@@ -2162,6 +2133,7 @@ class PlayActivity : BaseActivity() {
 	}
 
 	override fun onDestroy() {
+		if (playNoticesDelegate.isInitialized()) playNotices.close()
 		super.onDestroy()
 		inputHold.endHidden()
 		backgroundPlay.end()
@@ -2176,7 +2148,6 @@ class PlayActivity : BaseActivity() {
 	// endregion
 }
 
-private val PLAY_AREA_PADDING = 8.dp
 /** Between the first-pad tip and the screen edge, and between it and the pads. */
 private val FIRST_PLAY_TIP_GAP = 16.dp
 // Narrower than this, there is no room for the indicator beside the pads: its red mark is a 48 dp target.
@@ -2203,6 +2174,3 @@ private fun Modifier.moveStage(from: IntRect, to: IntRect, shift: () -> Float): 
 	translationX = (to.left - scale * from.left) * part
 	translationY = (to.top - scale * from.top) * part
 }
-
-// Between the menu's parts, a notice narrower than this would wrap into a column; it keeps its usual place instead.
-private const val NOTICE_MIN_WIDTH_DP = 240

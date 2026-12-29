@@ -2,6 +2,7 @@ package com.kimjisub.launchpad
 
 import android.system.ErrnoException
 import android.system.Os
+import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -81,6 +82,8 @@ class SafMigrationDeletionDeviceTest {
                 File(source, "info").writeText("title=Original")
                 if (supportsLinks) Os.symlink(otherPack.path, File(source, "linked-pack").path)
                 val target = File(destinationRoot, "target-$route").apply { check(mkdir()) }
+                // Probed before the move, which deletes a completed source.
+                val folderKeepsNames = route == "folder" && keepsEveryName(source, destinationRoot)
                 val helper = SafMigrationHelper(context)
                 val result = when (route) {
                     "file" -> helper.transferFileToFile(listOf(source), target, true) { _, _, _ -> }
@@ -90,11 +93,11 @@ class SafMigrationDeletionDeviceTest {
                 println("Migration route=$route result=$result sourceExists=${source.exists()} otherSoundExists=${sound.exists()}")
                 assertTrue("$route deleted the other pack sound", sound.isFile)
                 assertEquals("keep other pack", sound.readText())
-                if (route == "folder") {
-                    // A file-backed DocumentFile appends a MIME extension to every file it creates
-                    // ("info.bin"), which no system documents provider does. The export sees its
-                    // backup renamed, removes it and keeps the source; the file and ZIP routes
-                    // delete their sources through the same code as a completed folder move.
+                if (route == "folder" && !folderKeepsNames) {
+                    // A file-backed DocumentFile may append a MIME extension to a file it creates
+                    // ("info.bin", "sound.wav.wav"), which no system documents provider does. The
+                    // export then sees its backup renamed, removes it and keeps the source; the file
+                    // and ZIP routes delete their sources through the same code as a completed move.
                     assertEquals(1, result.failed)
                     assertTrue("$route removed the source of a failed move", File(source, "info").isFile)
                     assertEquals("$route left a partial backup", emptyList<String>(), target.list()!!.toList())
@@ -116,6 +119,31 @@ class SafMigrationDeletionDeviceTest {
         } finally {
             FileManager.deleteDirectory(root)
             if (destinationRoot != root) FileManager.deleteDirectory(destinationRoot)
+        }
+    }
+
+    /**
+     * Whether a file-backed DocumentFile in [storage] creates every file under [source] (links
+     * followed, as the export does) under its own name. Whether it appends an extension depends on
+     * the device's MIME table ("application/octet-stream" maps to "bin" on some versions and to
+     * nothing on others), so the device answers instead of a version number. The MIME type is
+     * looked up the way the export's document writer looks it up.
+     */
+    private fun keepsEveryName(source: File, storage: File): Boolean {
+        val probe = File(storage, "name-probe-${UUID.randomUUID()}").apply { check(mkdir()) }
+        try {
+            val names = source.walk().filter { it.isFile }.map { it.name }.toSet()
+            return names.all { name ->
+                val mimeType = MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
+                    ?: "application/octet-stream"
+                val created = DocumentFile.fromFile(probe).createFile(mimeType, name)?.name
+                println("Migration name probe $name -> $created")
+                created?.let { File(probe, it).delete() }
+                created == name
+            }
+        } finally {
+            FileManager.deleteDirectory(probe)
         }
     }
 }

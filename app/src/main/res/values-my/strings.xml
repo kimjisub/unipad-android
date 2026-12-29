@@ -119,6 +119,7 @@
 	<string name="import_not_zip">zip ဖိုင် မဟုတ်ပါ</string>
 	<string name="import_not_unipack">UniPack မဟုတ်ပါ</string>
 	<string name="import_cannot_open">ဤဖိုင်ကို ဖွင့်၍မရပါ</string>
+	<string name="import_multiple_packs">UniPack တစ်ခုထက်ပို ပါဝင်နေသည်</string>
 	<string name="import_pick_another">အခြားဖိုင် ရွေးရန်</string>
 	<string name="import_pack_structure">Pack ဖွဲ့စည်းပုံ</string>
 	<string name="close">ပိတ်ရန်</string>
