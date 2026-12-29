@@ -56,6 +56,58 @@ class PeripheralPadRulesTest {
         assertEquals(listOf(81,83), received)
     }
 
+    @Test fun identityRequestGetsTheLaunchpadMk2IdentityForAllOrItsOwnDeviceId() {
+        val reply = listOf(0xf0,0x7e,0x00,0x06,0x02,0x00,0x20,0x29,0x69,0x00,0x00,0x00,0x00,0x01,0x03,0x08,0xf7)
+        val lights = PeripheralLights()
+        val rules = PeripheralPadProtocol(lights)
+        assertEquals(listOf(reply), rules.receiveAll(0xf0,0x7e,0x7f,0x06,0x01,0xf7))
+        assertEquals(listOf(reply), rules.receiveAll(0xf0,0x7e,0x00,0x06,0x01,0xf7))
+        // Another device's number, another universal message, a reply, and a manufacturer message.
+        assertTrue(rules.receiveAll(0xf0,0x7e,0x01,0x06,0x01,0xf7).isEmpty())
+        assertTrue(rules.receiveAll(0xf0,0x7e,0x0f,0x06,0x01,0xf7).isEmpty())
+        assertTrue(rules.receiveAll(0xf0,0x7e,0x7f,0x06,0x03,0xf7).isEmpty())
+        assertTrue(rules.receiveAll(0xf0,0x7f,0x7f,0x06,0x01,0xf7).isEmpty())
+        assertTrue(rules.receiveAll(*reply.toIntArray()).isEmpty())
+        assertTrue(rules.receiveAll(0xf0,0x00,0x20,0x29,0x00,0x70,0xf7).isEmpty())
+        assertTrue(rules.receiveAll(0xf0,0x7e,0x7f,0x06,0x01,0x00,0xf7).isEmpty())
+        assertTrue(lights.snapshot().all { it == 0 })
+    }
+
+    @Test fun brokenIdentityRequestsAreIgnoredAndTheStreamRecovers() {
+        val lights = PeripheralLights()
+        val rules = PeripheralPadProtocol(lights)
+        // Cut off by a new status byte, missing its end, or with an end but no start.
+        assertTrue(rules.receiveAll(0xf0,0x7e,0x7f,0x06,0x90,81,5).isEmpty())
+        assertEquals(5, lights.snapshot()[0])
+        assertTrue(rules.receiveAll(0xf0,0x7e,0x7f,0x06).isEmpty())
+        assertTrue(rules.receiveAll(0x01,0xf2,0xf7).isEmpty())
+        assertTrue(rules.receiveAll(0x7e,0x7f,0x06,0x01,0xf7).isEmpty())
+        // A complete question inside a long SysEx is not a question.
+        assertTrue(rules.receiveAll(0xf0,*IntArray(5000) { 0x7e },0x7e,0x7f,0x06,0x01,0xf7).isEmpty())
+        // Out-of-range windows are ignored without throwing.
+        val request = byteArrayOf(0xf0.toByte(),0x7e,0x7f,0x06,0x01,0xf7.toByte())
+        assertTrue(rules.receive(request,-1,6).isEmpty())
+        assertTrue(rules.receive(request,2,6).isEmpty())
+        assertTrue(rules.receive(request,0,-1).isEmpty())
+        assertEquals(1, rules.receive(request,0,6).size)
+    }
+
+    @Test fun identityRequestsBetweenLightsAndRealtimeBytesKeepEveryMessage() {
+        val lights = PeripheralLights()
+        val rules = PeripheralPadProtocol(lights)
+        val replies = rules.receiveAll(0x90,81,5, 0xf0,0x7e,0xf8,0x7f,0x06,0xfe,0x01,0xf7, 82,6,
+            0x90,83,7, 0xf0,0x7e,0x7f,0x06,0x01,0xf7, 0xb0,104,9)
+        assertEquals(2, replies.size)
+        // SysEx cancels running status, as the MIDI specification requires: the 82,6 after it is not a light.
+        assertEquals(5, lights.snapshot()[0])
+        assertEquals(0, lights.snapshot()[1])
+        assertEquals(7, lights.snapshot()[2])
+        assertEquals(9, lights.snapshot()[64])
+        // A batch of questions gets one reply each.
+        val many = IntArray(6 * 200) { intArrayOf(0xf0,0x7e,0x7f,0x06,0x01,0xf7)[it % 6] }
+        assertEquals(200, rules.receiveAll(*many).size)
+    }
+
     @Test fun lightsUseAllPaletteEntriesAndNeverOwnTouches() {
         val lights = PeripheralLights()
         for (color in 0..127) {
@@ -103,4 +155,8 @@ class PeripheralPadRulesTest {
     }
 
     private fun MidiStreamDecoder.acceptAll(bytes: ByteArray) = accept(bytes, 0, bytes.size)
+    private fun PeripheralPadProtocol.receiveAll(vararg values: Int): List<List<Int>> {
+        val bytes = ByteArray(values.size) { values[it].toByte() }
+        return receive(bytes, 0, bytes.size).map { reply -> reply.map { it.toInt() and 255 } }
+    }
 }

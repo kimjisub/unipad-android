@@ -51,11 +51,13 @@ class UsbPeripheralPortsTest {
         echoed.clear()
     }
 
-    /** Records the exact wire bytes (no Note Off normalization); every message here is three bytes long. */
+    /** Records the exact wire bytes (no Note Off normalization): a SysEx from F0 to F7 is one message, every other message three bytes. */
     private fun recordWire(bytes: ByteArray, offset: Int, count: Int) = synchronized(echoed) {
         for (i in offset until offset + count) {
-            partial.add(bytes[i].toInt() and 255)
-            if (partial.size == 3) { echoed.add(partial.toList()); partial.clear() }
+            val value = bytes[i].toInt() and 255
+            partial.add(value)
+            val complete = if (partial[0] == 0xf0) value == 0xf7 else partial.size == 3
+            if (complete) { echoed.add(partial.toList()); partial.clear() }
         }
     }
 
@@ -83,6 +85,26 @@ class UsbPeripheralPortsTest {
         assertEquals(listOf(listOf(0x90,81,127),listOf(0xb0,104,127),listOf(0x80,81,0),listOf(0xb0,104,0)),
             echoed.toList().filter { it[0] != 0xb0 || it[1] != 111 })
         println("Android port round trip and releases: ${echoed.toList()}")
+    }
+
+    @Test fun identityRequestFromTheComputerIsAnsweredOnceAsALaunchpadMk2() {
+        val connection = connection()
+        connect(connection)
+        val control = observer.openInputPort(1)!!
+        resources.add(control)
+        // Sent the way a computer sends them: a light, the question to every device, another light.
+        val fromComputer = byteArrayOf(4, 0x90.toByte(), 81, 5, 0xf0.toByte(), 0x7e, 0x7f, 0x06, 0x01, 0xf7.toByte(), 0x90.toByte(), 82, 9)
+        control.send(fromComputer, 0, fromComputer.size)
+        await { echoed.contains(MK2_IDENTITY) }
+        await { connection.lights.snapshot()[0] == 5 && connection.lights.snapshot()[1] == 9 }
+        // The peer echoes the reply back to the phone; a reply is not a question, so nothing answers it.
+        Thread.sleep(500)
+        assertTrue(connection.sendCurrent(PadChange(2,true)))
+        await { echoed.contains(listOf(0x90,83,127)) }
+        val fromPhone = echoed.toList().filter { it[0] != 0xb0 || it[1] != 111 }
+        assertEquals(1, fromPhone.count { it == MK2_IDENTITY })
+        assertTrue(fromPhone.indexOf(MK2_IDENTITY) < fromPhone.indexOf(listOf(0x90,83,127)))
+        println("Identity question and reply on Android ports: ${echoed.toList()}")
     }
 
     @Test fun actualInputPortOccupancyIsAnErrorAndCanBeRetriedAfterRelease() {
@@ -179,6 +201,11 @@ class UsbPeripheralPortsTest {
         }
         // Checked outside finally, so a failure above is reported instead of this one.
         assertTrue("the stuck port never closed after the peer read again", devicesClosed.await(15,TimeUnit.SECONDS))
+    }
+
+    private companion object {
+        /** Novation, Launchpad MK2 Programmer's Reference Manual v1.02, "Device Inquiry"; see Mk2Identity. */
+        val MK2_IDENTITY = listOf(0xf0,0x7e,0x00,0x06,0x02,0x00,0x20,0x29,0x69,0x00,0x00,0x00,0x00,0x01,0x03,0x08,0xf7)
     }
 
     private fun UsbPeripheralConnection.sendCurrent(change: PadChange): Boolean {
