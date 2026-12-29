@@ -757,8 +757,12 @@ class FeatureScreen {
         }
         instrumentation.waitForIdleSync()
         // The next test's process saves the rotation the display shows when it starts (see there).
-        DisplaySettings.restoreLockedRotation(device, context, lockedRotationAtStart)
-        cleanPacks()
+        // A failed restore still fails the test, but must not leave this test's packs for the next one.
+        try {
+            DisplaySettings.restoreLockedRotation(device, context, lockedRotationAtStart)
+        } finally {
+            cleanPacks()
+        }
     }
     companion object {
         const val PACK_ID = "basefeatures-pack"

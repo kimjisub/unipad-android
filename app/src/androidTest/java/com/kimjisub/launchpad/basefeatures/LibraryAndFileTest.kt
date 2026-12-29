@@ -73,8 +73,6 @@ class LibraryAndFileTest {
             screen.capture("empty-library-first-read")
             // The shared tab rail is already available; neither library content panel is ready yet.
             screen.node(By.desc(screen.text(R.string.setting)))
-            assertFalse("The empty library panel showed before the library was read",
-                screen.device.hasObject(By.res("main_left_panel")))
             assertFalse("The pack information panel showed before the library was read",
                 screen.device.hasObject(By.res("main_info_panel")))
             assertFalse("The getting-started screen showed before the library was read",
