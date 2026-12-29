@@ -226,6 +226,7 @@ internal object DisplaySettings {
         }
         val applied = if (rotation == null) previous.rotation else "lock $rotation"
         var failure: Throwable? = null
+        if (rotation != null) scopesHoldingRotation++
         try {
             if (size != null) setSize(device, size)
             if (density != null) setDensity(device, density)
@@ -241,9 +242,17 @@ internal object DisplaySettings {
                 setUserRotation(device, previous.size, previous.density, previous.rotation, write = rotation != null)
             } catch (t: Throwable) {
                 failure?.addSuppressed(t) ?: throw t
+            } finally {
+                if (rotation != null) scopesHoldingRotation--
             }
         }
     }
+
+    /**
+     * How many [with] scopes that lock the rotation are open now. Inside one the scope owns the lock
+     * and puts back the one it found when it ends, so [restoreLockedRotation] leaves it alone.
+     */
+    @Volatile private var scopesHoldingRotation = 0
 
     /**
      * The rotation the display is locked to, from the `accelerometer_rotation` and `user_rotation`
@@ -278,9 +287,14 @@ internal object DisplaySettings {
      * bar test refused to change the density. A lock that differs is written again, at most
      * [ROTATION_WRITES] times, no sooner than [ROTATION_READ_LAG_MS] apart; a lock or display that
      * has not settled within [APPLY_TIMEOUT_MS] fails naming what was read.
+     *
+     * Inside a [with] scope that locks the rotation nothing is done either: that scope puts back the
+     * lock it found when it ends. Writing the starting lock there turned the display away from the
+     * scope's landscape lock between a test's own screens, and on a tablet emulator on Android 16
+     * with auto-rotate off the lock of 0 did not hold against the scope's (lock 3 read after 10 s).
      */
     fun restoreLockedRotation(device: UiDevice, context: Context, locked: Int?) {
-        if (locked == null) return
+        if (locked == null || scopesHoldingRotation > 0) return
         val displays = context.getSystemService(android.hardware.display.DisplayManager::class.java)
         fun shown() = displays.getDisplay(android.view.Display.DEFAULT_DISPLAY).rotation
         val start = SystemClock.elapsedRealtime()

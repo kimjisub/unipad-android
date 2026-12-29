@@ -473,7 +473,9 @@ that process started. Below Android 13 the navigation bar rebuilt after a densit
 overlay change also locks the rotation to the one a landscape screen shows. On an Android 12 phone
 a test process started while the home screen was still turning back from reverse landscape, and the
 lock of 270 degrees it left made a later tablet bar test refuse to change the density. A lock or
-display that does not return within 10 seconds fails the closing test, naming what it read.
+display that does not return within 10 seconds fails the closing test, naming what it read. Screens
+closed inside a display change that locks the rotation itself (`DisplaySettings.with` with a
+rotation) leave the lock to that change, which puts back the lock it found when it ends.
 
 `DisplayOverlays` switches the emulated navigation mode and display cutout,
 `emptyLibraryGuideStaysClearOfGestureNavigation` sets the largest font size, and the tablet tests in
