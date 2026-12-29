@@ -97,9 +97,8 @@ class PlayNoticeDeviceTest : BaseUITest() {
         val vm = screen.vm()
         val activity = screen.resumed()
         val panel = device.findObject(By.res("play_options")).visibleBounds
-        for (message in listOf(R.string.autoMappingSaved, R.string.autoMappingFailed,
-            R.string.autoPlayRestored, R.string.autoPlayRestoreFailed, R.string.copied,
-            R.string.traceLogClear)) {
+        // Autoplay results lie over the menu instead (AutoMappingDeviceTest); "copied" is the shared notice left.
+        for (message in listOf(R.string.copied)) {
             val expected = str(message)
             screen.onMain { vm.uiCallback!!.showToast(message) }
             assertTrue("Notice missing: $expected", waitUntil(5000L) {

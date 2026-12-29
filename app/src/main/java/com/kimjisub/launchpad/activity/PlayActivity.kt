@@ -473,13 +473,22 @@ class PlayActivity : BaseActivity() {
 		}
 
 		override fun showToast(resId: Int) {
+			showNotice(getString(resId))
+		}
+
+		override fun showAutoPlayNotice(resId: Int, undo: Boolean) {
 			// Only this change's result takes its starting position. A preceding notice may still be leaving.
-			val from = when (resId) {
-				string.autoMappingSaved, string.autoMappingFailed, string.autoPlayRestored, string.autoPlayRestoreFailed ->
-					controlsTopAtChange.also { controlsTopAtChange = null }
-				else -> null
+			val from = controlsTopAtChange.also { controlsTopAtChange = null }
+			// The change was asked for in the open menu, so its result lies over the menu, which already hides
+			// the pads beneath it; the menu lifts its rows above it.
+			playNotices.show(getString(resId), overMenu = true) { bar ->
+				trackNoticePosition(bar, from)
+				if (undo) {
+					bar.duration = Snackbar.LENGTH_LONG
+					// Undoing what was just done asks nothing more: it is the same swap as restoring.
+					bar.setAction(string.undo) { changeAutoPlay(restore = true) }
+				}
 			}
-			showNotice(getString(resId), from)
 		}
 
 		override fun showStartFailure(resId: Int) {
@@ -579,14 +588,11 @@ class PlayActivity : BaseActivity() {
 				autoPlayChangeDialog?.let { restore ->
 					AppAlertDialog(
 						onDismissRequest = { autoPlayChangeDialog = null },
-						text = { Text(stringResource(if (restore) string.autoPlayRestoreConfirm else string.autoMappingConfirm)) },
+						title = { Text(stringResource(if (restore) string.autoPlayRestoreConfirm else string.autoMappingConfirm)) },
 						confirmButton = {
 							PressOverlayTextButton(enabled = !vm.autoMappingActive, onClick = {
 								autoPlayChangeDialog = null
-								controlsTopAtChange = controlsTop
-								if (restore) vm.restoreAutoPlay() else vm.autoMapping()
-								// A refused change has no result notice to take the position.
-								if (!vm.autoMappingActive) controlsTopAtChange = null
+								changeAutoPlay(restore)
 							}) { Text(stringResource(if (restore) string.autoPlayRestoreApply else string.autoMappingApply)) }
 						},
 						dismissButton = {
@@ -697,8 +703,16 @@ class PlayActivity : BaseActivity() {
 	 * it: a notice over the bottom rows took the tap meant for them (such as "Restore previous autoplay"
 	 * right after a restore) until it went away.
 	 */
-	private fun showNotice(text: CharSequence, controlsAtChange: Int? = null) {
-		playNotices.show(text) { trackNoticePosition(it, controlsAtChange) }
+	private fun showNotice(text: CharSequence) {
+		playNotices.show(text) { trackNoticePosition(it, null) }
+	}
+
+	/** Fits or restores the autoplay; its result notice starts from where the menu rows are now. */
+	private fun changeAutoPlay(restore: Boolean) {
+		controlsTopAtChange = controlsTop
+		if (restore) vm.restoreAutoPlay() else vm.autoMapping()
+		// A refused change has no result notice to take the position.
+		if (!vm.autoMappingActive) controlsTopAtChange = null
 	}
 
 	/**
@@ -2010,20 +2024,15 @@ class PlayActivity : BaseActivity() {
 				Text("→", color = colors.arrow, fontSize = 13.sp)
 			}
 		}
-		Column(
-			modifier = Modifier.fillMaxWidth()
-				.clickable(enabled = !vm.autoMappingActive && vm.autoPlayBackupAvailable) { autoPlayChangeDialog = true }
-				.padding(horizontal = 24.dp, vertical = 10.dp),
-		) {
+		// Without a backup there is nothing to restore; the row appears once fitting has made one.
+		if (vm.autoPlayBackupAvailable) {
 			Text(
 				stringResource(string.autoPlayRestore), color = textColor, fontSize = 13.sp,
-				modifier = Modifier.semantics {
-					if (vm.autoMappingActive || !vm.autoPlayBackupAvailable) disabled()
-				},
+				modifier = Modifier.fillMaxWidth()
+					.clickable(enabled = !vm.autoMappingActive) { autoPlayChangeDialog = true }
+					.padding(horizontal = 24.dp, vertical = 10.dp)
+					.semantics { if (vm.autoMappingActive) disabled() },
 			)
-			if (!vm.autoPlayBackupAvailable) {
-				Text(stringResource(string.autoPlayNoBackup), color = textColor, fontSize = 11.sp)
-			}
 		}
 
 	}

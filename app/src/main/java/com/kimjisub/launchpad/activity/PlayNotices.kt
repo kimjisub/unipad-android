@@ -12,12 +12,13 @@ import com.google.android.material.snackbar.Snackbar
 internal class PlayNotices(private val root: ViewGroup) {
 
     private var menuWidth = 0
-    private class Notice(val bar: Snackbar) {
+    private class Notice(val bar: Snackbar, val overMenu: Boolean) {
         private val margins = bar.view.layoutParams as ViewGroup.MarginLayoutParams
         val originalMargins = Rect(margins.leftMargin, margins.topMargin, margins.rightMargin, margins.bottomMargin)
         val originalGravity = (margins as? FrameLayout.LayoutParams)?.gravity
-        var appliedMenuWidth = 0
-        var appliedOnLeft = false
+        // What this class added to each side, on top of the original margins.
+        var appliedLeft = 0
+        var appliedRight = 0
     }
 
     // A replacement is queued while the previous bar exits. Both must avoid a moving menu.
@@ -34,16 +35,24 @@ internal class PlayNotices(private val root: ViewGroup) {
     fun setMenuWidth(width: Int) {
         if (menuWidth == width) return
         menuWidth = width
+        // A notice over the menu belongs to it; left behind, it would lie over the pads.
+        if (width == 0) notices.filter { it.overMenu }.forEach { it.bar.dismiss() }
         update()
     }
 
-    /** [prepare] runs on the new bar before it is shown, so callers can follow where it sits. */
-    fun show(message: CharSequence, prepare: (Snackbar) -> Unit = {}) {
+    /**
+     * [prepare] runs on the new bar before it is shown, so callers can follow where it sits.
+     * With [overMenu] the notice lies over the bottom of the open menu instead of beside it, so it covers
+     * no pad left visible; the menu makes room for it below its rows.
+     */
+    fun show(message: CharSequence, overMenu: Boolean = false, prepare: (Snackbar) -> Unit = {}) {
         val next = Snackbar.make(root, message, Snackbar.LENGTH_SHORT)
         val text = next.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
         text.maxLines = Int.MAX_VALUE
         text.ellipsize = null
-        val entry = Notice(next)
+        // A tablet's notice is wider than the menu by default.
+        if (overMenu) next.view.minimumWidth = 0
+        val entry = Notice(next, overMenu)
         notices += entry
         next.view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             updateAfterLayout()
@@ -84,28 +93,41 @@ internal class PlayNotices(private val root: ViewGroup) {
             val params = view.layoutParams as ViewGroup.MarginLayoutParams
             // Use the insets actually delivered to Material. Older, fitted windows have already
             // removed system bars from this root, although rootWindowInsets still reports them.
-            val leftInset = (params.leftMargin - originalMargins.left - if (entry.appliedOnLeft) entry.appliedMenuWidth else 0).coerceAtLeast(0)
-            val rightInset = (params.rightMargin - originalMargins.right - if (entry.appliedOnLeft) 0 else entry.appliedMenuWidth).coerceAtLeast(0)
+            val leftInset = (params.leftMargin - originalMargins.left - entry.appliedLeft).coerceAtLeast(0)
+            val rightInset = (params.rightMargin - originalMargins.right - entry.appliedRight).coerceAtLeast(0)
             val otherInset = if (onLeft) rightInset else leftInset
-            val available = root.width - menuWidth - otherInset - originalMargins.left - originalMargins.right
-            // On tablets the notice has a minimum width of its own, so it needs at least that much room as well.
-            val besideMenu = menuWidth > 0 && available >= maxOf(minimumWidth, view.minimumWidth)
-            // The measured panel includes its safe end inset; Material already adds that inset.
-            val reserved = if (besideMenu) (menuWidth - if (onLeft) leftInset else rightInset).coerceAtLeast(0) else 0
-            val gravity = if (besideMenu) Gravity.BOTTOM or Gravity.START else entry.originalGravity
+            val addLeft: Int
+            val addRight: Int
+            val gravity: Int?
+            if (entry.overMenu && menuWidth > 0) {
+                // Everything outside the menu is kept clear: the notice spans the menu, from its edge to Material's inset.
+                val outside = (root.width - menuWidth - otherInset).coerceAtLeast(0)
+                addLeft = if (onLeft) 0 else outside
+                addRight = if (onLeft) outside else 0
+                gravity = Gravity.BOTTOM or Gravity.END
+            } else {
+                val available = root.width - menuWidth - otherInset - originalMargins.left - originalMargins.right
+                // On tablets the notice has a minimum width of its own, so it needs at least that much room as well.
+                val besideMenu = menuWidth > 0 && available >= maxOf(minimumWidth, view.minimumWidth)
+                // The measured panel includes its safe end inset; Material already adds that inset.
+                val reserved = if (besideMenu) (menuWidth - if (onLeft) leftInset else rightInset).coerceAtLeast(0) else 0
+                addLeft = if (onLeft) reserved else 0
+                addRight = if (onLeft) 0 else reserved
+                gravity = if (besideMenu) Gravity.BOTTOM or Gravity.START else entry.originalGravity
+            }
             val frame = params as? FrameLayout.LayoutParams
-            if (entry.appliedMenuWidth != reserved || entry.appliedOnLeft != onLeft ||
+            if (entry.appliedLeft != addLeft || entry.appliedRight != addRight ||
                 (frame != null && gravity != null && frame.gravity != gravity)) {
                 // Material remembers these as the original margins, then adds the system insets.
                 // Reusing the already inset margins would add those insets again on each resize.
                 params.setMargins(
-                    originalMargins.left + if (onLeft) reserved else 0,
+                    originalMargins.left + addLeft,
                     originalMargins.top,
-                    originalMargins.right + if (onLeft) 0 else reserved,
+                    originalMargins.right + addRight,
                     originalMargins.bottom,
                 )
-                entry.appliedMenuWidth = reserved
-                entry.appliedOnLeft = onLeft
+                entry.appliedLeft = addLeft
+                entry.appliedRight = addRight
                 if (frame != null && gravity != null) frame.gravity = gravity
                 view.layoutParams = params
             }
