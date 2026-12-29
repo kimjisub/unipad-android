@@ -82,8 +82,9 @@ class PackEditDeviceTest : BaseUITest() {
         }
     }
 
+    // ActivityMonitor.onStartActivity needs API 26.
     @Test
-    @SdkSuppress(minSdkVersion = 26) // ActivityMonitor.onStartActivity
+    @SdkSuppress(minSdkVersion = 26)
     fun aSoundAddedAndATitleChangedAreSavedReadAgainAndShownOnTheMainScreen() {
         val picked = File(context.cacheDir, "my kick.wav").apply { writeBytes(TestUniPack.silentWav(230)) }
         val before = hashes()
