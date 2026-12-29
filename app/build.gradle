@@ -365,6 +365,15 @@ dependencies {
 	implementation 'com.orhanobut:logger:2.2.0'
 	implementation 'net.lingala.zip4j:zip4j:2.11.6'
 	implementation 'com.squareup.okhttp3:okhttp:5.5.1'
+	constraints {
+		// OkHttp 5.5.1 brings Okio 3.18.1, whose ByteString.base64() and base64Url() give
+		// different output to libraries compiled against Okio 3.17 or earlier (fixed in 3.18.2 and 3.19.0).
+		implementation('com.squareup.okio:okio:3.19.0') {
+			because 'Okio 3.19.0 restores base64Url() for callers compiled against older Okio, ' +
+				'always verifies AES/GCM and AES/CCM tags in CipherSource, ' +
+				'and fixes HMAC with segmented keys and ZIP64 offsets in FileSystem.openZip'
+		}
+	}
 	//noinspection GradleDependency
 	implementation 'com.google.android.gms:play-services-oss-licenses:17.5.2'
 	// Lets the pack list fetch a newer Play build in the background and install it when asked
