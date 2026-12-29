@@ -100,6 +100,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -1999,6 +2002,16 @@ class PlayActivity : BaseActivity() {
 
 	@Composable
 	private fun AutoMappingRow(colors: AutoMappingColors, textColor: Color, tint: Color) {
+		// The result notice lies over the menu's bottom and the menu lifts its rows by the notice's height. A row
+		// pressed while partly below the menu's edge comes wholly into view first, or that part would stay under it.
+		val scope = rememberCoroutineScope()
+		fun Modifier.wholeWhenPressed(requester: BringIntoViewRequester, enabled: Boolean, onClick: () -> Unit) =
+			bringIntoViewRequester(requester).clickable(enabled = enabled) {
+				scope.launch { requester.bringIntoView() }
+				onClick()
+			}
+		val mappingInView = remember { BringIntoViewRequester() }
+		val restoreInView = remember { BringIntoViewRequester() }
 		Spacer(modifier = Modifier.height(6.dp))
 		if (vm.autoMappingActive) {
 			Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
@@ -2016,7 +2029,7 @@ class PlayActivity : BaseActivity() {
 				modifier = Modifier
 					.fillMaxWidth()
 					.focusRing()
-					.clickable { autoPlayChangeDialog = false }
+					.wholeWhenPressed(mappingInView, enabled = true) { autoPlayChangeDialog = false }
 					.padding(horizontal = 24.dp, vertical = 10.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
@@ -2029,7 +2042,7 @@ class PlayActivity : BaseActivity() {
 			Text(
 				stringResource(string.autoPlayRestore), color = textColor, fontSize = 13.sp,
 				modifier = Modifier.fillMaxWidth()
-					.clickable(enabled = !vm.autoMappingActive) { autoPlayChangeDialog = true }
+					.wholeWhenPressed(restoreInView, enabled = !vm.autoMappingActive) { autoPlayChangeDialog = true }
 					.padding(horizontal = 24.dp, vertical = 10.dp)
 					.semantics { if (vm.autoMappingActive) disabled() },
 			)

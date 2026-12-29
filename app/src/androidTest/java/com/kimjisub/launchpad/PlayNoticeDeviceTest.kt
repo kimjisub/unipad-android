@@ -70,6 +70,12 @@ class PlayNoticeDeviceTest : BaseUITest() {
         }
     }
 
+    /** The whole notice frame on screen. */
+    private fun noticeOnScreen(activity: Activity): Rect {
+        val bar = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text).parent.parent as View
+        return IntArray(2).also(bar::getLocationOnScreen).let { (x, y) -> Rect(x, y, x + bar.width, y + bar.height) }
+    }
+
     @Test
     fun nativePhoneNoticeLeavesTheMenuClear() = checkNotice("native_phone", null, 0, "ko", 1f)
 
@@ -284,14 +290,23 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 val restore = device.findObject(selector) ?: device.findObject(By.res("play_options"))
                     ?.scrollUntil(Direction.DOWN, Until.findObject(selector))
                 assertTrue("Restore row missing", restore != null)
-                val bounds = restore!!.visibleBounds
                 val activity = screen.resumed()
-                val vm = screen.vm()
-                screen.onMain { vm.restoreAutoPlay() }
+                // Restore the way a player does: the pressed row comes wholly into view before its confirmation.
+                restore!!.click()
+                val apply = device.wait(Until.findObject(By.text(str(R.string.autoPlayRestoreApply))), 5000L)
+                assertTrue("Restore confirmation missing", apply != null)
+                apply!!.click()
                 assertTrue("Restore notice did not appear", waitUntil(5000L) {
                     screen.onMain { readyNotice(activity) != null }
                 })
-                // Nothing slow between the notice appearing and the tap: the notice hides after about 1.5 s.
+                // The notice lies over the menu's bottom and the rows move up above it: press Restore where it is now.
+                val notice = screen.onMain { noticeOnScreen(activity) }
+                var bounds = Rect()
+                assertTrue("Restore row did not settle above the notice $notice", waitUntil(1000L) {
+                    val now = device.findObject(selector)?.visibleBounds ?: return@waitUntil false
+                    (now == bounds && now.centerY() < notice.top).also { bounds = now }
+                })
+                // Nothing slow between the notice appearing and the tap: the notice hides after a few seconds.
                 assertTrue("Notice must still be showing when restore is pressed", screen.onMain {
                     readyNotice(activity) != null
                 })
