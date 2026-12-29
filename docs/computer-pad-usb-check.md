@@ -175,7 +175,10 @@ only the Launchpads that answer, such as Amethyst, need it. The tool above canno
 
 1. With the phone connected, open a light show program that finds Launchpads this way. Record its
    name and version.
-2. Expected: it lists the phone as a Launchpad MK2, and its lights appear on the phone.
+2. Expected: it lists the phone as a Launchpad MK2. Lights appear on the phone only from programs
+   that send them as note or control messages. The phone does not read the Launchpad MK2 RGB SysEx
+   lights (`F0 00 20 29 02 18 0B …` and the like), which Amethyst uses, so Amethyst's lights do not
+   appear yet. Record which kind the program sends and what the phone shows.
 3. Open the program before pressing **Connect** on the phone, then connect. The phone does not
    answer until it is connected; record whether and when the program lists it.
 
@@ -210,4 +213,4 @@ its evidence files.
 | 7.1 Inside the phone | figures, missing 0, out of order 0 | | | |
 | 7.2 Round trip | not measured | | | |
 | 7.3 Touch to sound, light to screen | not measured | | | |
-| 8. Light show program lists the phone | listed as Launchpad MK2, lights arrive | | | |
+| 8. Light show program lists the phone | listed as Launchpad MK2; lights only from note/control messages, not MK2 RGB SysEx | | | |
