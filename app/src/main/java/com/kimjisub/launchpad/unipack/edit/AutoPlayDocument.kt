@@ -10,18 +10,33 @@ import com.kimjisub.launchpad.unipack.struct.AutoPlay
  * and [turn] says which of the pad's sounds it plays. [gapMs] is the wait until the next press, null for
  * the last one. [element] is the press's place in [AutoPlayReading.elements].
  */
-data class AutoPlayStep(val id: Int, val pad: PadPlace, val turn: Int, val gapMs: Long?, val element: Int)
+data class AutoPlayStep(
+	override val id: Int, val pad: PadPlace, val turn: Int, val gapMs: Long?, val element: Int,
+	/** The pad stays down until [holdMs] later, or until its next press where that is null. */
+	val held: Boolean = false, val holdMs: Long? = null,
+) : AutoPlayRow
 
-/** What the auto play means with a given sound table. */
-class AutoPlayReading(val elements: List<AutoPlay.Element>, val steps: List<AutoPlayStep>)
+/** A line that moves the song to [chain]. */
+data class ChainMove(override val id: Int, val chain: Int) : AutoPlayRow
+
+/** What the editor lists of the auto play, in the file's order. */
+sealed interface AutoPlayRow {
+	val id: Int
+}
+
+/** What the auto play means with a given sound table. [leadMs] is the wait before the first press. */
+class AutoPlayReading(val elements: List<AutoPlay.Element>, val steps: List<AutoPlayStep>, val rows: List<AutoPlayRow> = steps, val leadMs: Long = 0)
 
 /**
  * The pack's autoPlay file. Editing a step touches only its own lines: releases, chain lines and lines
  * that are not read keep their place, and a chain moved by a sound is never written down.
  */
-class AutoPlayDocument private constructor(internal val text: PackText, private val grid: PackGrid, private val read: Map<Int, AutoPlayLine>) {
+class AutoPlayDocument private constructor(internal val text: PackText, internal val grid: PackGrid, private val read: Map<Int, AutoPlayLine>) {
 
 	internal constructor(text: PackText, grid: PackGrid) : this(text, grid, text.lines.associate { it.id to AutoPlayLine.read(it.text, grid) })
+
+	/** The same lines read for another pack size. */
+	fun withGrid(grid: PackGrid): AutoPlayDocument = if (grid == this.grid) this else AutoPlayDocument(text, grid)
 
 	/** Reads the steps; [wormholeOf] answers the chain move of the sound a press plays. */
 	fun read(wormholeOf: (PadPlace, Int) -> Int): AutoPlayReading {
@@ -29,19 +44,37 @@ class AutoPlayDocument private constructor(internal val text: PackText, private 
 		val timeline = AutoPlayTimeline(elements, grid) { c, x, y, turn -> wormholeOf(PadPlace(c, x, y), turn) }
 		val presses = ArrayList<Pair<Int, Int>>() // line id to element index
 		val waits = ArrayList<Long>()
+		val holds = HashMap<Int, Long?>() // line id to length; no entry for a press that lets go at once
+		val down = HashMap<Pair<Int, Int>, Pair<Int, Long>>() // place to the line that holds it and since when
+		var lead = 0L
+		var sum = 0L
 		for (line in text.lines) {
-			val command = read.getValue(line.id)
-			if (command is AutoPlayLine.Press) {
-				presses.add(line.id to elements.size)
-				waits.add(0)
-			} else if (command is AutoPlayLine.Wait && waits.isNotEmpty()) waits[waits.lastIndex] += command.ms
-			timeline.add(command)
+			when (val command = read.getValue(line.id)) {
+				is AutoPlayLine.Press -> {
+					presses.add(line.id to elements.size)
+					waits.add(0)
+					if (command.release) down.remove(command.x to command.y) else {
+						holds[line.id] = null
+						down[command.x to command.y] = line.id to sum
+					}
+				}
+				is AutoPlayLine.Release -> down.remove(command.x to command.y)?.let { (id, since) -> holds[id] = maxOf(0, sum - since) }
+				is AutoPlayLine.Wait -> {
+					sum += command.ms
+					if (waits.isEmpty()) lead += command.ms else waits[waits.lastIndex] += command.ms
+				}
+				else -> {}
+			}
+			timeline.add(read.getValue(line.id))
 		}
 		timeline.finish()
-		return AutoPlayReading(elements, presses.mapIndexed { i, (id, element) ->
+		val steps = presses.mapIndexed { i, (id, element) ->
 			val on = elements[element] as AutoPlay.Element.On
-			AutoPlayStep(id, PadPlace(on.currChain, on.x, on.y), on.num, waits[i].takeIf { i < presses.lastIndex }, element)
-		})
+			AutoPlayStep(id, PadPlace(on.currChain, on.x, on.y), on.num, waits[i].takeIf { i < presses.lastIndex }, element, id in holds, holds[id])
+		}
+		val byId = steps.associateBy { it.id }
+		val rows = text.lines.mapNotNull { line -> byId[line.id] ?: (read[line.id] as? AutoPlayLine.Chain)?.let { ChainMove(line.id, it.chain) } }
+		return AutoPlayReading(elements, steps, rows, lead)
 	}
 
 	/**
@@ -109,7 +142,7 @@ class AutoPlayDocument private constructor(internal val text: PackText, private 
 		return AutoPlayDocument(text.with(text.lines.filter { it.id !in removed }), grid, read - removed)
 	}
 
-	private fun heldBefore(at: Int, press: AutoPlayLine.Press): Boolean {
+	internal fun heldBefore(at: Int, press: AutoPlayLine.Press): Boolean {
 		for (line in text.lines.subList(0, at).asReversed()) {
 			val command = read.getValue(line.id)
 			if (command is AutoPlayLine.Release && command.x == press.x && command.y == press.y) return false

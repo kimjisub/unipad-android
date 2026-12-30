@@ -61,7 +61,6 @@ internal fun inKeyLedOrder(files: List<PackFileNames.Entry>): List<PackFileNames
 
 class UniPackFolder(val rootFolder: File) : UniPack() {
 	private companion object {
-		const val MAX_GRID_SIZE = 64
 		val ROUND_TOKENS = setOf("*", "mc")
 		val INFO_KEYS = setOf("title", "producerName", "buttonX", "buttonY", "chain")
 		const val LOGO_TOKEN = "l"
@@ -110,7 +109,8 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 	internal var keySoundFile: File? = null
 		private set
 	private val grid get() = PackGrid(chain, buttonX, buttonY)
-	private var keyLedDir: File? = null
+	internal var keyLedDir: File? = null
+		private set
 	var autoPlayFile: File? = null
 		private set
 	override val id: String
@@ -276,13 +276,13 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 		if (gridY == 0) reportInfo("info : buttonY was missing", "buttonY", PackIssue.Reason.MISSING_VALUE)
 		if (gridX == null || gridY == null) criticalError = true
 		if (chainValue == null) reportInfo("info : chain was missing", "chain", PackIssue.Reason.MISSING_VALUE)
-		if (chain !in 1..24) {
+		if (chain !in 1..PackGrid.MAX_CHAINS) {
 			reportInfo("info : chain out of range", "chain")
 			criticalError = true
 		}
 		// Same bound as iOS: a negative value threw NegativeArraySizeException in the table
 		// allocation and a huge one allocated chain * x * y cells.
-		if (buttonX !in 0..MAX_GRID_SIZE || buttonY !in 0..MAX_GRID_SIZE) {
+		if (buttonX !in 0..PackGrid.MAX_SIDE || buttonY !in 0..PackGrid.MAX_SIDE) {
 			reportInfo("info : buttonX/buttonY out of range", "buttonX")
 			criticalError = true
 		}

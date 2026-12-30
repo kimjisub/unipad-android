@@ -4,8 +4,11 @@ import com.kimjisub.launchpad.audio.AudioExclusion
 import com.kimjisub.launchpad.audio.AudioFileFacts
 import com.kimjisub.launchpad.audio.AudioInspection
 import com.kimjisub.launchpad.tool.SoundDurationReader
+import com.kimjisub.launchpad.unipack.PackGrid
 import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.edit.ChainMove
 import com.kimjisub.launchpad.unipack.edit.InfoField
+import com.kimjisub.launchpad.unipack.edit.OutsideGrid
 import com.kimjisub.launchpad.unipack.edit.PadPlace
 import com.kimjisub.launchpad.unipack.runner.AudioEngineOwnership
 import com.kimjisub.launchpad.unipack.runner.PackEditPlayer
@@ -180,7 +183,7 @@ class PackEditViewModelTest {
 		assertEquals("another a", File(root, "sounds/a_2.wav").readText())
 		assertEquals("a.wav", File(root, "sounds/a.wav").readText())
 		assertFalse(File(root, "sounds/broken.wav").exists())
-		assertTrue(vm.packSounds.any { it.first == "my_kick.wav" })
+		assertTrue(vm.packSounds.any { it.name == "my_kick.wav" })
 		// Undo reaches back past the save.
 		vm.undo()
 		assertTrue(vm.changed)
@@ -195,10 +198,10 @@ class PackEditViewModelTest {
 	}
 
 	@Test
-	fun aPackSoundIsNamedDirectlyOrCopiedWhenItsNameHasSpaces() {
+	fun aPackSoundIsNamedDirectlyOrRenamedWhenItsNameHasSpaces() {
 		val vm = open()
 		vm.chooseChain(2)
-		for ((name, file) in vm.packSounds) vm.addPackSound(name, file)
+		for (sound in vm.packSounds) vm.addPackSound(sound)
 		assertEquals(listOf("a.wav", "b.wav", "with_space.wav"), names(vm))
 		vm.save()
 		assertEquals(3, UniPackFolder(root).load().loadDetail().soundTable!![2][0][0]!!.size)
@@ -374,5 +377,228 @@ class PackEditViewModelTest {
 		vm.addSounds(listOf(SoundSource({ "x.wav" }) { throw IOException("write failed: ENOSPC (No space left on device)") }))
 		assertEquals(Message.SOUND_NO_SPACE, message(vm))
 		assertFalse(vm.changed)
+	}
+
+	// The pack's size
+
+	private fun PackEditViewModel.size(chains: Int = grid.chains, rows: Int = grid.rows, columns: Int = grid.columns) = structure.setGrid(PackGrid(chains, rows, columns))
+
+	@Test
+	fun aSizeThatLeavesSomethingOutAsksWithNumbersAndIsUndone() {
+		val vm = open(autoPlay = "t 1 1\nd 100\nc 2\nt 1 1\n")
+		vm.chooseTab(Tab.INFO)
+		vm.size(rows = 5)
+		assertNull(vm.structure.confirm)
+		assertEquals(PackGrid(3, 5, 5), vm.grid)
+		vm.chooseChain(2)
+		vm.size(chains = 1, columns = 1)
+		assertEquals(PackGrid(3, 5, 5), vm.grid)
+		assertEquals(OutsideGrid(sounds = 2, presses = 1, lights = 0), (vm.structure.confirm as EditConfirm.Shrink).outside)
+		vm.structure.dismiss()
+		assertEquals(PackGrid(3, 5, 5), vm.grid)
+		vm.size(chains = 1, columns = 1)
+		vm.structure.confirmed()
+		assertEquals(PackGrid(1, 5, 1), vm.grid)
+		assertEquals("The screen shows a chain that is there", 0, vm.chain)
+		vm.save()
+		assertEquals(Message.SAVED, message(vm))
+		vm.undo()
+		assertEquals("Presses on the size undo as one", PackGrid(3, 4, 5), vm.grid)
+		assertEquals(listOf(0, 1), vm.steps.map { it.pad.chain })
+		vm.redo()
+		assertEquals(PackGrid(1, 5, 1), vm.grid)
+		for (bad in listOf(PackGrid(0, 1, 1), PackGrid(25, 1, 1), PackGrid(1, 0, 1), PackGrid(1, 1, 65))) vm.structure.setGrid(bad)
+		assertEquals(PackGrid(1, 5, 1), vm.grid)
+	}
+
+	@Test
+	fun thePadShapeChangesAndUndoes() {
+		val vm = open()
+		vm.structure.setSquare(true)
+		assertFalse(vm.changed)
+		vm.structure.setSquare(false)
+		assertFalse(vm.draft!!.info.squareButton)
+		vm.undo()
+		assertFalse(vm.changed)
+	}
+
+	// Whole pads
+
+	@Test
+	fun aPadIsCopiedToTheNextOnePressedAlsoOnAnotherChain() {
+		val vm = open()
+		val copy = Placing.CopyPad(vm.pad)
+		vm.structure.toggle(copy)
+		vm.chooseChain(2)
+		assertEquals("A chain is only shown", copy, vm.structure.placing)
+		tap(vm, 3, 3)
+		assertNull(vm.structure.placing)
+		assertEquals(PadPlace(2, 3, 3), vm.pad)
+		assertEquals(listOf("a.wav", "b.wav"), names(vm))
+		assertEquals(listOf("a.wav", "b.wav"), names(vm, PadPlace(0, 0, 0)))
+		vm.structure.toggle(Placing.MovePad(vm.pad))
+		tap(vm, 0, 0)
+		assertEquals(emptyList<String>(), names(vm, PadPlace(2, 3, 3)))
+		vm.structure.clearPad()
+		assertEquals(emptyList<String>(), names(vm))
+		repeat(3) { vm.undo() }
+		assertFalse(vm.changed)
+	}
+
+	@Test
+	fun aChainIsCopiedToTheNextOnePressed() {
+		val vm = open()
+		vm.structure.toggle(Placing.CopyChain(0))
+		vm.chooseChain(1)
+		assertEquals(1, vm.chain)
+		assertEquals(names(vm, PadPlace(0, 0, 0)), names(vm, PadPlace(1, 0, 0)))
+		assertEquals(listOf("b.wav"), names(vm, PadPlace(1, 0, 1)))
+	}
+
+	@Test
+	fun whatWaitsForAPadEndsWithBackAnotherTabOrTheSameButton() {
+		val vm = open()
+		val copy = Placing.CopyPad(vm.pad)
+		vm.structure.toggle(copy)
+		assertFalse("Back ends it first", vm.leave())
+		assertNull(vm.structure.placing)
+		assertTrue(vm.leave())
+		vm.structure.toggle(copy)
+		vm.structure.toggle(copy)
+		assertNull(vm.structure.placing)
+		vm.structure.toggle(copy)
+		vm.chooseTab(Tab.AUTO_PLAY)
+		assertNull(vm.structure.placing)
+	}
+
+	// Sound files
+
+	private fun PackEditViewModel.packSound(name: String) = packSounds.first { it.name == name }
+
+	@Test
+	fun aSoundOfThePackIsRenamedReplacedAndRemoved() {
+		val vm = open()
+		val edits = vm.structure
+		val before = contents()
+		edits.choosePackSound(vm.packSound("b.wav"))
+		assertFalse(edits.nameFree(edits.packSound!!, "A"))
+		edits.renameSound(edits.packSound!!, "snare")
+		assertEquals("snare.wav", edits.packSound!!.name)
+		assertEquals(listOf("a.wav", "snare.wav"), names(vm))
+		edits.replacementPickerOpened()
+		edits.replaceSound(SoundSource({ "x.wav" }) { "broken".byteInputStream() })
+		assertEquals(Message.SOUND_UNREADABLE, message(vm))
+		edits.replacementPickerOpened()
+		edits.replaceSound(SoundSource({ "x.wav" }) { "new b".byteInputStream() })
+		assertEquals("new b", edits.packSound!!.file.readText())
+		assertEquals(before, contents())
+		vm.save()
+		assertEquals(Message.SAVED, message(vm))
+		assertEquals("new b", File(root, "sounds/snare.wav").readText())
+		edits.askToRemoveSound(edits.packSound!!)
+		assertEquals(3, (edits.confirm as EditConfirm.RemoveSound).pads)
+		edits.confirmed()
+		assertNull(edits.packSound)
+		vm.save()
+		assertEquals(Message.SAVED, message(vm))
+		assertFalse(File(root, "sounds/snare.wav").exists())
+		repeat(3) { vm.undo() }
+		assertFalse(vm.canUndo)
+		vm.save()
+		assertEquals(Message.SAVED, message(vm))
+		assertEquals("Undone past two saves, with the sound's old bytes", before, contents())
+	}
+
+	@Test
+	fun unusedSoundsAreCountedAndRemovedTogether() {
+		val vm = open()
+		assertEquals(1, vm.structure.unusedSounds)
+		vm.structure.askToRemoveUnused()
+		assertEquals(EditConfirm.RemoveUnused(1), vm.structure.confirm)
+		vm.structure.confirmed()
+		assertEquals(listOf("a.wav", "b.wav"), vm.packSounds.map { it.name })
+		vm.structure.askToRemoveUnused()
+		assertNull(vm.structure.confirm)
+	}
+
+	@Test
+	fun aPadsSoundGivesWayToAnotherOfThePack() {
+		val vm = open()
+		val id = vm.sounds(vm.pad)[1].mapped.id
+		vm.chooseSound(id)
+		vm.structure.usePackSound(vm.packSound("with space.wav"))
+		assertEquals(listOf("a.wav", "with_space.wav"), names(vm))
+		assertEquals("Repeat and chain stay", -1L to 1, vm.sounds(vm.pad)[1].mapped.let { it.loop to it.wormhole })
+	}
+
+	// Single steps
+
+	@Test
+	fun anAutoPlayIsMadeByPressingPads() {
+		val vm = open(autoPlay = null)
+		vm.chooseTab(Tab.AUTO_PLAY)
+		vm.structure.toggle(Placing.StepAfter)
+		tap(vm, 0, 1)
+		vm.chooseChain(1)
+		tap(vm, 0, 0)
+		tap(vm, 0, 0)
+		assertEquals(listOf(PadPlace(0, 0, 1), PadPlace(1, 0, 0), PadPlace(1, 0, 0)), vm.steps.map { it.pad })
+		assertEquals(vm.steps.last().id, vm.stepId)
+		vm.structure.toggle(Placing.StepAfter)
+		tap(vm, 3, 3)
+		assertEquals(3, vm.steps.size)
+		vm.save()
+		assertEquals(Message.SAVED, message(vm))
+		assertEquals("t 1 2\nd 200\nc 2\nt 1 1\nd 200\nt 1 1\n", File(root, "autoPlay").readText())
+	}
+
+	@Test
+	fun aStepsPadHoldAndPlaceInTheOrderChange() {
+		val vm = open()
+		vm.chooseTab(Tab.AUTO_PLAY)
+		val second = vm.steps[1].id
+		vm.chooseStep(second)
+		vm.structure.toggle(Placing.StepPad)
+		vm.chooseChain(1)
+		tap(vm, 0, 0)
+		assertNull("The other steps would play other sounds: it asks", vm.structure.placing)
+		assertEquals(1, (vm.structure.confirm as EditConfirm.OtherSounds).count)
+		assertEquals(PadPlace(0, 0, 1), vm.steps[1].pad)
+		vm.structure.confirmed()
+		assertEquals(listOf(PadPlace(0, 0, 0), PadPlace(1, 0, 0), PadPlace(0, 0, 0)), vm.steps.map { it.pad })
+		vm.undo()
+		vm.structure.setHold(second, 20)
+		assertEquals(20L, vm.steps[1].holdMs)
+		vm.structure.setHold(second, null)
+		assertFalse(vm.steps[1].held)
+		vm.structure.moveStep(second, later = false)
+		assertEquals(listOf(second, vm.steps[1].id), vm.steps.take(2).map { it.id })
+		vm.structure.moveStep(second, later = false)
+		assertEquals("The first one cannot come earlier", second, vm.steps[0].id)
+		vm.structure.setLead(500)
+		vm.structure.addChainMove(vm.steps[1].id, 2)
+		assertEquals(listOf(0, 2, 2), vm.steps.map { it.pad.chain })
+		val move = vm.autoPlayRows.filterIsInstance<ChainMove>().single()
+		vm.structure.setChainMove(move.id, 1)
+		vm.structure.removeChainMove(move.id)
+		assertEquals("d 500\nt 1 2\nd 100\nt 1 1\nd 30\nt 1 1\n", vm.draft!!.autoPlay!!.text.content())
+	}
+
+	@Test
+	fun theWholeAutoPlayIsRemovedAfterAsking() {
+		val vm = open()
+		vm.chooseTab(Tab.AUTO_PLAY)
+		vm.structure.askToClear()
+		vm.structure.confirmed()
+		assertTrue(vm.steps.isEmpty())
+		vm.save()
+		assertEquals(Message.SAVED, message(vm))
+		assertFalse(File(root, "autoPlay").exists())
+		assertTrue(vm.hasPreviousAutoPlay)
+		vm.undo()
+		assertEquals(3, vm.steps.size)
+		vm.save()
+		assertEquals(Message.SAVED, message(vm))
+		assertTrue(File(root, "autoPlay").exists())
 	}
 }

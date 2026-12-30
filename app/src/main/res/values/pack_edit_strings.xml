@@ -59,6 +59,60 @@
         <item quantity="one">%1$d press</item>
         <item quantity="other">%1$d presses</item>
     </plurals>
+    <!-- How many pads the pack has from top to bottom, and from left to right. -->
+    <string name="pack_edit_rows">Rows</string>
+    <string name="pack_edit_columns">Columns</string>
+    <string name="pack_edit_one_fewer">%1$s, one fewer</string>
+    <string name="pack_edit_one_more">%1$s, one more</string>
+    <string name="pack_edit_pad_shape">Pad shape</string>
+    <string name="pack_edit_square">Square</string>
+    <string name="pack_edit_stretched">Fill the screen</string>
+    <!-- Over what a smaller pack size leaves out: sounds, presses and lights, each with its number. -->
+    <string name="pack_edit_shrink_title">Left out at this size</string>
+    <string name="pack_edit_shrink">Make smaller</string>
+    <string name="pack_edit_copy_pad">Copy pad</string>
+    <string name="pack_edit_move_pad">Move pad</string>
+    <string name="pack_edit_clear_pad">Clear pad</string>
+    <string name="pack_edit_copy_chain">Copy chain</string>
+    <!-- The pad's chosen sound gives way to this one. -->
+    <string name="pack_edit_use_sound">Use %1$s instead</string>
+    <string name="pack_edit_replace_file">Replace file</string>
+    <string name="pack_edit_rename">Rename</string>
+    <string name="pack_edit_delete_sound">Delete from pack</string>
+    <string name="pack_edit_delete_sound_title">Delete %1$s?</string>
+    <string name="pack_edit_name">Name</string>
+    <string name="pack_edit_name_taken">Name already in use</string>
+    <string name="pack_edit_unused">Not used</string>
+    <!-- One step is one press of the autoplay. -->
+    <string name="pack_edit_step_before">Add step before</string>
+    <string name="pack_edit_step_after">Add step after</string>
+    <string name="pack_edit_step_pad">Change pad</string>
+    <string name="pack_edit_step_hold">Hold</string>
+    <string name="pack_edit_step_tap">Tap</string>
+    <string name="pack_edit_step_earlier">Move earlier</string>
+    <string name="pack_edit_step_later">Move later</string>
+    <string name="pack_edit_step_chain">Change chain from here</string>
+    <string name="pack_edit_add_step">Add steps</string>
+    <!-- The wait before the first press. -->
+    <string name="pack_edit_lead">Before the start</string>
+    <string name="pack_edit_remove_chain_move">Remove chain change</string>
+    <string name="pack_edit_clear_auto_play">Delete all autoplay</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d light</item>
+        <item quantity="other">%1$d lights</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="one">On %1$d pad</item>
+        <item quantity="other">On %1$d pads</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="one">Delete %1$d unused sound</item>
+        <item quantity="other">Delete %1$d unused sounds</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="one">%1$d other step will play a different sound</item>
+        <item quantity="other">%1$d other steps will play a different sound</item>
+    </plurals>
 	<string name="autoMapping">Auto Mapping</string>
 	<string name="autoPlayRestore">Restore previous autoplay</string>
 </resources>

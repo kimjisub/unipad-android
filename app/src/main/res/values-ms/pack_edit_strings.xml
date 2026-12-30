@@ -49,6 +49,51 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">%1$d tekan</item>
     </plurals>
+    <string name="pack_edit_rows">Baris</string>
+    <string name="pack_edit_columns">Lajur</string>
+    <string name="pack_edit_one_fewer">%1$s, kurang satu</string>
+    <string name="pack_edit_one_more">%1$s, tambah satu</string>
+    <string name="pack_edit_pad_shape">Bentuk pad</string>
+    <string name="pack_edit_square">Segi empat sama</string>
+    <string name="pack_edit_stretched">Penuhi skrin</string>
+    <string name="pack_edit_shrink_title">Tidak termasuk pada saiz ini</string>
+    <string name="pack_edit_shrink">Kecilkan</string>
+    <string name="pack_edit_copy_pad">Salin pad</string>
+    <string name="pack_edit_move_pad">Alihkan pad</string>
+    <string name="pack_edit_clear_pad">Kosongkan pad</string>
+    <string name="pack_edit_copy_chain">Salin rantai</string>
+    <string name="pack_edit_use_sound">Guna %1$s sebagai ganti</string>
+    <string name="pack_edit_replace_file">Ganti fail</string>
+    <string name="pack_edit_rename">Namakan semula</string>
+    <string name="pack_edit_delete_sound">Padam daripada pek</string>
+    <string name="pack_edit_delete_sound_title">Padam %1$s?</string>
+    <string name="pack_edit_name">Nama</string>
+    <string name="pack_edit_name_taken">Nama sudah digunakan</string>
+    <string name="pack_edit_unused">Tidak digunakan</string>
+    <string name="pack_edit_step_before">Tambah langkah sebelum</string>
+    <string name="pack_edit_step_after">Tambah langkah selepas</string>
+    <string name="pack_edit_step_pad">Tukar pad</string>
+    <string name="pack_edit_step_hold">Tahan</string>
+    <string name="pack_edit_step_tap">Ketik</string>
+    <string name="pack_edit_step_earlier">Awalkan</string>
+    <string name="pack_edit_step_later">Lewatkan</string>
+    <string name="pack_edit_step_chain">Tukar rantai dari sini</string>
+    <string name="pack_edit_add_step">Tambah langkah</string>
+    <string name="pack_edit_lead">Sebelum mula</string>
+    <string name="pack_edit_remove_chain_move">Buang pertukaran rantai</string>
+    <string name="pack_edit_clear_auto_play">Padam semua main auto</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">%1$d lampu</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="other">Pada %1$d pad</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="other">Padam %1$d bunyi yang tidak digunakan</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="other">%1$d langkah lain akan memainkan bunyi berbeza</item>
+    </plurals>
 	<string name="autoMapping">Pemetaan Automatik</string>
 	<string name="autoPlayRestore">Pulihkan main automatik sebelumnya</string>
 </resources>

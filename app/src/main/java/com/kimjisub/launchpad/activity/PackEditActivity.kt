@@ -44,6 +44,10 @@ class PackEditActivity : BaseActivity() {
 		if (::vm.isInitialized) vm.addSounds(uris.map(::source))
 	}
 
+	private val replacementPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+		if (::vm.isInitialized) vm.structure.replaceSound(uri?.let(::source))
+	}
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		val path = intent.getStringExtra(EXTRA_PATH)
@@ -57,7 +61,7 @@ class PackEditActivity : BaseActivity() {
 		setContent {
 			UniPadTheme {
 				BackHandler { back() }
-				PackEditScreen(vm, onBack = ::back, onClose = ::finish, onPickSounds = ::pickSounds)
+				PackEditScreen(vm, onBack = ::back, onClose = ::finish, onPickSounds = ::pickSounds, onPickReplacement = ::pickReplacement)
 			}
 		}
 		lifecycleScope.launch {
@@ -97,6 +101,11 @@ class PackEditActivity : BaseActivity() {
 	private fun pickSounds() {
 		vm.pickerOpened()
 		if (!soundPicker.tryLaunch(SOUND_TYPES)) Toast.makeText(this, R.string.picker_unavailable, Toast.LENGTH_LONG).show()
+	}
+
+	private fun pickReplacement() {
+		vm.structure.replacementPickerOpened()
+		if (!replacementPicker.tryLaunch(SOUND_TYPES)) Toast.makeText(this, R.string.picker_unavailable, Toast.LENGTH_LONG).show()
 	}
 
 	private fun source(uri: Uri) = PackEditViewModel.SoundSource(

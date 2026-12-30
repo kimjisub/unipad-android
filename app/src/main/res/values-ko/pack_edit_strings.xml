@@ -49,6 +49,51 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">%1$d번 누름</item>
     </plurals>
+    <string name="pack_edit_rows">세로 칸</string>
+    <string name="pack_edit_columns">가로 칸</string>
+    <string name="pack_edit_one_fewer">%1$s 하나 줄이기</string>
+    <string name="pack_edit_one_more">%1$s 하나 늘리기</string>
+    <string name="pack_edit_pad_shape">패드 모양</string>
+    <string name="pack_edit_square">정사각형</string>
+    <string name="pack_edit_stretched">화면에 꽉 차게</string>
+    <string name="pack_edit_shrink_title">이 크기에서는 빠져요</string>
+    <string name="pack_edit_shrink">줄이기</string>
+    <string name="pack_edit_copy_pad">패드 복사</string>
+    <string name="pack_edit_move_pad">패드 옮기기</string>
+    <string name="pack_edit_clear_pad">패드 비우기</string>
+    <string name="pack_edit_copy_chain">체인 복사</string>
+    <string name="pack_edit_use_sound">%1$s 소리로 바꾸기</string>
+    <string name="pack_edit_replace_file">파일 바꾸기</string>
+    <string name="pack_edit_rename">이름 바꾸기</string>
+    <string name="pack_edit_delete_sound">팩에서 지우기</string>
+    <string name="pack_edit_delete_sound_title">%1$s 파일을 지울까요?</string>
+    <string name="pack_edit_name">이름</string>
+    <string name="pack_edit_name_taken">이미 쓰는 이름이에요</string>
+    <string name="pack_edit_unused">안 쓰는 소리</string>
+    <string name="pack_edit_step_before">앞에 단계 추가</string>
+    <string name="pack_edit_step_after">뒤에 단계 추가</string>
+    <string name="pack_edit_step_pad">패드 바꾸기</string>
+    <string name="pack_edit_step_hold">누르고 있기</string>
+    <string name="pack_edit_step_tap">짧게 누르기</string>
+    <string name="pack_edit_step_earlier">앞으로 옮기기</string>
+    <string name="pack_edit_step_later">뒤로 옮기기</string>
+    <string name="pack_edit_step_chain">여기부터 체인 바꾸기</string>
+    <string name="pack_edit_add_step">단계 추가</string>
+    <string name="pack_edit_lead">시작 전</string>
+    <string name="pack_edit_remove_chain_move">체인 이동 지우기</string>
+    <string name="pack_edit_clear_auto_play">자동재생 모두 지우기</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">불빛 %1$d개</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="other">패드 %1$d개에서 써요</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="other">안 쓰는 소리 %1$d개 지우기</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="other">다른 단계 %1$d개의 소리가 바뀌어요</item>
+    </plurals>
 	<string name="autoMapping">자동 맞춤</string>
 	<string name="autoPlayRestore">이전 자동 연주로 복원</string>
 </resources>

@@ -22,6 +22,7 @@ import com.kimjisub.launchpad.tool.SoundDurationReader
 import com.kimjisub.launchpad.tool.UniPackAutoMapper
 import com.kimjisub.launchpad.unipack.PackGrid
 import com.kimjisub.launchpad.unipack.edit.AutoPlayRecorder
+import com.kimjisub.launchpad.unipack.edit.AutoPlayRow
 import com.kimjisub.launchpad.unipack.edit.AutoPlayStep
 import com.kimjisub.launchpad.unipack.edit.DraftReading
 import com.kimjisub.launchpad.unipack.edit.DraftSound
@@ -31,9 +32,11 @@ import com.kimjisub.launchpad.unipack.edit.InfoField
 import com.kimjisub.launchpad.unipack.edit.PackDraft
 import com.kimjisub.launchpad.unipack.edit.PackEditSession
 import com.kimjisub.launchpad.unipack.edit.PackSaveException
-import com.kimjisub.launchpad.unipack.edit.PackSounds
+import com.kimjisub.launchpad.unipack.edit.PackSound
 import com.kimjisub.launchpad.unipack.edit.PadPlace
+import com.kimjisub.launchpad.unipack.edit.contains
 import com.kimjisub.launchpad.unipack.edit.fitAutoPlay
+import com.kimjisub.launchpad.unipack.edit.withSound
 import com.kimjisub.launchpad.unipack.runner.EditPads
 import com.kimjisub.launchpad.unipack.runner.PackEditPlayback
 import com.kimjisub.launchpad.unipack.runner.PackEditPlayer
@@ -93,7 +96,10 @@ class PackEditViewModel(
 	var soundId by mutableStateOf<Int?>(null)
 		private set
 	var stepId by mutableStateOf<Int?>(null)
-		private set
+		internal set
+
+	/** Changes of the pack's size, its sound files, whole pads and single steps. */
+	val structure = PackStructureEdits(this)
 
 	private val staging = File(stagingRoot, System.nanoTime().toString())
 	private var session by mutableStateOf<PackEditSession?>(null)
@@ -103,14 +109,19 @@ class PackEditViewModel(
 	/** The draft with what it means, replaced together so the screen never mixes two of them. */
 	private class Current(val draft: PackDraft, val reading: DraftReading, val changed: Boolean, val canUndo: Boolean, val canRedo: Boolean)
 
-	val grid: PackGrid get() = session?.grid ?: PackGrid(0, 0, 0)
+	val grid: PackGrid get() = draft?.grid ?: PackGrid(0, 0, 0)
 	val draft: PackDraft? get() = current?.draft
+	internal val reading: DraftReading? get() = current?.reading
+	internal val lightPads: List<PadPlace> get() = session?.lights.orEmpty()
 	val changed: Boolean get() = current?.changed == true
 	val canUndo: Boolean get() = current?.canUndo == true && !busy
 	val canRedo: Boolean get() = current?.canRedo == true && !busy
 	val steps: List<AutoPlayStep> get() = current?.reading?.autoPlay?.steps.orEmpty()
+	val autoPlayRows: List<AutoPlayRow> get() = current?.reading?.autoPlay?.rows.orEmpty()
 	val hasPreviousAutoPlay: Boolean get() = session?.hasPreviousAutoPlay == true
-	val packSounds: List<Pair<String, File>> get() = session?.sounds?.files.orEmpty()
+
+	/** The sounds the pack has or will have once saved. */
+	val packSounds: List<PackSound> get() = draft?.run { sounds.files.filter { !it.added || it in uses } }.orEmpty()
 
 	/** Lengths of sounds in milliseconds; null once one could not be read. */
 	val durations = mutableStateMapOf<File, Long?>()
@@ -150,7 +161,6 @@ class PackEditViewModel(
 	private var fitJob: Job? = null
 	private var recorder: AutoPlayRecorder? = null
 	private val heldInRecording = HashSet<Pair<Int, Int>>()
-	private val usedNames = HashSet<String>()
 	private val stagedFiles = AtomicInteger()
 
 	// Set when the system picker is opened, so a result meant for a screen that is gone adds nothing.
@@ -161,7 +171,7 @@ class PackEditViewModel(
 			try {
 				val opened = withContext(io) {
 					stagingRoot.listFiles().orEmpty().filter { it != staging }.forEach { it.deleteRecursively() }
-					PackEditSession.open(root)
+					PackEditSession.open(root, staging)
 				}
 				session = opened
 				history = EditHistory(opened.original)
@@ -193,7 +203,7 @@ class PackEditViewModel(
 
 	// Editing
 
-	private fun edit(merge: Any? = null, change: (PackDraft) -> PackDraft) {
+	internal fun edit(merge: Any? = null, change: (PackDraft) -> PackDraft) {
 		val history = history ?: return
 		if (busy) return
 		stopPlaying()
@@ -211,6 +221,7 @@ class PackEditViewModel(
 		if (busy) return
 		stopPlaying()
 		if (!move(history)) return
+		if (tab == Tab.SOUND) structure.stopPlacing()
 		refresh()
 		prepareSounds()
 	}
@@ -222,7 +233,9 @@ class PackEditViewModel(
 		val stepIndex = steps.indexOfFirst { it.id == stepId }
 		val soundIndex = sounds(pad).indexOfFirst { it.mapped.id == soundId }
 		val draft = history.current
-		current = Current(draft, DraftReading(draft, session.sounds, session.grid), session.changed(draft), history.canUndo, history.canRedo)
+		current = Current(draft, DraftReading(draft), session.changed(draft), history.canUndo, history.canRedo)
+		if (chain >= grid.chains) chain = maxOf(0, grid.chains - 1)
+		place = place.first.coerceIn(0, maxOf(0, grid.rows - 1)) to place.second.coerceIn(0, maxOf(0, grid.columns - 1))
 		if (steps.none { it.id == stepId }) stepId = (steps.getOrNull(stepIndex) ?: steps.lastOrNull().takeIf { stepIndex >= 0 } ?: steps.firstOrNull())?.id
 		val sounds = sounds(pad)
 		if (sounds.none { it.mapped.id == soundId }) soundId = (sounds.getOrNull(soundIndex) ?: sounds.lastOrNull())?.mapped?.id
@@ -247,11 +260,9 @@ class PackEditViewModel(
 	/** [chain] is 0-based, or [Sound.NO_WORMHOLE]. */
 	fun setWormhole(id: Int, chain: Int) = edit { it.copy(keySound = it.keySound.withWormhole(id, chain)) }
 
-	fun setGap(id: Int, ms: Long) = edit(merge = "gap $id") {
-		it.copy(autoPlay = it.autoPlay?.withGaps(mapOf(id to ms.coerceIn(0, MAX_GAP_MS))))
-	}
+	fun setGap(id: Int, ms: Long) = structure.setGap(id, ms.coerceIn(0, MAX_GAP_MS))
 
-	fun removeStep(id: Int) = edit { it.copy(autoPlay = it.autoPlay?.removeStep(id)) }
+	fun removeStep(id: Int) = structure.removeStep(id)
 
 	// Adding sounds
 
@@ -263,19 +274,26 @@ class PackEditViewModel(
 	fun addSounds(sources: List<SoundSource>) {
 		val target = pickingFor ?: return
 		pickingFor = null
-		if (sources.isNotEmpty()) stage(target, sources)
+		if (sources.isEmpty()) return
+		stage(sources) { staged ->
+			val sounds = draft?.sounds
+			if (sounds == null || target !in grid) return@stage
+			val names = LinkedHashMap<String, File>()
+			for ((display, file) in staged) names[sounds.newName(display, names.keys)] = file
+			addSounds(target) { it.copy(keySound = it.keySound.add(target, names.keys.toList()), sounds = it.sounds.plus(names)) }
+		}
 	}
 
-	/** Adds a sound the pack already has; one keySound cannot name is added as a copy with a name it can. */
-	fun addPackSound(name: String, file: File) {
-		if (PackSounds.nameable(name)) addNames(pad, listOf(name), emptyMap())
-		else stage(pad, listOf(SoundSource({ name }) { file.inputStream() }))
+	/** Adds a sound the pack already has; one keySound cannot name gets a name it can. */
+	fun addPackSound(sound: PackSound) = addSounds(pad) { draft ->
+		val named = draft.sounds.named(sound)
+		draft.withSound(sound, named).let { it.copy(keySound = it.keySound.add(pad, listOf(named.name))) }
 	}
 
-	private fun stage(target: PadPlace, sources: List<SoundSource>) {
-		val session = session ?: return
+	/** Copies [sources] out of reach of their owners and gives those that play to [use], each with its name. */
+	internal fun stage(sources: List<SoundSource>, use: (List<Pair<String, File>>) -> Unit) {
 		viewModelScope.launch {
-			val added = LinkedHashMap<String, File>()
+			val staged = ArrayList<Pair<String, File>>()
 			for (source in sources) {
 				val file = File(staging, stagedFiles.incrementAndGet().toString())
 				// A document provider may take its time over the bytes and over the name.
@@ -284,12 +302,10 @@ class PackEditViewModel(
 					messageChannel.trySend(failure)
 					continue
 				}
-				val name = session.sounds.newName(display, usedNames)
-				usedNames += name
-				added[name] = file
+				staged += display to file
 			}
 			while (busy) delay(BUSY_POLL_MS)
-			if (added.isNotEmpty()) addNames(target, added.keys.toList(), added)
+			if (staged.isNotEmpty()) use(staged)
 		}
 	}
 
@@ -313,8 +329,8 @@ class PackEditViewModel(
 		return Message.SOUND_UNREADABLE
 	}
 
-	private fun addNames(target: PadPlace, names: List<String>, files: Map<String, File>) {
-		edit { it.copy(keySound = it.keySound.add(target, names), newSounds = it.newSounds + files) }
+	private fun addSounds(target: PadPlace, add: (PackDraft) -> PackDraft) {
+		edit(change = add)
 		if (target == pad) soundId = sounds(target).lastOrNull()?.mapped?.id
 	}
 
@@ -322,6 +338,7 @@ class PackEditViewModel(
 
 	fun chooseTab(next: Tab) {
 		if (recording || tab == next) return
+		structure.stopPlacing()
 		stopPlaying()
 		fitJob?.cancel()
 		tab = next
@@ -335,6 +352,7 @@ class PackEditViewModel(
 		cancelChainMoves()
 		recorder?.chain(now(), next)
 		if (playing) stopPlaying()
+		structure.chainPressed(next)
 		showChain(next)
 		prepareSounds()
 	}
@@ -377,6 +395,7 @@ class PackEditViewModel(
 		if (phase != Phase.READY || saving) return
 		if (playing) stopPlaying()
 		val pressed = PadPlace(chain, x, y)
+		val placed = structure.padPressed(pressed)
 		when (tab) {
 			Tab.SOUND -> if (place != x to y) {
 				place = x to y
@@ -384,7 +403,7 @@ class PackEditViewModel(
 				soundId = sounds(pressed).firstOrNull()?.mapped?.id
 				readDurations()
 			}
-			Tab.AUTO_PLAY -> if (!recording) nearSteps()[x to y]?.let { stepId = steps[it].id }
+			Tab.AUTO_PLAY -> if (!recording && !placed) nearSteps()[x to y]?.let { stepId = steps[it].id }
 			Tab.INFO -> {}
 		}
 		val turn = turns[pressed] ?: 0
@@ -432,6 +451,7 @@ class PackEditViewModel(
 	// Auto play
 
 	fun playFromStep() {
+		structure.stopPlacing()
 		val reading = current?.reading ?: return
 		val autoPlay = reading.autoPlay ?: return
 		val from = autoPlay.steps.indexOfFirst { it.id == stepId }
@@ -509,6 +529,7 @@ class PackEditViewModel(
 		question = null
 		val reading = current?.reading ?: return
 		if (busy) return
+		structure.stopPlacing()
 		turns.clear()
 		heldInRecording.clear()
 		recordedPresses = 0
@@ -538,7 +559,7 @@ class PackEditViewModel(
 		stopPlaying()
 		viewModelScope.launch {
 			val previous = try {
-				withContext(io) { session.previousAutoPlay() }
+				withContext(io) { session.previousAutoPlay(grid) }
 			} catch (e: IOException) {
 				Log.err("The previous auto play could not be read", e)
 				null
@@ -557,6 +578,7 @@ class PackEditViewModel(
 		}
 		val session = session ?: return
 		val draft = draft ?: return
+		structure.stopPlacing()
 		stopPlaying()
 		saving = true
 		viewModelScope.launch {
@@ -587,6 +609,7 @@ class PackEditViewModel(
 			stopRecording()
 			return false
 		}
+		if (structure.stopPlacing()) return false
 		if (!changed) return true
 		stopPlaying()
 		question = Question.LEAVE

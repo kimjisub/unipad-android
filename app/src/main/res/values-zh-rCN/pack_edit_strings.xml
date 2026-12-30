@@ -49,6 +49,51 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">按 %1$d 次</item>
     </plurals>
+    <string name="pack_edit_rows">行数</string>
+    <string name="pack_edit_columns">列数</string>
+    <string name="pack_edit_one_fewer">%1$s减一</string>
+    <string name="pack_edit_one_more">%1$s加一</string>
+    <string name="pack_edit_pad_shape">按键形状</string>
+    <string name="pack_edit_square">正方形</string>
+    <string name="pack_edit_stretched">铺满屏幕</string>
+    <string name="pack_edit_shrink_title">此尺寸下会被排除</string>
+    <string name="pack_edit_shrink">缩小</string>
+    <string name="pack_edit_copy_pad">复制按键</string>
+    <string name="pack_edit_move_pad">移动按键</string>
+    <string name="pack_edit_clear_pad">清空按键</string>
+    <string name="pack_edit_copy_chain">复制页</string>
+    <string name="pack_edit_use_sound">改用 %1$s</string>
+    <string name="pack_edit_replace_file">替换文件</string>
+    <string name="pack_edit_rename">重命名</string>
+    <string name="pack_edit_delete_sound">从曲包中删除</string>
+    <string name="pack_edit_delete_sound_title">删除 %1$s？</string>
+    <string name="pack_edit_name">名称</string>
+    <string name="pack_edit_name_taken">名称已被使用</string>
+    <string name="pack_edit_unused">未使用</string>
+    <string name="pack_edit_step_before">在前面添加一步</string>
+    <string name="pack_edit_step_after">在后面添加一步</string>
+    <string name="pack_edit_step_pad">更换按键</string>
+    <string name="pack_edit_step_hold">按住</string>
+    <string name="pack_edit_step_tap">轻触</string>
+    <string name="pack_edit_step_earlier">前移</string>
+    <string name="pack_edit_step_later">后移</string>
+    <string name="pack_edit_step_chain">从这里起换页</string>
+    <string name="pack_edit_add_step">添加步骤</string>
+    <string name="pack_edit_lead">开始之前</string>
+    <string name="pack_edit_remove_chain_move">删除换页</string>
+    <string name="pack_edit_clear_auto_play">删除全部自动播放</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">%1$d 个灯光</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="other">用于 %1$d 个按键</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="other">删除 %1$d 个未使用的声音</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="other">另外 %1$d 步的声音会改变</item>
+    </plurals>
 	<string name="autoMapping">自动映射</string>
 	<string name="autoPlayRestore">恢复之前的自动演奏</string>
 </resources>

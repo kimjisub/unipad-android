@@ -51,6 +51,55 @@
         <item quantity="one">%1$d basış</item>
         <item quantity="other">%1$d basış</item>
     </plurals>
+    <string name="pack_edit_rows">Satırlar</string>
+    <string name="pack_edit_columns">Sütunlar</string>
+    <string name="pack_edit_one_fewer">%1$s, bir azalt</string>
+    <string name="pack_edit_one_more">%1$s, bir artır</string>
+    <string name="pack_edit_pad_shape">Pad şekli</string>
+    <string name="pack_edit_square">Kare</string>
+    <string name="pack_edit_stretched">Ekranı doldur</string>
+    <string name="pack_edit_shrink_title">Bu boyutta dışarıda kalanlar</string>
+    <string name="pack_edit_shrink">Küçült</string>
+    <string name="pack_edit_copy_pad">Padi kopyala</string>
+    <string name="pack_edit_move_pad">Padi taşı</string>
+    <string name="pack_edit_clear_pad">Padi boşalt</string>
+    <string name="pack_edit_copy_chain">Zinciri kopyala</string>
+    <string name="pack_edit_use_sound">Yerine %1$s kullan</string>
+    <string name="pack_edit_replace_file">Dosyayı değiştir</string>
+    <string name="pack_edit_rename">Yeniden adlandır</string>
+    <string name="pack_edit_delete_sound">Paketten sil</string>
+    <string name="pack_edit_delete_sound_title">%1$s silinsin mi?</string>
+    <string name="pack_edit_name">Ad</string>
+    <string name="pack_edit_name_taken">Bu ad kullanılıyor</string>
+    <string name="pack_edit_unused">Kullanılmıyor</string>
+    <string name="pack_edit_step_before">Öncesine adım ekle</string>
+    <string name="pack_edit_step_after">Sonrasına adım ekle</string>
+    <string name="pack_edit_step_pad">Padi değiştir</string>
+    <string name="pack_edit_step_hold">Basılı tut</string>
+    <string name="pack_edit_step_tap">Dokun</string>
+    <string name="pack_edit_step_earlier">Öne al</string>
+    <string name="pack_edit_step_later">Sonraya al</string>
+    <string name="pack_edit_step_chain">Buradan itibaren zinciri değiştir</string>
+    <string name="pack_edit_add_step">Adım ekle</string>
+    <string name="pack_edit_lead">Başlamadan önce</string>
+    <string name="pack_edit_remove_chain_move">Zincir geçişini kaldır</string>
+    <string name="pack_edit_clear_auto_play">Tüm otomatik oynatmayı sil</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d ışık</item>
+        <item quantity="other">%1$d ışık</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="one">%1$d padde</item>
+        <item quantity="other">%1$d padde</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="one">Kullanılmayan %1$d sesi sil</item>
+        <item quantity="other">Kullanılmayan %1$d sesi sil</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="one">%1$d başka adım farklı ses çalacak</item>
+        <item quantity="other">%1$d başka adım farklı ses çalacak</item>
+    </plurals>
 	<string name="autoMapping">Otomatik Eşleme</string>
 	<string name="autoPlayRestore">Önceki otomatik çalmayı geri yükle</string>
 </resources>

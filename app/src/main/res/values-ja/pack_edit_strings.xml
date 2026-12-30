@@ -49,6 +49,51 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">%1$d回押す</item>
     </plurals>
+    <string name="pack_edit_rows">縦のマス</string>
+    <string name="pack_edit_columns">横のマス</string>
+    <string name="pack_edit_one_fewer">%1$sを1つ減らす</string>
+    <string name="pack_edit_one_more">%1$sを1つ増やす</string>
+    <string name="pack_edit_pad_shape">パッドの形</string>
+    <string name="pack_edit_square">正方形</string>
+    <string name="pack_edit_stretched">画面いっぱい</string>
+    <string name="pack_edit_shrink_title">このサイズでは外れるもの</string>
+    <string name="pack_edit_shrink">小さくする</string>
+    <string name="pack_edit_copy_pad">パッドをコピー</string>
+    <string name="pack_edit_move_pad">パッドを移動</string>
+    <string name="pack_edit_clear_pad">パッドを空にする</string>
+    <string name="pack_edit_copy_chain">チェーンをコピー</string>
+    <string name="pack_edit_use_sound">代わりに%1$sを使う</string>
+    <string name="pack_edit_replace_file">ファイルを差し替え</string>
+    <string name="pack_edit_rename">名前を変更</string>
+    <string name="pack_edit_delete_sound">パックから削除</string>
+    <string name="pack_edit_delete_sound_title">%1$sを削除しますか？</string>
+    <string name="pack_edit_name">名前</string>
+    <string name="pack_edit_name_taken">この名前は使われています</string>
+    <string name="pack_edit_unused">未使用</string>
+    <string name="pack_edit_step_before">前にステップを追加</string>
+    <string name="pack_edit_step_after">後にステップを追加</string>
+    <string name="pack_edit_step_pad">パッドを変更</string>
+    <string name="pack_edit_step_hold">長押し</string>
+    <string name="pack_edit_step_tap">タップ</string>
+    <string name="pack_edit_step_earlier">前へ移動</string>
+    <string name="pack_edit_step_later">後へ移動</string>
+    <string name="pack_edit_step_chain">ここからチェーンを変更</string>
+    <string name="pack_edit_add_step">ステップを追加</string>
+    <string name="pack_edit_lead">始まる前</string>
+    <string name="pack_edit_remove_chain_move">チェーンの切り替えを削除</string>
+    <string name="pack_edit_clear_auto_play">自動再生をすべて削除</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">ライト%1$d個</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="other">パッド%1$d個で使用</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="other">未使用のサウンド%1$d個を削除</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="other">ほかの%1$dステップの音が変わります</item>
+    </plurals>
 	<string name="autoMapping">自動マッピング</string>
 	<string name="autoPlayRestore">以前の自動演奏に復元</string>
 </resources>

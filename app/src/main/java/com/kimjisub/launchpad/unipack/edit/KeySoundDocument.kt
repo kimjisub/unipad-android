@@ -7,6 +7,8 @@ import com.kimjisub.launchpad.unipack.struct.Sound
 /** A pad on a chain, 0-based: [x] is the row from the top and [y] the column from the left. */
 data class PadPlace(val chain: Int, val x: Int, val y: Int)
 
+operator fun PackGrid.contains(pad: PadPlace): Boolean = pad.chain in 0 until chains && pad.x in 0 until rows && pad.y in 0 until columns
+
 /** A sound mapped to a pad. [loop] and [wormhole] are the stored values, as in [Sound]. */
 data class MappedSound(val id: Int, val pad: PadPlace, val name: String, val loop: Long, val wormhole: Int)
 
@@ -15,20 +17,30 @@ data class MappedSound(val id: Int, val pad: PadPlace, val name: String, val loo
  * order only exchanges those lines and leaves the lines of other pads where they are. Lines that are
  * not read (comments, pads the pack lacks) always stay.
  */
-class KeySoundDocument private constructor(internal val text: PackText, private val grid: PackGrid, private val sounds: Map<Int, MappedSound>) {
+class KeySoundDocument private constructor(
+	internal val text: PackText,
+	private val grid: PackGrid,
+	/** The lines that name a sound, those of pads outside [grid] included. */
+	private val sounds: Map<Int, MappedSound>,
+) {
 
 	internal constructor(text: PackText, grid: PackGrid) : this(text, grid, text.lines.mapNotNull { read(it, grid) }.associateBy { it.id })
 
 	private val byPad: Map<PadPlace, List<MappedSound>> by lazy {
-		text.lines.mapNotNull { sounds[it.id] }.groupBy { it.pad }
+		lines.filter { it.pad in grid }.groupBy { it.pad }
 	}
 
+	/** The sounds of the pads the pack has. */
 	val all: Collection<MappedSound> get() = byPad.values.flatten()
+
+	/** Every line that names a sound, in file order; one of a pad outside the grid plays nothing but is kept. */
+	val lines: List<MappedSound> by lazy { text.lines.mapNotNull { sounds[it.id] } }
 
 	/** The pad's sounds in the order presses play them, those whose file is missing included. */
 	fun soundsOf(pad: PadPlace): List<MappedSound> = byPad[pad].orEmpty()
 
-	fun find(id: Int): MappedSound? = sounds[id]
+	/** The same lines read for another pack size. */
+	fun withGrid(grid: PackGrid): KeySoundDocument = if (grid == this.grid) this else KeySoundDocument(text, grid)
 
 	/** Adds [names] as the pad's last sounds, right under its other lines. */
 	fun add(pad: PadPlace, names: List<String>): KeySoundDocument {
@@ -38,8 +50,38 @@ class KeySoundDocument private constructor(internal val text: PackText, private 
 		return KeySoundDocument(text.with(insertLines(text.lines, index, added, text.newline)), grid)
 	}
 
-	fun remove(id: Int): KeySoundDocument =
-		KeySoundDocument(text.with(text.lines.filter { it.id != id }), grid, sounds - id)
+	fun remove(id: Int): KeySoundDocument = remove(setOf(id))
+
+	fun remove(ids: Set<Int>): KeySoundDocument =
+		if (ids.isEmpty()) this else KeySoundDocument(text.with(text.lines.filter { it.id !in ids }), grid, sounds - ids)
+
+	/** The lines [ids] play the sound called [name] instead. */
+	fun withName(ids: Set<Int>, name: String): KeySoundDocument =
+		if (ids.isEmpty()) this else KeySoundDocument(text.with(text.lines.map { if (it.id in ids) it.withText(withToken(it.text, NAME, name)) else it }), grid)
+
+	/** Gives [to] what [from] plays instead of its own sounds; with [move], [from] is left empty. */
+	fun copyPad(from: PadPlace, to: PadPlace, move: Boolean): KeySoundDocument {
+		if (from == to) return this
+		val cleared = clear(to)
+		val moved = soundsOf(from).mapTo(HashSet()) { it.id }
+		if (move) return KeySoundDocument(text.with(cleared.text.lines.map { if (it.id in moved) it.withText(onPad(it.text, to)) else it }), grid)
+		return cleared.append(text.lines.filter { it.id in moved }.map { onPad(it.text, to) })
+	}
+
+	/** Gives every pad of chain [to] what the same pad of chain [from] plays. */
+	fun copyChain(from: Int, to: Int): KeySoundDocument {
+		if (from == to) return this
+		val copies = text.lines.mapNotNull { line -> sounds[line.id]?.pad?.takeIf { it.chain == from && it in grid }?.let { onPad(line.text, it.copy(chain = to)) } }
+		return remove(all.filter { it.pad.chain == to }.mapTo(HashSet()) { it.id }).append(copies)
+	}
+
+	fun clear(pad: PadPlace): KeySoundDocument = remove(soundsOf(pad).mapTo(HashSet()) { it.id })
+
+	private fun append(lines: List<String>) =
+		if (lines.isEmpty()) this else KeySoundDocument(text.with(insertLines(text.lines, text.lines.size, lines, text.newline)), grid)
+
+	private fun onPad(line: String, pad: PadPlace) =
+		withToken(withToken(withToken(line, 0, (pad.chain + 1).toString()), 1, (pad.x + 1).toString()), 2, (pad.y + 1).toString())
 
 	/** Moves the pad's [from]th sound to be its [to]th. */
 	fun move(pad: PadPlace, from: Int, to: Int): KeySoundDocument {
@@ -74,12 +116,12 @@ class KeySoundDocument private constructor(internal val text: PackText, private 
 
 	private companion object {
 		// Tokens of `chain x y sound loop wormhole`.
+		const val NAME = 3
 		const val LOOP = 4
 		const val WORMHOLE = 5
 
 		fun read(line: PackTextLine, grid: PackGrid): MappedSound? {
 			val read = KeySoundLine.read(line.text, grid) as? KeySoundLine.Mapped ?: return null
-			if (read.place != null) return null
 			return MappedSound(line.id, PadPlace(read.chain, read.x, read.y), read.name, read.loop, read.wormhole)
 		}
 	}

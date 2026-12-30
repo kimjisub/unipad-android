@@ -53,6 +53,59 @@
         <item quantity="many">%1$d appuis</item>
         <item quantity="other">%1$d appuis</item>
     </plurals>
+    <string name="pack_edit_rows">Lignes</string>
+    <string name="pack_edit_columns">Colonnes</string>
+    <string name="pack_edit_one_fewer">%1$s, un de moins</string>
+    <string name="pack_edit_one_more">%1$s, un de plus</string>
+    <string name="pack_edit_pad_shape">Forme des pads</string>
+    <string name="pack_edit_square">Carrés</string>
+    <string name="pack_edit_stretched">Remplir l\'écran</string>
+    <string name="pack_edit_shrink_title">Exclus à cette taille</string>
+    <string name="pack_edit_shrink">Réduire</string>
+    <string name="pack_edit_copy_pad">Copier le pad</string>
+    <string name="pack_edit_move_pad">Déplacer le pad</string>
+    <string name="pack_edit_clear_pad">Vider le pad</string>
+    <string name="pack_edit_copy_chain">Copier la chaîne</string>
+    <string name="pack_edit_use_sound">Utiliser %1$s à la place</string>
+    <string name="pack_edit_replace_file">Remplacer le fichier</string>
+    <string name="pack_edit_rename">Renommer</string>
+    <string name="pack_edit_delete_sound">Supprimer du pack</string>
+    <string name="pack_edit_delete_sound_title">Supprimer %1$s ?</string>
+    <string name="pack_edit_name">Nom</string>
+    <string name="pack_edit_name_taken">Nom déjà utilisé</string>
+    <string name="pack_edit_unused">Non utilisé</string>
+    <string name="pack_edit_step_before">Ajouter une étape avant</string>
+    <string name="pack_edit_step_after">Ajouter une étape après</string>
+    <string name="pack_edit_step_pad">Changer de pad</string>
+    <string name="pack_edit_step_hold">Maintenir</string>
+    <string name="pack_edit_step_tap">Appui bref</string>
+    <string name="pack_edit_step_earlier">Avancer</string>
+    <string name="pack_edit_step_later">Reculer</string>
+    <string name="pack_edit_step_chain">Changer de chaîne à partir d\'ici</string>
+    <string name="pack_edit_add_step">Ajouter des étapes</string>
+    <string name="pack_edit_lead">Avant le début</string>
+    <string name="pack_edit_remove_chain_move">Retirer le changement de chaîne</string>
+    <string name="pack_edit_clear_auto_play">Supprimer toute la lecture automatique</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d lumière</item>
+        <item quantity="many">%1$d lumières</item>
+        <item quantity="other">%1$d lumières</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="one">Sur %1$d pad</item>
+        <item quantity="many">Sur %1$d pads</item>
+        <item quantity="other">Sur %1$d pads</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="one">Supprimer %1$d son inutilisé</item>
+        <item quantity="many">Supprimer %1$d sons inutilisés</item>
+        <item quantity="other">Supprimer %1$d sons inutilisés</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="one">%1$d autre étape jouera un autre son</item>
+        <item quantity="many">%1$d autres étapes joueront un autre son</item>
+        <item quantity="other">%1$d autres étapes joueront un autre son</item>
+    </plurals>
 	<string name="autoMapping">Mappage Automatique</string>
 	<string name="autoPlayRestore">Restaurer la lecture automatique précédente</string>
 </resources>

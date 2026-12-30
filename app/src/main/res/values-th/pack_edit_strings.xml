@@ -49,6 +49,51 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">กด %1$d ครั้ง</item>
     </plurals>
+    <string name="pack_edit_rows">แถว</string>
+    <string name="pack_edit_columns">คอลัมน์</string>
+    <string name="pack_edit_one_fewer">%1$s ลดหนึ่ง</string>
+    <string name="pack_edit_one_more">%1$s เพิ่มหนึ่ง</string>
+    <string name="pack_edit_pad_shape">รูปทรงแพด</string>
+    <string name="pack_edit_square">สี่เหลี่ยมจัตุรัส</string>
+    <string name="pack_edit_stretched">เต็มหน้าจอ</string>
+    <string name="pack_edit_shrink_title">ไม่รวมในขนาดนี้</string>
+    <string name="pack_edit_shrink">ทำให้เล็กลง</string>
+    <string name="pack_edit_copy_pad">คัดลอกแพด</string>
+    <string name="pack_edit_move_pad">ย้ายแพด</string>
+    <string name="pack_edit_clear_pad">ล้างแพด</string>
+    <string name="pack_edit_copy_chain">คัดลอกเชน</string>
+    <string name="pack_edit_use_sound">ใช้ %1$s แทน</string>
+    <string name="pack_edit_replace_file">เปลี่ยนไฟล์</string>
+    <string name="pack_edit_rename">เปลี่ยนชื่อ</string>
+    <string name="pack_edit_delete_sound">ลบออกจากแพ็ก</string>
+    <string name="pack_edit_delete_sound_title">ลบ %1$s ไหม</string>
+    <string name="pack_edit_name">ชื่อ</string>
+    <string name="pack_edit_name_taken">ชื่อนี้ถูกใช้แล้ว</string>
+    <string name="pack_edit_unused">ไม่ได้ใช้</string>
+    <string name="pack_edit_step_before">เพิ่มขั้นก่อนหน้า</string>
+    <string name="pack_edit_step_after">เพิ่มขั้นถัดไป</string>
+    <string name="pack_edit_step_pad">เปลี่ยนแพด</string>
+    <string name="pack_edit_step_hold">กดค้าง</string>
+    <string name="pack_edit_step_tap">แตะ</string>
+    <string name="pack_edit_step_earlier">เลื่อนไปก่อน</string>
+    <string name="pack_edit_step_later">เลื่อนไปหลัง</string>
+    <string name="pack_edit_step_chain">เปลี่ยนเชนจากตรงนี้</string>
+    <string name="pack_edit_add_step">เพิ่มขั้น</string>
+    <string name="pack_edit_lead">ก่อนเริ่ม</string>
+    <string name="pack_edit_remove_chain_move">ลบการเปลี่ยนเชน</string>
+    <string name="pack_edit_clear_auto_play">ลบการเล่นอัตโนมัติทั้งหมด</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">ไฟ %1$d ดวง</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="other">ใช้บนแพด %1$d ช่อง</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="other">ลบเสียงที่ไม่ได้ใช้ %1$d เสียง</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="other">ขั้นอื่นอีก %1$d ขั้นจะเล่นเสียงต่างไป</item>
+    </plurals>
 	<string name="autoMapping">แมปอัตโนมัติ</string>
 	<string name="autoPlayRestore">กู้คืนการเล่นอัตโนมัติก่อนหน้า</string>
 </resources>

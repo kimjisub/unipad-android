@@ -55,6 +55,63 @@
         <item quantity="many">%1$d нажатий</item>
         <item quantity="other">%1$d нажатия</item>
     </plurals>
+    <string name="pack_edit_rows">Ряды</string>
+    <string name="pack_edit_columns">Столбцы</string>
+    <string name="pack_edit_one_fewer">%1$s: на один меньше</string>
+    <string name="pack_edit_one_more">%1$s: на один больше</string>
+    <string name="pack_edit_pad_shape">Форма пэдов</string>
+    <string name="pack_edit_square">Квадратные</string>
+    <string name="pack_edit_stretched">На весь экран</string>
+    <string name="pack_edit_shrink_title">Не войдёт при таком размере</string>
+    <string name="pack_edit_shrink">Уменьшить</string>
+    <string name="pack_edit_copy_pad">Копировать пэд</string>
+    <string name="pack_edit_move_pad">Переместить пэд</string>
+    <string name="pack_edit_clear_pad">Очистить пэд</string>
+    <string name="pack_edit_copy_chain">Копировать цепочку</string>
+    <string name="pack_edit_use_sound">Заменить на %1$s</string>
+    <string name="pack_edit_replace_file">Заменить файл</string>
+    <string name="pack_edit_rename">Переименовать</string>
+    <string name="pack_edit_delete_sound">Удалить из пака</string>
+    <string name="pack_edit_delete_sound_title">Удалить %1$s?</string>
+    <string name="pack_edit_name">Имя</string>
+    <string name="pack_edit_name_taken">Имя уже занято</string>
+    <string name="pack_edit_unused">Не используется</string>
+    <string name="pack_edit_step_before">Добавить шаг перед этим</string>
+    <string name="pack_edit_step_after">Добавить шаг после этого</string>
+    <string name="pack_edit_step_pad">Сменить пэд</string>
+    <string name="pack_edit_step_hold">Удерживать</string>
+    <string name="pack_edit_step_tap">Касание</string>
+    <string name="pack_edit_step_earlier">Сдвинуть раньше</string>
+    <string name="pack_edit_step_later">Сдвинуть позже</string>
+    <string name="pack_edit_step_chain">Сменить цепочку отсюда</string>
+    <string name="pack_edit_add_step">Добавить шаги</string>
+    <string name="pack_edit_lead">До начала</string>
+    <string name="pack_edit_remove_chain_move">Убрать смену цепочки</string>
+    <string name="pack_edit_clear_auto_play">Удалить всё автовоспроизведение</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d свет</item>
+        <item quantity="few">%1$d света</item>
+        <item quantity="many">%1$d светов</item>
+        <item quantity="other">%1$d света</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="one">На %1$d пэде</item>
+        <item quantity="few">На %1$d пэдах</item>
+        <item quantity="many">На %1$d пэдах</item>
+        <item quantity="other">На %1$d пэдах</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="one">Удалить %1$d неиспользуемый звук</item>
+        <item quantity="few">Удалить %1$d неиспользуемых звука</item>
+        <item quantity="many">Удалить %1$d неиспользуемых звуков</item>
+        <item quantity="other">Удалить %1$d неиспользуемых звука</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="one">Ещё %1$d шаг сыграет другой звук</item>
+        <item quantity="few">Ещё %1$d шага сыграют другой звук</item>
+        <item quantity="many">Ещё %1$d шагов сыграют другой звук</item>
+        <item quantity="other">Ещё %1$d шага сыграют другой звук</item>
+    </plurals>
 	<string name="autoMapping">Авто-маппинг</string>
 	<string name="autoPlayRestore">Восстановить предыдущее автовоспроизведение</string>
 </resources>

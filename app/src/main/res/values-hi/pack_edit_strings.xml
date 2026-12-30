@@ -51,6 +51,55 @@
         <item quantity="one">%1$d बार दबाना</item>
         <item quantity="other">%1$d बार दबाना</item>
     </plurals>
+    <string name="pack_edit_rows">पंक्तियाँ</string>
+    <string name="pack_edit_columns">कॉलम</string>
+    <string name="pack_edit_one_fewer">%1$s, एक कम</string>
+    <string name="pack_edit_one_more">%1$s, एक ज़्यादा</string>
+    <string name="pack_edit_pad_shape">पैड का आकार</string>
+    <string name="pack_edit_square">चौकोर</string>
+    <string name="pack_edit_stretched">स्क्रीन भरें</string>
+    <string name="pack_edit_shrink_title">इस आकार में छूट जाएँगे</string>
+    <string name="pack_edit_shrink">छोटा करें</string>
+    <string name="pack_edit_copy_pad">पैड कॉपी करें</string>
+    <string name="pack_edit_move_pad">पैड ले जाएँ</string>
+    <string name="pack_edit_clear_pad">पैड खाली करें</string>
+    <string name="pack_edit_copy_chain">चेन कॉपी करें</string>
+    <string name="pack_edit_use_sound">इसकी जगह %1$s लगाएँ</string>
+    <string name="pack_edit_replace_file">फ़ाइल बदलें</string>
+    <string name="pack_edit_rename">नाम बदलें</string>
+    <string name="pack_edit_delete_sound">पैक से हटाएँ</string>
+    <string name="pack_edit_delete_sound_title">%1$s हटाएँ?</string>
+    <string name="pack_edit_name">नाम</string>
+    <string name="pack_edit_name_taken">नाम पहले से इस्तेमाल में है</string>
+    <string name="pack_edit_unused">इस्तेमाल नहीं</string>
+    <string name="pack_edit_step_before">पहले चरण जोड़ें</string>
+    <string name="pack_edit_step_after">बाद में चरण जोड़ें</string>
+    <string name="pack_edit_step_pad">पैड बदलें</string>
+    <string name="pack_edit_step_hold">दबाए रखें</string>
+    <string name="pack_edit_step_tap">टैप</string>
+    <string name="pack_edit_step_earlier">पहले ले जाएँ</string>
+    <string name="pack_edit_step_later">बाद में ले जाएँ</string>
+    <string name="pack_edit_step_chain">यहाँ से चेन बदलें</string>
+    <string name="pack_edit_add_step">चरण जोड़ें</string>
+    <string name="pack_edit_lead">शुरू होने से पहले</string>
+    <string name="pack_edit_remove_chain_move">चेन बदलाव हटाएँ</string>
+    <string name="pack_edit_clear_auto_play">पूरा ऑटोप्ले हटाएँ</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d लाइट</item>
+        <item quantity="other">%1$d लाइटें</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="one">%1$d पैड पर</item>
+        <item quantity="other">%1$d पैड पर</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="one">%1$d बिना इस्तेमाल का साउंड हटाएँ</item>
+        <item quantity="other">%1$d बिना इस्तेमाल के साउंड हटाएँ</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="one">%1$d और चरण का साउंड बदल जाएगा</item>
+        <item quantity="other">%1$d और चरणों का साउंड बदल जाएगा</item>
+    </plurals>
 	<string name="autoMapping">स्वचालित मैपिंग</string>
 	<string name="autoPlayRestore">पिछला क्रम बहाल करें</string>
 </resources>

@@ -9,7 +9,6 @@ import com.kimjisub.launchpad.unipack.edit.PackDraft
 import com.kimjisub.launchpad.unipack.edit.PackSounds
 import com.kimjisub.launchpad.unipack.edit.PackText
 import com.kimjisub.launchpad.unipack.edit.PadPlace
-import com.kimjisub.launchpad.unipack.SoundFileIndex
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -184,16 +183,14 @@ class PackEditPlayerTest {
 	// Playback
 
 	private val grid = PackGrid(2, 2, 2)
-	private val sounds = PackSounds(SoundFileIndex(emptyList()), emptyList())
 
 	private fun reading(keySound: String, autoPlay: String): DraftReading {
 		val names = keySound.lines().mapNotNull { it.split(' ').getOrNull(3) }
 		return DraftReading(
 			PackDraft(
-				InfoDocument(PackText.of("")), KeySoundDocument(PackText.of(keySound), grid),
-				AutoPlayDocument.of(autoPlay, grid), names.associateWith(::file),
+				InfoDocument(PackText.of("chain=2\nbuttonX=2\nbuttonY=2\n")), KeySoundDocument(PackText.of(keySound), grid),
+				AutoPlayDocument.of(autoPlay, grid), PackSounds(emptyList(), "sounds", emptySet()).plus(names.associateWith(::file)),
 			),
-			sounds, grid,
 		)
 	}
 

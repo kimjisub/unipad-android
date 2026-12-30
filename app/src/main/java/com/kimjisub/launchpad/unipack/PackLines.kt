@@ -74,7 +74,12 @@ internal fun zeroBased(token: String): Int = storedZeroBased(token)
 	.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
 
 /** A pack's table size: [rows] is `buttonX`, counted from the top, and [columns] is `buttonY`. */
-data class PackGrid(val chains: Int, val rows: Int, val columns: Int)
+data class PackGrid(val chains: Int, val rows: Int, val columns: Int) {
+	companion object {
+		const val MAX_CHAINS = 24
+		const val MAX_SIDE = 64
+	}
+}
 
 /** One keySound line. Indexes, [Sound.loop] and [Sound.wormhole] are the stored, 0-based values. */
 internal sealed interface KeySoundLine {

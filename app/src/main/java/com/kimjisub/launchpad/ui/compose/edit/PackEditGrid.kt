@@ -69,12 +69,13 @@ import com.kimjisub.launchpad.ui.theme.PadCyan
 import com.kimjisub.launchpad.ui.theme.PlayPalette
 import com.kimjisub.launchpad.unipack.edit.PadPlace
 import com.kimjisub.launchpad.viewmodel.PackEditViewModel
+import com.kimjisub.launchpad.viewmodel.Placing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val PadWithSound = Color(0xFF283A54)
 private val PadPlain = Color(0xFF222E42)
-private val PadEmptyLine = Color(0xFF3A4B68)
+internal val PadEmptyLine = Color(0xFF3A4B68)
 private val PadLabel = Color(0xFFC9D4E5)
 
 /** What one pad shows. [after] counts the steps from the chosen one, 0 for the chosen one itself. */
@@ -86,13 +87,20 @@ private data class PadLook(
 	val empty: Boolean = false,
 	val step: Int? = null,
 	val after: Int = 0,
+	/** A press puts here what is being placed. */
+	val target: Boolean = false,
 )
 
 /** The pack's own grid; `buttonX` rows from the top and `buttonY` columns from the left. */
 @Composable
 internal fun EditPadGrid(vm: PackEditViewModel, cell: Float, modifier: Modifier) {
 	val grid = vm.grid
-	val sound = vm.tab == PackEditViewModel.Tab.SOUND
+	val placing = vm.structure.placing
+	val target = placing != null && placing !is Placing.CopyChain
+	val from = (placing as? Placing.CopyPad)?.from ?: (placing as? Placing.MovePad)?.from
+	val step = vm.steps.firstOrNull { it.id == vm.stepId }?.pad
+	// Choosing a pad for a step takes knowing what the pads play.
+	val sound = vm.tab == PackEditViewModel.Tab.SOUND || target
 	val near = if (vm.tab == PackEditViewModel.Tab.AUTO_PLAY && !vm.recording) vm.nearSteps() else emptyMap()
 	val chosen = near.values.minOrNull()
 	Box(modifier.semantics { isTraversalGroup = true }.testTag("edit_grid")) {
@@ -107,18 +115,19 @@ internal fun EditPadGrid(vm: PackEditViewModel, cell: Float, modifier: Modifier)
 				val first = sounds.firstOrNull()?.mapped?.name?.let(::soundLabel)
 				PadLook(
 					description = if (first == null) "$name, ${stringResource(R.string.pack_edit_no_sound)}" else "$name, $first, $count",
-					selected = pad == vm.pad,
+					selected = pad == if (vm.tab == PackEditViewModel.Tab.SOUND) from ?: vm.pad else step,
 					label = first.orEmpty(),
 					count = turns,
 					empty = first == null,
+					target = target && pad != from,
 				)
 			} else {
-				val step = near[x to y]
+				val index = near[x to y]
 				PadLook(
-					description = if (step == null) name else stringResource(R.string.pack_edit_step, step + 1, x + 1, y + 1),
-					selected = step != null && step == chosen,
-					step = step,
-					after = if (step != null && chosen != null) step - chosen else 0,
+					description = if (index == null) name else stringResource(R.string.pack_edit_step, index + 1, x + 1, y + 1),
+					selected = index != null && index == chosen,
+					step = index,
+					after = if (index != null && chosen != null) index - chosen else 0,
 				)
 			}
 			PadCell(vm, x, y, look, cell, Modifier.offset((cell * y).dp, (cell * x).dp))
@@ -204,6 +213,7 @@ private fun PadCell(vm: PackEditViewModel, x: Int, y: Int, look: PadLook, cell: 
 				if (look.step != null && look.after > 0) {
 					drawRoundRect(PlayPalette.accent.copy(alpha = (1f - 0.2f * look.after).coerceAtLeast(0.2f)), cornerRadius = radius, style = Stroke(1.75.dp.toPx()))
 				}
+				if (look.target) drawRoundRect(PadCyan.copy(alpha = 0.6f), cornerRadius = radius, style = Stroke(1.dp.toPx()))
 				if (pressed) drawRoundRect(Color.White.copy(alpha = 0.18f), cornerRadius = radius)
 				if (look.selected && look.step == null) {
 					// Around the pad, in the gap between pads, so it covers nothing of the label.
@@ -260,14 +270,17 @@ internal fun EditChains(vm: PackEditViewModel, columns: Int, modifier: Modifier)
 	Box(modifier.verticalScroll(rememberScrollState()).selectableGroup().semantics { isTraversalGroup = true }.testTag("edit_chains")) {
 		Row {
 			for (column in 0 until columns) Column {
-				for (c in column * rows until minOf((column + 1) * rows, chains)) ChainButton(c, c == vm.chain) { vm.chooseChain(c) }
+				for (c in column * rows until minOf((column + 1) * rows, chains)) {
+					val target = (vm.structure.placing as? Placing.CopyChain)?.let { it.from != c } == true
+					ChainButton(c, c == vm.chain, target) { vm.chooseChain(c) }
+				}
 			}
 		}
 	}
 }
 
 @Composable
-private fun ChainButton(chain: Int, chosen: Boolean, onClick: () -> Unit) {
+private fun ChainButton(chain: Int, chosen: Boolean, target: Boolean, onClick: () -> Unit) {
 	val requester = remember { BringIntoViewRequester() }
 	if (chosen) LaunchedEffect(Unit) { requester.bringIntoView() }
 	val name = stringResource(R.string.cd_chain, chain + 1)
@@ -291,7 +304,7 @@ private fun ChainButton(chain: Int, chosen: Boolean, onClick: () -> Unit) {
 			Modifier
 				.fillMaxSize()
 				.background(Color.Transparent, CircleShape)
-				.border(if (chosen) 3.dp else 1.5.dp, if (chosen) colors.onSurface else colors.surfaceVariant, CircleShape),
+				.border(if (chosen) 3.dp else 1.5.dp, if (chosen) colors.onSurface else if (target) PadCyan else colors.surfaceVariant, CircleShape),
 		)
 		Text(
 			(chain + 1).toString(),

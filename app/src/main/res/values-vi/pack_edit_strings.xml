@@ -49,6 +49,51 @@
     <plurals name="pack_edit_press_count">
         <item quantity="other">%1$d lần nhấn</item>
     </plurals>
+    <string name="pack_edit_rows">Hàng</string>
+    <string name="pack_edit_columns">Cột</string>
+    <string name="pack_edit_one_fewer">%1$s, bớt một</string>
+    <string name="pack_edit_one_more">%1$s, thêm một</string>
+    <string name="pack_edit_pad_shape">Hình dạng pad</string>
+    <string name="pack_edit_square">Vuông</string>
+    <string name="pack_edit_stretched">Lấp đầy màn hình</string>
+    <string name="pack_edit_shrink_title">Bị bỏ ra ở kích thước này</string>
+    <string name="pack_edit_shrink">Thu nhỏ</string>
+    <string name="pack_edit_copy_pad">Sao chép pad</string>
+    <string name="pack_edit_move_pad">Di chuyển pad</string>
+    <string name="pack_edit_clear_pad">Làm trống pad</string>
+    <string name="pack_edit_copy_chain">Sao chép chuỗi</string>
+    <string name="pack_edit_use_sound">Dùng %1$s thay thế</string>
+    <string name="pack_edit_replace_file">Thay tệp</string>
+    <string name="pack_edit_rename">Đổi tên</string>
+    <string name="pack_edit_delete_sound">Xóa khỏi pack</string>
+    <string name="pack_edit_delete_sound_title">Xóa %1$s?</string>
+    <string name="pack_edit_name">Tên</string>
+    <string name="pack_edit_name_taken">Tên đã được dùng</string>
+    <string name="pack_edit_unused">Không dùng</string>
+    <string name="pack_edit_step_before">Thêm bước phía trước</string>
+    <string name="pack_edit_step_after">Thêm bước phía sau</string>
+    <string name="pack_edit_step_pad">Đổi pad</string>
+    <string name="pack_edit_step_hold">Giữ</string>
+    <string name="pack_edit_step_tap">Chạm</string>
+    <string name="pack_edit_step_earlier">Chuyển lên trước</string>
+    <string name="pack_edit_step_later">Chuyển ra sau</string>
+    <string name="pack_edit_step_chain">Đổi chuỗi từ đây</string>
+    <string name="pack_edit_add_step">Thêm bước</string>
+    <string name="pack_edit_lead">Trước khi bắt đầu</string>
+    <string name="pack_edit_remove_chain_move">Bỏ đổi chuỗi</string>
+    <string name="pack_edit_clear_auto_play">Xóa toàn bộ tự động phát</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">%1$d đèn</item>
+    </plurals>
+    <plurals name="pack_edit_pad_count">
+        <item quantity="other">Trên %1$d pad</item>
+    </plurals>
+    <plurals name="pack_edit_delete_unused">
+        <item quantity="other">Xóa %1$d âm thanh không dùng</item>
+    </plurals>
+    <plurals name="pack_edit_other_sounds">
+        <item quantity="other">%1$d bước khác sẽ phát âm thanh khác</item>
+    </plurals>
 	<string name="autoMapping">Tự Động Ánh Xạ</string>
 	<string name="autoPlayRestore">Khôi phục tự động phát trước đó</string>
 </resources>

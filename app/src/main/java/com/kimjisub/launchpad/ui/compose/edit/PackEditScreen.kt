@@ -79,10 +79,11 @@ import com.kimjisub.launchpad.viewmodel.PackEditViewModel.Tab
 /**
  * The pack editor: a rail with its three parts, the pack's own pads and chains, and a panel for what is
  * chosen, laid out by [PackEditLayout]. [onBack] asks before a change is lost; [onClose] leaves at once.
+ * [onPickReplacement] picks one file for the chosen sound of the pack.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun PackEditScreen(vm: PackEditViewModel, onBack: () -> Unit, onClose: () -> Unit, onPickSounds: () -> Unit) {
+fun PackEditScreen(vm: PackEditViewModel, onBack: () -> Unit, onClose: () -> Unit, onPickSounds: () -> Unit, onPickReplacement: () -> Unit) {
 	val bars = WindowInsets.barsAndCutout
 	Box(
 		Modifier
@@ -94,7 +95,7 @@ fun PackEditScreen(vm: PackEditViewModel, onBack: () -> Unit, onClose: () -> Uni
 		when (vm.phase) {
 			Phase.LOADING -> MainLoading()
 			Phase.FAILED -> CannotOpen(onClose)
-			Phase.READY -> Editor(vm, bars, onBack, onClose, onPickSounds)
+			Phase.READY -> Editor(vm, bars, onBack, onClose, onPickSounds, onPickReplacement)
 		}
 	}
 	when (vm.question) {
@@ -112,14 +113,18 @@ fun PackEditScreen(vm: PackEditViewModel, onBack: () -> Unit, onClose: () -> Uni
 		)
 		null -> {}
 	}
+	StructureQuestions(vm)
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Ask(title: String, yes: String, yesTag: String, losing: Boolean, no: String, onNo: () -> Unit, onYes: () -> Unit) = AppAlertDialog(
+internal fun Ask(
+	title: String, yes: String, yesTag: String, losing: Boolean, no: String, onNo: () -> Unit, onYes: () -> Unit, text: (@Composable () -> Unit)? = null,
+) = AppAlertDialog(
 	onDismissRequest = onNo,
 	modifier = Modifier.semantics { testTagsAsResourceId = true }, // A dialog is a window of its own.
 	title = { Text(title, fontSize = 18.sp) },
+	text = text,
 	confirmButton = {
 		TextButton(
 			onClick = onYes,
@@ -144,7 +149,7 @@ private fun CannotOpen(onClose: () -> Unit) = Column(
 }
 
 @Composable
-private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit, onClose: () -> Unit, onPickSounds: () -> Unit) {
+private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit, onClose: () -> Unit, onPickSounds: () -> Unit, onPickReplacement: () -> Unit) {
 	val density = LocalDensity.current
 	val ime = WindowInsets.ime
 	val surface = MaterialTheme.colorScheme.surface
@@ -192,9 +197,9 @@ private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit
 				}
 			}
 			when (vm.tab) {
-				Tab.SOUND -> SoundPanel(vm, narrow, onPickSounds, content)
-				Tab.AUTO_PLAY -> AutoPlayPanel(vm, layout.shortPanel(density.fontScale), narrow, roomy = panel.width >= InlineSteps * density.fontScale, content)
-				Tab.INFO -> InfoPanel(vm, content)
+				Tab.SOUND -> SoundPanel(vm, narrow, onPickSounds, onPickReplacement, content)
+				Tab.AUTO_PLAY -> AutoPlayPanel(vm, layout.shortPanel(density.fontScale), narrow, roomy = panel.width >= InlineSteps * density.fontScale, width = panel.width - 2 * layout.panelPadding, content)
+				Tab.INFO -> InfoPanel(vm, narrow, content)
 			}
 		}
 	}

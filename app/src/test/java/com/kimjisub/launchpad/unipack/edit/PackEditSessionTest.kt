@@ -51,12 +51,12 @@ class PackEditSessionTest {
 	/** Changes all three files and adds a sound. */
 	private fun PackEditSession.fullDraft(sound: File = newSound()): PackDraft {
 		val keySound = original.keySound.add(PadPlace(2, 3, 4), listOf("new.wav"))
-		val steps = DraftReading(original, sounds, grid).autoPlay!!.steps
+		val steps = DraftReading(original).autoPlay!!.steps
 		return original.copy(
 			info = original.info.with(InfoField.TITLE, "새 제목"),
 			keySound = keySound.withLoop(keySound.soundsOf(PadPlace(0, 0, 0)).first().id, 2),
 			autoPlay = original.autoPlay!!.withGaps(mapOf(steps[0].id to 555)),
-			newSounds = mapOf("new.wav" to sound),
+			sounds = original.sounds.plus(mapOf("new.wav" to sound)),
 		)
 	}
 
@@ -289,7 +289,7 @@ class PackEditSessionTest {
 		val session = PackEditSession.open(root)
 		val draft = session.original.copy(
 			keySound = session.original.keySound.add(PadPlace(0, 0, 0), listOf("n.wav")),
-			newSounds = mapOf("n.wav" to newSound()),
+			sounds = session.original.sounds.plus(mapOf("n.wav" to newSound())),
 		)
 		var moves = 0
 		assertThrows(PackSaveException::class.java) {
@@ -307,7 +307,7 @@ class PackEditSessionTest {
 		val session = PackEditSession.open(root)
 		val pad = PadPlace(0, 0, 0)
 		val first = session.original.keySound.soundsOf(pad).first().id
-		session.save(session.original.copy(keySound = session.original.keySound.remove(first), newSounds = mapOf("unused.wav" to newSound())))
+		session.save(session.original.copy(keySound = session.original.keySound.remove(first), sounds = session.original.sounds.plus(mapOf("unused.wav" to newSound()))))
 		assertFalse(File(root, "sounds/unused.wav").exists())
 		assertTrue(File(root, "sounds/a.wav").exists())
 	}
@@ -396,7 +396,7 @@ class PackEditSessionTest {
 
 		val edited = pack(content)
 		val session = PackEditSession.open(edited)
-		val fit = runBlocking { fitAutoPlay(session.original.autoPlay!!, DraftReading(session.original, session.sounds, session.grid), { reader }, quiet) {} }
+		val fit = runBlocking { fitAutoPlay(session.original.autoPlay!!, DraftReading(session.original), { reader }, quiet) {} }
 		session.save(session.original.copy(autoPlay = fit.after, fit = fit))
 
 		assertEquals(pressTimes(mapped), pressTimes(edited))
