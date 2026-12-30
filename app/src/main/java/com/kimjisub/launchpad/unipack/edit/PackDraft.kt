@@ -19,6 +19,7 @@ data class PackDraft(
 	val autoPlay: AutoPlayDocument?,
 	val newSounds: Map<String, File> = emptyMap(),
 	val fit: AutoPlayFit? = null,
+	val lights: PackLights = PackLights(),
 )
 
 /** A pack's sound files by the names keySound can use, read once when the pack is opened. */

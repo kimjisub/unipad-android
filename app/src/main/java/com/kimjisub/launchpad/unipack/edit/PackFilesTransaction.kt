@@ -16,7 +16,8 @@ import java.io.IOException
  * Changes several files of one pack as a whole: after a stop at any moment the pack reads either all old
  * or all new. As in [com.kimjisub.launchpad.tool.AutoPlayFileReplacer], copies of the originals and the
  * new files are flushed into a folder first; renaming that folder to [JOURNAL] opens the change, and
- * renaming it again to [COMMITTED] closes it. While [JOURNAL] exists, opening the pack puts the originals
+ * renaming it again to [COMMITTED] closes it. A deletion is journaled as a replacement whose new file is
+ * missing, so earlier versions of the app undo it too. While [JOURNAL] exists, opening the pack puts the originals
  * back ([recover]). Call off the main thread.
  *
  * [copy] and [move] are replaced only by tests that make them fail.
@@ -25,15 +26,12 @@ class PackFilesTransaction(
 	private val copy: (File, File) -> Unit = ::copyToDisk,
 	private val move: (File, File) -> Unit = ::rename,
 ) {
-	/** [path] inside the pack gets what [write] puts into the file it is given. */
-	class Change(val path: String, val write: (File) -> Unit) {
+	/** [path] inside the pack gets what [write] puts into the file it is given, or goes away without one. */
+	class Change(val path: String, val write: ((File) -> Unit)?) {
 		companion object {
-			fun of(path: String, bytes: ByteArray) = Change(path) { file ->
-				FileOutputStream(file).use {
-					it.write(bytes)
-					it.fd.sync()
-				}
-			}
+			fun delete(path: String) = Change(path, null)
+
+			fun of(path: String, bytes: ByteArray) = Change(path) { writeToDisk(bytes, it) }
 
 			fun copyOf(path: String, source: File) = Change(path) { copyToDisk(source, it) }
 		}
@@ -42,7 +40,7 @@ class PackFilesTransaction(
 	/** Replaces the files, then calls [validate]; when anything throws, the originals are back before it is rethrown. */
 	fun run(root: File, changes: List<Change>, validate: () -> Unit) = synchronized(lock) {
 		recover(root)
-		require(changes.map { it.path }.toSet().size == changes.size)
+		require(changes.map { it.path }.toSet().size == changes.size && changes.all { insidePack(it.path) })
 		val work = File(root, WORK)
 		val preparing = File(work, PREPARING)
 		val journal = File(work, JOURNAL)
@@ -53,14 +51,23 @@ class PackFilesTransaction(
 			val entries = changes.mapIndexed { i, change ->
 				val target = File(root, change.path)
 				val existed = target.exists()
-				if (existed) copy(target, File(preparing, "$OLD$i"))
-				change.write(File(preparing, "$NEW$i"))
+				if (existed) File(preparing, "$OLD$i").let { old ->
+					copy(target, old)
+					// Put back, it is the same file to whoever remembers its time.
+					old.setLastModified(target.lastModified())
+				}
+				if (change.write != null) change.write(File(preparing, "$NEW$i"))
+				else if (!existed) throw IOException("${change.path} is gone")
 				Entry(change.path, existed)
 			}
-			Change.of(MANIFEST, encode(entries, newFolders).toByteArray()).write(File(preparing, MANIFEST))
+			writeToDisk(encode(entries, newFolders).toByteArray(), File(preparing, MANIFEST))
 			move(preparing, journal)
 			for (folder in newFolders) if (!File(root, folder).mkdir()) throw IOException("Cannot create $folder")
-			entries.forEachIndexed { i, entry -> move(File(journal, "$NEW$i"), File(root, entry.path)) }
+			changes.forEachIndexed { i, change ->
+				val target = File(root, change.path)
+				// A deleted file goes into the journal, whose copy of it brings it back as for a replaced one.
+				if (change.write == null) move(target, File(journal, "$GONE$i")) else move(File(journal, "$NEW$i"), target)
+			}
 			val outer = saving.get()
 			saving.set(root)
 			try {
@@ -93,6 +100,7 @@ class PackFilesTransaction(
 		private const val MANIFEST = "manifest"
 		private const val OLD = "old-"
 		private const val NEW = "new-"
+		private const val GONE = "gone-"
 
 		private val lock = Any()
 
@@ -149,12 +157,18 @@ class PackFilesTransaction(
 			}
 			val folders = json.getValue("folders").jsonArray.map { it.jsonPrimitive.content }
 			// A downloaded pack can carry a forged journal; it must not reach outside the pack.
-			check((files.map { it.path } + folders).all { path ->
-				path.isNotEmpty() && '\\' !in path && path.split('/').none { it.isEmpty() || it == "." || it == ".." }
-			})
+			check((files.map { it.path } + folders).all(::insidePack))
 			files to folders
 		} catch (e: RuntimeException) {
 			throw IOException("Invalid save journal", e)
+		}
+
+		private fun insidePack(path: String) =
+			path.isNotEmpty() && '\\' !in path && path.split('/').none { it.isEmpty() || it == "." || it == ".." }
+
+		private fun writeToDisk(bytes: ByteArray, file: File) = FileOutputStream(file).use {
+			it.write(bytes)
+			it.fd.sync()
 		}
 
 		private fun rename(from: File, to: File) {

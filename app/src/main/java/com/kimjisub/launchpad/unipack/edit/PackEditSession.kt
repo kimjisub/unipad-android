@@ -36,11 +36,12 @@ class PackEditSession private constructor(
 	private val files: Files,
 	/** Whether an earlier auto play is kept beside the current one. */
 	val hasPreviousAutoPlay: Boolean,
+	private val lights: LightFolder,
 ) {
 	private class Opened(val file: File, val bytes: ByteArray)
 	private class Files(val info: Opened, val keySound: Opened, val autoPlay: Opened?, val soundFolder: String)
 
-	fun changed(draft: PackDraft): Boolean = infoChanged(draft) || keySoundChanged(draft) || autoPlayChanged(draft)
+	fun changed(draft: PackDraft): Boolean = infoChanged(draft) || keySoundChanged(draft) || autoPlayChanged(draft) || lights.changed(draft.lights)
 
 	private fun infoChanged(draft: PackDraft) = !draft.info.text.sameContent(original.info.text)
 	private fun keySoundChanged(draft: PackDraft) = !draft.keySound.text.sameContent(original.keySound.text)
@@ -62,11 +63,15 @@ class PackEditSession private constructor(
 		try {
 			PackFilesTransaction.recover(root)
 			files.autoPlay?.let { AutoPlayFileReplacer().recover(it.file) }
-			val changes = changes(draft)
+			val plan = lights.plan(draft.lights)
+			val changes = changes(draft) + plan?.changes().orEmpty()
 			if (!root.canWrite()) throw PackSaveException(PackSaveException.Reason.READ_ONLY)
 			// Space runs out, if it does, while the copies are made and before any file of the pack changes.
-			transaction.run(root, changes) { verify(draft) }
-			return open(root)
+			transaction.run(root, changes) {
+				verify(draft)
+				plan?.verify()
+			}
+			return open(root, plan?.saved() ?: lights)
 		} catch (e: PackSaveException) {
 			throw e
 		} catch (e: Exception) {
@@ -136,7 +141,10 @@ class PackEditSession private constructor(
 			generateSequence(e) { it.cause }.any { cause -> cause.message.orEmpty().let { "ENOSPC" in it || "No space left" in it } }
 
 		/** Throws when the pack cannot be opened at all. */
-		fun open(root: File): PackEditSession {
+		fun open(root: File): PackEditSession = open(root, null)
+
+		/** [saved] are the lights just written, which later drafts still refer to. */
+		private fun open(root: File, saved: LightFolder?): PackEditSession {
 			val pack = UniPackFolder(root).load() as UniPackFolder
 			if (pack.criticalError) throw IOException("The pack cannot be opened")
 			val replacer = AutoPlayFileReplacer()
@@ -152,12 +160,14 @@ class PackEditSession private constructor(
 				soundFolder = pack.soundFolders.firstOrNull()?.name ?: "sounds",
 			)
 			val grid = PackGrid(pack.chain, pack.buttonX, pack.buttonY)
+			val lights = saved ?: LightFolder.open(root, pack.keyLedDir)
 			val original = PackDraft(
 				info = InfoDocument(PackText.read(files.info.bytes)),
 				keySound = KeySoundDocument(PackText.read(files.keySound.bytes), grid),
 				autoPlay = files.autoPlay?.let { AutoPlayDocument(PackText.read(it.bytes), grid) },
+				lights = lights.original,
 			)
-			return PackEditSession(root, grid, original, PackSounds(SoundFileIndex(pack.soundFolders), pack.soundFolders), files, hasPrevious)
+			return PackEditSession(root, grid, original, PackSounds(SoundFileIndex(pack.soundFolders), pack.soundFolders), files, hasPrevious, lights)
 		}
 
 		private fun describe(element: AutoPlay.Element): List<Any> = when (element) {
