@@ -1,18 +1,18 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.content.res.Configuration
-import androidx.compose.ui.test.assertHasClickAction
+import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.MainActivity
+import com.kimjisub.launchpad.manager.FirstPlayGuide
 import org.junit.After
 import org.junit.Assert.assertNotEquals
 import org.junit.Before
@@ -20,18 +20,27 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
 
-/** Check the real empty library, with the same short labels in every language. */
+/** The guide over the real empty library: its sentence, the offered pack and the two other ways to get packs, in every language. */
 class FirstRunGuideLocalizationTest {
     @get:Rule val compose = createEmptyComposeRule()
     private lateinit var screen: FeatureScreen
+    private val guidePrefs by lazy { screen.context.getSharedPreferences("first_play_guide", 0) }
+    private lateinit var savedGuide: Map<String, *>
 
     @Before fun setUp() {
         screen = FeatureScreen()
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
+        savedGuide = guidePrefs.all.toMap()
+        guidePrefs.edit().clear().putString("install", FirstPlayGuide.INSTALL_NEW).putBoolean("ended", false).commit()
     }
 
-    @After fun tearDown() = screen.close()
+    @After fun tearDown() {
+        screen.close()
+        guidePrefs.edit().clear().apply {
+            savedGuide.forEach { (key, value) -> if (value is String) putString(key, value) else if (value is Boolean) putBoolean(key, value) }
+        }.commit()
+    }
 
     @Test fun indonesian() = check("in")
     @Test fun spanish() = check("es")
@@ -62,21 +71,15 @@ class FirstRunGuideLocalizationTest {
                 val english = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
                     setLocale(Locale.ENGLISH)
                 })
-                val keys = listOf(R.string.empty_title, R.string.empty_primary, R.string.empty_file)
-                val texts = keys.map(context::getString)
-                // Save the initial screen before scrolling to verify every sentence and link.
-                compose.onNodeWithText(texts.first()).assertIsDisplayed()
+                val keys = listOf(R.string.first_play_store_get, R.string.guide_download_new, R.string.guide_import_external)
+                screen.node(By.text(context.getString(keys.first())).hasAncestor(By.res("guide_bubble")))
+                SystemClock.sleep(400) // The scrim fades in.
                 screen.capture("first-guide-$language-default")
                 if (language != "en") keys.forEach { key ->
                     assertNotEquals("Guide must not fall back to English: $key", english.getString(key), context.getString(key))
                 }
-                keys.drop(1).forEach { key ->
-                    if (key == R.string.empty_primary) {
-                        compose.onNodeWithTag("empty_play_now").assertIsDisplayed().assertIsEnabled()
-                            .assertHasClickAction().assertTextEquals(context.getString(key))
-                    } else compose.onNodeWithText(context.getString(key)).performScrollTo().assertIsDisplayed()
-                }
-
+                compose.onNodeWithTag("main_starter_pack").assertIsDisplayed()
+                keys.drop(1).forEach { key -> compose.onNodeWithText(context.getString(key)).performScrollTo().assertIsDisplayed() }
             }
         } finally {
             AppLanguage.set(oldLanguage)

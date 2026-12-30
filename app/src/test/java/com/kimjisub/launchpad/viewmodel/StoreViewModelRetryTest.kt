@@ -273,6 +273,21 @@ class StoreViewModelRetryTest {
         assertEquals(1, catalog.attached)
     }
 
+    @Test fun theOfferedRowShowsTheSamePacksDownloadStartedInTheStore() {
+        vm.open()
+        catalog.listener.onAdded(StoreVO(code = "another"), "another")
+        catalog.listener.onAdded(StoreVO(code = FirstPlayPack.code), "starter")
+        vm.storeItems.single { it.key == "another" }.downloading = true
+        assertEquals(PlayNow.State.Idle, vm.starterState)
+        val item = vm.storeItems.single { it.key == "starter" }
+        item.downloading = true
+        item.downloadFraction = 0.42f
+        assertEquals(PlayNow.State.Receiving(0.42f), vm.starterState)
+        assertEquals("nobody asked to play it", PlayNow.State.Idle, vm.playNow.state)
+        item.downloading = false
+        assertEquals(PlayNow.State.Idle, vm.starterState)
+    }
+
     @Test fun cancellingBeforeThePackArrivesFetchesNothing() {
         vm.startPlayNow(online = true)
         vm.cancelPlayNow()

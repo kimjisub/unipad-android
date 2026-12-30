@@ -24,7 +24,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -51,7 +50,7 @@ class AppUpdateActions(
 
 /** A single small notice in the existing update-check position, with a full spoken state. */
 @Composable
-fun AppUpdateBadge(card: Card?, enabled: Boolean, onClick: () -> Unit, checking: Boolean = false, contentColor: Color = MaterialTheme.colorScheme.primary) {
+fun AppUpdateBadge(card: Card?, enabled: Boolean, onClick: () -> Unit, checking: Boolean = false) {
 	val title = stringResource(when (card) {
 		null -> R.string.update_check
 		Card.Offer -> R.string.update_offer_title
@@ -62,7 +61,7 @@ fun AppUpdateBadge(card: Card?, enabled: Boolean, onClick: () -> Unit, checking:
 	TextButton(
 		onClick = onClick,
 		enabled = enabled && !checking,
-		colors = ButtonDefaults.textButtonColors(contentColor = contentColor),
+		colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
 		modifier = Modifier
 			.widthIn(max = 220.dp)
 			.heightIn(min = 48.dp)

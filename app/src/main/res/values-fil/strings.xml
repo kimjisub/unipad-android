@@ -388,12 +388,8 @@
 	<string name="first_play_phrase_more">Humanap ng ibang kanta</string>
 	<string name="store_listfail_title">Hindi ma-load ang listahan ng packs</string>
 
-	<string name="empty_title">Tumugtog ng mga kanta sa pag-tap sa mga pad</string>
-	<string name="empty_primary">Tumugtog na</string>
 	<string name="empty_preparing">Inihahanda</string>
 	<string name="empty_failed">Hindi nakuha ang kanta.</string>
-	<string name="empty_file">Magbukas ng file</string>
-	<string name="empty_guide">Gabay</string>
 	<string name="offline_notice">Offline ka. Kumonekta sa internet para makakuha ng mga pack.</string>
 	<string name="set_restore_title">Ibalik ang mga pack</string>
 	<string name="set_restore_desc">Ikonekta ang backup folder (Documents/Unipad) para maibalik ang mga pack</string>

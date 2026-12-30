@@ -48,7 +48,7 @@ class LibraryAndFileTest {
         screen.awaitActivity(MainActivity::class.java)
         screen.node(By.desc(screen.text(R.string.setting)))
         assertFalse(screen.device.hasObject(By.text(FeatureScreen.TITLE)))
-        screen.node(By.text(screen.text(R.string.empty_file)))
+        screen.node(By.res("main_starter_pack"))
         screen.capture("empty-library")
         screen.clickDescription(R.string.setting)
         screen.node(By.text(screen.text(R.string.settings_storage)))
@@ -60,8 +60,8 @@ class LibraryAndFileTest {
         screen.capture("populated-library")
     }
 
-    /** Navigation stays available until the first read decides whether the library is empty. */
-    @Test fun emptyLibraryKeepsNavigationUntilItsFirstReadDecidesTheScreen() {
+    /** Nothing is offered until the first read shows that the library is empty; the rail is there throughout. */
+    @Test fun emptyLibraryOffersAPackOnlyAfterItsFirstRead() {
         LegacyStorage.grant(screen.context)
         screen.assertEmptyLibrary()
         val hold = CountDownLatch(1)
@@ -75,11 +75,12 @@ class LibraryAndFileTest {
             screen.node(By.desc(screen.text(R.string.setting)))
             assertFalse("The pack information panel showed before the library was read",
                 screen.device.hasObject(By.res("main_info_panel")))
-            assertFalse("The getting-started screen showed before the library was read",
-                screen.device.hasObject(By.text(screen.text(R.string.empty_file))))
+            assertFalse("A pack was offered before the library was read",
+                screen.device.hasObject(By.res("main_starter_pack")))
             hold.countDown()
-            screen.node(By.text(screen.text(R.string.empty_file)))
-            assertFalse("An empty library showed the pack screen's rail",
+            screen.node(By.res("main_starter_pack"))
+            screen.node(By.res("main_info_panel"))
+            assertFalse("An empty library offered to search",
                 screen.device.hasObject(By.desc(screen.text(R.string.transfer_search))))
         } finally {
             hold.countDown()
@@ -144,7 +145,7 @@ class LibraryAndFileTest {
             }
             try {
                 screen.launch(MainActivity::class.java)
-                screen.clickText(R.string.empty_file)
+                screen.click(By.res("main_open_file"))
                 // The picker lists the Downloads root under the title its provider gives it, so the
                 // title is read from that provider rather than written here. The provider can retain
                 // its root title from before the system language changed.

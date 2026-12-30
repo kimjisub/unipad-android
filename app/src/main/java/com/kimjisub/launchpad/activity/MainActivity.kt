@@ -6,6 +6,7 @@ import com.kimjisub.launchpad.ui.compose.MainTab
 import com.kimjisub.launchpad.ui.compose.MainRailTools
 import com.kimjisub.launchpad.ui.compose.StoreRailState
 import com.kimjisub.launchpad.ui.compose.mainTabTransition
+import com.kimjisub.launchpad.viewmodel.PlayNow
 import com.kimjisub.launchpad.viewmodel.StoreGuideVisit
 import com.kimjisub.launchpad.viewmodel.StoreViewModel
 import com.kimjisub.launchpad.network.StoreCatalog
@@ -128,7 +129,11 @@ import com.kimjisub.launchpad.tool.ImportFailure
 import com.kimjisub.launchpad.ui.compose.ImportProgressDialog
 import com.kimjisub.launchpad.ui.compose.ImportResult
 import com.kimjisub.launchpad.ui.compose.ImportResultDialog
-import com.kimjisub.launchpad.ui.compose.EmptyLibraryScreen
+import com.kimjisub.launchpad.ui.compose.GuideOverlay
+import com.kimjisub.launchpad.ui.compose.GuideStep
+import com.kimjisub.launchpad.ui.compose.GuideTarget
+import com.kimjisub.launchpad.ui.compose.StarterPackRow
+import com.kimjisub.launchpad.ui.compose.guideTarget
 import com.kimjisub.launchpad.ui.compose.SearchField
 import com.kimjisub.launchpad.ui.compose.ZipFolderDialog
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
@@ -169,7 +174,6 @@ import java.util.concurrent.Executors
 class MainActivity : BaseActivity() {
 
 	companion object {
-		private const val GET_STARTED_URL = "https://unipad.io/docs/get-started"
 		private const val STATE_TAB = "main_tab"
 		private const val STATE_STORE_TIP = "store_tip"
 		private const val PACK_STRUCTURE_URL = "https://unipad.io/docs/unipack"
@@ -195,6 +199,12 @@ class MainActivity : BaseActivity() {
 	// Compose state
 	private var storeGuideVisit by mutableStateOf<StoreGuideVisit?>(null)
 	private val storeGuideTargets = StoreGuideTargets()
+	// The first-play guide still has the offered pack to point at; read again with the library.
+	private var starterGuide by mutableStateOf(false)
+	// Once it was pressed, the guide does not come back over it on this screen.
+	private var starterPressed = false
+	private val starterRow = GuideTarget()
+	private val guidingRow = GuideTarget()
 	private val unipackList = mutableStateListOf<UniPackItem>()
 	private var selectedItem by mutableStateOf<UniPackItem?>(null)
 	private var lastPlayPath by mutableStateOf<String?>(null)
@@ -235,7 +245,7 @@ class MainActivity : BaseActivity() {
 	private var listLoaded by mutableStateOf(false)
 
 	/**
-	 * Whether the library has been read, so the screen shows the packs or the guide, and no read is
+	 * Whether the library has been read, so the screen shows its list, and no read is
 	 * running that would bring the list back to its top when it ends.
 	 */
 	@get:VisibleForTesting
@@ -277,13 +287,13 @@ class MainActivity : BaseActivity() {
 	}
 	private val notificationPermission = NotificationPermissionAsker(this)
 
-	// "Play now" opens its pack for a result: after the first phrase the person may ask for the store.
+	// The offered pack opens for a result: after the first phrase the person may ask for the store.
 	private val firstPhraseScreen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
 		if (it.resultCode == PlayActivity.RESULT_FIND_SONGS) openStore(fromGuide = false)
 	}
 
-	/** No packs yet, or the first one is about to be played: the library does not flash in between. */
-	private val showsEmptyLibrary: Boolean get() = listLoaded && (unipackList.isEmpty() || store.playNow.opening)
+	/** The library is known to have no packs, so its list offers one to receive. */
+	private val offersStarter: Boolean get() = listLoaded && unipackList.isEmpty()
 
 	// Firebase
 	private val fbStoreCount: FirebaseManager by lazy {
@@ -533,6 +543,7 @@ class MainActivity : BaseActivity() {
 
 				if (!keepPosition) scrollToTopTrigger++
 				listReads++
+				starterGuide = unipackList.isEmpty() && !starterPressed && firstPlayGuide.running
 				listLoaded = true
 				listRefreshing = false
 				if (refreshAgain) update()
@@ -574,7 +585,7 @@ class MainActivity : BaseActivity() {
 		}
 	}
 
-	/** The pack "Play now" received, opened with its first phrase. */
+	/** The offered pack, received under the person's eyes: opened with its first phrase. */
 	private fun playFirstPhrase(path: String) {
 		if (playOpening) return
 		playOpening = true
@@ -592,7 +603,18 @@ class MainActivity : BaseActivity() {
 		} else false
 	}
 
-	/** Only the empty library's Store action starts the store's part of the first-play guide. */
+	private fun receiveStarter(online: Boolean) {
+		starterPressed = true
+		starterGuide = false
+		store.startPlayNow(online)
+	}
+
+	private fun closeStarterGuide() {
+		firstPlayGuide.end()
+		starterGuide = false
+	}
+
+	/** Only the Store action under an empty library's list starts the store's part of the first-play guide. */
 	private fun openStore(fromGuide: Boolean) {
 		storeGuideVisit = StoreGuideVisit(firstPlayGuide, fromGuide)
 		store.toggle(null)
@@ -873,13 +895,17 @@ class MainActivity : BaseActivity() {
 		LaunchedEffect(mainTab) {
 			store.visible = mainTab == MainTab.STORE
 		}
-		// The play screen opens by itself only for a person who is still looking at the empty library.
+		// The play screen opens by itself only for a person who is still looking at the library.
 		val updateDialog = appUpdate?.state?.collectAsState()?.value?.dialog
-		val playNowWatched = library && resumed && showsEmptyLibrary && listIdle() && updateDialog == null
+		val playNowWatched = library && resumed && (offersStarter || store.playNow.opening) && listIdle() && updateDialog == null
 		SideEffect { store.playNow.watched = playNowWatched }
 		LaunchedEffect(store.playNow.state) {
 			store.playNow.takeReady()?.let(::playFirstPhrase)
 		}
+		val online = rememberInternetAvailable()
+		// Nothing covers a download, a problem or what else the person is doing.
+		val guidesStarter = library && offersStarter && starterGuide && online && !store.downloading &&
+			store.playNow.state == PlayNow.State.Idle && listIdle() && updateDialog == null
 		val downloadingItem = store.storeItems.firstOrNull { it.downloading }
 		val storeRail = when {
 			downloadingItem != null -> StoreRailState.Downloading(downloadingItem.downloadFraction)
@@ -898,7 +924,7 @@ class MainActivity : BaseActivity() {
 				.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))
 				.semantics { testTagsAsResourceId = true },
 		) {
-			if (!library || !showsEmptyLibrary) MainRail(
+			MainRail(
 				selectedTab = mainTab,
 				onTabSelect = ::selectTab,
 				tools = if (library) MainRailTools(
@@ -924,7 +950,7 @@ class MainActivity : BaseActivity() {
 				// Each tab keeps its scroll position and choices while another one is open.
 				tabStates.SaveableStateProvider(tab.name) {
 					when (tab) {
-						MainTab.LIBRARY -> LibraryTab(onStoreClick, onLoadUniPackClick, onItemClick, onPlayClick)
+						MainTab.LIBRARY -> LibraryTab(onStoreClick, onLoadUniPackClick, onItemClick, onPlayClick, online, guidesStarter)
 						MainTab.STORE -> StoreContent(
 							store = store,
 							guideTargets = storeGuideTargets.takeIf { storeGuideVisit?.active == true },
@@ -958,15 +984,29 @@ class MainActivity : BaseActivity() {
 		storeGuideVisit?.let { visit ->
 			if (mainTab == MainTab.STORE) StoreGuide(visit, store, storeGuideTargets, libraryEmpty = unipackList.isEmpty())
 		}
+		if (offersStarter) StarterGuide(guidesStarter)
 	}
 
-	/** The library tab: the pack list with its panel, or the getting-started guide while there are no packs. */
+	/** The first-play guide over the library: the offered pack's row. */
+	@Composable
+	private fun StarterGuide(shown: Boolean) {
+		val row = starterRow.bounds.takeIf { shown }
+		BackHandler(enabled = row != null, onBack = ::closeStarterGuide)
+		GuideOverlay(
+			step = row?.let { GuideStep(listOf(it), stringResource(string.first_play_store_get), keepClear = guidingRow.bounds) },
+			onClose = ::closeStarterGuide,
+		)
+	}
+
+	/** The library tab: the pack list with its panel. Without packs the list offers one to receive. */
 	@Composable
 	private fun LibraryTab(
 		onStoreClick: () -> Unit,
 		onLoadUniPackClick: () -> Unit,
 		onItemClick: (UniPackItem) -> Unit,
 		onPlayClick: (UniPackItem) -> Unit,
+		online: Boolean,
+		guidesStarter: Boolean,
 	) {
 		val updateState = appUpdate?.state?.collectAsState()?.value
 		val updateSafe = canShowAppUpdate(updateState)
@@ -977,8 +1017,7 @@ class MainActivity : BaseActivity() {
 		val updateNotice: (@Composable () -> Unit)? = appUpdate?.let { prompter ->
 			{
 				AppUpdateBadge(updateState?.card?.takeIf { listIdle() }, enabled = updateSafe,
-					onClick = prompter::openNotice, checking = checkingUpdate,
-					contentColor = if (listLoaded && unipackList.isEmpty()) Gray1 else MaterialTheme.colorScheme.primary)
+					onClick = prompter::openNotice, checking = checkingUpdate)
 			}
 		}
 		val onCheckUpdateClick = appUpdate?.let { it::checkByHand }
@@ -1004,22 +1043,9 @@ class MainActivity : BaseActivity() {
 			)
 		}
 		Box(modifier = Modifier.fillMaxSize()) {
-			val online = rememberInternetAvailable()
-			// Until the library is first read it is not known which of the two screens it needs.
+			// Until the library is first read it is not known whether it has packs.
 			if (!listLoaded) MainLoading()
-			else if (showsEmptyLibrary) EmptyLibraryScreen(
-				playNow = store.playNow.state,
-				offline = !online,
-				onPlayNow = { store.startPlayNow(online) },
-				onCancelPlayNow = store::cancelPlayNow,
-				onStore = onStoreClick,
-				onOpenFile = onLoadUniPackClick,
-				onGuide = { browse(GET_STARTED_URL) },
-				onSettings = { selectTab(MainTab.SETTINGS) },
-				updateNotice = updateNotice,
-				onCheckUpdate = onCheckUpdateClick,
-				checkingUpdate = checkingUpdate,
-			) else MainBrowseLayout(
+			else MainBrowseLayout(
 				bottomInsets = safeBottom,
 				searchKeyboardOpen = searchKeyboardOpen,
 				panel = { modifier ->
@@ -1048,7 +1074,7 @@ class MainActivity : BaseActivity() {
 					}
 				},
 				list = { modifier, reachesBottom, panelUnder ->
-					PackList(listBottom.takeIf { reachesBottom }, panelUnder, searchKeyboardOpen, guidingActions, onItemClick, playFocus, modifier)
+					PackList(listBottom.takeIf { reachesBottom }, panelUnder, searchKeyboardOpen, guidingActions, onItemClick, playFocus, online, guidesStarter, modifier)
 				},
 			)
 		}
@@ -1063,6 +1089,8 @@ class MainActivity : BaseActivity() {
 		guidingActions: @Composable (Modifier) -> Unit,
 		onItemClick: (UniPackItem) -> Unit,
 		playFocus: FocusRequester,
+		online: Boolean,
+		guidesStarter: Boolean,
 		modifier: Modifier,
 	) {
 		PullToRefreshBox(isRefreshing = listBusy, onRefresh = { update() }, modifier = modifier) {
@@ -1120,8 +1148,19 @@ class MainActivity : BaseActivity() {
 								.then(if (selected) Modifier.onPreviewKeyEvent { tabToPlay(it, playFocus) } else Modifier),
 						)
 					}
+					if (offersStarter) item(key = "_starter") {
+						StarterPackRow(
+							state = store.starterState,
+							offline = !online,
+							onReceive = { receiveStarter(online) },
+							onCancel = store::cancelPlayNow,
+							modifier = Modifier.guideTarget(starterRow),
+						)
+					}
+					// With the panel under the list only the space under the row is left for the guide's bubble.
+					if (guidesStarter && panelUnder) item(key = "_guide_room") { Spacer(Modifier.height(GuideRoomUnderRow)) }
 					item(key = "_footer") {
-						guidingActions(Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
+						guidingActions(Modifier.padding(horizontal = 8.dp, vertical = 8.dp).guideTarget(guidingRow))
 					}
 				}
 			}
@@ -1216,7 +1255,7 @@ class MainActivity : BaseActivity() {
 		}
 	}
 
-	private data class GuidingAction(val icon: Int, val text: String, val onClick: () -> Unit)
+	private data class GuidingAction(val icon: Int, val text: String, val tag: String, val onClick: () -> Unit)
 
 	@Composable
 	private fun GuidingActions(
@@ -1226,8 +1265,8 @@ class MainActivity : BaseActivity() {
 		keyboardOpen: Boolean = false,
 	) {
 		val actions = buildList {
-			add(GuidingAction(R.drawable.baseline_shopping_basket_white_24, stringResource(string.guide_download_new), onStoreClick))
-			add(GuidingAction(R.drawable.baseline_folder_open_white_24, stringResource(string.guide_import_external), onLoadUniPackClick))
+			add(GuidingAction(R.drawable.baseline_shopping_basket_white_24, stringResource(string.guide_download_new), "main_get_packs", onStoreClick))
+			add(GuidingAction(R.drawable.baseline_folder_open_white_24, stringResource(string.guide_import_external), "main_open_file", onLoadUniPackClick))
 		}
 		if (keyboardOpen) {
 			// Full-width rows avoid tall, wrapped labels in the short viewport above the keyboard.
@@ -1249,6 +1288,7 @@ class MainActivity : BaseActivity() {
 	@Composable
 	private fun GuidingChip(action: GuidingAction, modifier: Modifier, horizontal: Boolean = false) {
 		val chipModifier = modifier
+			.testTag(action.tag)
 			.background(
 				MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
 				RoundedCornerShape(8.dp),
@@ -1278,3 +1318,6 @@ class MainActivity : BaseActivity() {
 	}
 
 }
+
+/** Holds the guide's bubble in two lines at the largest text size, with its gaps. */
+private val GuideRoomUnderRow = 96.dp

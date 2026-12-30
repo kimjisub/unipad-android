@@ -64,7 +64,7 @@ class StoreViewModel(
 	private var opened = false
 	private var timeout: Job? = null
 
-	/** "Play now" on the empty library: receives [FirstPlayPack] the way the store's own button does. */
+	/** The row offered in a library without packs: receives [FirstPlayPack] the way the store's own button does. */
 	val playNow = PlayNow()
 	private var playNowTimeout: Job? = null
 
@@ -159,7 +159,7 @@ class StoreViewModel(
 
 	private fun receivePlayNow() {
 		if (!playNow.receiving) return
-		val item = storeItems.firstOrNull { it.storeVO.code == FirstPlayPack.code } ?: return
+		val item = starterItem ?: return
 		playNowTimeout?.cancel()
 		if (item.downloading) playNow.progress(item.downloadFraction)
 		else if (!download(item)) {
@@ -169,10 +169,16 @@ class StoreViewModel(
 		}
 	}
 
+	/** What the offered row shows: also a download of the same pack that was started in the store. */
+	val starterState: PlayNow.State
+		get() = starterItem?.takeIf { it.downloading && !playNow.receiving }?.let { PlayNow.State.Receiving(it.downloadFraction) } ?: playNow.state
+
+	private val starterItem: StoreItemState? get() = storeItems.firstOrNull { it.storeVO.code == FirstPlayPack.code }
+
 	fun cancelPlayNow() {
-		if (!playNow.cancel()) return
+		playNow.cancel()
 		playNowTimeout?.cancel()
-		storeItems.firstOrNull { it.storeVO.code == FirstPlayPack.code }?.let(::cancel)
+		starterItem?.let(::cancel)
 	}
 
 	/** Stops receiving [item]; the downloader removes what had arrived. */

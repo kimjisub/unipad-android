@@ -32,7 +32,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * "Play now" from an empty library to free play, with real touches on the real screens; only the
+ * From the pack an empty library offers to free play, with real touches on the real screens; only the
  * store's catalogue and its file are supplied by the test.
  */
 @RunWith(AndroidJUnit4::class)
@@ -68,7 +68,7 @@ class PlayRightAwayTest {
         }.commit()
     }
 
-    private val playNow = By.res("empty_play_now")
+    private val playNow = By.res("main_starter_pack")
 
     private fun phrase() = screen.onMain { screen.vm().firstPhrase }
 
@@ -107,9 +107,13 @@ class PlayRightAwayTest {
     @Test fun onePressReceivesThePackAndPlaysAPhraseThenFreePlay() {
         network.downloadRelease = CountDownLatch(1)
         screen.launch(MainActivity::class.java)
+        screen.node(By.text(screen.text(R.string.first_play_store_get)).hasAncestor(By.res("guide_bubble")))
+        screen.capture("play-now-offered")
         screen.click(playNow)
         assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
-        screen.node(By.res("empty_progress"))
+        screen.node(By.res("main_starter_cancel"))
+        assertFalse("the guide covers the progress", screen.has(By.res("guide_bubble")))
+        for (part in listOf("main_tab_store", "main_info_panel", "main_open_file")) screen.node(By.res(part))
         screen.capture("play-now-receiving")
         network.downloadRelease!!.countDown()
         screen.awaitActivity(PlayActivity::class.java)
@@ -209,13 +213,14 @@ class PlayRightAwayTest {
         }
     }
 
-    @Test fun cancellingReturnsToTheButtonAndInstallsNothing() {
+    @Test fun cancellingReturnsToTheOfferAndInstallsNothing() {
         network.downloadRelease = CountDownLatch(1)
         screen.launch(MainActivity::class.java)
         screen.click(playNow)
         assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
-        screen.click(By.res("empty_cancel"))
-        screen.node(playNow)
+        screen.click(By.res("main_starter_cancel"))
+        screen.node(By.desc(screen.text(R.string.download)).hasAncestor(playNow))
+        assertFalse("the guide came back after its row was pressed", screen.within(1000) { screen.has(By.res("guide_bubble")) })
         network.downloadRelease!!.countDown()
         assertFalse("a cancelled pack opened", screen.within(3000) { screen.resumed() is PlayActivity })
         assertFalse("a cancelled pack stayed", File(screen.workspace, FirstPlayPack.code).exists())
@@ -233,6 +238,22 @@ class PlayRightAwayTest {
         screen.await("the pack was not installed in the background") { File(screen.workspace, "${FirstPlayPack.code}/info").isFile }
         screen.bringToFront(main)
         screen.node(By.res("main_pack_${FirstPlayPack.code}"))
+        assertFalse("the play screen opened on return", screen.within(2000) { screen.resumed() is PlayActivity })
+    }
+
+    @Test fun anotherTabKeepsReceivingAndNeverOpensThePlayScreen() {
+        network.downloadRelease = CountDownLatch(1)
+        screen.launch(MainActivity::class.java)
+        screen.click(playNow)
+        assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
+        screen.click(By.res("main_tab_settings"))
+        screen.node(By.res("main_settings"))
+        network.downloadRelease!!.countDown()
+        screen.await("the pack was not installed behind the settings") { File(screen.workspace, "${FirstPlayPack.code}/info").isFile }
+        assertFalse("the play screen opened over the settings", screen.within(2000) { screen.resumed() is PlayActivity })
+        screen.click(By.res("main_tab_library"))
+        screen.node(By.res("main_pack_${FirstPlayPack.code}"))
+        assertFalse("the offer stayed beside the pack", screen.has(playNow))
         assertFalse("the play screen opened on return", screen.within(2000) { screen.resumed() is PlayActivity })
     }
 

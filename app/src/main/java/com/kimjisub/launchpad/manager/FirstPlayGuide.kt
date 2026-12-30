@@ -7,8 +7,9 @@ import com.kimjisub.launchpad.db.AppDatabase
 import java.io.File
 
 /**
- * The first-play guide: the Store's pick-a-song tip and the play screen's first-pad tip, shown on
- * their own only to a new install, once each. Kept on the device only; nothing here is sent anywhere.
+ * The first-play guide: the pack offered in a library without packs, the Store's pick-a-song tip and the
+ * play screen's first-pad tip, shown on their own only to a new install, the tips once each. Kept on
+ * the device only; nothing here is sent anywhere.
  *
  * A new install is one with no packs and no record of an earlier launch. Anything unclear (a record
  * that cannot be read, a launch whose pack count never came) counts as an existing user, who gets no

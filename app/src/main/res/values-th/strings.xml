@@ -398,12 +398,8 @@
 	<string name="first_play_phrase_more">หาเพลงอื่น</string>
 	<string name="store_listfail_title">โหลดรายการแพ็คไม่ได้</string>
 
-	<string name="empty_title">แตะแพดเพื่อเล่นเพลง</string>
-	<string name="empty_primary">เล่นเลย</string>
 	<string name="empty_preparing">กำลังเตรียม</string>
 	<string name="empty_failed">ดาวน์โหลดเพลงไม่สำเร็จ</string>
-	<string name="empty_file">เปิดไฟล์</string>
-	<string name="empty_guide">คู่มือ</string>
 	<string name="offline_notice">คุณออฟไลน์อยู่ เชื่อมต่ออินเทอร์เน็ตเพื่อรับแพ็ก</string>
 	<string name="set_restore_title">กู้คืนแพ็ก</string>
 	<string name="set_restore_desc">เชื่อมต่อโฟลเดอร์สำรอง (Documents/Unipad) เพื่อนำแพ็กกลับมา</string>

@@ -11,15 +11,15 @@ import androidx.compose.runtime.setValue
 data class StarterPack(val code: String, val title: String, val megabytes: Int, val phrasePresses: Int)
 
 /**
- * The pack "Play now" receives; this line alone changes it. A good one starts with single presses on
- * one chain, sounds at once, and has lights that neither stay on nor reach the next pad to press.
+ * The pack offered in a library without packs; this line alone changes it. A good one starts with single
+ * presses on one chain, sounds at once, and has lights that neither stay on nor reach the next pad to press.
  */
 val FirstPlayPack = StarterPack(code = "_Spectre", title = "Alan Walker - Spectre", megabytes = 18, phrasePresses = 12)
 
 /**
- * "Play now" on the empty library: from the press until the play screen opens. It opens only for a
- * person still looking at the empty library when the pack is ready ([watched]); for anyone who left,
- * the pack just waits in the library.
+ * [FirstPlayPack] from the press on its row until the play screen opens. That opens only for a person
+ * still looking at the library when the pack is ready ([watched]); for anyone who left, the pack just
+ * waits in the library.
  */
 class PlayNow {
 	sealed interface State {
@@ -32,14 +32,14 @@ class PlayNow {
 		/** Installed under the person's eyes: the play screen is to open once. */
 		data class Ready(val path: String) : State
 
-		/** The play screen is opening; the empty library stays behind it until it is back in front. */
+		/** The play screen is opening, until the library is back in front. */
 		data object Opening : State
 	}
 
 	var state by mutableStateOf<State>(State.Idle)
 		private set
 
-	/** The empty library is in front with nothing over it. Leaving also drops an opening that has not begun. */
+	/** The library is in front with nothing over it. Leaving also drops an opening that has not begun. */
 	var watched = false
 		set(value) {
 			field = value
@@ -48,7 +48,7 @@ class PlayNow {
 
 	val receiving: Boolean get() = state is State.Receiving
 
-	/** The play screen is about to cover the empty library. */
+	/** The play screen is about to cover the library. */
 	val opening: Boolean get() = state is State.Ready || state == State.Opening
 
 	/** True when the pack is to be fetched now; a second press changes nothing. */

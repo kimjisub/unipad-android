@@ -399,12 +399,8 @@
 	<string name="first_play_phrase_more">Anderen Song finden</string>
 	<string name="store_listfail_title">Packliste konnte nicht geladen werden</string>
 
-	<string name="empty_title">Spiele Songs durch Tippen auf die Pads</string>
-	<string name="empty_primary">Jetzt spielen</string>
 	<string name="empty_preparing">Wird vorbereitet</string>
 	<string name="empty_failed">Der Song konnte nicht geladen werden.</string>
-	<string name="empty_file">Datei öffnen</string>
-	<string name="empty_guide">Anleitung</string>
 	<string name="offline_notice">Du bist offline. Verbinde dich mit dem Internet, um Packs zu laden.</string>
 	<string name="set_restore_title">Packs wiederherstellen</string>
 	<string name="set_restore_desc">Verbinde deinen Sicherungsordner (Documents/Unipad), um Packs wiederherzustellen</string>

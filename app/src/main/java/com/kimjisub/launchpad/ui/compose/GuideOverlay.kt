@@ -221,7 +221,7 @@ private fun GuideBubble(sentence: String, bubble: GuideBubbleContent, onClose: (
 	}
 }
 
-/** Tablets draw the guide a quarter larger, as the empty pack list does. */
+/** Tablets draw the guide a quarter larger. */
 @Composable
 internal fun GuideScale(content: @Composable () -> Unit) {
 	val base = LocalDensity.current

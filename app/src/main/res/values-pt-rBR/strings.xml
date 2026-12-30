@@ -400,12 +400,8 @@
 	<string name="first_play_phrase_more">Buscar outra música</string>
 	<string name="store_listfail_title">Não foi possível carregar a lista de packs</string>
 
-	<string name="empty_title">Toque nos pads para tocar músicas</string>
-	<string name="empty_primary">Tocar agora</string>
 	<string name="empty_preparing">Preparando</string>
 	<string name="empty_failed">Não foi possível baixar a música.</string>
-	<string name="empty_file">Abrir um arquivo</string>
-	<string name="empty_guide">Guia</string>
 	<string name="offline_notice">Você está offline. Conecte-se à internet para baixar pacotes.</string>
 	<string name="set_restore_title">Recuperar pacotes</string>
 	<string name="set_restore_desc">Conecte sua pasta de backup (Documents/Unipad) para recuperar pacotes</string>

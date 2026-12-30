@@ -398,12 +398,8 @@
 	<string name="first_play_phrase_more">Cari lagu lain</string>
 	<string name="store_listfail_title">Tidak dapat memuat daftar pack</string>
 
-	<string name="empty_title">Mainkan lagu dengan mengetuk pad</string>
-	<string name="empty_primary">Mainkan sekarang</string>
 	<string name="empty_preparing">Menyiapkan</string>
 	<string name="empty_failed">Lagu gagal diunduh.</string>
-	<string name="empty_file">Buka file</string>
-	<string name="empty_guide">Panduan</string>
 	<string name="offline_notice">Kamu sedang offline. Hubungkan ke internet untuk mengunduh paket.</string>
 	<string name="set_restore_title">Pulihkan paket</string>
 	<string name="set_restore_desc">Hubungkan folder cadangan (Documents/Unipad) untuk memulihkan paket</string>

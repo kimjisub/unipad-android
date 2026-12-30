@@ -138,7 +138,7 @@ class StoreGuideTest {
         screen.device.pressBack()
         assertGuideEndedInTheStore()
         screen.device.pressBack()
-        screen.node(By.res("empty_library"))
+        screen.node(By.res("main_starter_pack"))
     }
 
     private fun assertGuideEndedInTheStore() {
@@ -316,8 +316,6 @@ class StoreGuideTest {
             screen.context.contentResolver.call(uri, "prepare", "input", Bundle().apply { putByteArray("archive", archive) })
             screen.context.contentResolver.call(uri, "release", null, null)
             screen.launch(MainActivity::class.java)
-            screen.click(By.res("empty_settings"))
-            screen.node(By.res("main_tab_store"))
             screen.clickDescription(R.string.store)
             screen.node(By.text(screen.text(R.string.update_retry)))
             screen.capture("store-retry-file-failed-list")
@@ -499,7 +497,7 @@ class StoreGuideTest {
         network.catalog.silent = true
         screen.launch(MainActivity::class.java)
         mainOpen = true
-        val storeButton = By.res("empty_store")
+        val storeButton = By.res("main_get_packs")
         repeat(5) {
             if (!screen.has(storeButton)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
                 .maxByOrNull { it.visibleBounds.centerX() }?.scroll(Direction.DOWN, 0.8f)
@@ -598,7 +596,7 @@ class StoreGuideTest {
 
     private fun enterStoreFromTheEmptyList() {
         if (!mainOpen) screen.launch(MainActivity::class.java).also { mainOpen = true }
-        val storeButton = By.res("empty_store")
+        val storeButton = By.res("main_get_packs")
         repeat(5) {
             if (!screen.has(storeButton)) screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true))
                 .maxByOrNull { it.visibleBounds.centerX() }?.scroll(Direction.DOWN, 0.8f)

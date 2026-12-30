@@ -7,7 +7,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * The empty pack list's first-run guide, the first-play tips and the update check are shown to everyone on first launch.
+ * The empty pack list, the first-play tips and the update check are shown to everyone on first launch.
  * Every language translates the guide's button names, so it must translate the sentences around them too,
  * or English sentences end up with translated button names inside.
  */
@@ -57,7 +57,7 @@ class FirstRunGuideStringsTest {
 	}
 
 	@Test
-	fun emptyLibraryCoverageIncludesEveryStringOfTheScreenAndNoLanguageKeepsAnOldOne() {
+	fun emptyLibraryCoverageIncludesEveryStringOfItsRowAndNoLanguageKeepsAnOldOne() {
 		val shown = strings("values").keys.filter { it.startsWith("empty_") }.toSet()
 		assertEquals(shown, EMPTY_LIBRARY.filter { it.startsWith("empty_") }.toSet())
 		for (folder in languages()) assertEquals(folder, shown, strings(folder).keys.filter { it.startsWith("empty_") }.toSet())
@@ -108,7 +108,7 @@ class FirstRunGuideStringsTest {
 			"first_play_phrase_hint", "first_play_phrase_done", "first_play_phrase_keep", "first_play_phrase_more",
 		)
 		val EMPTY_LIBRARY = listOf(
-			"empty_title", "empty_primary", "empty_preparing", "empty_failed", "empty_file", "empty_guide", "offline_notice",
+			"empty_preparing", "empty_failed", "offline_notice", "guide_download_new", "guide_import_external",
 			"set_restore_title", "set_restore_desc", "restore_continue",
 		)
 		val STORE = listOf("store_listfail_title")

@@ -398,12 +398,8 @@
 	<string name="first_play_phrase_more">Tìm bài khác</string>
 	<string name="store_listfail_title">Không tải được danh sách pack</string>
 
-	<string name="empty_title">Chạm vào pad để chơi nhạc</string>
-	<string name="empty_primary">Chơi ngay</string>
 	<string name="empty_preparing">Đang chuẩn bị</string>
 	<string name="empty_failed">Không tải được bài hát.</string>
-	<string name="empty_file">Mở tệp</string>
-	<string name="empty_guide">Hướng dẫn</string>
 	<string name="offline_notice">Bạn đang ngoại tuyến. Kết nối internet để tải gói.</string>
 	<string name="set_restore_title">Khôi phục gói</string>
 	<string name="set_restore_desc">Kết nối thư mục sao lưu (Documents/Unipad) để lấy lại các gói</string>

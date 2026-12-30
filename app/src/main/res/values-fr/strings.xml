@@ -400,12 +400,8 @@
 	<string name="first_play_phrase_more">Trouver un autre morceau</string>
 	<string name="store_listfail_title">Impossible de charger la liste des packs</string>
 
-	<string name="empty_title">Jouez des morceaux en touchant les pads</string>
-	<string name="empty_primary">Jouer maintenant</string>
 	<string name="empty_preparing">Préparation</string>
 	<string name="empty_failed">Impossible de télécharger le morceau.</string>
-	<string name="empty_file">Ouvrir un fichier</string>
-	<string name="empty_guide">Guide détaillé</string>
 	<string name="offline_notice">Vous êtes hors ligne. Connectez-vous à Internet pour télécharger des packs.</string>
 	<string name="set_restore_title">Récupérer des packs</string>
 	<string name="set_restore_desc">Connectez votre dossier de sauvegarde (Documents/Unipad) pour récupérer des packs</string>

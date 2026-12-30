@@ -7,7 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** "Play now" from the press to the play screen: it opens once, and only for a person still there. */
+/** The offered pack from the press to the play screen: it opens once, and only for a person still there. */
 class PlayNowTest {
 	private val playNow = PlayNow().apply { watched = true }
 
@@ -21,7 +21,7 @@ class PlayNowTest {
 		assertTrue(playNow.opening)
 		assertEquals("/packs/a", playNow.takeReady())
 		assertNull("The pack is handed out once", playNow.takeReady())
-		assertTrue("The empty library stays behind the opening screen", playNow.opening)
+		assertTrue("It counts as opening until the library is back", playNow.opening)
 		playNow.returned()
 		assertEquals(State.Idle, playNow.state)
 	}
@@ -68,7 +68,7 @@ class PlayNowTest {
 		assertTrue(playNow.start(online = true))
 	}
 
-	@Test fun cancellingReturnsToTheButtonAndLateResultsChangeNothing() {
+	@Test fun cancellingReturnsToTheOfferAndLateResultsChangeNothing() {
 		playNow.start(online = true)
 		assertTrue(playNow.cancel())
 		playNow.progress(0.9f)

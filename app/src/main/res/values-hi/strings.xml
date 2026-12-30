@@ -399,12 +399,8 @@
 	<string name="first_play_phrase_more">दूसरा गाना खोजें</string>
 	<string name="store_listfail_title">पैक सूची लोड नहीं हो सकी</string>
 
-	<string name="empty_title">पैड टैप करके गाने बजाएँ</string>
-	<string name="empty_primary">अभी बजाएँ</string>
 	<string name="empty_preparing">तैयार हो रहा है</string>
 	<string name="empty_failed">गाना नहीं मिल पाया।</string>
-	<string name="empty_file">फ़ाइल खोलें</string>
-	<string name="empty_guide">गाइड</string>
 	<string name="offline_notice">आप ऑफ़लाइन हैं। पैक लेने के लिए इंटरनेट से जुड़ें।</string>
 	<string name="set_restore_title">पैक वापस लाएँ</string>
 	<string name="set_restore_desc">पैक वापस लाने के लिए अपना बैकअप फ़ोल्डर (Documents/Unipad) जोड़ें</string>

@@ -400,12 +400,8 @@
 	<string name="first_play_phrase_more">找别的歌</string>
 	<string name="store_listfail_title">无法加载包列表</string>
 
-	<string name="empty_title">轻触打击垫来演奏歌曲</string>
-	<string name="empty_primary">立即演奏</string>
 	<string name="empty_preparing">正在准备</string>
 	<string name="empty_failed">无法下载歌曲。</string>
-	<string name="empty_file">打开文件</string>
-	<string name="empty_guide">详细指南</string>
 	<string name="offline_notice">当前处于离线状态。连接互联网后即可获取包。</string>
 	<string name="set_restore_title">恢复以前的包</string>
 	<string name="set_restore_desc">连接备份文件夹（Documents/Unipad）以恢复包</string>

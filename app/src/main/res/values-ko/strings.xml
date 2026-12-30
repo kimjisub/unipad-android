@@ -477,12 +477,8 @@
 	<string name="first_play_phrase_more">다른 곡 찾기</string>
 	<string name="store_listfail_title">팩 목록을 불러오지 못했어요</string>
 
-	<string name="empty_title">패드를 눌러 곡을 연주해 보세요</string>
-	<string name="empty_primary">바로 연주해 보기</string>
 	<string name="empty_preparing">준비하고 있어요</string>
 	<string name="empty_failed">곡을 받지 못했어요.</string>
-	<string name="empty_file">파일에서 열기</string>
-	<string name="empty_guide">자세한 안내</string>
 	<string name="offline_notice">인터넷에 연결되어 있지 않아요. 연결하면 팩을 받을 수 있어요.</string>
 	<string name="set_restore_title">예전 팩 복구</string>
 	<string name="set_restore_desc">백업 폴더(Documents/Unipad)를 연결해 팩을 다시 가져와요</string>

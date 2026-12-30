@@ -39,7 +39,7 @@ class StoreDownloadTest {
             // The launcher can still be rotating when Main's first empty layout appears.
             // Wait for native controls to match the actual layout before injecting a touch.
             screen.controlsWhereLaidOut()
-            screen.click(By.res("empty_store"))
+            screen.click(By.res("main_get_packs"))
             screen.node(By.text("Offline Store Fixture")).click()
             screen.clickWhenStationary(screen.storeDownloadButton())
             if (android.os.Build.VERSION.SDK_INT >= 33 && !notificationsAllowed(screen)) allowNotifications(screen)

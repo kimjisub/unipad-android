@@ -96,7 +96,7 @@ class AccessibilityClickTest {
             screen.cleanPacks()
             ActivityReadiness.wakeForTest(screen.device)
             screen.launch(MainActivity::class.java)
-            screen.clickText(R.string.empty_file)
+            screen.click(By.res("main_open_file"))
             val picker = "com.google.android.documentsui"
             val selector = By.pkg(picker).clazz("android.widget.ImageButton")
                 .hasAncestor(By.res(picker, "toolbar"))
@@ -108,7 +108,7 @@ class AccessibilityClickTest {
             screen.node(By.pkg(picker))
             screen.dismissDocumentPicker()
             screen.awaitActivity(MainActivity::class.java)
-            screen.clickText(R.string.empty_file)
+            screen.click(By.res("main_open_file"))
             screen.node(selector)
             var queries = 0
             var accepted = 0
@@ -139,7 +139,7 @@ class AccessibilityClickTest {
             screen.cleanPacks()
             ActivityReadiness.wakeForTest(screen.device)
             screen.launch(MainActivity::class.java)
-            screen.clickText(R.string.empty_file)
+            screen.click(By.res("main_open_file"))
             val selector = By.pkg(picker).clazz("android.widget.ImageButton")
                 .hasAncestor(By.res(picker, "toolbar"))
             // Keep the raw node: replacement happens after UiObject2's freshness check.
@@ -150,7 +150,7 @@ class AccessibilityClickTest {
             screen.dismissDocumentPicker()
             screen.awaitActivity(MainActivity::class.java)
             screen.device.setOrientationNatural()
-            screen.clickText(R.string.empty_file)
+            screen.click(By.res("main_open_file"))
             screen.node(selector)
             assertFalse("The replaced window must reject the action",
                 oldNode.performAction(AccessibilityNodeInfo.ACTION_CLICK))

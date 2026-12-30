@@ -398,12 +398,8 @@
 	<string name="first_play_phrase_more">ほかの曲を探す</string>
 	<string name="store_listfail_title">パックの一覧を読み込めませんでした</string>
 
-	<string name="empty_title">パッドをタップして曲を演奏しましょう</string>
-	<string name="empty_primary">今すぐ演奏</string>
 	<string name="empty_preparing">準備しています</string>
 	<string name="empty_failed">曲をダウンロードできませんでした。</string>
-	<string name="empty_file">ファイルを開く</string>
-	<string name="empty_guide">詳しいガイド</string>
 	<string name="offline_notice">オフラインです。パックを入手するにはインターネットに接続してください。</string>
 	<string name="set_restore_title">以前のパックを復元</string>
 	<string name="set_restore_desc">バックアップフォルダ（Documents/Unipad）を接続してパックを復元します</string>

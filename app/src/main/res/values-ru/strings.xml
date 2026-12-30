@@ -401,12 +401,8 @@
 	<string name="first_play_phrase_more">Найти другую песню</string>
 	<string name="store_listfail_title">Не удалось загрузить список паков</string>
 
-	<string name="empty_title">Играйте песни, нажимая на пэды</string>
-	<string name="empty_primary">Играть сейчас</string>
 	<string name="empty_preparing">Подготовка</string>
 	<string name="empty_failed">Не удалось скачать песню.</string>
-	<string name="empty_file">Открыть файл</string>
-	<string name="empty_guide">Руководство</string>
 	<string name="offline_notice">Вы не в сети. Подключитесь к интернету, чтобы скачать паки.</string>
 	<string name="set_restore_title">Восстановить паки</string>
 	<string name="set_restore_desc">Подключите папку резервных копий (Documents/Unipad), чтобы восстановить паки</string>
