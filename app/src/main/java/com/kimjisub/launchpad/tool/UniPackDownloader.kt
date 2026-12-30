@@ -58,8 +58,8 @@ class UniPackDownloader(
 	companion object {
 		private const val PROGRESS_UPDATE_INTERVAL_MS = 20
 
-		/** Android drops notification updates sent more than a few times a second. */
-		private const val DECODE_NOTIFICATION_INTERVAL_MS = 250L
+		/** Each update costs the phone work it needs for decoding: four a second made a 10 s import 2 s longer on a Galaxy S8+. */
+		private const val DECODE_NOTIFICATION_INTERVAL_MS = 1_000L
 		private const val PERCENT_MULTIPLIER = 100
 		private const val HTTP_NOT_FOUND = 404
 		private const val ARCHIVE_NAME = "download.zip"
