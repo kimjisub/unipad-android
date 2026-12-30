@@ -134,6 +134,12 @@ private fun Modifier.chosenBar(chosen: Boolean): Modifier = if (!chosen) this el
 
 // Sounds
 
+@Composable
+internal fun SoundTitle(vm: PackEditViewModel) = PanelTitle(
+	stringResource(R.string.pack_edit_pad, vm.pad.x + 1, vm.pad.y + 1),
+	stringResource(if (vm.sounds(vm.pad).size > 1) R.string.pack_edit_pad_in_turn else R.string.cd_chain, vm.pad.chain + 1),
+)
+
 /** The chosen pad's sounds in the order presses play them, and what the chosen one does. */
 @Composable
 internal fun SoundPanel(vm: PackEditViewModel, narrow: Boolean, onPickSounds: () -> Unit, modifier: Modifier) {
@@ -143,11 +149,6 @@ internal fun SoundPanel(vm: PackEditViewModel, narrow: Boolean, onPickSounds: ()
 	var repeatOpen by remember { mutableStateOf(false) }
 	var packSoundsOpen by remember { mutableStateOf(false) }
 	Column(modifier.verticalScroll(rememberScrollState())) {
-		PanelTitle(
-			stringResource(R.string.pack_edit_pad, pad.x + 1, pad.y + 1),
-			stringResource(if (sounds.size > 1) R.string.pack_edit_pad_in_turn else R.string.cd_chain, pad.chain + 1),
-		)
-		Spacer(Modifier.height(12.dp))
 		SoundList(vm, pad, sounds, narrow)
 		AddSoundRow(onPickSounds = onPickSounds, onPackSounds = { packSoundsOpen = true }, hasPackSounds = vm.packSounds.isNotEmpty())
 		if (chosen != null) {
@@ -155,6 +156,7 @@ internal fun SoundPanel(vm: PackEditViewModel, narrow: Boolean, onPickSounds: ()
 			ValueRow(R.drawable.sym_repeat, stringResource(R.string.pack_edit_repeat), repeatText(chosen.mapped.loop), "edit_repeat") { repeatOpen = true }
 			if (vm.grid.chains > 1) ThenChainRow(vm, chosen)
 		}
+		Spacer(Modifier.height(12.dp))
 	}
 	if (repeatOpen && chosen != null) NumberDialog(
 		title = stringResource(R.string.pack_edit_repeat),
@@ -308,6 +310,9 @@ private fun SoundRow(vm: PackEditViewModel, sound: DraftSound, index: Int, count
 			vm.chooseSound(sound.mapped.id)
 			vm.listen(sound)
 		}
+		if (chosen) EditIconButton(R.drawable.sym_delete, stringResource(R.string.pack_edit_remove_sound), "edit_remove_sound", enabled = !vm.busy) {
+			vm.removeSound(sound.mapped.id)
+		}
 	}
 }
 
@@ -428,30 +433,28 @@ private fun PackSoundsDialog(vm: PackEditViewModel, onDismiss: () -> Unit) = App
 	containerColor = MaterialTheme.colorScheme.surface,
 )
 
-@Composable
-internal fun RowScope.SoundActions(vm: PackEditViewModel) {
-	val chosen = vm.soundId
-	EditIconButton(R.drawable.sym_delete, stringResource(R.string.pack_edit_remove_sound), "edit_remove_sound", enabled = chosen != null && !vm.busy) {
-		if (chosen != null) vm.removeSound(chosen)
-	}
-}
-
 // Auto play
 
-/** The presses one by one, with the wait until the next; and the two ways to make them anew. */
 @Composable
-internal fun AutoPlayPanel(vm: PackEditViewModel, short: Boolean, narrow: Boolean, modifier: Modifier) {
+internal fun AutoPlayTitle(vm: PackEditViewModel) {
+	val presses = if (vm.recording) vm.recordedPresses else vm.steps.size
+	PanelTitle(
+		stringResource(R.string.autoPlay),
+		if (presses == 0 && !vm.recording) stringResource(R.string.pack_edit_no_auto_play) else pluralStringResource(R.plurals.pack_edit_press_count, presses, presses),
+	)
+}
+
+/**
+ * The presses one by one, with the wait until the next; and under them, in one row, playing them and
+ * the ways to make them anew. [roomy] puts the chosen step's buttons in its own line.
+ */
+@Composable
+internal fun AutoPlayPanel(vm: PackEditViewModel, short: Boolean, narrow: Boolean, roomy: Boolean, modifier: Modifier) {
 	val steps = vm.steps
 	val list = rememberLazyListState()
 	var gapOf by remember { mutableStateOf<AutoPlayStep?>(null) }
-	val title: @Composable () -> Unit = {
-		val presses = if (vm.recording) vm.recordedPresses else steps.size
-		PanelTitle(stringResource(R.string.autoPlay), if (steps.isEmpty() && !vm.recording) stringResource(R.string.pack_edit_no_auto_play) else pluralStringResource(R.plurals.pack_edit_press_count, presses, presses))
-	}
 	if (vm.recording) {
 		Column(modifier.verticalScroll(rememberScrollState())) {
-			title()
-			Spacer(Modifier.height(12.dp))
 			ToolButton(stringResource(R.string.pack_edit_stop_record), "edit_stop_record", on = true, Modifier.fillMaxWidth(), onClick = vm::stopRecording) {
 				Box(Modifier.size(16.dp).background(Red, RoundedCornerShape(3.dp)))
 			}
@@ -459,7 +462,7 @@ internal fun AutoPlayPanel(vm: PackEditViewModel, short: Boolean, narrow: Boolea
 		return
 	}
 	// Fixed parts above the steps in the list, which the chosen step's place has to skip.
-	val before = if (short) 2 else 0
+	val before = if (short) 1 else 0
 	val at = steps.indexOfFirst { it.id == vm.stepId }
 	LaunchedEffect(at, vm.playing, short) {
 		if (at < 0) return@LaunchedEffect
@@ -476,23 +479,15 @@ internal fun AutoPlayPanel(vm: PackEditViewModel, short: Boolean, narrow: Boolea
 		else if (under > 0) list.scrollBy(minOf(under, row.offset).toFloat())
 	}
 	Column(modifier) {
-		if (!short) {
-			title()
-			Spacer(Modifier.height(8.dp))
-		}
 		LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth().testTag("edit_steps")) {
 			if (short) {
-				item(key = "title") { Column(Modifier.padding(bottom = 8.dp)) { title() } }
 				item(key = "tools") { AutoPlayTools(vm, narrow, Modifier.padding(bottom = 8.dp)) }
 			}
 			itemsIndexed(steps, key = { _, step -> step.id }) { index, step ->
-				StepRow(vm, index, step, narrow) { gapOf = step }
+				StepRow(vm, index, step, narrow, roomy) { gapOf = step }
 			}
 		}
-		if (!short) {
-			Spacer(Modifier.height(8.dp))
-			AutoPlayTools(vm, narrow)
-		}
+		if (!short) AutoPlayTools(vm, narrow, Modifier.padding(vertical = 8.dp))
 	}
 	gapOf?.let { step ->
 		NumberDialog(
@@ -510,32 +505,30 @@ private fun AutoPlayTools(vm: PackEditViewModel, narrow: Boolean, modifier: Modi
 	val on = vm.draft?.fit != null
 	val fitting = vm.fitting
 	val fit: (@Composable (Modifier, Boolean) -> Unit)? = if (vm.steps.isEmpty()) null else { fitModifier, inRow ->
-		ToolButton(stringResource(R.string.autoMapping), "edit_fit", on, fitModifier, inRow = inRow, onClick = vm::toggleFit) {
+		ToolButton(stringResource(R.string.autoMapping), "edit_fit", on, fitModifier, inRow = inRow, iconOnly = narrow, onClick = vm::toggleFit) {
 			if (fitting != null) CircularProgressIndicator({ fitting }, Modifier.size(24.dp), color = PadCyan, strokeWidth = 3.dp, trackColor = colors.surfaceVariant)
 			else Icon(painterResource(R.drawable.sym_wand_stars), null, Modifier.size(24.dp), tint = if (on) Background1 else colors.onSurface)
 		}
 	}
 	val record: @Composable (Modifier, Boolean) -> Unit = { recordModifier, inRow ->
-		ToolButton(stringResource(R.string.pack_edit_record), "edit_record", on = false, recordModifier, enabled = !vm.busy, inRow = inRow, onClick = vm::askToRecord) {
+		ToolButton(stringResource(R.string.pack_edit_record), "edit_record", on = false, recordModifier, enabled = !vm.busy, inRow = inRow, iconOnly = narrow, onClick = vm::askToRecord) {
 			Box(Modifier.padding(3.dp).size(18.dp).background(Red, CircleShape))
 		}
 	}
-	// Half a narrow panel cannot hold a long word in large text: each button gets the whole width there.
-	if (narrow && LocalDensity.current.fontScale > LargeTextFrom) Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-		fit?.invoke(Modifier.fillMaxWidth(), true)
-		record(Modifier.fillMaxWidth(), true)
-	} else Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-		fit?.invoke(Modifier.weight(1f).fillMaxHeight(), false)
-		record(Modifier.weight(1f).fillMaxHeight(), false)
+	// Without room for the words beside the icons, the icons alone keep to one row and leave the height to the steps.
+	Row(modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+		AutoPlayActions(vm)
+		if (!narrow) Spacer(Modifier.width(4.dp))
+		fit?.invoke(Modifier.weight(1f).fillMaxHeight(), true)
+		if (fit != null) Spacer(Modifier.width(if (narrow) 4.dp else 8.dp))
+		record(Modifier.weight(1f).fillMaxHeight(), true)
 	}
 }
 
-private const val LargeTextFrom = 1.1f
-
-/** An icon over its word, or beside it [inRow]; white while what it does is on. */
+/** An icon over its word, beside it [inRow], or with the word only spoken where [iconOnly]; white while what it does is on. */
 @Composable
 private fun ToolButton(
-	name: String, tag: String, on: Boolean, modifier: Modifier, enabled: Boolean = true, inRow: Boolean = false, onClick: () -> Unit, icon: @Composable () -> Unit,
+	name: String, tag: String, on: Boolean, modifier: Modifier, enabled: Boolean = true, inRow: Boolean = false, iconOnly: Boolean = false, onClick: () -> Unit, icon: @Composable () -> Unit,
 ) {
 	val colors = MaterialTheme.colorScheme
 	val surface = modifier
@@ -544,12 +537,16 @@ private fun ToolButton(
 		.background(if (on) colors.onSurface else colors.surfaceContainerHighest)
 		.alpha(if (enabled) 1f else DisabledAlpha)
 		.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-		.semantics { selected = on }
+		.semantics {
+			selected = on
+			if (iconOnly) contentDescription = name
+		}
 		.testTag(tag)
 	val text: @Composable (Modifier) -> Unit = {
 		Text(name, fontSize = 12.sp, lineHeight = 15.sp, color = if (on) Background1 else colors.onSurface, textAlign = if (inRow) TextAlign.Start else TextAlign.Center, modifier = it)
 	}
-	if (inRow) Row(surface.heightIn(min = MainTouchSize).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+	if (iconOnly) Box(surface.heightIn(min = MainTouchSize), contentAlignment = Alignment.Center) { icon() }
+	else if (inRow) Row(surface.heightIn(min = MainTouchSize).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
 		icon()
 		text(Modifier.padding(start = 10.dp))
 	} else Column(
@@ -563,11 +560,20 @@ private fun ToolButton(
 }
 
 @Composable
-private fun StepRow(vm: PackEditViewModel, index: Int, step: AutoPlayStep, narrow: Boolean, onGap: () -> Unit) {
+private fun StepRow(vm: PackEditViewModel, index: Int, step: AutoPlayStep, narrow: Boolean, roomy: Boolean, onGap: () -> Unit) {
 	val colors = MaterialTheme.colorScheme
 	val chosen = step.id == vm.stepId
 	val old = vm.oldGap(step)
 	val gap = step.gapMs
+	// The wait before a fit stands in the line too, so its buttons go under it.
+	val inLine = roomy && old == null
+	val buttons: @Composable () -> Unit = {
+		if (gap != null) {
+			StepButton(R.drawable.sym_remove, R.string.pack_edit_shorter, "edit_shorter", !vm.busy && gap > 0) { vm.setGap(step.id, gap - GapStepMs) }
+			StepButton(R.drawable.sym_add, R.string.pack_edit_longer, "edit_longer", !vm.busy) { vm.setGap(step.id, gap + GapStepMs) }
+		}
+		StepButton(R.drawable.sym_delete, R.string.pack_edit_remove_step, "edit_remove_step", !vm.busy) { vm.removeStep(step.id) }
+	}
 	val spoken = buildString {
 		append(stringResource(R.string.pack_edit_step, index + 1, step.pad.x + 1, step.pad.y + 1))
 		append(", ").append(stringResource(R.string.cd_chain, step.pad.chain + 1))
@@ -582,9 +588,10 @@ private fun StepRow(vm: PackEditViewModel, index: Int, step: AutoPlayStep, narro
 			.background(if (chosen) colors.surfaceContainerHighest else Color.Transparent, RowShape)
 			.chosenBar(chosen),
 	) {
+		Row(verticalAlignment = Alignment.CenterVertically) {
 		Row(
 			Modifier
-				.fillMaxWidth()
+				.weight(1f)
 				.heightIn(min = MainTouchSize)
 				.focusRing(RowShape)
 				.clip(RowShape)
@@ -599,16 +606,16 @@ private fun StepRow(vm: PackEditViewModel, index: Int, step: AutoPlayStep, narro
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			val quiet = Modifier.clearAndSetSemantics {}
-			Text((index + 1).toString(), fontSize = 13.sp, color = colors.onSurfaceVariant, modifier = quiet.widthIn(min = 26.dp).padding(end = 6.dp))
+			Text((index + 1).toString(), fontSize = 14.sp, color = colors.onSurfaceVariant, modifier = quiet.widthIn(min = 26.dp).padding(end = 6.dp))
 			Text(
 				if (narrow) "${step.pad.x + 1}-${step.pad.y + 1}" else stringResource(R.string.pack_edit_pad, step.pad.x + 1, step.pad.y + 1),
-				fontSize = 13.sp, color = colors.onSurface, maxLines = 1, softWrap = false, modifier = quiet.weight(1f),
+				fontSize = 14.sp, color = colors.onSurface, maxLines = 1, softWrap = false, modifier = quiet.weight(1f),
 			)
 			val oldText: @Composable () -> Unit = {
-				if (old != null) Text(old.toString(), fontSize = 13.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough, modifier = quiet.padding(end = if (narrow) 0.dp else 7.dp))
+				if (old != null) Text(old.toString(), fontSize = 14.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough, modifier = quiet.padding(end = if (narrow) 0.dp else 7.dp))
 			}
 			val gapText: @Composable () -> Unit = {
-				if (gap != null) Text(stringResource(R.string.pack_edit_ms, gap.toString()), fontSize = 13.sp, lineHeight = 16.sp, color = colors.onSurface, modifier = quiet)
+				if (gap != null) Text(stringResource(R.string.pack_edit_ms, gap.toString()), fontSize = 14.sp, lineHeight = 16.sp, color = colors.onSurface, modifier = quiet)
 			}
 			// Both waits side by side would push the pad out of a narrow row.
 			if (narrow) Column(horizontalAlignment = Alignment.End) {
@@ -619,13 +626,9 @@ private fun StepRow(vm: PackEditViewModel, index: Int, step: AutoPlayStep, narro
 				gapText()
 			}
 		}
-		if (chosen && !vm.playing) Row(Modifier.align(Alignment.End)) {
-			if (gap != null) {
-				StepButton(R.drawable.sym_remove, R.string.pack_edit_shorter, "edit_shorter", !vm.busy && gap > 0) { vm.setGap(step.id, gap - GapStepMs) }
-				StepButton(R.drawable.sym_add, R.string.pack_edit_longer, "edit_longer", !vm.busy) { vm.setGap(step.id, gap + GapStepMs) }
-			}
-			StepButton(R.drawable.sym_delete, R.string.pack_edit_remove_step, "edit_remove_step", !vm.busy) { vm.removeStep(step.id) }
+			if (chosen && !vm.playing && inLine) buttons()
 		}
+		if (chosen && !vm.playing && !inLine) Row(Modifier.align(Alignment.End)) { buttons() }
 	}
 }
 
@@ -650,7 +653,6 @@ internal fun RowScope.AutoPlayActions(vm: PackEditViewModel) {
 @Composable
 internal fun InfoPanel(vm: PackEditViewModel, modifier: Modifier) {
 	Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-		PanelTitle(stringResource(R.string.pack_edit_tab_info), null)
 		InfoFieldRow(vm, InfoField.TITLE, stringResource(R.string.title))
 		InfoFieldRow(vm, InfoField.PRODUCER, stringResource(R.string.producerName))
 		InfoFieldRow(vm, InfoField.WEBSITE, stringResource(R.string.website))

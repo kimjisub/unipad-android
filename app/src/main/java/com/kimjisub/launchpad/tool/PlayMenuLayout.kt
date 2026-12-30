@@ -75,6 +75,8 @@ object PlayMenuLayout {
 		val stage: IntRect?,
 		val rowColumns: Int,
 		val switchColumns: Int,
+		/** Every line of switches is this high, whether its names wrap or not. */
+		val switchHeight: Int,
 		val switchGap: Int,
 		val fits: Boolean,
 	)
@@ -183,7 +185,7 @@ object PlayMenuLayout {
 			switches = IntRect(switchLeft, top, min(safe.right, switchLeft + max(switchWidth, columns * needs.maxCellWidth)), top + height),
 			stage = target,
 			rowColumns = rowColumns,
-			switchColumns = columns,
+			switchColumns = columns, switchHeight = cell.height,
 			switchGap = switchGap(needs, height - switchHeight, switchRows),
 			fits = true,
 		) to scale
@@ -208,7 +210,7 @@ object PlayMenuLayout {
 			switches = IntRect(left, target.bottom + needs.gap, left + width, target.bottom + needs.gap + switchHeight + switchRows * gap),
 			stage = target,
 			rowColumns = rowColumns,
-			switchColumns = columns,
+			switchColumns = columns, switchHeight = cell.height,
 			switchGap = gap,
 			fits = true,
 		) to scale
@@ -240,7 +242,7 @@ object PlayMenuLayout {
 						Form.FULL_SIDES,
 						list = IntRect(left, top, left + listWidth, top + height),
 						switches = IntRect(left + listWidth + needs.gap, top, left + listWidth + needs.gap + switchRoom, top + height),
-						stage = null, rowColumns = rowColumns, switchColumns = columns,
+						stage = null, rowColumns = rowColumns, switchColumns = columns, switchHeight = cell.height,
 						switchGap = switchGap(needs, height - switchHeight, rows), fits = hidden == 0,
 					), hidden, cost + abs(columns - 2) * SWITCH_COLUMN_COST)
 				}
@@ -273,7 +275,7 @@ object PlayMenuLayout {
 			Form.FULL_STACKED,
 			list = IntRect(left, safe.top, left + width, safe.top + listEnd),
 			switches = IntRect(left, switchTop, left + width, if (spare >= 0) switchTop + switchHeight + rows * gap else safe.bottom),
-			stage = null, rowColumns = rowColumns, switchColumns = columns, switchGap = gap, fits = spare >= 0,
+			stage = null, rowColumns = rowColumns, switchColumns = columns, switchHeight = cell.height, switchGap = gap, fits = spare >= 0,
 		)
 	}
 }

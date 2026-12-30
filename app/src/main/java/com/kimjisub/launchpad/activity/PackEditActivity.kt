@@ -9,6 +9,9 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
@@ -49,6 +52,7 @@ class PackEditActivity : BaseActivity() {
 			return
 		}
 		configureSearchWindowInsets(window)
+		hideNavigationBar()
 		vm = ViewModelProvider(this, PackEditViewModel.Factory(applicationContext, File(path)))[PackEditViewModel::class.java]
 		setContent {
 			UniPadTheme {
@@ -61,6 +65,19 @@ class PackEditActivity : BaseActivity() {
 				vm.messages.collect { Toast.makeText(this@PackEditActivity, text(it), Toast.LENGTH_LONG).show() }
 			}
 		}
+	}
+
+	/** Editing takes the whole window; a swipe from the edge shows the system's buttons for a moment. */
+	private fun hideNavigationBar() {
+		val controller = WindowCompat.getInsetsController(window, window.decorView)
+		controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+		controller.hide(WindowInsetsCompat.Type.navigationBars())
+	}
+
+	/** The sound picker, a dialog and the keyboard can bring the bar back. */
+	override fun onWindowFocusChanged(hasFocus: Boolean) {
+		super.onWindowFocusChanged(hasFocus)
+		if (hasFocus) hideNavigationBar()
 	}
 
 	override fun onStart() {

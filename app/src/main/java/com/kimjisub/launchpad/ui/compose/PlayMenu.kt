@@ -128,19 +128,19 @@ class PlayMenuContent(
 
 private val BAR = 48.dp
 private val MARGIN = 8.dp
-private val GAP = 4.dp
+private val GAP = 8.dp
 private val ROW_START = 14.dp
-private val ROW_ICON = 22.dp
+private val ROW_ICON = 24.dp
 private val ROW_ICON_GAP = 12.dp
 private val ROW_END = 8.dp
 private val ROW_MIN_WIDTH = 132.dp
 private val ROW_TEXT_PADDING = 6.dp
 private val TITLE_MIN_WIDTH = 96.dp
-private val CIRCLE = 44.dp
-private val CIRCLE_ICON = 22.dp
-private val CIRCLE_LABEL_GAP = 2.dp
+private val CIRCLE = 48.dp
+private val CIRCLE_ICON = 24.dp
+private val CIRCLE_LABEL_GAP = 4.dp
 private val CELL_MIN_WIDTH = 52.dp
-private val CELL_LABEL_PADDING = 2.dp
+private val CELL_LABEL_PADDING = 4.dp
 /** The "!" of a problem and the space after it. */
 private val PROBLEM_MARK = 18.dp
 /** A problem's action beside its state, in a wide list. */
@@ -155,10 +155,10 @@ private const val ONE_LINE_WIDTH = 30_000
 // As dim as the play button while it cannot start.
 private const val UNAVAILABLE_ALPHA = 0.4f
 
-private val TitleStyle = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
-private val SubtitleStyle = TextStyle(fontSize = 10.sp, lineHeight = 13.sp)
-private val RowStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp)
-private val CellStyle = TextStyle(fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center)
+private val TitleStyle = TextStyle(fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
+private val SubtitleStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
+private val RowStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)
+private val CellStyle = TextStyle(fontSize = 12.sp, lineHeight = 15.sp, textAlign = TextAlign.Center)
 
 /** Scripts written without spaces may break between any two letters; the others only at a space or hyphen. */
 private val SCRIPTS_WITHOUT_SPACES = setOf<Character.UnicodeBlock?>(
@@ -262,7 +262,7 @@ internal fun playMenuNeeds(content: PlayMenuContent, measurer: TextMeasurer, den
 		margin = MARGIN.roundToPx(),
 		gap = GAP.roundToPx(),
 		maxListWidth = maxOf(rowWidth, 240.dp.roundToPx()),
-		maxCellWidth = maxOf(cells.first().width, 76.dp.roundToPx()),
+		maxCellWidth = maxOf(cells.first().width, 88.dp.roundToPx()),
 		comfortableHeight = 400.dp.roundToPx(),
 		maxSwitchGap = 10.dp.roundToPx(),
 	)
@@ -352,7 +352,7 @@ internal fun PlayMenu(
 				}
 				Column(Modifier.weight(1f).fillMaxWidth().resizeVerticalScroll()) {
 					content.switches.chunked(menu.switchColumns).forEach { line ->
-						Row(Modifier.fillMaxWidth()) {
+						Row(Modifier.fillMaxWidth().height(with(density) { menu.switchHeight.toDp() })) {
 							line.forEach { Switch(it, colors, Modifier.weight(1f)) }
 							repeat(menu.switchColumns - line.size) { Spacer(Modifier.weight(1f)) }
 						}

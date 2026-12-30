@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,10 +20,10 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
@@ -49,11 +48,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -161,55 +162,70 @@ private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit
 		Column(
 			Modifier
 				.place(panel)
-				.background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+				.background(MaterialTheme.colorScheme.surface)
 				.semantics { isTraversalGroup = true }
-				.padding(layout.panelPadding.dp)
+				.padding(horizontal = layout.panelPadding.dp)
 				.testTag("edit_panel"),
 		) {
 			val content = Modifier.weight(1f).fillMaxWidth()
 			val narrow = panel.width < NarrowPanel
+			// While typing in a low window the field needs the room; closing the keyboard brings the header back.
+			if (panel.height == layout.panel.height || panel.height >= RoomForHeader) {
+				Row(Modifier.fillMaxWidth().heightIn(min = HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
+					Column(Modifier.weight(1f).padding(end = 8.dp)) {
+						when (vm.tab) {
+							Tab.SOUND -> SoundTitle(vm)
+							Tab.AUTO_PLAY -> AutoPlayTitle(vm)
+							Tab.INFO -> PanelTitle(stringResource(R.string.pack_edit_tab_info), null)
+						}
+					}
+					SaveButton(vm, narrow, onClose)
+				}
+			}
 			when (vm.tab) {
 				Tab.SOUND -> SoundPanel(vm, narrow, onPickSounds, content)
-				Tab.AUTO_PLAY -> AutoPlayPanel(vm, layout.shortPanel(density.fontScale), narrow, content)
+				Tab.AUTO_PLAY -> AutoPlayPanel(vm, layout.shortPanel(density.fontScale), narrow, roomy = panel.width >= InlineSteps * density.fontScale, content)
 				Tab.INFO -> InfoPanel(vm, content)
-			}
-			// While typing in a low window the field needs the room; closing the keyboard brings the row back.
-			if (panel.height == layout.panel.height || panel.height >= RoomForActions) {
-				Spacer(Modifier.height(8.dp))
-				Row(Modifier.fillMaxWidth().height(layout.save.height.dp), verticalAlignment = Alignment.CenterVertically) {
-					when (vm.tab) {
-						Tab.SOUND -> SoundActions(vm)
-						Tab.AUTO_PLAY -> if (!vm.recording) AutoPlayActions(vm)
-						Tab.INFO -> {}
-					}
-					Spacer(Modifier.weight(1f))
-					SaveButton(vm, layout.save.width, onClose)
-				}
 			}
 		}
 	}
 }
 
 private const val NarrowPanel = 240f
-private const val RoomForActions = 210f
+private const val RoomForHeader = 210f
+private val HeaderHeight = 56.dp
+
+/** From this width the chosen step's buttons fit in its own line. */
+private const val InlineSteps = 312f
 
 /** The one orange button: saves what changed, and with nothing changed is simply done. */
 @Composable
-private fun SaveButton(vm: PackEditViewModel, size: Float, onClose: () -> Unit) {
+private fun SaveButton(vm: PackEditViewModel, narrow: Boolean, onClose: () -> Unit) {
 	val name = stringResource(R.string.pack_edit_save)
+	val shape = RoundedCornerShape(20.dp)
+	// The drawn button is lower than the area that takes the press.
 	Box(
 		Modifier
-			.size(size.dp)
-			.focusRing(CircleShape)
-			.clip(CircleShape)
-			.background(if (vm.recording) MaterialTheme.colorScheme.surfaceVariant else BrandOrange)
+			.heightIn(min = MainTouchSize)
+			.widthIn(min = MainTouchSize)
+			.focusRing(shape)
+			.clip(shape)
 			.clickable(enabled = !vm.busy, role = Role.Button) { if (vm.changed) vm.save() else onClose() }
 			.semantics { contentDescription = name }
 			.testTag("edit_save"),
 		contentAlignment = Alignment.Center,
 	) {
-		if (vm.saving) CircularProgressIndicator(Modifier.size((size * 0.5f).dp), color = OnBrandOrange, strokeWidth = 3.dp)
-		else Icon(painterResource(R.drawable.sym_check), null, Modifier.size((size * 0.52f).dp), tint = OnBrandOrange)
+		Row(
+			Modifier
+				.heightIn(min = 40.dp)
+				.background(if (vm.recording) MaterialTheme.colorScheme.surfaceVariant else BrandOrange, shape)
+				.padding(horizontal = if (narrow) 10.dp else 16.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			if (vm.saving) CircularProgressIndicator(Modifier.size(20.dp), color = OnBrandOrange, strokeWidth = 2.dp)
+			else Icon(painterResource(R.drawable.sym_check), null, Modifier.size(20.dp), tint = OnBrandOrange)
+			if (!narrow) Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OnBrandOrange, maxLines = 1, modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics {})
+		}
 	}
 }
 

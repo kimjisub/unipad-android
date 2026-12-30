@@ -74,13 +74,12 @@ class PackEditLayoutTest {
 		if (layout.sideBySide) assertTrue(what, layout.panel.x >= layout.grid.right) else assertTrue(what, layout.panel.y >= layout.grid.bottom)
 	}
 
+	/** No strip of the window is lost beside, over or under the panel. */
 	@Test
-	fun saveIsAlwaysWhollyInThePanelAndLeavesRoomAbove() = forEveryLayout { what, _, _, _, _, layout ->
-		assertTrue(what, inside(layout.save, layout.panel))
-		assertTrue(what, layout.save.width >= PackEditLayout.TOUCH && layout.save.height >= PackEditLayout.TOUCH)
-		assertTrue("Nothing shows above the bottom row: $what", layout.save.y - layout.panel.y >= 72f)
-		// The bottom row's two other buttons stand beside it, on the auto play tab.
-		assertTrue(what, layout.save.x - layout.panel.x - layout.panelPadding >= 2 * PackEditLayout.TOUCH)
+	fun thePanelReachesTheWindowsEdges() = forEveryLayout { what, window, _, _, _, layout ->
+		assertEquals(what, window.width, layout.panel.right, TINY)
+		assertEquals(what, window.height, layout.panel.bottom, TINY)
+		if (layout.sideBySide) assertEquals(what, 0f, layout.panel.y, TINY)
 	}
 
 	@Test
@@ -106,8 +105,7 @@ class PackEditLayoutTest {
 	fun theDrawnPhoneKeepsItsProportions() {
 		val layout = PackEditLayout.of(798f, 411f, 8, 8, 6)
 		assertEquals(49f, layout.cell, 1.5f)
-		assertEquals(255f, layout.panel.width, 6f)
-		assertEquals(64f, layout.save.width)
+		assertTrue("$layout", layout.panel.width >= 270f)
 		assertEquals(1, layout.chainColumns)
 		assertFalse(layout.shortPanel(1.3f))
 	}
