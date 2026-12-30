@@ -106,6 +106,10 @@ class LargeTextLayoutTest : BaseUITest() {
             checkDetailPanel(prefix)
             deselectTestPack(prefix)
             checkFooter(prefix)
+            // The largest display size leaves the rail about 320 dp or less, so it scrolls: with a system
+            // bar at the bottom Settings starts wholly below the edge, where UiAutomator cannot find it.
+            compose.onNode(hasTestTag("main_tab_settings")).performScrollTo()
+            compose.waitForIdle()
             val settings = device.wait(Until.findObject(By.desc(str(R.string.setting))), 5000L)
             assertNotNull("Could not find the Settings button", settings)
             settings!!.click()

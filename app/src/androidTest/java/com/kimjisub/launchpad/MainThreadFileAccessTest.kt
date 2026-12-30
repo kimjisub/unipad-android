@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad
 
+import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import android.content.Intent
 import android.os.Build
 import android.os.StrictMode
@@ -135,23 +136,20 @@ class MainThreadFileAccessTest : BaseUITest() {
     @Test
     fun autoMappingReadsTheAutoPlayFileOffTheMainThread() {
         launchToMainScreen()
-        // The test waits for the progress readout, so mapping must last longer than one sound read.
+        // The test sees mapping run, so it must last longer than one sound read.
         TestUniPack.giveEachPressItsOwnSound(context)
         openTestPackInPlay()
-        openPlayOptions()
-        val autoMapping = By.text(str(R.string.autoMapping))
-        val running = By.text(str(R.string.autoMappingRunning))
-        val row = device.wait(Until.findObject(autoMapping), 1000L)
-            ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, autoMapping)
-        assertNotNull("Auto Mapping is not offered", row)
+        val screen = FeatureScreen()
+        val vm = screen.vm()
+        val autoPlay = File(TestUniPack.folder(context), "autoPlay")
+        val before = autoPlay.readText()
 
         watchMainThread()
-        row!!.click()
-        assertTrue("Auto Mapping confirmation missing", clickFresh { device.findObject(By.text(str(R.string.autoMappingApply))) })
-        assertTrue("Auto Mapping did not start", device.wait(Until.hasObject(running), LAUNCH_TIMEOUT))
-        assertTrue("Auto Mapping did not finish", device.wait(Until.gone(running), AUTO_MAPPING_TIMEOUT))
+        screen.onMain { vm.autoMapping() }
+        assertTrue("Auto Mapping did not start", screen.onMain { vm.autoMappingActive })
+        assertTrue("Auto Mapping did not finish", waitUntil(AUTO_MAPPING_TIMEOUT) { screen.onMain { !vm.autoMappingActive } })
 
-        assertTrue("Auto Mapping is not offered again", device.wait(Until.hasObject(autoMapping), LAUNCH_TIMEOUT))
+        assertTrue("Auto Mapping saved nothing", autoPlay.readText() != before)
         assertNoWatchedViolations()
     }
 

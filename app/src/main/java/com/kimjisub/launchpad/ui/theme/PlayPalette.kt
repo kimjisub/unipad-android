@@ -15,19 +15,19 @@ import androidx.compose.ui.graphics.luminance
  * user-customizable via theme packs.
  */
 object PlayPalette {
-	/** Problem-group headings and line numbers on the built-in light menu. */
+	/** Problem-group headings and line numbers on a light skin's menu. */
 	val problemGroupOnLight = Color(0xFF4B5260)
 
 	/** Primary accent for the Play screen (progress, active state highlights). */
 	val accent = Color(0xFFE8A44A)
 
-	/** Destructive action tint (Quit icon, error states). */
-	val danger = Color(0xFFFF6B6B)
+	/** The play menu's background where the skin sets none: the stage's own navy, so only what is on it stands out. */
+	val panelBackground = Background1
 
-	/** Slide-in option panel background. */
-	val panelBackground = Color(0xF0161E2B)
+	/** The play menu's accent where the skin sets none: the chosen mode's bar and icon. */
+	val menuAccent = PadCyan
 
-	/** Option panel text/icon colour on light skin backgrounds (the built-in skin's option_window is white). */
+	/** Option panel text/icon colour on light skin backgrounds (a skin's option_window). */
 	val panelContentOnLight = Background1
 
 	/** Option panel text/icon colour on dark skin backgrounds. */
@@ -71,7 +71,7 @@ object PlayPalette {
 	/** Behind the tip's text, which has no box of its own, so a light skin background keeps it readable. */
 	val firstPlayTextShadow = Color.Black.copy(alpha = 0.85f)
 
-	/** Dims the play screen behind the open option panel. */
+	/** Under a skin's slightly translucent menu background, so a bright play screen does not show through it. */
 	val optionScrim = Color.Black.copy(alpha = 0.5f)
 
 	/**
@@ -106,9 +106,11 @@ object PlayPalette {
 
 	const val SECONDARY_TEXT_ALPHA = 0.65f
 
-	const val INFO_CARD_FILL_ALPHA = 0.06f
-
+	/** The chosen mode's row and the switches that are off, over a skin's menu background. */
 	const val PLAY_MODE_FILL_ALPHA = 0.08f
+
+	/** A skin's option_window is drawn this opaque. */
+	const val SKIN_PANEL_ALPHA = 0.94f
 
 	/**
 	 * Text colours for the option panel, or for a [fillAlpha] tint of the content colour laid on it.
@@ -153,9 +155,52 @@ object PlayPalette {
 
 	private const val FILL_STEPS = 24
 
-	// Play mode distinctive colors. Each mode owns a hue so the segmented control
-	// communicates mode identity without relying on text alone.
-	val modeAutoPlay = Color(0xFFE8A44A)
-	val modeGuidePlay = Color(0xFF4FC3F7)
-	val modeStepPractice = Color(0xFF66BB6A)
+	/**
+	 * The play menu's colours. [accent] marks the chosen mode, [on] is a switch that is on with [onIcon]
+	 * on it; [fill] lies under the chosen mode and the switches that are off.
+	 */
+	data class MenuColors(
+		val board: Color,
+		val text: Color,
+		val muted: Color,
+		val accent: Color,
+		val accentText: Color,
+		val fill: Color,
+		val onFill: Color,
+		val onFillMuted: Color,
+		val on: Color,
+		val onIcon: Color,
+		val problemGroup: Color,
+	)
+
+	/**
+	 * The play menu's colours for a skin's [optionWindow] and [checkbox]. Where both are the app's own
+	 * ([panelBackground], [menuAccent]) it is the dark menu as designed. A skin's background replaces the
+	 * board and what is written on it follows, kept readable; its checkbox colour takes the place of the
+	 * accent and of the white of a switch that is on.
+	 */
+	fun menuColors(optionWindow: Color, checkbox: Color): MenuColors {
+		val ownBoard = optionWindow.copy(alpha = 1f) == panelBackground
+		val board = if (ownBoard) panelBackground else optionWindow.copy(alpha = SKIN_PANEL_ALPHA)
+		val text = if (ownBoard) OptionPanelText(White, Gray1) else optionPanelText(board)
+		val skinFill = optionPanelFill(board, PLAY_MODE_FILL_ALPHA)
+		val fill = if (ownBoard) DarkSurfaceHighest else panelContentOn(board).copy(alpha = skinFill.alpha)
+		val onFill = if (ownBoard) OptionPanelText(White, Gray1) else skinFill.text
+		val backdrops = if (ownBoard) listOf(board) else optionPanelBackdrops(board)
+		val fillBackdrops = if (ownBoard) listOf(fill) else optionPanelFillBackdrops(board, skinFill.alpha)
+		val on = if (checkbox == menuAccent) text.primary else readableOn(checkbox, backdrops, MIN_GRAPHIC_CONTRAST)
+		return MenuColors(
+			board = board,
+			text = text.primary,
+			muted = text.secondary,
+			accent = readableOn(checkbox, fillBackdrops, MIN_GRAPHIC_CONTRAST),
+			accentText = readableOn(checkbox, backdrops, MIN_TEXT_CONTRAST),
+			fill = fill,
+			onFill = onFill.primary,
+			onFillMuted = onFill.secondary,
+			on = on,
+			onIcon = panelContentOn(on),
+			problemGroup = if (ownBoard) Gray1 else readableOn(problemGroupOnLight, backdrops, MIN_TEXT_CONTRAST),
+		)
+	}
 }

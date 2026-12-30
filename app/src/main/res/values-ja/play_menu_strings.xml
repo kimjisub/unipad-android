@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_menu_free_play">自由演奏</string>
+    <string name="play_menu_pro_light">Proライト</string>
+    <string name="play_menu_sound_help">音のヘルプ</string>
+</resources>

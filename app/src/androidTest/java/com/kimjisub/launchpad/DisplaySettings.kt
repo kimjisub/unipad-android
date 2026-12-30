@@ -74,7 +74,12 @@ internal object DisplaySettings {
         return State(metrics.size, metrics.density, metrics.sizeOverride, metrics.densityOverride, rotation)
     }
 
+    /**
+     * Never a square: on a phone with a cutout, Android 12 throws in its window manager for a display as wide as
+     * it is high. That takes down every app and then the system, with the size still set.
+     */
     private fun setSize(device: UiDevice, size: Pair<Int, Int>?) {
+        require(size == null || size.first != size.second) { "A square display crashes Android 12 on a phone with a cutout" }
         device.executeShellCommand(size?.let { "wm size ${it.first}x${it.second}" } ?: "wm size reset")
     }
 

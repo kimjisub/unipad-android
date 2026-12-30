@@ -14,9 +14,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The Play option panel takes its background from the skin's option_window colour. The built-in
- * skin ships white there, so fixed white text made the menu unreadable. The text colour must follow
- * the background and keep at least WCAG AA body contrast (4.5:1).
+ * The play menu takes its background and accent from the skin's option_window and option_window_checkbox
+ * colours; without them it is the dark menu of the app itself. Its text must follow the background and
+ * keep at least WCAG AA body contrast (4.5:1), its icons and marks 3:1.
  */
 @RunWith(AndroidJUnit4::class)
 class PlayOptionPanelContrastTest {
@@ -28,17 +28,20 @@ class PlayOptionPanelContrastTest {
     }
 
     @Test
-    fun defaultSkinPanelUsesDarkReadableText() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val optionWindow = requireNotNull(DefaultThemeResources(context, fullLoad = true).optionWindow)
-        val background = Color(optionWindow)
+    fun defaultSkinGivesTheDarkMenu() {
+        val theme = DefaultThemeResources(InstrumentationRegistry.getInstrumentation().targetContext, fullLoad = true)
+        val colors = PlayPalette.menuColors(Color(requireNotNull(theme.optionWindow)), Color(requireNotNull(theme.optionWindowCheckbox)))
 
-        assertEquals(PlayPalette.panelContentOnLight, PlayPalette.panelContentOn(background))
-        assertReadable(background)
+        assertEquals(PlayPalette.panelBackground, colors.board)
+        assertEquals("The accent must be the cyan as designed", PlayPalette.menuAccent, colors.accent)
+        assertEquals(Color.White, colors.text)
+        assertEquals("A switch that is on is white", Color.White, colors.on)
+        assertEquals("with a dark icon", PlayPalette.panelContentOnLight, colors.onIcon)
+        assertMenuReadable("default", colors, listOf(colors.board), listOf(colors.fill))
     }
 
     @Test
-    fun fallbackDarkPanelKeepsWhiteText() {
+    fun appPanelKeepsWhiteText() {
         assertEquals(PlayPalette.panelContentOnDark, PlayPalette.panelContentOn(PlayPalette.panelBackground))
         assertReadable(PlayPalette.panelBackground)
     }
@@ -57,46 +60,60 @@ class PlayOptionPanelContrastTest {
     private val defaultAccent: Color
         get() = Color(InstrumentationRegistry.getInstrumentation().targetContext.getColor(R.color.option_window_checkbox))
 
-    /** Panel colour as PlayActivity draws it (option_window at 94 % opacity). */
-    private fun panel(optionWindow: Long) = Color(optionWindow).copy(alpha = 0.94f)
+    /** Panel colour as the menu draws it (option_window at 94 % opacity). */
+    private fun panel(optionWindow: Long) = Color(optionWindow).copy(alpha = PlayPalette.SKIN_PANEL_ALPHA)
 
-    private fun worstContrast(color: Color, panel: Color): Float =
-        PlayPalette.worstContrast(color, PlayPalette.optionPanelBackdrops(panel))
-
-    private fun assertMarksReadable(panel: Color) {
-        val backdrops = PlayPalette.optionPanelBackdrops(panel)
-        val label = PlayPalette.readableOn(defaultAccent, backdrops, PlayPalette.MIN_TEXT_CONTRAST)
-        val arrow = PlayPalette.readableOn(defaultAccent.copy(alpha = 0.7f), backdrops, PlayPalette.MIN_GRAPHIC_CONTRAST)
-        val quit = PlayPalette.readableOn(PlayPalette.danger, backdrops, PlayPalette.MIN_GRAPHIC_CONTRAST)
-        assertTrue("Auto Mapping label ${worstContrast(label, panel)} on $panel", worstContrast(label, panel) >= 4.5f)
-        assertTrue("Auto Mapping arrow ${worstContrast(arrow, panel)} on $panel", worstContrast(arrow, panel) >= 3f)
-        assertTrue("Quit icon ${worstContrast(quit, panel)} on $panel", worstContrast(quit, panel) >= 3f)
-        assertTrue("Quit icon lost its red on $panel: $quit", quit.red > quit.green + 0.2f && quit.red > quit.blue + 0.2f)
+    private fun assertMenuReadable(name: String, colors: PlayPalette.MenuColors, boards: List<Color>, fills: List<Color>) {
+        fun check(what: String, color: Color, behind: List<Color>, min: Float) {
+            val ratio = PlayPalette.worstContrast(color, behind)
+            assertTrue("[$name] $what $ratio is below $min", ratio >= min)
+        }
+        check("text", colors.text, boards, PlayPalette.MIN_TEXT_CONTRAST)
+        check("muted text", colors.muted, boards, PlayPalette.MIN_TEXT_CONTRAST)
+        check("action text", colors.accentText, boards, PlayPalette.MIN_TEXT_CONTRAST)
+        check("problem group", colors.problemGroup, boards, PlayPalette.MIN_TEXT_CONTRAST)
+        check("chosen mode's name", colors.onFill, fills, PlayPalette.MIN_TEXT_CONTRAST)
+        check("chosen mode's icon and bar", colors.accent, fills, PlayPalette.MIN_GRAPHIC_CONTRAST)
+        check("icon of a switch that is off", colors.onFillMuted, fills, PlayPalette.MIN_GRAPHIC_CONTRAST)
+        check("circle of a switch that is on", colors.on, boards, PlayPalette.MIN_GRAPHIC_CONTRAST)
+        check("icon of a switch that is on", colors.onIcon, listOf(colors.on), PlayPalette.MIN_GRAPHIC_CONTRAST)
     }
 
-    @Test
-    fun defaultSkinKeepsItsAccentAndDarkensOnlyQuit() {
-        val backdrops = PlayPalette.optionPanelBackdrops(panel(0xFFFFFFFF))
-        assertEquals(defaultAccent, PlayPalette.readableOn(defaultAccent, backdrops, PlayPalette.MIN_TEXT_CONTRAST))
-        assertEquals(
-            defaultAccent.copy(alpha = 0.7f),
-            PlayPalette.readableOn(defaultAccent.copy(alpha = 0.7f), backdrops, PlayPalette.MIN_GRAPHIC_CONTRAST),
+    /** The whole menu on a skin that sets [optionWindow], with the app's accent or with its own [checkbox]. */
+    private fun assertMarksReadable(optionWindow: Long, checkbox: Color = defaultAccent) {
+        val panel = panel(optionWindow)
+        val fill = PlayPalette.optionPanelFill(panel, PlayPalette.PLAY_MODE_FILL_ALPHA)
+        assertMenuReadable(
+            "#%06X".format(optionWindow and 0xFFFFFF), PlayPalette.menuColors(Color(optionWindow), checkbox),
+            PlayPalette.optionPanelBackdrops(panel), PlayPalette.optionPanelFillBackdrops(panel, fill.alpha),
         )
-        assertNotEquals(PlayPalette.danger, PlayPalette.readableOn(PlayPalette.danger, backdrops, PlayPalette.MIN_GRAPHIC_CONTRAST))
-        assertMarksReadable(panel(0xFFFFFFFF))
     }
 
     @Test
-    fun darkSkinLiftsDefaultAccentAndKeepsQuit() {
-        val backdrops = PlayPalette.optionPanelBackdrops(panel(0xFF424242))
-        assertNotEquals(defaultAccent, PlayPalette.readableOn(defaultAccent, backdrops, PlayPalette.MIN_TEXT_CONTRAST))
-        assertEquals(PlayPalette.danger, PlayPalette.readableOn(PlayPalette.danger, backdrops, PlayPalette.MIN_GRAPHIC_CONTRAST))
-        assertMarksReadable(panel(0xFF424242))
+    fun skinColoursReplaceTheBoardAndTheAccent() {
+        val white = Color(0xFFFFFFFF)
+        val blue = Color(0xFF1A3A5C)
+        val colors = PlayPalette.menuColors(white, blue)
+        assertEquals(panel(0xFFFFFFFF), colors.board)
+        assertEquals("A readable skin accent must be kept", blue, colors.accent)
+        assertEquals("The skin's checkbox colour marks a switch that is on", blue, colors.on)
+        assertEquals(PlayPalette.panelContentOnLight, colors.text)
+        assertMarksReadable(0xFFFFFFFF, blue)
+        // Only one of the two set: the other is the app's, kept readable on it.
+        assertNotEquals(defaultAccent, PlayPalette.menuColors(white, defaultAccent).accent)
+        assertMarksReadable(0xFFFFFFFF)
+        assertEquals(PlayPalette.panelBackground, PlayPalette.menuColors(PlayPalette.panelBackground, blue).board)
+    }
+
+    @Test
+    fun darkSkinMarksStayReadable() {
+        assertMarksReadable(0xFF424242)
+        assertMarksReadable(0xFF424242, Color(0xFF414F66))
     }
 
     @Test
     fun midGreySkinMarksStayReadable() {
-        listOf(0xFF808080, 0xFF4283E6, 0xFF9E9E9E, 0xFF616161).forEach { assertMarksReadable(panel(it)) }
+        listOf(0xFF808080, 0xFF4283E6, 0xFF9E9E9E, 0xFF616161).forEach { assertMarksReadable(it) }
     }
 
     private fun isDark(color: Color) = color.luminance() < 0.5f
@@ -107,7 +124,7 @@ class PlayOptionPanelContrastTest {
         return PlayPalette.worstContrast(extreme, PlayPalette.optionPanelFillBackdrops(panel, fillAlpha))
     }
 
-    private val cardFills = listOf(PlayPalette.INFO_CARD_FILL_ALPHA to "info card", PlayPalette.PLAY_MODE_FILL_ALPHA to "play mode")
+    private val cardFills = listOf(PlayPalette.PLAY_MODE_FILL_ALPHA to "play mode")
 
     @Test
     fun readableSkinsKeepTheirTextColours() {
@@ -125,8 +142,8 @@ class PlayOptionPanelContrastTest {
     }
 
     /**
-     * On #808080 the info card and Play Mode fills pulled their text to 4.48 and 4.37 on screen. The
-     * fills are thinned just enough that black text, in the panel text's direction, reaches 4.5:1.
+     * On #808080 the full fill under the chosen mode pulled its text to 4.37 on screen. The fill is
+     * thinned just enough that black text, in the panel text's direction, reaches 4.5:1.
      */
     @Test
     fun midGreyCardFillsThinJustEnoughForBodyContrast() {

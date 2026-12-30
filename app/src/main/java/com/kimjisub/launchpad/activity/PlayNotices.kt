@@ -6,18 +6,27 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.compose.ui.unit.IntRect
 import com.google.android.material.snackbar.Snackbar
 
 /** Keeps the existing Material notice, including its timeout and accessibility announcements. */
 internal class PlayNotices(private val root: ViewGroup) {
 
-    private var menuWidth = 0
+    /**
+     * Where the open menu leaves the pads in view, in the root's pixels.
+     *
+     * @param menuBelow a part of the menu lies below the pads, so a notice ends at their bottom
+     */
+    data class Room(val pads: IntRect, val menuBelow: Boolean)
+
+    private var room: Room? = null
     private class Notice(val bar: Snackbar) {
         private val margins = bar.view.layoutParams as ViewGroup.MarginLayoutParams
         val originalMargins = Rect(margins.leftMargin, margins.topMargin, margins.rightMargin, margins.bottomMargin)
         val originalGravity = (margins as? FrameLayout.LayoutParams)?.gravity
-        var appliedMenuWidth = 0
-        var appliedOnLeft = false
+        val originalMinimumWidth = bar.view.minimumWidth
+        /** The margins Material was given last, without the insets it adds to them. */
+        val givenMargins = Rect(originalMargins)
     }
 
     // A replacement is queued while the previous bar exits. Both must avoid a moving menu.
@@ -31,9 +40,10 @@ internal class PlayNotices(private val root: ViewGroup) {
         root.addOnLayoutChangeListener(rootLayout)
     }
 
-    fun setMenuWidth(width: Int) {
-        if (menuWidth == width) return
-        menuWidth = width
+    /** Keeps the notices to [room] between the menu's parts, or in their usual place with null. */
+    fun keepTo(room: Room?) {
+        if (this.room == room) return
+        this.room = room
         update()
     }
 
@@ -72,40 +82,36 @@ internal class PlayNotices(private val root: ViewGroup) {
     }
 
     private fun update() {
-        val metrics = root.resources.displayMetrics
-        // A wrapped notice still reads well at 240dp. A 640x360dp phone with three-button
-        // navigation and a cutout leaves about 273dp beside the 280dp menu, so a wider minimum
-        // would put that common screen's notice back over the menu.
-        val minimumWidth = (MINIMUM_WIDTH_DP * metrics.density * root.resources.configuration.fontScale.coerceAtLeast(1f)).toInt()
-        val onLeft = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        // A wrapped notice still reads well at 240dp. Over narrower pads it would turn into a column,
+        // so it keeps its usual place there and the menu ends above it.
+        val configuration = root.resources.configuration
+        val minimumWidth = (MINIMUM_WIDTH_DP * root.resources.displayMetrics.density * configuration.fontScale.coerceAtLeast(1f)).toInt()
+        val room = room?.takeIf { it.pads.width >= minimumWidth }
         for (entry in notices) {
-            val originalMargins = entry.originalMargins
             val view = entry.bar.view
             val params = view.layoutParams as ViewGroup.MarginLayoutParams
-            // Use the insets actually delivered to Material. Older, fitted windows have already
-            // removed system bars from this root, although rootWindowInsets still reports them.
-            val leftInset = (params.leftMargin - originalMargins.left - if (entry.appliedOnLeft) entry.appliedMenuWidth else 0).coerceAtLeast(0)
-            val rightInset = (params.rightMargin - originalMargins.right - if (entry.appliedOnLeft) 0 else entry.appliedMenuWidth).coerceAtLeast(0)
-            val otherInset = if (onLeft) rightInset else leftInset
-            val available = root.width - menuWidth - otherInset - originalMargins.left - originalMargins.right
-            // On tablets the notice has a minimum width of its own, so it needs at least that much room as well.
-            val besideMenu = menuWidth > 0 && available >= maxOf(minimumWidth, view.minimumWidth)
-            // The measured panel includes its safe end inset; Material already adds that inset.
-            val reserved = if (besideMenu) (menuWidth - if (onLeft) leftInset else rightInset).coerceAtLeast(0) else 0
-            val gravity = if (besideMenu) Gravity.BOTTOM or Gravity.START else entry.originalGravity
+            val given = entry.givenMargins
+            val margins = Rect(entry.originalMargins)
+            if (room != null) {
+                // Use the insets actually delivered to Material. Older, fitted windows have already
+                // removed system bars from this root, although rootWindowInsets still reports them.
+                val leftInset = (params.leftMargin - given.left).coerceAtLeast(0)
+                val rightInset = (params.rightMargin - given.right).coerceAtLeast(0)
+                val bottomInset = (params.bottomMargin - given.bottom).coerceAtLeast(0)
+                margins.left = (room.pads.left - leftInset).coerceAtLeast(0)
+                margins.right = (root.width - room.pads.right - rightInset).coerceAtLeast(0)
+                if (room.menuBelow) margins.bottom = (root.height - room.pads.bottom - bottomInset).coerceAtLeast(0)
+            }
+            // On tablets a notice is centred on the window with a least width of its own; the pads may be neither.
+            val least = if (room != null) minOf(entry.originalMinimumWidth, room.pads.width) else entry.originalMinimumWidth
+            if (view.minimumWidth != least) view.minimumWidth = least
+            val gravity = if (room != null) Gravity.BOTTOM or Gravity.START else entry.originalGravity
             val frame = params as? FrameLayout.LayoutParams
-            if (entry.appliedMenuWidth != reserved || entry.appliedOnLeft != onLeft ||
-                (frame != null && gravity != null && frame.gravity != gravity)) {
+            if (given != margins || (frame != null && gravity != null && frame.gravity != gravity)) {
                 // Material remembers these as the original margins, then adds the system insets.
                 // Reusing the already inset margins would add those insets again on each resize.
-                params.setMargins(
-                    originalMargins.left + if (onLeft) reserved else 0,
-                    originalMargins.top,
-                    originalMargins.right + if (onLeft) 0 else reserved,
-                    originalMargins.bottom,
-                )
-                entry.appliedMenuWidth = reserved
-                entry.appliedOnLeft = onLeft
+                params.setMargins(margins.left, margins.top, margins.right, margins.bottom)
+                given.set(margins)
                 if (frame != null && gravity != null) frame.gravity = gravity
                 view.layoutParams = params
             }

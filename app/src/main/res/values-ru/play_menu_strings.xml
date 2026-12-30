@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="play_menu_free_play">Свободная игра</string>
+    <string name="play_menu_pro_light">Свет Pro</string>
+    <string name="play_menu_sound_help">Помощь со звуком</string>
+</resources>

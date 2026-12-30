@@ -41,7 +41,7 @@ class SearchWindowReturnTest : PlaybackScreenTest() {
         openMain()
         screen.openLibraryPack()
         screen.options()
-        screen.clickDescription(R.string.quit)
+        screen.click(By.res("menu_quit"))
         assertStatusBarHidden("main-after-playing", MainActivity::class.java)
     }
 

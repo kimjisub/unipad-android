@@ -12,7 +12,11 @@ import java.text.Normalizer
  * sounds on case-sensitive internal storage as on case-insensitive shared storage, and each sound
  * keeps its own stored bytes.
  */
-internal class SoundFileIndex(soundDirs: List<File>) {
+internal class SoundFileIndex private constructor(listed: Sequence<Pair<String, File>>) {
+	// Sorted so that, of several files differing only in case, the same one is chosen every time.
+	constructor(soundDirs: List<File>) : this(soundDirs.sortedBy { PackFileNames.originalName(it) }.asSequence().flatMap { dir ->
+		PackFileNames.files(dir).filter { it.file.isFile }.map { it.name to it.file }
+	})
 	constructor(soundsDir: File) : this(listOf(soundsDir))
 	private val byPath: Map<String, File>
 	private val originalNames: Map<File, String>
@@ -20,12 +24,7 @@ internal class SoundFileIndex(soundDirs: List<File>) {
 	private val byCaseFoldedPath: Map<String, File>
 
 	init {
-		// Sorted so that, of several files differing only in case, the same one is chosen every time.
-		val files = soundDirs.sortedBy { PackFileNames.originalName(it) }.asSequence().flatMap { dir ->
-			PackFileNames.files(dir).filter { it.file.isFile }.map { it.name to it.file }
-		}
-			.sortedBy { it.first }
-			.toList()
+		val files = listed.sortedBy { it.first }.toList()
 		originalNames = files.associate { (path, file) -> file to path.substringAfterLast('/') }
 		byPath = HashMap<String, File>().apply {
 			for ((path, file) in files) putIfAbsent(path, file)
@@ -37,6 +36,9 @@ internal class SoundFileIndex(soundDirs: List<File>) {
 			for ((path, file) in files) putIfAbsent(canonicalName(path).lowercase(), file)
 		}
 	}
+
+	/** Every sound by its path under the sounds folder, sorted; of two with one path, the one [find] gives. */
+	fun names(): List<Pair<String, File>> = byPath.toSortedMap().toList()
 
 	fun originalName(file: File): String = originalNames[file] ?: file.name
 
@@ -58,4 +60,9 @@ internal class SoundFileIndex(soundDirs: List<File>) {
 	}
 
 	private fun canonicalName(path: String): String = Normalizer.normalize(path, Normalizer.Form.NFC)
+
+	companion object {
+		/** The same lookup over [files], by name, that are not (all) on the disk yet; given in the order of the folders. */
+		fun of(files: List<Pair<String, File>>) = SoundFileIndex(files.asSequence())
+	}
 }

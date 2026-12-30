@@ -17,8 +17,9 @@
 	<!--skin-->
 	<color name="checkbox">#a6b4c9</color>
 	<color name="trace_log">#161e2b</color>
-	<color name="option_window">#FFFFFF</color>
-	<color name="option_window_checkbox">#414F66</color>
+	<!--the play menu where a skin sets no colours of its own: PlayPalette.panelBackground and menuAccent-->
+	<color name="option_window">#161E2B</color>
+	<color name="option_window_checkbox">#00B8D4</color>
 
 	<!--color-->
 	<color name="orange">#ffa726</color>

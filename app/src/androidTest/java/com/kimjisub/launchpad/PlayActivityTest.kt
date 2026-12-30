@@ -869,9 +869,12 @@ class PlayActivityTest : BaseUITest() {
 
         openPlayOptions()
         takeScreenshot("safe_area_options")
-        val quit = device.findObject(By.desc(str(R.string.quit)))
-        assertNotNull("Quit not found in the play option panel", quit)
+        val quit = device.findObject(By.res("menu_quit"))
+        assertNotNull("Quit not found in the play menu", quit)
         assertInside(safe, "Quit button", quit!!.visibleBounds)
+        val close = device.findObject(By.res("menu_close"))
+        assertNotNull("Close not found in the play menu", close)
+        assertInside(safe, "Close button", close!!.visibleBounds)
         closePlayOptions()
 
         quitPlayToMain()
@@ -916,7 +919,7 @@ class PlayActivityTest : BaseUITest() {
         enterPlay()
         selectChainsOnEverySide("normal", visibleChains = 24)
         openPlayOptions()
-        togglePlayOption(R.string.proLightMode)
+        togglePlayOption(R.string.play_menu_pro_light)
         closePlayOptions()
         // Pro light mode also shows the eight function keys above the pads.
         selectChainsOnEverySide("pro", visibleChains = 32)

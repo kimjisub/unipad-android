@@ -13,16 +13,16 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.activity.PlayActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 import java.util.regex.Pattern
 
 /** Notices must leave the menu usable before their normal timeout expires. */
@@ -51,8 +51,7 @@ class PlayNoticeDeviceTest : BaseUITest() {
         if (!screen.onMain { vm.isOptionWindowVisible }) device.pressBack()
         var previous: Rect? = null
         assertTrue("Menu did not finish opening", waitUntil(5000L) {
-            val panel = device.findObject(By.res("play_options"))
-            val bounds = panel?.visibleBounds
+            val bounds = device.findObject(By.res("menu_close"))?.visibleBounds
             val stable = bounds != null && !bounds.isEmpty && bounds == previous
             previous = bounds?.let(::Rect)
             stable && screen.onMain { vm.isOptionWindowVisible }
@@ -69,6 +68,22 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 bar.translationY == 0f && bar.getGlobalVisibleRect(visible) && visible.height() == bar.height &&
                 (expected == null || it.text.toString() == expected)
         }
+    }
+
+    /** Everything in the open menu that takes a press, where it shows; what is scrolled away is left out. */
+    private fun menuControls(): Map<String, Rect> {
+        var controls = emptyMap<String, Rect>()
+        assertTrue("The menu shows no controls", waitUntil(2000L) {
+            controls = try {
+                device.findObject(By.res("play_options"))?.findObjects(By.clickable(true)).orEmpty()
+                    .associate { (it.resourceName ?: it.contentDescription ?: it.toString()) to it.visibleBounds }
+                    .filterValues { !it.isEmpty }
+            } catch (_: StaleObjectException) {
+                emptyMap()
+            }
+            controls.isNotEmpty()
+        })
+        return controls
     }
 
     @Test
@@ -97,7 +112,6 @@ class PlayNoticeDeviceTest : BaseUITest() {
         val screen = FeatureScreen()
         val vm = screen.vm()
         val activity = screen.resumed()
-        val panel = device.findObject(By.res("play_options")).visibleBounds
         for (message in listOf(R.string.autoMappingSaved, R.string.autoMappingFailed,
             R.string.autoPlayRestored, R.string.autoPlayRestoreFailed, R.string.copied,
             R.string.traceLogClear)) {
@@ -112,25 +126,12 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 val text = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
                 screenBounds(text.parent.parent as View)
             }
-            val currentPanel = device.findObject(By.res("play_options")).visibleBounds
-            assertTrue("Shared notice overlaps menu: $expected, $bar, $currentPanel", bar.right <= panel.left ||
-                bar.left >= panel.right || currentPanel.bottom <= bar.top)
+            val controls = menuControls()
+            assertTrue("Shared notice covers a menu control: $expected, $bar, $controls",
+                controls.values.none { Rect.intersects(it, bar) })
         }
         takeScreenshot("play_notice_shared_notices")
     }
-
-    /** The lowest menu label shown whole in [panel], with its bounds. */
-    private fun lowestWholeLabel(panel: Rect): Pair<String, Rect> {
-        val labels = device.findObject(By.res("play_options"))!!.findObjects(By.text(Pattern.compile(".+")))
-        // A label cut by the panel's bottom edge ends exactly there; the labels above it end higher.
-        val label = labels.filter { it.visibleBounds.height() > 0 && it.visibleBounds.bottom < panel.bottom }
-            .maxByOrNull { it.visibleBounds.bottom }
-        assertTrue("No menu label is shown whole in $panel", label != null)
-        return label!!.text to label.visibleBounds
-    }
-
-    private fun menuLabel(text: String): UiObject2? =
-        device.findObject(By.res("play_options"))?.findObject(By.text(text))
 
     private fun checkNotice(name: String, size: Pair<Int, Int>?, density: Int, language: String, scale: Float) {
         val check = {
@@ -145,23 +146,21 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 val screen = FeatureScreen()
                 val activity = screen.resumed()
                 val vm = screen.vm()
-                val panelBefore = device.findObject(By.res("play_options")).visibleBounds
-                val lowestRow = lowestWholeLabel(panelBefore)
+                val controlsBefore = menuControls()
                 screen.onMain { vm.uiCallback!!.showToast(R.string.autoPlayRestored) }
                 assertTrue("Notice missing", waitUntil(5000L) {
                     screen.onMain { readyNotice(activity) != null }
                 })
-                // Without room beside the menu the notice lies over its bottom and the rows move up
-                // clear of it, after it is laid out. The row that was lowest must end above it.
-                var rowAfter: Rect? = null
-                val rowClear = waitUntil(1000L) {
+                // The notice lies over the pads between the menu's parts. Without room there it lies over
+                // the menu's bottom, and the parts end above it once it is laid out.
+                var controls = emptyMap<String, Rect>()
+                val menuClear = waitUntil(1000L) {
                     val bar = screen.onMain {
                         screenBounds(activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text).parent.parent as View)
                     }
-                    rowAfter = menuLabel(lowestRow.first)?.visibleBounds
-                    bar.right <= panelBefore.left || bar.left >= panelBefore.right || rowAfter?.let { it.bottom <= bar.top } == true
+                    controls = menuControls()
+                    controls.values.none { Rect.intersects(it, bar) }
                 }
-                val panel = device.findObject(By.res("play_options")).visibleBounds
                 val result = screen.onMain {
                     val text = activity.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
                     val bar = text.parent.parent as View
@@ -177,8 +176,11 @@ class PlayNoticeDeviceTest : BaseUITest() {
                         "root=${screenBounds(root)} margins=${params.leftMargin},${params.rightMargin},${params.bottomMargin} gravity=${(params as? FrameLayout.LayoutParams)?.gravity} insets=$insets")
                 }
                 takeScreenshot("play_notice_$name")
-                println("Notice $name: panel=$panel bar=${result.bounds} complete=${result.complete} liveRegion=${result.liveRegion} ${result.details} navigation=${device.executeShellCommand("settings get secure navigation_mode").trim()}")
-                assertTrue("Notice covers the menu's lowest row ${lowestRow.first} (${lowestRow.second} -> $rowAfter): $result, $panel", rowClear)
+                println("Notice $name: menu=$controls bar=${result.bounds} complete=${result.complete} liveRegion=${result.liveRegion} ${result.details} navigation=${device.executeShellCommand("settings get secure navigation_mode").trim()}")
+                assertTrue("Notice covers a menu control: $result, $controlsBefore -> $controls", menuClear)
+                for (fixed in listOf("menu_close", "menu_quit")) {
+                    assertTrue("$fixed is not on screen beside the notice: $controls", fixed in controls)
+                }
                 assertTrue("Notice text is truncated", result.complete)
                 assertEquals("The screen reader must still announce the notice", View.ACCESSIBILITY_LIVE_REGION_POLITE, result.liveRegion)
             } finally {
@@ -196,7 +198,7 @@ class PlayNoticeDeviceTest : BaseUITest() {
             val previousTimeout = device.executeShellCommand("settings get secure accessibility_non_interactive_ui_timeout_ms").trim()
             try {
                 // Use Android's real accessibility timeout to keep the same notice alive across
-                // display transitions. The restore-tap regression above uses the normal timeout.
+                // display transitions. The clear-tap regression below uses the normal timeout.
                 device.executeShellCommand("settings put secure accessibility_non_interactive_ui_timeout_ms 60000")
                 launchToMainScreen()
                 openNoticePack()
@@ -215,67 +217,73 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 assertTrue(waitUntil(5000L) {
                     screen.onMain { readyNotice(activity) != null }
                 })
-                val beside = barBounds()
+                val between = barBounds()
                 screen.onMain { vm.toggleOptionWindow(false) }
-                assertTrue("Closing the menu did not restore the notice width", waitUntil(2000L) { barBounds().width() > beside.width() })
+                assertTrue("Closing the menu did not restore the notice width", waitUntil(2000L) { barBounds().width() > between.width() })
                 screen.onMain { vm.toggleOptionWindow(true) }
-                assertTrue("Opening the menu did not move the existing notice", waitUntil(2000L) { barBounds().width() <= beside.width() })
+                assertTrue("Opening the menu did not move the existing notice", waitUntil(2000L) { barBounds() == between })
                 takeScreenshot("play_notice_menu_reopened")
                 val fullWidth = screen.onMain { activity.window.decorView.width }
                 val previousWidth = screen.onMain { activity.window.attributes.width }
                 val previousHeight = screen.onMain { activity.window.attributes.height }
-                val narrowWidth = screen.onMain { (360 * activity.resources.displayMetrics.density).toInt() }
+                val pixelsPerDp = screen.onMain { activity.resources.displayMetrics.density }
+                val narrowWidth = (360 * pixelsPerDp).toInt()
                 try {
                     screen.onMain { activity.window.setLayout(narrowWidth, ViewGroup.LayoutParams.MATCH_PARENT) }
                     assertTrue("The activity window did not resize", waitUntil(5000L) {
                         screen.onMain { activity.window.decorView.width == narrowWidth }
                     })
-                    val panel = device.wait(Until.findObject(By.res("play_options")), 5000L)!!.visibleBounds
-                    val bar = barBounds()
+                    var bar = Rect()
+                    assertTrue("The notice covers a menu control in the narrow window", waitUntil(5000L) {
+                        bar = barBounds()
+                        menuControls().values.none { Rect.intersects(it, bar) }
+                    })
                     takeScreenshot("play_notice_resized_narrow")
-                    // The menu exposes its switch rows by tag. Swipe one step at a time: on Android 16
-                    // the panel scrolls but sends no scroll event, so scrollUntil stops after one swipe.
-                    // The panel reaches under the notice, which takes touches there, so swipe above it.
-                    val recordRow = By.res("play_option_${R.string.record}").hasDescendant(By.checkable(true))
-                    var row: UiObject2? = device.findObject(recordRow)
+                    // Swipe one step at a time: on Android 16 the menu scrolls but sends no scroll event,
+                    // so scrollUntil stops after one swipe. Nothing scrolls where the switch already shows.
+                    val record = By.res("play_option_${R.string.record}")
+                    val switches = By.scrollable(true).hasDescendant(By.res(Pattern.compile("play_option_.*|play_help")))
+                    fun clear(found: UiObject2?): Boolean =
+                        found != null && found.visibleBounds.let { it.height() >= 40 * pixelsPerDp && !Rect.intersects(it, bar) }
+                    var switch: UiObject2? = device.findObject(record)
                     repeat(10) {
-                        if (row?.visibleBounds?.let { it.bottom <= bar.top } != true) {
-                            device.swipe(panel.centerX(), bar.top - 40, panel.centerX(), panel.top + (bar.top - panel.top) / 3, 20)
-                            row = device.wait(Until.findObject(recordRow), 500L)
+                        val part = device.findObject(switches)?.visibleBounds
+                        if (!clear(switch) && part != null) {
+                            device.swipe(part.centerX(), part.bottom - part.height() / 5, part.centerX(), part.top + part.height() / 5, 20)
+                            switch = device.wait(Until.findObject(record), 500L)
                         }
                     }
-                    assertTrue("The last menu row cannot be scrolled above the notice: row=${row?.visibleBounds} panel=$panel bar=$bar",
-                        row?.visibleBounds?.let { it.bottom <= bar.top } == true)
+                    assertTrue("The record switch cannot be brought clear of the notice: switch=${switch?.visibleBounds} bar=$bar", clear(switch))
                     // A press while the list still glides, or springs back from its end, only stops it, notice or not.
-                    // Springing back leaves the row's bounds as they are, so they have to hold for a while.
+                    // Springing back leaves the switch's bounds as they are, so they have to hold for a while.
                     var still: Rect? = null
                     var stillSince = 0L
                     val atRest = waitUntil(5000L) {
-                        val now = device.findObject(recordRow)?.visibleBounds
+                        val now = device.findObject(record)?.visibleBounds
                         if (now != still) {
                             still = now
                             stillSince = SystemClock.uptimeMillis()
                         }
                         now != null && SystemClock.uptimeMillis() - stillSince >= LIST_REST_MS
                     }
-                    assertTrue("The menu did not come to rest: row=$still", atRest)
+                    assertTrue("The menu did not come to rest: switch=$still", atRest)
                     val pressed = still!!
                     val notice = barBounds()
-                    assertTrue("The last menu row came to rest under the notice: row=$pressed notice=$notice", pressed.bottom <= notice.top)
+                    assertFalse("The record switch came to rest under the notice: switch=$pressed notice=$notice", Rect.intersects(pressed, notice))
                     val wasRecording = screen.onMain { vm.scbRecord.checked }
                     device.click(pressed.centerX(), pressed.centerY())
-                    assertTrue("The last row did not take the tap: row=$pressed notice=$notice", waitUntil(2000L) {
+                    assertTrue("The record switch did not take the tap: switch=$pressed notice=$notice", waitUntil(2000L) {
                         screen.onMain { vm.scbRecord.checked != wasRecording }
                     })
-                    takeScreenshot("play_notice_last_row_above_notice")
+                    takeScreenshot("play_notice_record_clear_of_notice")
                 } finally {
                     screen.onMain { activity.window.setLayout(previousWidth, previousHeight) }
                 }
                 assertTrue("The activity window did not grow back", waitUntil(5000L) {
                     screen.onMain { activity.window.decorView.width == fullWidth }
                 })
-                assertTrue("Growing the window did not move the same notice beside the menu: ${barBounds()} beside=$beside",
-                    waitUntil(2000L) { barBounds().width() <= beside.width() })
+                assertTrue("Growing the window did not move the same notice back over the pads: ${barBounds()} between=$between",
+                    waitUntil(2000L) { barBounds() == between })
                 takeScreenshot("play_notice_resized_wide")
             } finally {
                 device.executeShellCommand(if (previousTimeout == "null") "settings delete secure accessibility_non_interactive_ui_timeout_ms"
@@ -285,42 +293,39 @@ class PlayNoticeDeviceTest : BaseUITest() {
     }
 
     @Test
-    fun restoreCanBePressedWhileTheRestoredNoticeIsStillVisible() {
+    fun clearCanBePressedWhileTheClearedNoticeIsStillVisible() {
         DisplaySettings.withPhoneDisplay(device, 1080 to 1920, 480) {
             val language = AppLanguage.get()
             try {
                 AppLanguage.set("ko")
                 launchToMainScreen()
-                val root = TestUniPack.folder(context)
-                val original = "d 20\non 1 1\nd 50\non 2 1\n"
-                File(root, "autoPlay").writeText("d 1000\nt 1 1\nd 100\nt 2 1\n")
-                File(root, "autoPlay_previous").writeText(original)
                 openNoticePack()
-                openNoticeMenu()
                 val screen = FeatureScreen()
-                val selector = By.text(str(R.string.autoPlayRestore))
-                val restore = device.findObject(selector) ?: device.findObject(By.res("play_options"))
-                    ?.scrollUntil(Direction.DOWN, Until.findObject(selector))
-                assertTrue("Restore row missing", restore != null)
-                val bounds = restore!!.visibleBounds
                 val activity = screen.resumed()
                 val vm = screen.vm()
-                screen.onMain { vm.restoreAutoPlay() }
-                assertTrue("Restore notice did not appear", waitUntil(5000L) {
-                    screen.onMain { readyNotice(activity) != null }
+                // The menu offers the trace options once there is a trace to clear.
+                screen.onMain { vm.traceLogSequence[0].add(0 to 0) }
+                openNoticeMenu()
+                device.findObject(By.res("menu_trace_options"))!!.click()
+                val clear = device.wait(Until.findObject(By.text(str(R.string.trace_clear_all))), 5000L)
+                assertTrue("Clear row missing", clear != null)
+                val bounds = clear!!.visibleBounds
+                clear.click()
+                val cleared = str(R.string.traceLogClear)
+                assertTrue("Cleared notice did not appear", waitUntil(5000L) {
+                    screen.onMain { readyNotice(activity, cleared) != null }
                 })
                 // Nothing slow between the notice appearing and the tap: the notice hides after about 1.5 s.
-                assertTrue("Notice must still be showing when restore is pressed", screen.onMain {
-                    readyNotice(activity) != null
+                assertTrue("Notice must still be showing when clear is pressed again", screen.onMain {
+                    vm.traceLogSequence[0].add(0 to 0)
+                    readyNotice(activity, cleared) != null
                 })
                 // A physical tap, with no helper that waits for the notice to disappear.
                 device.click(bounds.centerX(), bounds.centerY())
-                println("Restore tap bounds: $bounds")
-                assertEquals(original, File(root, "autoPlay").readText())
-                assertTrue("Restore was covered by the notice", device.wait(
-                    Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 2000L,
-                ))
-                takeScreenshot("play_notice_restore_confirmation")
+                assertTrue("Clear was covered by the notice: $bounds", waitUntil(2000L) {
+                    screen.onMain { vm.traceLogSequence[0].isEmpty() }
+                })
+                takeScreenshot("play_notice_cleared_again")
             } finally {
                 AppLanguage.set(language)
             }

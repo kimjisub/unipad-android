@@ -5,9 +5,11 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.ScreenReader
 import com.kimjisub.launchpad.activity.PlayActivity
+import com.kimjisub.launchpad.ui.compose.PlayModeSelectorTags
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import org.junit.Assert.assertEquals
@@ -39,17 +41,24 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
 
     private fun top(res: String): Int = screen.node(By.res(res)).visibleBounds.top
 
+    /** A window of about 320 x 240 dp cannot show the failure row and every mode at once, so the list scrolls. */
     @Test fun aMenuPageStartsAtItsTitleAndBackReturnsToTheSamePlace() {
+        DisplaySettings.withPhoneDisplay(screen.device, 480 to 640, 320) { checkAPageKeepsThePlace() }
+    }
+
+    private fun checkAPageKeepsThePlace() {
         openWithAFailedSound()
         screen.click(By.desc(screen.plural(R.plurals.cd_menu_sounds_failed, 1)))
-        val panel = screen.node(By.res("play_options")).visibleBounds
+        val panel = screen.node(By.res(PlayModeSelectorTags.SELECTOR)).visibleBounds
         // A slow drag, so it stops where the finger stops, short enough to keep the failure row on screen.
-        val drag = (40 * screen.context.resources.displayMetrics.density).toInt()
-        val before = top("play_help")
+        val drag = (24 * screen.onMain { screen.resumed().resources.displayMetrics.density }).toInt()
+        val before = top("play_mode_AutoPlay")
         screen.device.swipe(panel.centerX(), panel.centerY() + drag / 2, panel.centerX(), panel.centerY() - drag / 2, 40)
-        screen.await("The menu did not scroll") { top("play_help") < before }
+        screen.await("The menu did not scroll") { top("play_mode_AutoPlay") < before }
         SystemClock.sleep(300)
-        val scrolled = top("play_help")
+        val scrolled = top("play_mode_AutoPlay")
+        assertTrue("Close must stay on screen while the menu scrolls", screen.has(By.res("menu_close")))
+        assertTrue("Quit must stay on screen while the menu scrolls", screen.has(By.res("menu_quit")))
         assertTrue("The drag scrolled the failure row away", screen.has(By.res("menu_sound_failures")))
         screen.capture("menu-scrolled")
 
@@ -61,7 +70,7 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         screen.clickDescription(R.string.menu_back)
         screen.node(By.res("menu_sound_failures"))
         SystemClock.sleep(300)
-        assertEquals("Back must return to where the menu was left", scrolled, top("play_help"))
+        assertEquals("Back must return to where the menu was left", scrolled, top("play_mode_AutoPlay"))
         screen.capture("menu-back-same-place")
 
         // The confirmation page is a page too.
@@ -111,7 +120,7 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         screen.assertIndicatorDrawsNoSentence()
 
         screen.options()
-        // The menu's first row tells the state in a few words, beside the one thing that helps.
+        // The menu tells the state in a few words over the modes, with the one thing that helps.
         val row = screen.node(By.res("menu_output_lost"))
         assertEquals(listOf(screen.text(R.string.sound_output_unavailable_state), screen.text(R.string.sound_retry_load_again)),
             row.findObjects(By.text(java.util.regex.Pattern.compile("(?s).+"))).map { it.text })
@@ -119,11 +128,16 @@ class PlayMenuPagesTest : PlaybackScreenTest() {
         val reason = screen.text(R.string.sound_output_unavailable_state)
         for (mode in listOf(R.string.autoPlay, R.string.guidePlay, R.string.stepPractice)) {
             val label = screen.text(mode)
-            // The option is the label's parent, which takes the press and merges the label.
-            assertFalse("$label can still be chosen", screen.node(By.text(label)).parent.isEnabled)
+            // The line takes the press; its label is a node of its own below it.
+            val tag = when (mode) {
+                R.string.autoPlay -> PlayMode.AutoPlay
+                R.string.guidePlay -> PlayMode.GuidePlay
+                else -> PlayMode.StepPractice
+            }
+            assertFalse("$label can still be chosen", screen.node(By.res("play_mode_$tag")).isEnabled)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // The state is on the option, which holds the label or is its parent.
-                val nodes = withText(screen.automation().rootInActiveWindow, label).flatMap { listOfNotNull(it, it.parent) }
+                // The state is on the line, one or two levels above the label.
+                val nodes = withText(screen.automation().rootInActiveWindow, label).flatMap { listOfNotNull(it, it.parent, it.parent?.parent) }
                 assertTrue("$label does not say why: ${nodes.map { it.stateDescription }}", nodes.any { it.stateDescription?.toString() == reason })
             }
         }

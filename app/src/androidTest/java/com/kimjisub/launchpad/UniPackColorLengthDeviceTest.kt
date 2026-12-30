@@ -80,7 +80,7 @@ class UniPackColorLengthDeviceTest {
             } finally {
                 val activity = screen.resumed()
                 screen.clickDescription(R.string.menu)
-                screen.clickDescription(R.string.quit)
+                screen.click(By.res("menu_quit"))
                 screen.await("Quit did not close the pack") { screen.onMain { activity.isFinishing || activity.isDestroyed } }
                 capture("color-length-$label-exit")
 

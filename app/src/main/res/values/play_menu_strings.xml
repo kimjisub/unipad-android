@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The play menu beside the pads: playing by hand, with no auto play, guide or step mode on. -->
+    <string name="play_menu_free_play">Free play</string>
+    <!-- Short names under the round switches; keep them as short as the language allows. -->
+    <string name="play_menu_pro_light">Pro Light</string>
+    <string name="play_menu_sound_help">Sound help</string>
+</resources>
