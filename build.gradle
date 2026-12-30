@@ -8,7 +8,7 @@ buildscript {
 		mavenCentral()
 	}
 	dependencies {
-		classpath 'com.android.tools.build:gradle:9.4.1'
+		classpath 'com.android.tools.build:gradle:9.5.3'
 		classpath "org.jetbrains.kotlin:kotlin-serialization:$kotlin_version"
 		classpath "org.jetbrains.kotlin:compose-compiler-gradle-plugin:$kotlin_version"
 		classpath "com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.3.11"
@@ -26,6 +26,8 @@ allprojects {
 		maven { url = 'https://jitpack.io' }
 	}
 }
+
+apply from: 'scripts/utp-device-tracking.gradle'
 
 tasks.register('clean', Delete) {
 	delete rootProject.layout.buildDirectory

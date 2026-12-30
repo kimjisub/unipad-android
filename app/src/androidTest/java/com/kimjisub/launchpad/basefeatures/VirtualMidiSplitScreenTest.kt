@@ -29,6 +29,7 @@ import com.kimjisub.launchpad.midi.VirtualMidiFixture
 import com.kimjisub.launchpad.midi.driver.Matrix
 import com.kimjisub.launchpad.midi.driver.Noting
 import com.kimjisub.launchpad.service.BackgroundPlayService
+import com.kimjisub.launchpad.splitscreen.stackAndTaskLines
 import com.kimjisub.launchpad.splitscreen.stackIds
 import com.kimjisub.launchpad.splitscreen.stackOfTask
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
@@ -671,7 +672,7 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 				screen.context.startActivity(pad)
 			}
 		}
-		screen.await("The play screen did not share the display with the other app") {
+		screen.await({ "The play screen did not share the display with the other app: ${splitState()}" }) {
 			screen.onMain { play.isInMultiWindowMode && !play.isDestroyed } && screen.device.hasObject(By.desc(PAD))
 		}
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
@@ -683,6 +684,24 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		}
 		screen.device.waitForIdle()
 		screen.capture("virtual-midi-split-entered")
+	}
+
+	/**
+	 * What the system shows when the split did not form: the windows in their order, which has focus
+	 * and, before Android 12L, which stack holds each task, so a failure names the window that is
+	 * missing or covered.
+	 */
+	private fun splitState(): String {
+		val playScreen = screen.onMain {
+			"multi-window ${play.isInMultiWindowMode}, destroyed ${play.isDestroyed}, focused ${play.hasWindowFocus()}"
+		}
+		val pad = runCatching { screen.device.findObject(By.desc(PAD))?.visibleBounds }.getOrNull()
+		// The windows top first, then the one with focus.
+		val windows = screen.device.executeShellCommand("dumpsys window windows").lines()
+			.filter { "Window #" in it || "mCurrentFocus" in it || "mFocusedApp" in it }.joinToString("\n") { it.trim() }
+		val stacks = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) "" else stackAndTaskLines(stackList())
+			.joinToString("") { "\n" + it }
+		return "play screen $playScreen; other app's pad ${pad ?: "not shown"}\n$windows$stacks"
 	}
 
 	/** Whether the system recents are shown in the half the docked play screen does not cover. */

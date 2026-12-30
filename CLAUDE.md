@@ -65,6 +65,9 @@ When several builds run on one machine at once (agents or CI jobs in separate wo
 # Run unit tests
 ./gradlew testDebugUnitTest
 
+# Check the Android test worker's success/failure tracking for USB and wireless adb serials
+./gradlew checkUtpDeviceTracking --no-daemon --console=plain
+
 # Run UI tests (requires connected device/emulator)
 ./gradlew connectedDebugAndroidTest
 
@@ -119,7 +122,7 @@ The app builds with compileSdk/targetSdk 37 and minSdk 24. Gradle Managed Device
 - **API 33**: Notification runtime permission required
 - **API 35**: Highest Gradle Managed Device configured here; targetSdk itself is 37, and no managed device is configured for 36 or 37 yet
 
-The managed devices are not the only test targets: other API levels, including 24–28 and 37, are tested on emulators you create yourself (see [Manual AVD Creation](#manual-avd-creation-optional)) with `ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh`. Below API 30 some tests are filtered by `@SdkSuppress`, which fails the test count check, and below API 33 the base feature tests fail on purpose, so a run of the whole suite needs API 33 or later; on older devices pass the classes or methods that run there instead (see [the instrumented test inventory](app/src/androidTest/README.md)).
+The managed devices are not the only test targets: other API levels, including 24–28 and 37, are tested on emulators you create yourself (see [Manual AVD Creation](#manual-avd-creation-optional)) with `ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh`. Below API 30 some tests are filtered by `@SdkSuppress`, which fails the test count check. The base feature tests run on Android 12+ phones; below API 33, only the one platform-language skip listed in [the preflight instructions](app/src/androidTest/java/com/kimjisub/launchpad/basefeatures/README.md#version-specific-skips) are allowed. Pass the actual device SDK through `CONNECTED_TEST_DEVICE_API`; other skips still fail. For other suites on older devices, select the supported classes or methods from [the instrumented test inventory](app/src/androidTest/README.md).
 
 **Running Multi-API Tests:**
 
@@ -330,7 +333,7 @@ GUIDE (autoplay hints) > PRESSED (user touch) > LED (animation) > CHAIN (selecte
 The project was fully modernized with the following changes:
 
 1. **Gradle 8.0 → 9.7.1** (2026-09: 9.3.1 → 9.7.1)
-2. **AGP 8.2.2 → 9.4.1**: Built-in Kotlin support; compileSdk/targetSdk 37, minSdk 24, NDK 29.0.14206865 (2026-09)
+2. **AGP 8.2.2 → 9.5.3**: Built-in Kotlin support; compileSdk/targetSdk 37, minSdk 24, NDK 29.0.14206865. The bundled UTP worker correctly tracks wireless adb serials containing colons.
 3. **Kotlin 1.9.0-Beta → 2.4.10**: Unified Kotlin version; `kotlin-android` plugin removed (AGP 9.0 built-in)
 4. **KSP 2.1.21-2.0.1 → 2.3.11**: New standalone versioning (no longer tied to Kotlin version)
 5. **Java target 1.8 → 21**: sourceCompatibility, targetCompatibility, and jvmTarget all set to 21 (JDK toolchain 21)

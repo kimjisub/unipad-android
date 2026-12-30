@@ -229,7 +229,7 @@ class SafMigrationHelper(
 							tempZip.outputStream().use { input.copyTo(it) }
 						} ?: throw IOException("openInputStream returned null")
 						copyThroughStaging(targetDir, dest) { staged ->
-							PackArchive.extract(tempZip, staged, checkpoint)
+							PackArchive.extract(tempZip, staged, singlePack = false, beforeFile = checkpoint)
 						}
 					}
 					packFolders?.installed(dest)

@@ -69,6 +69,8 @@ class PlayActivityViewModel(
 	private val crashKeys: PlayCrashKeys = PlayCrashKeys(FirebaseCrashContext),
 	private val appVisible: StateFlow<Boolean> = AppVisibility.process.visible,
 	firstPlayGuide: FirstPlayGuide? = null,
+	// Decides between this screen and the main screen's pack preview; see AudioEngineOwnership.
+	private val audioOwnership: AudioEngineOwnership = AudioEngineOwnership.shared,
 ) : ViewModel() {
 
 	/** What screen readers are told about auto play and its sounds; nothing of it is drawn. */
@@ -197,6 +199,8 @@ class PlayActivityViewModel(
 	var isAutoPlayPlaying by mutableStateOf(false)
 	var isPracticeMode by mutableStateOf(false)
 	private var interruptedMode by mutableStateOf<PlayMode?>(null)
+	// Paused timed guidance returns to timed play; explicitly selected steps stay in steps.
+	private var userPausedTimedPlayback = false
 	val playMode: PlayMode
 		get() = interruptedMode ?: when {
 			!scbAutoPlay.checked -> PlayMode.None
@@ -501,10 +505,13 @@ class PlayActivityViewModel(
 	// This ViewModel outlives a recreated PlayActivity (e.g. a display size change). The pack, its
 	// runners and the open count belong to it and are set up once; the new activity only rebuilds views.
 	private var unipackLoad: Deferred<UniPack>? = null
+	// The pack this screen was opened for, known before it is read.
+	private var packPath: String? = null
 	private var stateInitialized = false
 	private var playbackInitialized = false
 
 	fun loadUnipackOnce(path: String): Deferred<UniPack> = unipackLoad ?: run {
+		packPath = path
 		playSession.loadStarted()
 		viewModelScope.async(Dispatchers.IO) { loadUnipackReportingFailure(path) }.also { unipackLoad = it }
 	}
@@ -661,6 +668,7 @@ class PlayActivityViewModel(
 			chain = chain,
 			scope = viewModelScope,
 			engine = soundEngine,
+			ownership = audioOwnership,
 			loadingListener = object : SoundRunner.LoadingListener {
 				override fun onStart(soundCount: Int) {
 					viewModelScope.launch {
@@ -814,11 +822,9 @@ class PlayActivityViewModel(
 		chain.value = c
 	}
 
-	// Inputs remain held independently. Re-pressing still replaces the pad's current loop;
-	// only a release from its current owner may end that loop.
+	// Inputs own their output independently. Re-pressing the same pad and chain replaces its output.
 	private data class PadInput(val trigger: PlayTrigger, val source: InputSource?, val pointerId: Long = 0)
 	private val heldPads = mutableMapOf<Pair<Int, Int>, MutableSet<PadInput>>()
-	private val padOutputOwner = mutableMapOf<Pair<Int, Int>, PadInput>()
 	@Volatile private var autoPlayInputGeneration = 0L
 
 	private fun silenceAllInputs() {
@@ -841,10 +847,9 @@ class PlayActivityViewModel(
 
 	/** Lets go of auto play's pads and clears the lights auto play left on. */
 	private fun resetPadsAfterAutoPlay() {
-		soundRunner?.cancelPendingWormholes()
 		releaseAutoPlayPads()
 		padInit()
-		ledInitInOrder()
+		ledRunner?.clearOwner(PadInput(PlayTrigger.AUTOPLAY, null))
 	}
 
 	/**
@@ -944,14 +949,13 @@ class PlayActivityViewModel(
 				if (!audioFocusPolicy.hasFocus &&
 					(pressedBy != PlayTrigger.PAD || !acquirePlaybackAudio())) return
 				heldPads.getOrPut(x to y) { mutableSetOf() }.add(input)
-				padOutputOwner[x to y] = input
 				playSession.playTriggered(pressedBy, source)
 				if (autoPlayRunner?.stepMode == true && interruptedMode == null) {
 					autoPlayRunner?.stepPadPressed(x, y)
 				}
 				val requestsSound = pressedBy == PlayTrigger.PAD && firstPlayTip.visible && soundReady(x, y)
 				if (pressedBy == PlayTrigger.PAD) notePressBeforeSound(x to y, input)
-				soundRunner?.soundOn(x, y, followWormhole = pressedBy != PlayTrigger.AUTOPLAY)
+				soundRunner?.soundOn(x, y, followWormhole = pressedBy != PlayTrigger.AUTOPLAY, owner = input)
 				if (pressedBy == PlayTrigger.PAD) firstPlayTip.padPressed(requestsSound)
 				if (scbRecord.isChecked()) {
 					val currTime = SystemClock.elapsedRealtime()
@@ -965,7 +969,7 @@ class PlayActivityViewModel(
 					channelManager.add(x, y, Channel.PRESSED, ChannelManager.NO_COLOR, LED_RED)
 					uiCallback?.setLedPad(x, y)
 				}
-				ledRunner?.eventOn(x, y, atMs)
+				ledRunner?.eventOn(x, y, atMs, owner = input)
 			} else {
 				val pad = x to y
 				val sources = heldPads[pad] ?: return
@@ -973,14 +977,10 @@ class PlayActivityViewModel(
 				if (pressesAwaitingSound.remove(pad to input) != null) refreshReleaseNotice()
 				// Sound and pack lights belong to the input that started them. Press feedback
 				// stays on independently until every input holding this pad has released it.
-				if (padOutputOwner[pad] == input) {
-					padOutputOwner.remove(pad)
-					soundRunner?.soundOff(x, y)
-					ledRunner?.eventOff(x, y, atMs)
-				}
+				soundRunner?.soundOff(x, y, owner = input)
+				ledRunner?.eventOff(x, y, atMs, owner = input)
 				if (sources.isEmpty()) {
 					heldPads.remove(pad)
-					padOutputOwner.remove(pad)
 					channelManager.remove(x, y, Channel.PRESSED)
 				}
 				uiCallback?.setLedPad(x, y)
@@ -1133,42 +1133,16 @@ class PlayActivityViewModel(
 	 * backlog nor a tick delivered just before can light a pad after the reset. Only the chain they would
 	 * have left selected is kept.
 	 */
-	fun ledInit() = resetLeds(dropWaiting = true)
-
-	// Playback carries on around autoplay controls, so every change the runner produced before the reset
-	// is still applied, before it. While some are waiting the reset queues behind them, so a large
-	// backlog is applied a few changes per task instead of holding the main thread for all of it.
-	private fun ledInitInOrder() = resetLeds(dropWaiting = false)
-
-	private fun resetLeds(dropWaiting: Boolean) {
-		log("ledInit dropWaiting=$dropWaiting")
-		if (!isChannelManagerInitialized) return
-		if (unipack.keyLedExist) {
-			val runner = ledRunner ?: return
-			if (dropWaiting) {
-				val lastChainChange = runner.afterDelivery {
-					runner.clear()
-					ledChanges.discard()
-				}
-				// The chain picks the sounds of the next press, so the one the dropped changes ended on still applies.
-				lastChainChange?.dispatchTo(ledRunnerListener)
-				clearLeds()
-			} else {
-				val resetNow = runner.afterDelivery {
-					stopLoopingLeds(runner)
-					ledChanges.requestReset()
-				}
-				if (resetNow) clearLeds()
-			}
+	fun ledInit() {
+		if (!isChannelManagerInitialized || !unipack.keyLedExist) return
+		val runner = ledRunner ?: return
+		val lastChainChange = runner.afterDelivery {
+			runner.clear()
+			ledChanges.discard()
 		}
-	}
-
-	private fun stopLoopingLeds(runner: LedRunner) {
-		for (i in 0 until unipack.buttonX)
-			for (j in 0 until unipack.buttonY)
-				runner.eventOffAll(i, j)
-		for (i in 0 until FUNCTION_KEY_COUNT)
-			runner.eventOffAll(-1, i)
+		// The chain picks the sounds of the next press, so retain the last dropped chain command.
+		lastChainChange?.dispatchTo(ledRunnerListener)
+		clearLeds()
 	}
 
 	private fun clearLeds() {
@@ -1205,6 +1179,7 @@ class PlayActivityViewModel(
 			return
 		}
 
+		userPausedTimedPlayback = false
 		if (mode == PlayMode.None) {
 			autoPlayAwaitingSounds = false
 			interruptedMode = null
@@ -1332,12 +1307,14 @@ class PlayActivityViewModel(
 		autoPlayAwaitingSounds = false
 		if (!acquirePlaybackAudio()) return
 		val interrupted = interruptedMode
+		val resumeTimedPlayback = interrupted != PlayMode.StepPractice || userPausedTimedPlayback
+		userPausedTimedPlayback = false
 		if (interrupted != null) {
 			interruptedMode = null
 			isPracticeMode = interrupted != PlayMode.AutoPlay
-			isAutoPlayPlaying = interrupted != PlayMode.StepPractice
+			isAutoPlayPlaying = resumeTimedPlayback
 			runner.resumeAfterInterruption()
-			if (interrupted != PlayMode.StepPractice) runner.resume()
+			if (resumeTimedPlayback) runner.resume()
 		} else {
 			resetPadsAfterAutoPlay()
 			isAutoPlayPlaying = true
@@ -1349,6 +1326,7 @@ class PlayActivityViewModel(
 	fun autoPlayPause() {
 		log("autoPlayPause")
 		val runner = autoPlayRunner ?: return
+		if (playMode == PlayMode.GuidePlay) userPausedTimedPlayback = true
 		runner.playmode = false
 		isAutoPlayPlaying = false
 		resetPadsAfterAutoPlay()
@@ -1425,6 +1403,7 @@ class PlayActivityViewModel(
 		if (!unipack.autoPlayExist) return
 		autoPlayRunner?.stop()
 		interruptedMode = null
+		userPausedTimedPlayback = false
 		releaseAutoPlayPads()
 		// onEnd of a stopped runner arrives asynchronously; by then autoPlayRunner may already be
 		// its replacement, whose flags the old one must not reset.
@@ -1510,6 +1489,7 @@ class PlayActivityViewModel(
 						if (runner !== autoPlayRunner || runGeneration != runner.runGeneration) return@launch
 						releaseAutoPlayPads()
 						interruptedMode = null
+						userPausedTimedPlayback = false
 						isAutoPlayPlaying = false
 						autoPlayRunner?.practiceGuide = false
 						autoPlayRunner?.stepMode = false
@@ -1585,8 +1565,10 @@ class PlayActivityViewModel(
 		autoPlayRunner?.stop()
 		ledRunner?.stop()
 		soundRunner?.destroy()
-		// Left before its sounds began to load: what the main screen's preview kept for it is let go.
-		if (soundRunner == null) AudioEngineOwnership.shared.releaseUnclaimed(SoundRunner.OboeEngine)
+		// Left before its sounds began to load: what the main screen's preview kept for it is let go, but not
+		// what it kept for another pack chosen and played since. The main screen lets go of the rest on return.
+		val pack = packPath
+		if (soundRunner == null && pack != null) audioOwnership.releaseUnclaimed(soundEngine, forPack = pack)
 		chain.clearObserver()
 		// Last, so a crash in the teardown above still reports the play window.
 		crashKeys.screenClosed(this)

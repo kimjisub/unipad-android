@@ -118,6 +118,24 @@ class SafMigrationDeletionTest(private val route: String) {
         })
     }
 
+    @Test fun restoringABackedUpFolderOfSeveralPacksBringsEveryFileBack() = runBlocking {
+        assumeTrue(route == "zip")
+        val archive = File(tmp.root, "collection.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            for (path in listOf("collection/One/info", "collection/Two/info")) {
+                zip.putNextEntry(ZipEntry(path)); zip.write(path.toByteArray()); zip.closeEntry()
+            }
+        }
+        every { resolver.openInputStream(any()) } answers { File(firstArg<Uri>().path!!).inputStream() }
+
+        val result = SafMigrationHelper(context)
+            .transferSafZipToFile(listOf(DocumentFile.fromFile(archive)), target, true) { _, _, _ -> }
+
+        assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), result)
+        assertEquals(setOf("collection/One/info", "collection/Two/info"),
+            target.walkTopDown().filter { it.isFile }.map { it.readText() }.toSet())
+    }
+
     @Test fun restoringAZipBackupPausesBeforeEachFileAndKeepsTheBackupUntilThePackIsInPlace() = runBlocking {
         assumeTrue(route == "zip")
         val archive = File(tmp.root, "backup.zip")

@@ -75,7 +75,7 @@ class MainPackPanelViewModel(
 	 * let go as soon as they are counted, a read that failed half way included.
 	 */
 	private fun countSoundsAndLeds(): Pair<Int, Int> = try {
-		unipack.loadDetail()
+		unipack.loadCounts()
 		unipack.soundCount to unipack.ledTableCount
 	} finally {
 		unipack.releaseDetail()

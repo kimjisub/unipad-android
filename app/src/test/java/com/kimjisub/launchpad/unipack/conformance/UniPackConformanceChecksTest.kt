@@ -65,7 +65,7 @@ class UniPackConformanceChecksTest {
 	@Test
 	fun everyG6InputRejectsAChangedFile() {
 		val added = corpus.cases.filter { "-G6" in it.id }
-		assertEquals("The complete G6 addition must be registered", 57, added.size)
+		assertEquals("The complete G6 addition must be registered", 62, added.size)
 		for (c in added) {
 			verifyFingerprint(c, corpus)
 			val at = c.files.indexOfFirst { it.text != null }
@@ -82,7 +82,7 @@ class UniPackConformanceChecksTest {
 	@Test
 	fun noG6CaseAcceptsAnInjectedObservation() {
 		val added = corpus.cases.filter { "-G6" in it.id }
-		assertEquals(57, added.size)
+		assertEquals(62, added.size)
 		for (c in added) {
 			val wrong = buildJsonObject { put("injectedObservation", true) }
 			assertEquals(c.id, "fail", classify(c, wrong).status)
@@ -178,7 +178,7 @@ class UniPackConformanceChecksTest {
 	fun aLedRunnerWhoseEventOnDoesNothingFailsARunCase() {
 		val c = byId("RUN-L-001")
 		assertEquals("pass", classify(c, actualFor(c, corpus)).status)
-		val silent = Deps(wrapLedRunner = { real -> spyk(real).also { every { it.eventOn(any(), any(), any()) } just Runs } })
+		val silent = Deps(wrapLedRunner = { real -> spyk(real).also { every { it.eventOn(any(), any(), any(), any()) } just Runs } })
 		assertEquals("fail", classify(c, actualFor(c, corpus, silent)).status)
 	}
 

@@ -26,12 +26,10 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
-import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
@@ -274,8 +272,6 @@ class PlayActivity : BaseActivity() {
 	private var theme by mutableStateOf<IThemeResources?>(null)
 	private var logoLedColor by mutableIntStateOf(0)
 	private var startReady by mutableStateOf(false)
-	// The open menu's width in pixels, safe-area padding included, so a notice can sit beside it.
-	private var optionPanelWidthPx = 0
 	/** Where the notice showing now sits in the window, so the open menu can keep its rows clear of it. */
 	private data class NoticePosition(val view: View, val bounds: IntRect, val controlsTopAtChange: Int?)
 	private var noticeInWindow by mutableStateOf<NoticePosition?>(null)
@@ -322,6 +318,8 @@ class PlayActivity : BaseActivity() {
 	private lateinit var padViews: Array<Array<PadView?>>
 	private lateinit var chainViews: Array<ChainView?>
 	private var traceLogOverlayView: TraceLogOverlayView? = null
+	private val playNoticesDelegate = lazy { PlayNotices(findViewById(android.R.id.content)) }
+	private val playNotices by playNoticesDelegate
 	// Pad touches of both input modes; internal so tests can check which mode is applied.
 	internal val padTouch = PadTouchTracker { pointerId, x, y, down -> vm.padTouch(x, y, down, pointerId) }
 	// Activity-scoped, unlike vm.uiLoaded: a recreated activity must rebuild its views even
@@ -700,10 +698,7 @@ class PlayActivity : BaseActivity() {
 	 * right after a restore) until it went away.
 	 */
 	private fun showNotice(text: CharSequence, controlsAtChange: Int? = null) {
-		val snackbar = Snackbar.make(findViewById(android.R.id.content), text, Snackbar.LENGTH_SHORT)
-		keepClearOfOptionPanel(snackbar.view)
-		trackNoticePosition(snackbar, controlsAtChange)
-		snackbar.show()
+		playNotices.show(text) { trackNoticePosition(it, controlsAtChange) }
 	}
 
 	/**
@@ -729,24 +724,6 @@ class PlayActivity : BaseActivity() {
 				}
 			}
 		})
-	}
-
-	private fun keepClearOfOptionPanel(notice: View) {
-		val panel = optionPanelWidthPx
-		if (!vm.isOptionWindowVisible || panel <= 0) return
-		val content = findViewById<View>(android.R.id.content)
-		val lp = notice.layoutParams as? FrameLayout.LayoutParams ?: return
-		// A window too narrow for a notice beside the menu (a small split screen) keeps it in its usual place.
-		// On tablets the notice has a minimum width of its own, so it needs at least that much room as well.
-		val room = content.width - panel - lp.leftMargin - lp.rightMargin
-		if (room < maxOf(NOTICE_MIN_WIDTH_DP * resources.displayMetrics.density, notice.minimumWidth.toFloat())) return
-		// On tablets the notice is centred on the screen, and a margin on the menu's side would only shift it toward
-		// the other edge and past it. Starting it at the free side keeps it whole and clear of the menu.
-		lp.gravity = Gravity.BOTTOM or Gravity.START
-		// The menu sits at the end edge. The notice takes these margins as its own and adds the system bars to them,
-		// so with navigation buttons beside the menu it stops a little short of the menu rather than under it.
-		if (content.layoutDirection == View.LAYOUT_DIRECTION_RTL) lp.leftMargin += panel else lp.rightMargin += panel
-		notice.layoutParams = lp
 	}
 
 	private suspend fun initTheme() {
@@ -983,8 +960,10 @@ class PlayActivity : BaseActivity() {
 	 * when the kind of state changes. It is drawn last, above the menu, because a screen reader leaves out
 	 * what lies fully under another element: it stays on screen while the indicator is hidden or has no
 	 * room, and a change is told the moment it happens. It lies over the red mark while that marks a lost
-	 * output, and is a 1 dp corner otherwise. The mark's box is measured from the left edge, so it is
-	 * placed from there in right-to-left layouts too.
+	 * output, and is a 1 dp corner otherwise. That corner is kept inside the system bars and the display
+	 * cutout: the screen is drawn edge to edge, and a navigation bar on the left would otherwise lie over
+	 * it. The mark's box is measured from the left edge, so it is placed from there in right-to-left
+	 * layouts too.
 	 */
 	@Composable
 	private fun BoxScope.PlayAnnouncer() {
@@ -995,7 +974,7 @@ class PlayActivity : BaseActivity() {
 			Modifier
 				.align(AbsoluteAlignment.TopLeft)
 				.then(
-					if (area == null) Modifier.size(1.dp)
+					if (area == null) Modifier.windowInsetsPadding(WindowInsets.safeDrawing).size(1.dp)
 					else Modifier.absoluteOffset { area.topLeft }.size(with(density) { DpSize(area.width.toDp(), area.height.toDp()) })
 				)
 				.testTag("play_indicator_announcer")
@@ -1027,7 +1006,7 @@ class PlayActivity : BaseActivity() {
 	@Composable
 	private fun PlayScreen() {
 		val density = LocalDensity.current
-		val paddingPx = with(density) { PLAY_AREA_PADDING.toPx().toInt() }
+		val paddingPx = PlayLayout.paddingPx(density)
 		val chromeStripPx = with(density) { CHROME_STRIP.roundToPx() }
 		// The play area spans the window's width so the pads centre on its centre line; the cutout
 		// and a 3-button bar, which take one side only, are kept clear through the side margin.
@@ -1073,7 +1052,7 @@ class PlayActivity : BaseActivity() {
 						.fillMaxSize()
 						.windowInsetsPadding(safeDrawing.only(WindowInsetsSides.Vertical))
 						.onSizeChanged { playAreaSize = it }
-						.padding(PLAY_AREA_PADDING)
+						.padding(PlayLayout.PADDING)
 				) {
 					// Custom layout that centers pads independently and positions chains relative to pads
 					Layout(
@@ -1515,6 +1494,10 @@ class PlayActivity : BaseActivity() {
 			PlayPalette.readableOn(PlayPalette.problemGroupOnLight, backdrops, PlayPalette.MIN_TEXT_CONTRAST)
 		}
 		var infoExpanded by remember { mutableStateOf(false) }
+		// Keep the notice out of the panel until its closing animation has finished.
+		DisposableEffect(Unit) {
+			onDispose { playNotices.setMenuWidth(0) }
+		}
 		val report = vm.soundLoadReport?.takeIf { it.failures.isNotEmpty() }
 		// The failure list scrolls by itself, lazily, as a pack may list very many files. The menu keeps
 		// its own position while one of its pages is open, so going back returns to where it was.
@@ -1577,7 +1560,7 @@ class PlayActivity : BaseActivity() {
 
 		Column(
 			modifier = Modifier
-				.onSizeChanged { optionPanelWidthPx = it.width }
+				.onSizeChanged { playNotices.setMenuWidth(it.width) }
 				.fillMaxHeight()
 				.background(panelBg)
 				.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Vertical))
@@ -2485,6 +2468,7 @@ class PlayActivity : BaseActivity() {
 	}
 
 	override fun onDestroy() {
+		if (playNoticesDelegate.isInitialized()) playNotices.close()
 		super.onDestroy()
 		inputHold.endHidden()
 		backgroundPlay.end()
@@ -2499,7 +2483,6 @@ class PlayActivity : BaseActivity() {
 	// endregion
 }
 
-private val PLAY_AREA_PADDING = 8.dp
 /** Between the first-pad tip and the screen edge, and between it and the pads. */
 private val FIRST_PLAY_TIP_GAP = 16.dp
 // Narrower than this, there is no room for the indicator beside the pads: its red mark is a 48 dp target.
@@ -2515,6 +2498,3 @@ private val LOGO_MIN_WIDTH = 24.dp
 
 /** Auto Mapping row colours, each kept readable on the option panel. */
 private data class AutoMappingColors(val label: Color, val arrow: Color, val progress: Color)
-
-// Narrower than this beside the menu, a notice keeps its usual place instead of wrapping into a column.
-private const val NOTICE_MIN_WIDTH_DP = 240

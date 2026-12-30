@@ -68,7 +68,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.kimjisub.launchpad.R
-import com.kimjisub.launchpad.manager.LaunchpadColor
 import com.kimjisub.launchpad.midi.Mk2Layout
 import com.kimjisub.launchpad.midi.PeripheralDevice
 import com.kimjisub.launchpad.midi.UsbPeripheralConnection.Failure
@@ -408,8 +407,8 @@ private fun PadArea(phase: ComputerPadPhase, controller: ComputerPadController, 
 	Box(Modifier.size(side), contentAlignment = Alignment.Center) {
 		LaunchpadPadGrid(
 			colors = { index ->
-				val color = controller.colors[index]
-				if (open && color != 0) Color(LaunchpadColor.ARGB[color].toInt()) else Color.Unspecified
+				val argb = controller.colors[index].argb
+				if (open && argb != 0L) Color(argb.toInt()) else Color.Unspecified
 			},
 			pressed = { controller.pressed[it] },
 			label = { index -> Mk2Layout.address(index)!!.number.toString() },
@@ -437,7 +436,7 @@ private fun PadArea(phase: ComputerPadPhase, controller: ComputerPadController, 
 				},
 			cellSemantics = { index ->
 				{
-					contentDescription = cellDescription(resources, index, controller.colors[index].takeIf { open } ?: 0)
+					contentDescription = cellDescription(resources, index, controller.colors[index].code.takeIf { open } ?: 0)
 					role = Role.Button
 					if (controller.pressed[index]) stateDescription = pressedState
 					if (active) onClick(label = pressAction) { controller.input.click(index); true } else disabled()

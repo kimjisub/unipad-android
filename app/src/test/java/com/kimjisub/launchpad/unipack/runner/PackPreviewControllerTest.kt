@@ -52,11 +52,13 @@ class PackPreviewControllerTest {
 	private val players = ArrayList<FakePlayer>()
 	private val listeners = ArrayList<PackPreview.Listener>()
 	private val silentPacks = HashSet<String>()
+	private val failingReads = HashSet<String>()
 	private val readPaths = java.util.IdentityHashMap<PreviewTimeline, String>()
 
 	private val controller = PackPreviewController(
 		platform = platform,
 		read = { path ->
+			if (failingReads.remove(path)) throw java.io.IOException("storage busy")
 			PreviewTimeline.of(pack(if (path in silentPacks) listOf(on(7)) else listOf(on(0)), pads = 3), 1_000).also { readPaths[it] = path }
 		},
 		background = { reads += it },
@@ -202,5 +204,30 @@ class PackPreviewControllerTest {
 		listeners.last().onFinished()
 		main.runPosted()
 		assertEquals(State.STOPPED, controller.display.state)
+	}
+
+	@Test
+	fun aReadThatFailsReturnsTheControlToStoppedSoItCanBePressedAgain() {
+		failingReads += "/a"
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		finishReads()
+		// Not taken for a pack with nothing to hear: the control stays, and focus is given back.
+		assertEquals(State.STOPPED, controller.display.state)
+		assertTrue(players.isEmpty())
+		assertTrue(!platform.focusHeld)
+		controller.toggle()
+		finishReads()
+		assertEquals(State.PLAYING, controller.display.state)
+		assertTrue(players.single().started)
+		// Choosing the pack again reads it again rather than remembering the failure.
+		controller.select(null, hasAutoPlay = false, byTouch = true)
+		failingReads += "/a"
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		finishReads()
+		controller.select(null, hasAutoPlay = false, byTouch = true)
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		assertEquals(State.PLAYING, controller.display.state)
+		finishReads()
+		assertEquals(2, players.size)
 	}
 }

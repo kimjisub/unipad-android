@@ -17,6 +17,8 @@ import java.io.IOException
 
 /** Unpacks a pack archive (a .zip or .uni) into a folder, and packs a folder into a .zip backup. */
 object PackArchive {
+	class MultiplePacksException : IOException("Archive contains multiple packs")
+
 	private const val COPY_BUFFER_SIZE = 64 * 1024
 
 	/**
@@ -62,8 +64,10 @@ object PackArchive {
 	 * zip4j decodes every name with one charset and checks each entry against its central directory
 	 * name, so names are read as ISO-8859-1, which keeps each byte as one char, and decoded names are
 	 * retained alongside portable aliases when shared storage would merge two entries.
+	 *
+	 * A backup may hold any folder, so restoring one passes false for [singlePack].
 	 */
-	fun extract(archive: File, destination: File, beforeFile: () -> Unit = {}) {
+	fun extract(archive: File, destination: File, singlePack: Boolean = true, beforeFile: () -> Unit = {}) {
 		val root = destination.canonicalFile
 		ZipFile(archive).use { zip ->
 			zip.charset = Charsets.ISO_8859_1
@@ -92,6 +96,7 @@ object PackArchive {
 					}
 				}
 			}
+			if (singlePack) rejectMultiplePacks(tree)
 			extractChildren(zip, tree, root, root, parameters, beforeFile)
 		}
 	}
@@ -99,6 +104,24 @@ object PackArchive {
 	private class Node(val name: String) {
 		var header: FileHeader? = null
 		val children = linkedMapOf<String, Node>()
+	}
+
+	/**
+	 * Prefer the outer pack to copies inside it: a folder holding `info` is one pack and is not
+	 * searched further. Only separate branches that each lead to a pack are rejected.
+	 */
+	private fun rejectMultiplePacks(tree: Node) {
+		var packs = 0
+		val pending = ArrayDeque(listOf(tree))
+		while (pending.isNotEmpty()) {
+			val node = pending.removeLast()
+			val folders = node.children.values.filter { it.header?.isDirectory != false }
+			if (node.children.values.any { it !in folders && it.name.equals("info", ignoreCase = true) }) {
+				if (++packs > 1) throw MultiplePacksException()
+			} else {
+				folders.filterNot { it.name.startsWith(".") || it.name == "__MACOSX" }.forEach(pending::addLast)
+			}
+		}
 	}
 
 	private fun extractChildren(

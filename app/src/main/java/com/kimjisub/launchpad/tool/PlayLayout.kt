@@ -1,8 +1,10 @@
 package com.kimjisub.launchpad.tool
 
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
 
@@ -20,6 +22,15 @@ object PlayLayout {
 
 	/** Chain buttons on each side of the grid: 8 above, right, below and left of it. */
 	const val CHAINS_PER_SIDE = 8
+
+	/** Kept clear on every side of the play area, inside the system bars. */
+	val PADDING = 8.dp
+
+	/**
+	 * [PADDING] in pixels as `Modifier.padding` lays it out at [density]: rounded, so at 450 dpi
+	 * (22.5 px) the pads are sized for the 23 px it takes and not for 22.
+	 */
+	fun paddingPx(density: Density): Int = with(density) { PADDING.roundToPx() }
 
 	/** The area pads are laid out in, keeping [sideMargin] free at both its left and right edges. */
 	data class Area(val width: Int, val height: Int, val sideMargin: Int)
