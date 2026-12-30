@@ -21,7 +21,10 @@ import kotlin.concurrent.thread
  * press in the preview has ended, and what is prepared at once stays within [budgetBytes]. A sound
  * that cannot be read is skipped; when the very first one cannot, the preview starts at the next. A
  * sound of the first [prebufferMs] that does not fit beside those before it is skipped too, as nothing
- * is released before the start.
+ * is released before the start. A sound given up after [lateLimitMs] is not kept when it is ready later.
+ *
+ * It ends after [lengthMs], or sooner when auto play has no more presses by then and every sound it
+ * started has ended, so a short auto play gives the output and audio focus back as soon as it is over.
  *
  * The output opens and closes on [streamThread] and only while [ownership] lets the preview drive the
  * engine; the caller's thread never waits for it.
@@ -36,6 +39,7 @@ class PackPreview(
 	private val aheadMs: Long = AHEAD_MS,
 	private val prebufferMs: Long = PREBUFFER_MS,
 	private val budgetBytes: Long = BUDGET_BYTES,
+	private val lateLimitMs: Long = LATE_LIMIT_MS,
 ) : PackPreviewController.Player {
 	interface Listener {
 		/** The first sound was handed to the engine. Called on the preview's clock thread. */
@@ -56,6 +60,7 @@ class PackPreview(
 	private val bytes = HashMap<String, Long>() // guarded by lock
 	private val lengths = HashMap<String, Long>() // guarded by lock; milliseconds
 	private var liveBytes = 0L // guarded by lock
+	private val unwanted = HashSet<String>() // guarded by lock; past their last press before they were ready
 	private val voices = HashMap<Int, Pair<Int, Long>>() // guarded by lock; pad to stop key and loop
 	private var startNs = 0L // guarded by lock; 0 until the first press is due
 	private var startMs = 0L // guarded by lock; song time of the first press that plays
@@ -74,10 +79,15 @@ class PackPreview(
 			ownership.whenNoPlayScreen {
 				lock.withLock { if (stopped) return@whenNoPlayScreen }
 				// The stream thread is shared with the play screen: nothing thrown here may leave it.
-				val opened = try {
+				try {
 					// Sounds an earlier preview handed to a play screen that never came for them; every play
-					// screen takes its handover as it opens, so none is on its way now.
+					// screen takes its handover as it opens, so none is on its way now. Failing to let go of
+					// them does not keep this preview from playing.
 					ownership.takeHandover()?.sounds?.values?.forEach(engine::unloadSound)
+				} catch (e: Throwable) {
+					Log.err("Preview could not release an earlier handover", e)
+				}
+				val opened = try {
 					// A preview stopped just before this one left the output open for it.
 					(engine.outputToken() != null || engine.start()).also { if (it) ownership.previewOutputOpened() }
 				} catch (e: Throwable) {
@@ -182,6 +192,10 @@ class PackPreview(
 				settle(use.path, Sound.UNDECODABLE, 0)
 				continue
 			}
+			if (lock.withLock { use.path in unwanted }) {
+				settle(use.path, Sound.UNDECODABLE, 0)
+				continue
+			}
 			val decoded = try {
 				engine.decode(use.file) { isStopped() }
 			} catch (_: OboeAudioEngine.DecodeInterruptedException) {
@@ -193,7 +207,8 @@ class PackPreview(
 			lock.withLock {
 				while (!stopped && !outputReady) changed.await(50, TimeUnit.MILLISECONDS)
 				if (stopped) return
-				val id = try {
+				// Given up on while it was decoding: its last press has passed, so it is not kept.
+				val id = if (use.path in unwanted) Sound.UNDECODABLE else try {
 					decoded?.let(engine::load) ?: Sound.UNDECODABLE
 				} catch (_: OutOfMemoryError) {
 					Sound.UNDECODABLE
@@ -274,9 +289,15 @@ class PackPreview(
 		var missed = 0
 		var maxLateMs = 0L
 		var firstSoundNs = 0L
+		// Song time each pad's sound ends, Long.MAX_VALUE for one that loops until its release.
+		val soundEnds = HashMap<Int, Long>()
+		var pressesPastEnd = false
 		for (e in timeline.events) {
 			if (e.atMs < firstMs) continue
-			if (e.atMs > endMs) break
+			if (e.atMs > endMs) {
+				pressesPastEnd = true
+				break
+			}
 			val dueNs = lock.withLock { startNs + (e.atMs - startMs) * 1_000_000 }
 			while (true) {
 				val left = (dueNs - System.nanoTime()) / 1_000_000
@@ -291,6 +312,7 @@ class PackPreview(
 					if (voice != null && voice.second == -1L) {
 						engine.stopVoice(voice.first)
 						voices.remove(e.pad)
+						soundEnds.remove(e.pad)
 					}
 				}
 				continue
@@ -299,6 +321,7 @@ class PackPreview(
 				if (stopped) return
 				voices.remove(e.pad)?.let { engine.stopVoice(it.first) }
 			}
+			soundEnds.remove(e.pad)
 			val sound = e.sound ?: continue
 			val path = sound.file.absolutePath
 			presses++
@@ -307,7 +330,7 @@ class PackPreview(
 				// Not ready in time: it plays as soon as it is, so the delay is what a listener hears. Sounds
 				// that have ended keep being released meanwhile, as this one may be waiting for their room.
 				late++
-				val giveUpNs = System.nanoTime() + LATE_LIMIT_NS
+				val giveUpNs = System.nanoTime() + lateLimitMs * 1_000_000
 				while (id == null) {
 					releaseDue(releaseAt)
 					id = lock.withLock { if (stopped) return else loaded[path] }
@@ -323,18 +346,25 @@ class PackPreview(
 				if (stopped) return
 				val key = engine.play(soundId, 1f, 1f, sound.loop.coerceAtLeast(Int.MIN_VALUE.toLong()).toInt())
 				voices[e.pad] = key to sound.loop
+				val playedMs = startMs + (System.nanoTime() - startNs) / 1_000_000
+				val length = lengths[path] ?: 0
+				soundEnds[e.pad] = if (sound.loop < 0) Long.MAX_VALUE else playedMs + length * (sound.loop + 1)
 				if (firstSoundNs == 0L) {
 					firstSoundNs = System.nanoTime()
 					listener.onFirstSound()
 				}
 			}
-			if (lastUse[path] == e.atMs && sound.loop == 0L) {
+			// A sound given up on was never heard, so its last press frees it whether or not it loops.
+			if (lastUse[path] == e.atMs && (sound.loop == 0L || soundId < 0)) {
 				val length = lock.withLock { lengths[path] ?: 0 }
 				releaseAt.add(e.atMs + length + RELEASE_AFTER_END_MS to path)
 			}
 			stats = Stats(presses, late, missed, maxLateMs, firstSoundNs)
 		}
-		while (songMs() < endMs) if (!pause(minOf(50, endMs - songMs()))) return
+		// Auto play shorter than the preview ends with its last sound, not at the preview's length.
+		val lastEndMs = soundEnds.values.maxOrNull() ?: 0L
+		val untilMs = if (pressesPastEnd || lastEndMs >= endMs - END_MARGIN_MS) endMs else lastEndMs + END_MARGIN_MS
+		while (songMs() < untilMs) if (!pause(minOf(50, untilMs - songMs()))) return
 		finish()
 	}
 
@@ -345,7 +375,12 @@ class PackPreview(
 			val path = releaseAt.poll()!!.second
 			lock.withLock {
 				if (stopped) return
-				val id = loaded.remove(path) ?: return@withLock
+				val id = loaded.remove(path)
+				if (id == null) {
+					// Still being prepared: it is let go as soon as it is ready instead of being kept.
+					unwanted.add(path)
+					return@withLock
+				}
 				// Two pads may press a sound for the last time at once; it counts off the budget only once.
 				liveBytes -= bytes.remove(path) ?: 0
 				// A sound may still be ringing on another pad; stopping is left to its own release.
@@ -362,6 +397,8 @@ class PackPreview(
 		const val PREBUFFER_MS = 500L
 		const val BUDGET_BYTES = 10_000_000L
 		private const val RELEASE_AFTER_END_MS = 500L
-		private const val LATE_LIMIT_NS = 5_000_000_000L
+		private const val LATE_LIMIT_MS = 5_000L
+		// Kept after the last sound's end, so what the output still holds is heard before it closes.
+		private const val END_MARGIN_MS = 200L
 	}
 }

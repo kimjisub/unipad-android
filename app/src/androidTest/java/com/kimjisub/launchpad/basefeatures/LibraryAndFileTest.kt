@@ -1,5 +1,7 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.StrictMode
 import android.os.SystemClock
 import java.util.concurrent.CountDownLatch
@@ -17,6 +19,8 @@ import com.kimjisub.launchpad.LegacyStorage
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import java.io.File
+import java.util.Locale
+import java.util.regex.Pattern
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.db.AppDatabase
 import org.junit.After
@@ -67,8 +71,10 @@ class LibraryAndFileTest {
             // Long enough for the screen to be drawn while the read waits.
             SystemClock.sleep(1500)
             screen.capture("empty-library-first-read")
-            assertTrue("Settings must stay available while the library is being read",
-                screen.device.hasObject(By.res("main_tab_settings")))
+            // The shared tab rail is already available; neither library content panel is ready yet.
+            screen.node(By.desc(screen.text(R.string.setting)))
+            assertFalse("The pack information panel showed before the library was read",
+                screen.device.hasObject(By.res("main_info_panel")))
             assertFalse("The getting-started screen showed before the library was read",
                 screen.device.hasObject(By.text(screen.text(R.string.empty_file))))
             hold.countDown()
@@ -108,7 +114,6 @@ class LibraryAndFileTest {
     }
 
     @Test fun filePickerImportsZipShowsResultAndOpensImportedPack() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         screen.install()
         val bytes = screen.zip()
         screen.cleanPacks()
@@ -140,10 +145,11 @@ class LibraryAndFileTest {
             try {
                 screen.launch(MainActivity::class.java)
                 screen.clickText(R.string.empty_file)
+                // The picker lists the Downloads root under the title its provider gives it, so the
+                // title is read from that provider rather than written here. The provider can retain
+                // its root title from before the system language changed.
+                val downloads = downloadsRootTitles()
                 val picker = "com.google.android.documentsui"
-                // The picker lists the Downloads root under the title its provider gives it in the
-                // system language, so the title is read from that provider rather than written here.
-                val downloads = downloadsRootTitle()
                 // Always navigate to the known destination. A previous picker can remember Downloads,
                 // while its replacement initially shows Recent; neither idle nor an old title proves it.
                 // DocumentsUI can rotate as it opens, leaving touch coordinates transformed for
@@ -184,26 +190,25 @@ class LibraryAndFileTest {
     }
 
     /**
-     * The title the system file picker shows for the Downloads root, in the system language.
-     * The picker reads it from the Downloads documents provider, which answers only the picker
-     * itself; its title is that provider's `root_downloads` text (AOSP DownloadStorageProvider and
-     * its vendor copies). If it cannot be read the test stops here rather than open another root.
+     * Match the provider's title in each configured language and its untranslated default. The
+     * provider can keep a title from a language used earlier: a Galaxy Note10 set to Korean alone
+     * showed "Downloads" beside Korean labels after an earlier run had added English.
      */
-    private fun downloadsRootTitle(): String {
-        val authority = "com.android.providers.downloads.documents"
-        val packages = screen.context.packageManager
-        val provider = packages.resolveContentProvider(authority, 0)
-            ?: throw AssertionError("No provider for $authority is visible; cannot name the picker's Downloads root")
-        val system = screen.context.getSystemService(android.app.LocaleManager::class.java).systemLocales
-        val configuration = android.content.res.Configuration().apply { setLocales(system) }
-        val resources = screen.context.createPackageContext(provider.packageName, 0)
-            .createConfigurationContext(configuration).resources
-        @Suppress("DiscouragedApi") // Another package's text has no R constant here.
-        val id = resources.getIdentifier("root_downloads", "string", provider.packageName)
-        if (id == 0) throw AssertionError("${provider.packageName} has no root_downloads text; cannot name the picker's Downloads root")
-        return resources.getString(id).also {
-            println("Downloads root title for $system from ${provider.packageName}: $it")
-        }
+    private fun downloadsRootTitles(): Pattern {
+        val testContext = screen.instrumentation.context
+        val provider = requireNotNull(testContext.packageManager.resolveContentProvider(
+            "com.android.providers.downloads.documents", 0)) { "Downloads provider is missing" }
+        val context = testContext.createPackageContext(provider.packageName, 0)
+        val title = context.resources.getIdentifier("root_downloads", "string", provider.packageName)
+        check(title != 0) { "Downloads provider has no root title resource" }
+        val configuration = Resources.getSystem().configuration
+        val locales = configuration.locales
+        val titles = ((0 until locales.size()).map { locales[it] } + Locale.ROOT).map { locale ->
+            val localized = Configuration(configuration).apply { setLocale(locale) }
+            context.createConfigurationContext(localized).getString(title)
+        }.distinct()
+        println("DocumentsUI Downloads titles: $titles")
+        return Pattern.compile(titles.joinToString("|") { Pattern.quote(it) })
     }
 
     @Test fun deletePackRemovesFilesHistoryAndBookmarkReinstallStartsFresh() {

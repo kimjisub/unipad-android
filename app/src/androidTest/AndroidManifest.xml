@@ -45,6 +45,7 @@
         </service>
     </application>
     <queries>
+        <provider android:authorities="com.android.providers.downloads.documents" />
         <package android:name="com.kimjisub.launchpad.dev" />
     </queries>
     <!-- Gradle applies its runner overrides to the first instrumentation element. -->

@@ -109,8 +109,10 @@ class AppUpdateWrappingTest : BaseUITest() {
             takeScreenshot("${prefix}_failed")
             // A long status may ellipsize after three lines at the largest font size.
             checkText(R.string.update_failed_title, requireComplete = scale == 1f)
-            val notice = device.findObject(By.res("app_update_notice")).visibleBounds
-            val settings = device.findObject(By.desc(str(R.string.setting))).visibleBounds
+            val notice = (device.wait(Until.findObject(By.res("app_update_notice")), 10000L) ?: throw AssertionError("Update notice not found"))
+                .visibleBounds
+            val settings = (device.wait(Until.findObject(By.desc(str(R.string.setting))), 10000L) ?: throw AssertionError("Settings button not found"))
+                .visibleBounds
             errors.checkSucceeds {
                 assertTrue("update target is below 48dp", notice.height() >= 48 * density / 160f - 1)
                 if (scale == 1f) {

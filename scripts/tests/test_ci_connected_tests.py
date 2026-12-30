@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import signal
@@ -23,7 +24,7 @@ FIRST = "com.example.FirstTest"
 SECOND = "com.example.second.SecondTest"
 SUPPRESSED = "@SdkSuppress(minSdkVersion = 29)\n"
 SELECTED = ":app:connectedDebugAndroidTest --no-daemon --console=plain " \
-           "-Pandroid.testInstrumentationRunnerArguments.tests_regex='^(?:{})$'"
+           "-Pandroid.testInstrumentationRunnerArguments.tests_regex=^(?:{})$"
 FIRST_REGEX = r"com\.example\.FirstTest#.*"
 SECOND_REGEX = r"com\.example\.second\.SecondTest#.*"
 SECOND_METHOD_REGEX = r"com\.example\.second\.SecondTest#test1"
@@ -96,7 +97,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                    kill_during_tests=False, term_during_tests=False, captures=None, left_on_device=None, pull_exit=0, clear_exit=0,
                    check_fails_after_tests=False, adb_notice=False, term_during_preparation=False,
                    install_exit=0, restore_fails=False, preparation_signal=signal.SIGTERM, tee_exit=0,
-                   term_during_restore=False):
+                   term_during_restore=False, source_replacements=None, result_xml=None):
         """Run the script with fake adb/Gradle; Gradle writes `results` ({module: cases}).
 
         `sources` maps a module to its ExampleTest count or to {class name: (count, header)}.
@@ -126,7 +127,10 @@ class ConnectedTestRunnerTest(unittest.TestCase):
             for class_name, (count, header) in classes.items():
                 path = root / module / source_path(class_name)
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(source(count, class_name, header))
+                text = source(count, class_name, header)
+                for before, after in (source_replacements or {}).get(module, {}).items():
+                    text = text.replace(before, after)
+                path.write_text(text)
         for module, cases in (stale or {}).items():
             path = root / module / RESULTS / "debug/TEST-old.xml"
             path.parent.mkdir(parents=True)
@@ -136,7 +140,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         for module, cases in results.items():
             path = root / "fake-results" / module / RESULTS / "debug/emulator-5678 - 15/TEST-new.xml"
             path.parent.mkdir(parents=True)
-            path.write_text(junit_xml(cases))
+            path.write_text((result_xml or {}).get(module, junit_xml(cases)))
         for name, content in (earlier or {}).items():
             path = root / ".ci-results" / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -180,7 +184,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         adb.chmod(0o755)
         gradle = root / "gradlew"
         gradle_stdout = shlex.quote(gradle_output + "\n")
-        gradle.write_text("#!/bin/bash\n[[ \"$*\" == *assembleDebug* ]] && exit 0\nprintf '%s\\n' \"$*\" > gradle-args.txt\nprintf '%s\\n' connected-tests >> adb-calls.txt\n"
+        gradle.write_text("#!/bin/bash\n[[ \"$*\" == *assembleDebug* ]] && exit 0\nprintf '%s\\n' \"$*\" > gradle-args.txt\nprintf '%s\\n' \"$@\" > gradle-argv.txt\nprintf '%s\\n' connected-tests >> adb-calls.txt\n"
                           "for ((i=0; i<100; i++)); do [[ -f logcat-ready ]] && break; sleep 0.01; done\n"
                           "if [[ -n \"${HANG:-}\" ]]; then : > connected-started; sleep 60; fi\n"
                           "if [[ -d fake-saved-captures ]]; then mkdir -p fake-device-captures; cp -R fake-saved-captures/. fake-device-captures/; fi\n"
@@ -214,6 +218,71 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                                            sig=signal.SIGTERM if term_during_tests else signal.SIGKILL)
         result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True)
         return root, result
+
+    def platform_locale_run(self, api=31, **options):
+        name = 'com.kimjisub.launchpad.basefeatures.AppearanceAndInsetsTest'
+        method = 'languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin'
+        # The connected XML reporter writes the assumption as a skip, and Gradle succeeds.
+        xml = ('<testsuite tests="1" failures="0" errors="0" skipped="1">'
+               f'<testcase classname="{name}" name="{method}"><skipped>'
+               'org.junit.AssumptionViolatedException: Requires API 33: LocaleManager.applicationLocales\n'
+               '\tat org.junit.Assume.assumeTrue(Assume.java:68)\n</skipped></testcase></testsuite>')
+        arguments = dict(gradle_exit=0, gradle_output='BUILD SUCCESSFUL\n',
+                         sources={'app': {name: (1, '')}, 'design': {'DesignTest': (1, '')}},
+                         results={'app': [(name, method, 'skipped')], 'design': passed(1, 'DesignTest')},
+                         source_replacements={'app': {'test0': method}},
+                         result_xml={'app': xml, 'design': '<testsuite tests="1" failures="0" errors="0" skipped="0">'
+                                     '<testcase classname="DesignTest" name="test0"/></testsuite>'})
+        arguments.update(options)
+        with patch.dict(os.environ, {'CONNECTED_TEST_DEVICE_API': str(api)}):
+            return self.run_runner(**arguments)
+
+    @run_alone
+    def test_platform_locale_skip_passes_below_api_33(self):
+        _, result = self.platform_locale_run()
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        for line in ('total_passed=1', 'total_skipped=1', 'total_failure=0',
+                     'connected_gradle_exit_code=0', 'run_verdict=pass', 'first_failure=none'):
+            self.assertIn(line, result.stdout)
+
+    @run_alone
+    def test_platform_locale_skips_do_not_excuse_gradle_failure(self):
+        _, result = self.platform_locale_run(gradle_exit=1, gradle_output="FAILURE: Build failed with an exception.\n* What went wrong:\n"
+                                                 "Execution failed for task ':app:connectedDebugAndroidTest'.\n"
+                                                 "> There were failing tests. See the report at: report.html\n")
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        for line in ('total_skipped=1', 'connected_gradle_exit_code=1', 'run_verdict=fail',
+                     'test_verdict=pass'):
+            self.assertIn(line, result.stdout)
+
+    @run_alone
+    def test_platform_locale_skips_do_not_hide_another_gradle_task_failure(self):
+        output = ("FAILURE: Build failed with an exception.\n* What went wrong:\n"
+                  "Execution failed for task ':app:connectedDebugAndroidTest'.\n"
+                  "> There were failing tests. See the report at: report.html\n"
+                  "Execution failed for task ':app:mergeDebugAndroidTestAssets'.\n"
+                  "> Could not read an input file.\n")
+        _, result = self.platform_locale_run(gradle_exit=1, gradle_output=output)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('run_verdict=fail', result.stdout)
+
+    @run_alone
+    def test_platform_locale_reporter_exception_keeps_other_gradle_errors(self):
+        for options in ({'gradle_exit': 2},
+                        {'gradle_exit': 1, 'gradle_output': 'Unknown platform error: There were failing tests.'}):
+            _, result = self.platform_locale_run(**options)
+            self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertIn('run_verdict=fail', result.stdout)
+        _, result = self.platform_locale_run(api=37)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('run_verdict=fail', result.stdout)
+
+    @run_alone
+    def test_platform_locale_reporter_exception_keeps_cleanup_failure(self):
+        _, result = self.platform_locale_run(restore_fails=True)
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertIn('cleanup_failure=', result.stdout)
+        self.assertIn('run_verdict=fail', result.stdout)
 
     def assert_probe_packages_removed(self, root):
         calls = (root / "adb-calls.txt").read_text().splitlines()
@@ -249,7 +318,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         self.assertIn("diagnostic-output", (root / ".ci-results/logcat.txt").read_text())
         self.assertRegex(self.status(root), rf"exit_code={exit_code}\nelapsed_seconds=\d+\n")
         self.assertCountEqual([line for line in (root / "adb-calls.txt").read_text().splitlines()
-                          if not any(part in line for part in ("shell settings", "shell wm ", "DeviceSettingsProbe", " install -r ",
+                          if not any(part in line for part in ("shell settings", "shell wm ", "shell cmd overlay ", "DeviceSettingsProbe", " install -r ",
                                                                " shell pgrep -f "))],
                          [f"-s emulator-5678 uninstall {package}" for package in TEST_PACKAGES]
                          + [f"-s emulator-5678 uninstall {package}" for package in TEST_PACKAGES[:2]]
@@ -670,7 +739,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         root, result = self.run_selection([FIRST], passed(2, FIRST), app_classes=classes)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assert_diagnostics(root, 0, SELECTED_FIRST_COMMAND +
-                                f" -Pandroid.testInstrumentationRunnerArguments.notClass='{suite}'")
+                                f" -Pandroid.testInstrumentationRunnerArguments.notClass={suite}")
 
     def test_full_discovery_excludes_all_aggregate_suites(self):
         suites = ("com.example.AggregateSuite", "com.example.OtherSuite")
@@ -680,7 +749,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                                        results={"app": passed(2, FIRST), "design": passed(1)})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assert_diagnostics(root, 0, COMMAND +
-                                " -Pandroid.testInstrumentationRunnerArguments.notClass='" + ",".join(suites) + "'")
+                                " -Pandroid.testInstrumentationRunnerArguments.notClass=" + ",".join(suites))
 
     def test_suite_children_reported_twice_fail(self):
         suite = "com.example.AggregateSuite"
@@ -688,7 +757,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                                           app_classes={FIRST: (2, ""), suite: (0, "@RunWith(Suite::class)\n")})
         self.assert_rejected(root, result, f"duplicate test {FIRST}#test0",
                              command=SELECTED_FIRST_COMMAND +
-                             f" -Pandroid.testInstrumentationRunnerArguments.notClass='{suite}'")
+                             f" -Pandroid.testInstrumentationRunnerArguments.notClass={suite}")
 
     def test_previous_run_results_are_not_counted(self):
         root, result = self.run_runner(results={"design": passed(1)}, stale={"app": passed(2)})
@@ -701,6 +770,28 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         app_classes = app_classes or {FIRST: (2, ""), SECOND: (2, "")}
         return self.run_runner(tests=tests, sources={"app": app_classes, "design": 1},
                                results={"app": app_results})
+
+    def test_runner_arguments_are_data_for_agps_device_shell_quoting(self):
+        suites = ["com.example.AggregateSuite", "com.example.OtherSuite"]
+        classes = {FIRST: (2, ""), SECOND: (2, ""),
+                   **{suite: (0, "@RunWith(Suite::class)\n") for suite in suites}}
+        root, result = self.run_selection([FIRST, f"{SECOND}#test1"],
+                                          passed(2, FIRST) + [case(1, class_name=SECOND)],
+                                          app_classes=classes)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        prefix = "-Pandroid.testInstrumentationRunnerArguments."
+        arguments = dict(arg[len(prefix):].split("=", 1)
+                         for arg in (root / "gradle-argv.txt").read_text().splitlines()
+                         if arg.startswith(prefix))
+        # AGP quotes these values for the device shell; literal quote characters would
+        # become part of the regex or class name and silently select no tests.
+        pattern = arguments["tests_regex"]
+        self.assertIsNotNone(re.fullmatch(pattern, FIRST + "#test0"))
+        self.assertIsNotNone(re.fullmatch(pattern, FIRST + "#test1"))
+        self.assertIsNotNone(re.fullmatch(pattern, SECOND + "#test1"))
+        self.assertIsNone(re.fullmatch(pattern, SECOND + "#test0"))
+        self.assertIsNone(re.fullmatch(pattern, "com.other.Test#test1"))
+        self.assertEqual(arguments["notClass"].split(","), suites)
 
     def test_selected_classes_run_as_one_anchored_regex_and_pass_when_all_ran(self):
         root, result = self.run_selection([FIRST, f"{SECOND}#test1"],

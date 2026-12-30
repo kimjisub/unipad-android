@@ -4,7 +4,9 @@ Both `ci-connected-tests.sh` and `run-base-features.sh` record the borrowed devi
 `system.font_scale`, `global.window_animation_scale`,
 `global.transition_animation_scale` and `global.animator_duration_scale` before
 building or starting tests. Values other than an absent setting or numeric `1`
-are set to `1.0`. They also record the display size and density overrides `wm size`
+are set to `1.0`, and `finish` writes these four back to what preparation left where they differ
+(`settings_restore` on the summary line): a run stopped inside a test left its largest font size
+(2.0), and the stopped Gradle run left the animations off (0). They also record the display size and density overrides `wm size`
 and `wm density` report, and reset any override (`wm size reset`, `wm density reset`).
 On a Samsung phone with a screen resolution setting (one that has
 `secure default_display_density_forced`) the phone's own display is the resolution chosen there,
@@ -27,9 +29,16 @@ without its exit handler is put back by the next preparation.
 Tests that turn the display into a tablet or a larger screen put these back when
 they end, but a run stopped inside one leaves them on the emulator: a later run then
 starts on a 720 dp-wide display, where the navigation bar is the taskbar and the
-navigation overlay wait never sees the phone bar height it expects. Navigation and
-cutout overlays and the user rotation are not reset here; the tests that change them
-restore what they found. A failed read, write or confirmation stops the run.
+navigation overlay wait never sees the phone bar height it expects.
+The navigation mode is recorded before the run and written back by `finish` where it differs:
+the enabled `com.android.internal.systemui.navbar.*` overlay and, written first as the tests do,
+Samsung's `global navigation_bar_gesture_while_hidden`, which One UI on Android 12 reads to choose
+the mode (`navigation_restore` on the summary line). The tests that switch them put back what they
+found, but a run stopped inside one left the test's mode on the borrowed phone. The cutout overlay
+is not recorded; the tests that change it restore what they found.
+The user rotation is kept unless it is locked to a rotation other than the natural one, which
+is moved to the natural rotation for the run and put back afterwards
+([the instrumented test inventory](../app/src/androidTest/README.md)). A failed read, write or confirmation stops the run.
 
 Preparation installs the debug app and test APK and runs `DeviceSettingsProbe`
 in the target app process. This is a separate instrumentation component, not a
@@ -57,7 +66,9 @@ its exit handler: a folder without `ui-status.txt` holds a run that never finish
   `chosen_density`, `panel_density`, `physical_size` and `physical_density` are what it was worked out
   from, `samsung_density_setting` and `samsung_size_setting` what the secure settings held, and
   `resolution_error` why it could not be), the keys reset, app verification time, `display_restore`
-  (what `finish` found and wrote back on such a phone),
+  (what `finish` found and wrote back on such a phone), `settings_restore` (the font and animation
+  settings `finish` found changed), `navigation_before` and
+  `navigation_restore` (the navigation mode recorded and what `finish` found),
   and any preparation/read error.
 - `device-settings-app.txt`: raw app-process confirmation output.
 - `ui-status.txt`: its first line says whether preparation completed, when it ran,
