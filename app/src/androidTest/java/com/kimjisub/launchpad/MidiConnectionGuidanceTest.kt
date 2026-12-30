@@ -153,6 +153,12 @@ class MidiConnectionGuidanceTest {
                     val node = compose.onNode(hasText(compose.activity.getString(action)) and hasClickAction())
                     if (action == expectedAction) node.assertIsDisplayed().assertHeightIsAtLeast(48.dp) else node.assertDoesNotExist()
                 }
+                if (expectedAction != null) {
+                    // The action is a small button beside the status, not a slab as wide as the OK button.
+                    val drawn = compose.onNodeWithTag("midiStatusAction", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+                    assertTrue("Action $drawn is too wide for panel $panel", drawn.width <= panel.width * (if (scale > 1f) 0.8f else 0.6f))
+                    assertTrue("Action $drawn outside panel $panel", drawn.right <= panel.right && drawn.bottom <= panel.bottom)
+                }
                 if (name.startsWith("unknown-input")) {
                     val pixels = compose.onNodeWithTag("midiStatusBadge", useUnmergedTree = true)
                         .assertIsDisplayed().captureToImage().toPixelMap()

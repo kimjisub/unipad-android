@@ -1,6 +1,9 @@
 package com.kimjisub.launchpad.activity
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -21,21 +25,24 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PriorityHigh
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.UsbOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -123,14 +130,22 @@ internal fun MidiStatusPanel(
 		}
 		if (action != null) {
 			val actionLabel = stringResource(action.first)
-			Button(
-				onClick = action.second, enabled = !reconnecting,
-				colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
-				shape = RoundedCornerShape(8.dp),
-				modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { traversalIndex = 0.2f },
-			) {
-				if (reconnecting) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = actionLabel }, color = MaterialTheme.colorScheme.onSurface, strokeWidth = 2.dp)
-				else Text(actionLabel)
+			// Only as wide as its words and lined up with the status name: the screen's one wide button is OK.
+			// The drawn button is 36dp tall inside a 48dp touch area.
+			val interaction = remember { MutableInteractionSource() }
+			val shape = RoundedCornerShape(8.dp)
+			Box(Modifier.padding(start = 32.dp).sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+				.clickable(interaction, indication = null, enabled = !reconnecting, role = Role.Button, onClick = action.second)
+				.semantics { traversalIndex = 0.2f }, contentAlignment = Alignment.CenterStart) {
+				Box(Modifier.testTag("midiStatusAction").clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
+					.indication(interaction, ripple()).heightIn(min = 36.dp).padding(horizontal = 14.dp, vertical = 6.dp),
+					contentAlignment = Alignment.Center) {
+					// The words keep their room while reconnecting, so the button does not change size.
+					Text(actionLabel, Modifier.alpha(if (reconnecting) 0f else 1f), color = MaterialTheme.colorScheme.onSurface,
+						style = MaterialTheme.typography.labelLarge)
+					if (reconnecting) CircularProgressIndicator(Modifier.size(20.dp).semantics { contentDescription = actionLabel },
+						color = MaterialTheme.colorScheme.onSurface, strokeWidth = 2.dp)
+				}
 			}
 		}
 	}
