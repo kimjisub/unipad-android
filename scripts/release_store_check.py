@@ -67,8 +67,6 @@ PERMISSION_ALLOW = "com.android.permissioncontroller:id/permission_allow_button"
 STORE_BUTTON_DESCRIPTION = "Store"
 DOWNLOAD_NEW_PACKS = "Download new packs"
 STORE_COUNT_LABEL = "Store UniPacks"
-# The close button of the guide a fresh installation shows once over the Store.
-STORE_GUIDE_CLOSE = "Close"
 DOWNLOAD = "Download"
 DOWNLOADED = "Downloaded"
 FAILED = "Failed"
@@ -616,20 +614,15 @@ class StoreCheck:
         self.adb.shell("am", "force-stop", self.package)
         self.screen.launch(self.package)
         # A launch from the portrait home screen turns the screen to landscape after the entry is first drawn.
-        entry = self.screen.settled(lambda root: find(root, text=STORE_BUTTON_DESCRIPTION)
-                                    or find(root, text=DOWNLOAD_NEW_PACKS), SCREEN_TIMEOUT, "The main screen's Store entry", "main-screen")
+        # On a fresh installation the first-play guide dims this screen, but takes no touches. The rail's Store
+        # tab is pressed, not the action under the list: from there the guide would follow into the Store.
+        entry = self.screen.settled(lambda root: find(root, text=STORE_BUTTON_DESCRIPTION), SCREEN_TIMEOUT,
+                                    "The main screen's Store tab", "main-screen")
         self.screen.capture("main-screen")
         self.screen.tap(entry)
 
     def check_listing(self, packs):
         expected = len(packs)
-        # The guide comes with the list, beside the counts; it lets touches through, so closing it only clears the captures.
-        guide = self.screen.wait(lambda root: find(root, text=STORE_GUIDE_CLOSE) or value_after(root, STORE_COUNT_LABEL) == str(expected),
-                                 LIST_TIMEOUT, f"The Store's guide or count {expected}", "store-panel")
-        if guide is not True:
-            self.screen.capture("store-guide")
-            self.screen.tap(self.screen.settled(lambda root: find(root, text=STORE_GUIDE_CLOSE), SCREEN_TIMEOUT,
-                                                "The Store guide's Close", "store-guide"))
         self.screen.wait(lambda root: value_after(root, STORE_COUNT_LABEL) == str(expected), LIST_TIMEOUT,
                          f"Store count {expected}", "store-count")
         self.screen.capture("store-list")

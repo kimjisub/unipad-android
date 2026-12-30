@@ -167,17 +167,15 @@ class ListingTest(unittest.TestCase):
                                 store_screen(4, [("X", "q"), ("B", "")])])
         self.assertEqual((listing["rows_seen"], listing["missing"], listing["extra"]), (4, [], []))
 
-    def test_the_guide_of_a_fresh_installation_is_closed_before_the_count_is_read(self):
-        guide = snapshot([store_row("A", "p", top=179)], before=[{"label": check.STORE_GUIDE_CLOSE, "rect": rect(0, 0, 100, 50)}])
-        device = ScreenDevice([guide, store_screen(4, [("A", "p"), ("X", "q")]), store_screen(4, [("X", "q"), ("X", "q")]),
-                               store_screen(4, [("X", "q"), ("B", "")])])
-        tapped = []
-        device.settled = device.wait
-        device.tap = lambda node: (tapped.append(node.text), device.swipe(node))
-        listing = self.listing(None, device)
-        self.assertEqual((tapped, listing["rows_seen"], listing["missing"]), ([check.STORE_GUIDE_CLOSE], 4, []))
-        strings = (Path(__file__).resolve().parents[2] / "app/src/main/res/values/strings.xml").read_text()
-        self.assertIn(f'<string name="first_play_coach_close">{check.STORE_GUIDE_CLOSE}</string>', strings)
+    def test_a_fresh_installation_enters_the_store_by_its_tab_and_not_past_the_guide(self):
+        """The action under the empty list would bring the first-play guide into the Store with it."""
+        main = snapshot([], before=[{"label": "Get this song", "rect": rect(0, 0, 100, 50)}, {"label": "Close", "rect": rect(100, 0, 50, 50)},
+                                    {"label": check.DOWNLOAD_NEW_PACKS, "rect": rect(200, 200, 100, 50)},
+                                    {"label": check.STORE_BUTTON_DESCRIPTION, "rect": rect(0, 100, 50, 50)}])
+        device, tapped = ScreenDevice([main]), []
+        device.settled, device.launch, device.tap = device.wait, lambda package: None, lambda node: tapped.append(node.text)
+        check.StoreCheck(FakeDevice(), device, check.RELEASE_PACKAGE, "unused").open_store()
+        self.assertEqual(tapped, [check.STORE_BUTTON_DESCRIPTION])
 
     def test_one_of_two_alike_packs_missing_from_the_screen_fails(self):
         with self.assertRaisesRegex(check.CheckFailed, "3 rows for 4 listed packs"):
@@ -579,7 +577,7 @@ class TurningMainScreenDevice:
             self.place = self.places.pop(0) if len(self.places) > 1 else self.places[0]
             answer = {"success": True, "data": {"nodes": [
                 {"index": 0, "rect": rect(0, 0, 2400, 1080)},
-                {"index": 1, "parentIndex": 0, "label": check.DOWNLOAD_NEW_PACKS, "rect": rect(*self.place, 286, 63)}]}}
+                {"index": 1, "parentIndex": 0, "label": check.STORE_BUTTON_DESCRIPTION, "rect": rect(*self.place, 286, 63)}]}}
         elif action[0] == "press":
             self.presses.append((int(action[1]), int(action[2])))
         return check.subprocess.CompletedProcess(command, 0, json.dumps(answer).encode(), b"")
