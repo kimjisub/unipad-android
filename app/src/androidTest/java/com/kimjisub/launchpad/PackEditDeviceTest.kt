@@ -271,11 +271,11 @@ class PackEditDeviceTest : BaseUITest() {
         val old = UniPackFolder(pack).load().loadDetail().autoPlayTable!!.elements.filterIsInstance<AutoPlay.Element.On>()
         openEditor()
         press(By.res("edit_tab_auto_play"))
-        press(By.res("edit_step_1"))
+        // The first step is chosen already; pressing it again would ask for its wait.
         press(By.res("edit_step_after"))
         press(By.res("edit_chain_2"))
         press(By.res("edit_pad_7_8"))
-        found(By.res("edit_step_2").selected(true))
+        found(By.res("edit_step_2").checked(true)) // Compose reports a chosen row this way.
         takeScreenshot("pack_edit_step_added")
         save()
         val new = UniPackFolder(pack).load().loadDetail().autoPlayTable!!.elements.filterIsInstance<AutoPlay.Element.On>()

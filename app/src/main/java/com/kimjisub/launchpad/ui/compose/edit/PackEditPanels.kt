@@ -223,13 +223,14 @@ private fun PackSoundCell(vm: PackEditViewModel, sound: PackSound, narrow: Boole
 				.background(if (chosen) colors.surfaceContainerHighest else Color.Transparent)
 				.chosenBar(chosen)
 				.clickable(role = Role.Button) { press() }
+				.testTag("edit_pack_listen")
 				.clearAndSetSemantics {
 					contentDescription = listen
 					role = Role.Button
 					selected = chosen
 					onClick { press(); true }
 				}
-				.testTag("edit_pack_listen")
+
 				.padding(start = 4.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
@@ -701,15 +702,15 @@ internal fun RowScope.AutoPlayActions(vm: PackEditViewModel) {
 @Composable
 internal fun InfoPanel(vm: PackEditViewModel, narrow: Boolean, modifier: Modifier) {
 	Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-		InfoFieldRow(vm, InfoField.TITLE, stringResource(R.string.title))
-		InfoFieldRow(vm, InfoField.PRODUCER, stringResource(R.string.producerName))
-		InfoFieldRow(vm, InfoField.WEBSITE, stringResource(R.string.website))
+		InfoFieldRow(vm, narrow, InfoField.TITLE, stringResource(R.string.title))
+		InfoFieldRow(vm, narrow, InfoField.PRODUCER, stringResource(R.string.producerName))
+		InfoFieldRow(vm, narrow, InfoField.WEBSITE, stringResource(R.string.website))
 		PackSizeRows(vm, narrow)
 	}
 }
 
 @Composable
-private fun InfoFieldRow(vm: PackEditViewModel, field: InfoField, label: String) {
+private fun InfoFieldRow(vm: PackEditViewModel, narrow: Boolean, field: InfoField, label: String) {
 	val value = vm.draft?.info?.get(field).orEmpty()
 	// What is being typed may end in a space the file will not keep; an undo shows through as soon as the values differ.
 	var typed by remember { mutableStateOf(TextFieldValue(value)) }
@@ -722,6 +723,7 @@ private fun InfoFieldRow(vm: PackEditViewModel, field: InfoField, label: String)
 			if (changed) vm.setInfo(field, it.text)
 		},
 		label = label,
+		beside = !narrow,
 		tag = "edit_info_${field.name.lowercase()}",
 		error = if (vm.infoAccepted(field)) null
 		else stringResource(if (field == InfoField.WEBSITE) R.string.pack_edit_website_bad else R.string.pack_issue_missing_value),

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -125,6 +126,8 @@ internal fun EditField(
 	keyboardType: KeyboardType = KeyboardType.Text,
 	imeAction: ImeAction = ImeAction.Done,
 	onDone: (() -> Unit)? = null,
+	/** The label stands before the field instead of over it. */
+	beside: Boolean = false,
 ) {
 	val interaction = remember { MutableInteractionSource() }
 	val focused by interaction.collectIsFocusedAsState()
@@ -146,15 +149,10 @@ internal fun EditField(
 			}
 			.testTag(tag),
 		decorationBox = { field ->
-			Column {
-				// What is wrong stands above the field, where neither the keyboard nor the bottom row covers it.
-				Row(Modifier.padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-					Text(label, fontSize = 12.sp, color = colors.onSurfaceVariant)
-					if (error != null) Text(error, fontSize = 12.sp, color = colors.error)
-				}
+			val name: @Composable (Modifier) -> Unit = { Text(label, fontSize = 12.sp, lineHeight = 14.sp, color = colors.onSurfaceVariant, modifier = it) }
+			val input: @Composable (Modifier) -> Unit = { size ->
 				Box(
-					Modifier
-						.fillMaxWidth()
+					size
 						.heightIn(min = EditTouch)
 						.background(colors.surfaceContainerHighest, RowShape)
 						.border(
@@ -165,6 +163,17 @@ internal fun EditField(
 						.padding(horizontal = 10.dp, vertical = 6.dp),
 					contentAlignment = Alignment.CenterStart,
 				) { field() }
+			}
+			Column {
+				// What is wrong stands above the field, where neither the keyboard nor the bottom row covers it.
+				if (!beside || error != null) Row(Modifier.padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+					if (!beside) name(Modifier)
+					if (error != null) Text(error, fontSize = 12.sp, color = colors.error)
+				}
+				if (beside) Row(verticalAlignment = Alignment.CenterVertically) {
+					name(Modifier.width(72.dp).padding(end = 8.dp))
+					input(Modifier.weight(1f))
+				} else input(Modifier.fillMaxWidth())
 			}
 		},
 	)
