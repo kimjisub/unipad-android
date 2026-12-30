@@ -93,7 +93,6 @@ class PackEditDeviceTest : BaseUITest() {
         press(By.res("edit_pad_2_3"))
         withPicked(picked) {
             press(By.res("edit_add_sound"))
-            press(By.text(str(R.string.pack_edit_from_device)))
             found(By.res("edit_sound_1"))
         }
         assertEquals("Nothing reaches the pack before the save", before, hashes())

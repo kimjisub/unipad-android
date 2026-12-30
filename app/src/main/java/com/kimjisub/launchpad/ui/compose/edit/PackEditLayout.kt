@@ -28,12 +28,13 @@ data class PackEditLayout(
 	fun shortPanel(fontScale: Float): Boolean = panel.height < SHORT_PANEL * fontScale
 
 	companion object {
-		const val TOUCH = 48f
-		private const val EDGE = 8f
-		private const val GAP = 8f
-		private const val PANEL_GAP = 12f
+		/** The side of the editor's own buttons: lower than elsewhere, so a phone shows more of the pack at once. */
+		const val TOUCH = 40f
+		private const val EDGE = 4f
+		private const val GAP = 4f
+		private const val PANEL_GAP = 6f
 		private const val MAX_PANEL = 420f
-		private const val SHORT_PANEL = 300f
+		private const val SHORT_PANEL = 220f
 		private const val SIDE_BY_SIDE_WIDTH = 500f
 		private const val SIDE_BY_SIDE_RATIO = 1f
 
@@ -46,7 +47,7 @@ data class PackEditLayout(
 		 */
 		fun of(width: Float, height: Float, rows: Int, columns: Int, chains: Int): PackEditLayout {
 			val sideBySide = width >= SIDE_BY_SIDE_WIDTH && width >= height * SIDE_BY_SIDE_RATIO
-			val rail = EditRect(0f, 0f, if (width < 960f) 56f else 64f, height)
+			val rail = EditRect(0f, 0f, if (width < 960f) 44f else 56f, height)
 			val edge = minOf(EDGE, height / 20)
 			val left = rail.right + 4f
 			val panel = if (sideBySide) {
@@ -90,7 +91,7 @@ data class PackEditLayout(
 				val y = if (chainHeight <= gridHeight) grid.y else edge + (areaHeight - chainHeight) / 2
 				EditRect(grid.right + GAP, y, chainColumns * TOUCH, chainHeight)
 			}
-			val padding = if (panel.width < 230f || panel.height < 230f) 12f else 16f
+			val padding = if (panel.width < 230f || panel.height < 230f || width < 960f) 8f else 12f
 			return PackEditLayout(sideBySide, rail, grid, cell, chainRect, chainColumns, panel, padding)
 		}
 	}

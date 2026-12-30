@@ -23,7 +23,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +38,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -77,6 +79,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -91,9 +95,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.kimjisub.launchpad.R
-import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.compose.MainMenuRow
-import com.kimjisub.launchpad.ui.compose.MainTouchSize
 import com.kimjisub.launchpad.ui.compose.focusRing
 import com.kimjisub.launchpad.ui.theme.Background1
 import com.kimjisub.launchpad.ui.theme.PadCyan
@@ -105,20 +107,33 @@ import com.kimjisub.launchpad.unipack.edit.InfoField
 import com.kimjisub.launchpad.unipack.edit.PadPlace
 import com.kimjisub.launchpad.unipack.struct.Sound
 import com.kimjisub.launchpad.viewmodel.PackEditViewModel
+import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/** The title with [under] after it on the same line, or below it in a narrow panel. */
 @Composable
-internal fun PanelTitle(title: String, under: String?) {
-	Text(
-		title,
-		fontSize = 18.sp,
-		lineHeight = 23.sp,
-		fontWeight = FontWeight.Medium,
-		color = MaterialTheme.colorScheme.onSurface,
-		modifier = Modifier.semantics { heading() }.testTag("edit_title"),
-	)
-	if (under != null) Text(under, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun PanelTitle(title: String, under: String?, narrow: Boolean) {
+	val name: @Composable () -> Unit = {
+		Text(
+			title,
+			fontSize = 15.sp,
+			lineHeight = 19.sp,
+			fontWeight = FontWeight.Medium,
+			color = MaterialTheme.colorScheme.onSurface,
+			modifier = Modifier.semantics { heading() }.testTag("edit_title"),
+		)
+	}
+	val more: @Composable (Modifier) -> Unit = {
+		if (under != null) Text(under, fontSize = 12.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = it)
+	}
+	if (narrow) Column {
+		name()
+		more(Modifier)
+	} else Row(verticalAlignment = Alignment.CenterVertically) {
+		name()
+		more(Modifier.weight(1f).padding(start = 8.dp))
+	}
 }
 
 /** The cyan bar of the one chosen row, as on the main screen's list. */
@@ -135,9 +150,10 @@ private fun Modifier.chosenBar(chosen: Boolean): Modifier = if (!chosen) this el
 // Sounds
 
 @Composable
-internal fun SoundTitle(vm: PackEditViewModel) = PanelTitle(
+internal fun SoundTitle(vm: PackEditViewModel, narrow: Boolean) = PanelTitle(
 	stringResource(R.string.pack_edit_pad, vm.pad.x + 1, vm.pad.y + 1),
 	stringResource(if (vm.sounds(vm.pad).size > 1) R.string.pack_edit_pad_in_turn else R.string.cd_chain, vm.pad.chain + 1),
+	narrow,
 )
 
 /** The chosen pad's sounds in the order presses play them, and what the chosen one does. */
@@ -147,16 +163,26 @@ internal fun SoundPanel(vm: PackEditViewModel, narrow: Boolean, onPickSounds: ()
 	val sounds = vm.sounds(pad)
 	val chosen = sounds.firstOrNull { it.mapped.id == vm.soundId }
 	var repeatOpen by remember { mutableStateOf(false) }
-	var packSoundsOpen by remember { mutableStateOf(false) }
-	Column(modifier.verticalScroll(rememberScrollState())) {
-		SoundList(vm, pad, sounds, narrow)
-		AddSoundRow(onPickSounds = onPickSounds, onPackSounds = { packSoundsOpen = true }, hasPackSounds = vm.packSounds.isNotEmpty())
-		if (chosen != null) {
-			Spacer(Modifier.height(4.dp))
-			ValueRow(R.drawable.sym_repeat, stringResource(R.string.pack_edit_repeat), repeatText(chosen.mapped.loop), "edit_repeat") { repeatOpen = true }
-			if (vm.grid.chains > 1) ThenChainRow(vm, chosen)
+	// The room left under the pad's own sounds shows the pack's, ready to hear and add.
+	val listed = vm.packSounds.isNotEmpty()
+	LazyVerticalGrid(GridCells.Adaptive(if (narrow) 92.dp else 118.dp), modifier.testTag("edit_sounds"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+		item(key = "pad", span = { GridItemSpan(maxLineSpan) }) {
+			Column {
+				SoundList(vm, pad, sounds, narrow)
+				AddSoundRow(stringResource(if (listed) R.string.pack_edit_from_device else R.string.pack_edit_add_sound), onPickSounds)
+				if (chosen != null) {
+					ValueRow(R.drawable.sym_repeat, stringResource(R.string.pack_edit_repeat), repeatText(chosen.mapped.loop), "edit_repeat") { repeatOpen = true }
+					if (vm.grid.chains > 1) ThenChainRow(vm, chosen)
+				}
+				if (listed) Text(
+					stringResource(R.string.pack_edit_from_pack),
+					fontSize = 12.sp,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					modifier = Modifier.padding(top = 6.dp, bottom = 2.dp).semantics { heading() },
+				)
+			}
 		}
-		Spacer(Modifier.height(12.dp))
+		if (listed) items(vm.packSounds, key = { it.first }) { (name, file) -> PackSoundCell(vm, name, file) }
 	}
 	if (repeatOpen && chosen != null) NumberDialog(
 		title = stringResource(R.string.pack_edit_repeat),
@@ -165,10 +191,40 @@ internal fun SoundPanel(vm: PackEditViewModel, narrow: Boolean, onPickSounds: ()
 		onDismiss = { repeatOpen = false },
 		other = stringResource(R.string.pack_edit_repeat_held) to { vm.setLoop(chosen.mapped.id, -1) },
 	) { vm.setLoop(chosen.mapped.id, it - 1) }
-	if (packSoundsOpen) PackSoundsDialog(vm) { packSoundsOpen = false }
 }
 
 private const val MaxRepeats = 999L
+
+/** A press lets the sound be heard; the plus gives it to the chosen pad. */
+@Composable
+private fun PackSoundCell(vm: PackEditViewModel, name: String, file: File) {
+	val colors = MaterialTheme.colorScheme
+	val label = soundLabel(name)
+	val listen = stringResource(R.string.pack_edit_listen, label)
+	Row(verticalAlignment = Alignment.CenterVertically) {
+		Row(
+			Modifier
+				.weight(1f)
+				.heightIn(min = StepHeight)
+				.focusRing(RowShape)
+				.clip(RowShape)
+				.clickable(role = Role.Button) { vm.listen(file) }
+				.clearAndSetSemantics {
+					contentDescription = listen
+					role = Role.Button
+					onClick { vm.listen(file); true }
+				}
+				.testTag("edit_pack_listen"),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			Icon(painterResource(R.drawable.sym_play_arrow), null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+			Text(label, fontSize = 13.sp, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
+		}
+		EditIconButton(R.drawable.sym_add, "${stringResource(R.string.pack_edit_add_sound)}, $label", "edit_pack_add", enabled = !vm.busy, iconSize = 18.dp, height = StepHeight) {
+			vm.addPackSound(name, file)
+		}
+	}
+}
 
 /** A stored loop of -1 repeats while the pad is held; any other negative one plays once. */
 @Composable
@@ -233,7 +289,7 @@ private fun SoundList(vm: PackEditViewModel, pad: PadPlace, sounds: List<DraftSo
 	}
 }
 
-private val RowGap = 6.dp
+private val RowGap = 3.dp
 
 @Composable
 private fun SoundRow(vm: PackEditViewModel, sound: DraftSound, index: Int, count: Int, narrow: Boolean, onHandle: suspend PointerInputScope.() -> Unit, modifier: Modifier) {
@@ -260,8 +316,8 @@ private fun SoundRow(vm: PackEditViewModel, sound: DraftSound, index: Int, count
 		if (count > 1) Box(
 			Modifier
 				.pointerInput(Unit, onHandle)
-				.width(if (narrow) 36.dp else 44.dp)
-				.heightIn(min = MainTouchSize)
+				.width(if (narrow) 32.dp else 36.dp)
+				.heightIn(min = EditTouch)
 				.fillMaxHeight()
 				.focusRing(RowShape)
 				.onKeyEvent { event ->
@@ -283,7 +339,7 @@ private fun SoundRow(vm: PackEditViewModel, sound: DraftSound, index: Int, count
 		Column(
 			Modifier
 				.weight(1f)
-				.heightIn(min = MainTouchSize)
+				.heightIn(min = EditTouch)
 				.fillMaxHeight()
 				.focusRing(RowShape)
 				.clip(RowShape)
@@ -296,7 +352,7 @@ private fun SoundRow(vm: PackEditViewModel, sound: DraftSound, index: Int, count
 					}
 				}
 				.testTag("edit_sound_$index")
-				.padding(start = if (count > 1) 2.dp else 12.dp, top = 6.dp, bottom = 6.dp),
+				.padding(start = if (count > 1) 2.dp else 10.dp, top = 3.dp, bottom = 3.dp),
 			verticalArrangement = Arrangement.Center,
 		) {
 			Row(verticalAlignment = Alignment.CenterVertically) {
@@ -323,46 +379,33 @@ private fun secondsText(ms: Long): String {
 }
 
 @Composable
-private fun AddSoundRow(onPickSounds: () -> Unit, onPackSounds: () -> Unit, hasPackSounds: Boolean) {
-	var open by remember { mutableStateOf(false) }
+private fun AddSoundRow(name: String, onPickSounds: () -> Unit) {
 	val colors = MaterialTheme.colorScheme
-	Box {
-		Row(
-			Modifier
-				.fillMaxWidth()
-				.heightIn(min = MainTouchSize)
-				.focusRing(RowShape)
-				.clip(RowShape)
-				.clickable(role = Role.Button) { if (hasPackSounds) open = true else onPickSounds() }
-				.testTag("edit_add_sound")
-				.drawBehind {
-					val inset = 1.dp.toPx()
-					drawRoundRect(
-						colors.surfaceVariant,
-						topLeft = androidx.compose.ui.geometry.Offset(inset / 2, inset / 2),
-						size = androidx.compose.ui.geometry.Size(size.width - inset, size.height - inset),
-						cornerRadius = CornerRadius(8.dp.toPx()),
-						style = Stroke(inset, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
-					)
-				}
-				.padding(horizontal = 12.dp),
-			horizontalArrangement = Arrangement.Center,
-			verticalAlignment = Alignment.CenterVertically,
-		) {
-			Icon(painterResource(R.drawable.sym_add), null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
-			Spacer(Modifier.width(8.dp))
-			Text(stringResource(R.string.pack_edit_add_sound), fontSize = 14.sp, color = colors.onSurfaceVariant)
-		}
-		EditMenu(open, { open = false }) {
-			MainMenuRow(R.drawable.sym_folder_open, stringResource(R.string.pack_edit_from_device)) {
-				open = false
-				onPickSounds()
+	Row(
+		Modifier
+			.fillMaxWidth()
+			.heightIn(min = EditTouch)
+			.focusRing(RowShape)
+			.clip(RowShape)
+			.clickable(role = Role.Button, onClick = onPickSounds)
+			.testTag("edit_add_sound")
+			.drawBehind {
+				val inset = 1.dp.toPx()
+				drawRoundRect(
+					colors.surfaceVariant,
+					topLeft = androidx.compose.ui.geometry.Offset(inset / 2, inset / 2),
+					size = androidx.compose.ui.geometry.Size(size.width - inset, size.height - inset),
+					cornerRadius = CornerRadius(8.dp.toPx()),
+					style = Stroke(inset, pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
+				)
 			}
-			MainMenuRow(R.drawable.sym_library_music, stringResource(R.string.pack_edit_from_pack)) {
-				open = false
-				onPackSounds()
-			}
-		}
+			.padding(horizontal = 12.dp),
+		horizontalArrangement = Arrangement.Center,
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Icon(painterResource(R.drawable.sym_add), null, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+		Spacer(Modifier.width(8.dp))
+		Text(name, fontSize = 14.sp, color = colors.onSurfaceVariant)
 	}
 }
 
@@ -402,45 +445,15 @@ private fun ThenChainRow(vm: PackEditViewModel, sound: DraftSound) {
 	}
 }
 
-/** Every sound the pack has: a press adds it, and each can be heard first. */
-@Composable
-private fun PackSoundsDialog(vm: PackEditViewModel, onDismiss: () -> Unit) = AppAlertDialog(
-	onDismissRequest = onDismiss,
-	title = { Text(stringResource(R.string.pack_edit_from_pack), fontSize = 18.sp) },
-	text = {
-		LazyColumn(Modifier.testTag("edit_pack_sounds")) {
-			items(vm.packSounds, key = { it.first }) { (name, file) ->
-				Row(verticalAlignment = Alignment.CenterVertically) {
-					Box(
-						Modifier
-							.weight(1f)
-							.heightIn(min = MainTouchSize)
-							.focusRing(RowShape)
-							.clip(RowShape)
-							.clickable(role = Role.Button) {
-								onDismiss()
-								vm.addPackSound(name, file)
-							}
-							.padding(horizontal = 8.dp, vertical = 8.dp),
-						contentAlignment = Alignment.CenterStart,
-					) { Text(name.substringBeforeLast('.', name), fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface) }
-					EditIconButton(R.drawable.sym_play_arrow, stringResource(R.string.pack_edit_listen, name), "edit_pack_listen") { vm.listen(file) }
-				}
-			}
-		}
-	},
-	confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurface) } },
-	containerColor = MaterialTheme.colorScheme.surface,
-)
-
 // Auto play
 
 @Composable
-internal fun AutoPlayTitle(vm: PackEditViewModel) {
+internal fun AutoPlayTitle(vm: PackEditViewModel, narrow: Boolean) {
 	val presses = if (vm.recording) vm.recordedPresses else vm.steps.size
 	PanelTitle(
 		stringResource(R.string.autoPlay),
 		if (presses == 0 && !vm.recording) stringResource(R.string.pack_edit_no_auto_play) else pluralStringResource(R.plurals.pack_edit_press_count, presses, presses),
+		narrow,
 	)
 }
 
@@ -481,13 +494,13 @@ internal fun AutoPlayPanel(vm: PackEditViewModel, short: Boolean, narrow: Boolea
 	Column(modifier) {
 		LazyColumn(state = list, modifier = Modifier.weight(1f).fillMaxWidth().testTag("edit_steps")) {
 			if (short) {
-				item(key = "tools") { AutoPlayTools(vm, narrow, Modifier.padding(bottom = 8.dp)) }
+				item(key = "tools") { AutoPlayTools(vm, narrow, Modifier.padding(bottom = 4.dp)) }
 			}
 			itemsIndexed(steps, key = { _, step -> step.id }) { index, step ->
 				StepRow(vm, index, step, narrow, roomy) { gapOf = step }
 			}
 		}
-		if (!short) AutoPlayTools(vm, narrow, Modifier.padding(vertical = 8.dp))
+		if (!short) AutoPlayTools(vm, narrow, Modifier.padding(vertical = 4.dp))
 	}
 	gapOf?.let { step ->
 		NumberDialog(
@@ -506,13 +519,13 @@ private fun AutoPlayTools(vm: PackEditViewModel, narrow: Boolean, modifier: Modi
 	val fitting = vm.fitting
 	val fit: (@Composable (Modifier, Boolean) -> Unit)? = if (vm.steps.isEmpty()) null else { fitModifier, inRow ->
 		ToolButton(stringResource(R.string.autoMapping), "edit_fit", on, fitModifier, inRow = inRow, iconOnly = narrow, onClick = vm::toggleFit) {
-			if (fitting != null) CircularProgressIndicator({ fitting }, Modifier.size(24.dp), color = PadCyan, strokeWidth = 3.dp, trackColor = colors.surfaceVariant)
-			else Icon(painterResource(R.drawable.sym_wand_stars), null, Modifier.size(24.dp), tint = if (on) Background1 else colors.onSurface)
+			if (fitting != null) CircularProgressIndicator({ fitting }, Modifier.size(20.dp), color = PadCyan, strokeWidth = 3.dp, trackColor = colors.surfaceVariant)
+			else Icon(painterResource(R.drawable.sym_wand_stars), null, Modifier.size(20.dp), tint = if (on) Background1 else colors.onSurface)
 		}
 	}
 	val record: @Composable (Modifier, Boolean) -> Unit = { recordModifier, inRow ->
 		ToolButton(stringResource(R.string.pack_edit_record), "edit_record", on = false, recordModifier, enabled = !vm.busy, inRow = inRow, iconOnly = narrow, onClick = vm::askToRecord) {
-			Box(Modifier.padding(3.dp).size(18.dp).background(Red, CircleShape))
+			Box(Modifier.padding(2.dp).size(16.dp).background(Red, CircleShape))
 		}
 	}
 	// Without room for the words beside the icons, the icons alone keep to one row and leave the height to the steps.
@@ -520,7 +533,7 @@ private fun AutoPlayTools(vm: PackEditViewModel, narrow: Boolean, modifier: Modi
 		AutoPlayActions(vm)
 		if (!narrow) Spacer(Modifier.width(4.dp))
 		fit?.invoke(Modifier.weight(1f).fillMaxHeight(), true)
-		if (fit != null) Spacer(Modifier.width(if (narrow) 4.dp else 8.dp))
+		if (fit != null) Spacer(Modifier.width(4.dp))
 		record(Modifier.weight(1f).fillMaxHeight(), true)
 	}
 }
@@ -545,10 +558,10 @@ private fun ToolButton(
 	val text: @Composable (Modifier) -> Unit = {
 		Text(name, fontSize = 12.sp, lineHeight = 15.sp, color = if (on) Background1 else colors.onSurface, textAlign = if (inRow) TextAlign.Start else TextAlign.Center, modifier = it)
 	}
-	if (iconOnly) Box(surface.heightIn(min = MainTouchSize), contentAlignment = Alignment.Center) { icon() }
-	else if (inRow) Row(surface.heightIn(min = MainTouchSize).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+	if (iconOnly) Box(surface.heightIn(min = EditTouch), contentAlignment = Alignment.Center) { icon() }
+	else if (inRow) Row(surface.heightIn(min = EditTouch).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
 		icon()
-		text(Modifier.padding(start = 10.dp))
+		text(Modifier.padding(start = 6.dp))
 	} else Column(
 		surface.heightIn(min = 60.dp).padding(horizontal = 4.dp, vertical = 6.dp),
 		horizontalAlignment = Alignment.CenterHorizontally,
@@ -592,7 +605,7 @@ private fun StepRow(vm: PackEditViewModel, index: Int, step: AutoPlayStep, narro
 		Row(
 			Modifier
 				.weight(1f)
-				.heightIn(min = MainTouchSize)
+				.heightIn(min = StepHeight)
 				.focusRing(RowShape)
 				.clip(RowShape)
 				// The chosen row's own press opens its wait; the others are chosen first.
@@ -602,20 +615,20 @@ private fun StepRow(vm: PackEditViewModel, index: Int, step: AutoPlayStep, narro
 					selected = chosen
 				}
 				.testTag("edit_step_${index + 1}")
-				.padding(horizontal = 9.dp),
+				.padding(horizontal = 8.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			val quiet = Modifier.clearAndSetSemantics {}
-			Text((index + 1).toString(), fontSize = 14.sp, color = colors.onSurfaceVariant, modifier = quiet.widthIn(min = 26.dp).padding(end = 6.dp))
+			Text((index + 1).toString(), fontSize = 13.sp, color = colors.onSurfaceVariant, modifier = quiet.widthIn(min = 26.dp).padding(end = 6.dp))
 			Text(
 				if (narrow) "${step.pad.x + 1}-${step.pad.y + 1}" else stringResource(R.string.pack_edit_pad, step.pad.x + 1, step.pad.y + 1),
-				fontSize = 14.sp, color = colors.onSurface, maxLines = 1, softWrap = false, modifier = quiet.weight(1f),
+				fontSize = 13.sp, color = colors.onSurface, maxLines = 1, softWrap = false, modifier = quiet.weight(1f),
 			)
 			val oldText: @Composable () -> Unit = {
-				if (old != null) Text(old.toString(), fontSize = 14.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough, modifier = quiet.padding(end = if (narrow) 0.dp else 7.dp))
+				if (old != null) Text(old.toString(), fontSize = 13.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant, textDecoration = TextDecoration.LineThrough, modifier = quiet.padding(end = if (narrow) 0.dp else 7.dp))
 			}
 			val gapText: @Composable () -> Unit = {
-				if (gap != null) Text(stringResource(R.string.pack_edit_ms, gap.toString()), fontSize = 14.sp, lineHeight = 16.sp, color = colors.onSurface, modifier = quiet)
+				if (gap != null) Text(stringResource(R.string.pack_edit_ms, gap.toString()), fontSize = 13.sp, lineHeight = 16.sp, color = colors.onSurface, modifier = quiet)
 			}
 			// Both waits side by side would push the pad out of a narrow row.
 			if (narrow) Column(horizontalAlignment = Alignment.End) {
@@ -634,9 +647,12 @@ private fun StepRow(vm: PackEditViewModel, index: Int, step: AutoPlayStep, narro
 
 private const val GapStepMs = 10L
 
+/** A line across the whole panel is easy to hit, and a press on the wrong one only chooses it. */
+private val StepHeight = 32.dp
+
 @Composable
 private fun StepButton(@DrawableRes icon: Int, name: Int, tag: String, enabled: Boolean, onClick: () -> Unit) =
-	EditIconButton(icon, stringResource(name), tag, enabled = enabled, iconSize = 20.dp, onClick = onClick)
+	EditIconButton(icon, stringResource(name), tag, enabled = enabled, iconSize = 18.dp, height = StepHeight, onClick = onClick)
 
 @Composable
 internal fun RowScope.AutoPlayActions(vm: PackEditViewModel) {
@@ -652,7 +668,7 @@ internal fun RowScope.AutoPlayActions(vm: PackEditViewModel) {
 
 @Composable
 internal fun InfoPanel(vm: PackEditViewModel, modifier: Modifier) {
-	Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+	Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
 		InfoFieldRow(vm, InfoField.TITLE, stringResource(R.string.title))
 		InfoFieldRow(vm, InfoField.PRODUCER, stringResource(R.string.producerName))
 		InfoFieldRow(vm, InfoField.WEBSITE, stringResource(R.string.website))

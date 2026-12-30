@@ -64,6 +64,8 @@ import com.kimjisub.launchpad.ui.compose.NamedOnLongPress
 import com.kimjisub.launchpad.ui.compose.focusRing
 import com.kimjisub.launchpad.ui.theme.PadCyan
 
+/** The editor's buttons and fields; its list lines are lower still. */
+internal val EditTouch = PackEditLayout.TOUCH.dp
 internal const val DisabledAlpha = 0.35f
 internal val RowShape = RoundedCornerShape(8.dp)
 
@@ -80,7 +82,8 @@ internal fun EditIconButton(
 	modifier: Modifier = Modifier,
 	enabled: Boolean = true,
 	tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-	iconSize: Dp = 24.dp,
+	iconSize: Dp = 22.dp,
+	height: Dp = EditTouch,
 	onClick: () -> Unit,
 ) {
 	val interaction = remember { MutableInteractionSource() }
@@ -88,7 +91,7 @@ internal fun EditIconButton(
 	NamedOnLongPress(label, TooltipAnchorPosition.Above) { showName ->
 		Box(
 			modifier
-				.size(MainTouchSize)
+				.size(EditTouch, height)
 				.focusRing(CircleShape)
 				.clip(CircleShape)
 				.background(if (pressed) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
@@ -143,21 +146,21 @@ internal fun EditField(
 		decorationBox = { field ->
 			Column {
 				// What is wrong stands above the field, where neither the keyboard nor the bottom row covers it.
-				Row(Modifier.padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				Row(Modifier.padding(bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 					Text(label, fontSize = 12.sp, color = colors.onSurfaceVariant)
 					if (error != null) Text(error, fontSize = 12.sp, color = colors.error)
 				}
 				Box(
 					Modifier
 						.fillMaxWidth()
-						.heightIn(min = MainTouchSize)
+						.heightIn(min = EditTouch)
 						.background(colors.surfaceContainerHighest, RowShape)
 						.border(
 							if (focused || error != null) 2.dp else 0.dp,
 							if (error != null) colors.error else if (focused) colors.onSurface else Color.Transparent,
 							RowShape,
 						)
-						.padding(horizontal = 12.dp, vertical = 8.dp),
+						.padding(horizontal = 10.dp, vertical = 6.dp),
 					contentAlignment = Alignment.CenterStart,
 				) { field() }
 			}
@@ -231,7 +234,7 @@ internal fun ValueRow(@DrawableRes icon: Int, name: String, value: String, tag: 
 			.focusRing(RowShape)
 			.clip(RowShape)
 			.then(if (onClick != null) Modifier.combinedClickable(role = Role.Button, onClick = onClick) else Modifier.semantics(mergeDescendants = true) {})
-			.heightIn(min = if (onClick != null) MainTouchSize else 36.dp)
+			.heightIn(min = if (onClick != null) 36.dp else 28.dp)
 			.testTag(tag),
 		verticalAlignment = Alignment.CenterVertically,
 	) {

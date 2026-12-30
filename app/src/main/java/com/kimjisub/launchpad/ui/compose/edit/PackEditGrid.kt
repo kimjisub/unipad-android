@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimjisub.launchpad.R
-import com.kimjisub.launchpad.ui.compose.MainTouchSize
 import com.kimjisub.launchpad.ui.compose.focusRing
 import com.kimjisub.launchpad.ui.theme.OnBrandOrange
 import com.kimjisub.launchpad.ui.theme.PadCyan
@@ -275,7 +274,7 @@ private fun ChainButton(chain: Int, chosen: Boolean, onClick: () -> Unit) {
 	val colors = MaterialTheme.colorScheme
 	Box(
 		Modifier
-			.size(MainTouchSize)
+			.size(EditTouch)
 			.bringIntoViewRequester(requester)
 			.focusRing(CircleShape)
 			.clip(CircleShape)
@@ -285,14 +284,14 @@ private fun ChainButton(chain: Int, chosen: Boolean, onClick: () -> Unit) {
 				selected = chosen
 			}
 			.testTag("edit_chain_${chain + 1}")
-			.padding(4.dp),
+			.padding(3.dp),
 		contentAlignment = Alignment.Center,
 	) {
 		Box(
 			Modifier
 				.fillMaxSize()
 				.background(Color.Transparent, CircleShape)
-				.border(if (chosen) 4.dp else 1.75.dp, if (chosen) colors.onSurface else colors.surfaceVariant, CircleShape),
+				.border(if (chosen) 3.dp else 1.5.dp, if (chosen) colors.onSurface else colors.surfaceVariant, CircleShape),
 		)
 		Text(
 			(chain + 1).toString(),

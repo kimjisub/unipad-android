@@ -42,6 +42,9 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -144,6 +147,7 @@ private fun CannotOpen(onClose: () -> Unit) = Column(
 private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit, onClose: () -> Unit, onPickSounds: () -> Unit) {
 	val density = LocalDensity.current
 	val ime = WindowInsets.ime
+	val surface = MaterialTheme.colorScheme.surface
 	BoxWithConstraints(Modifier.fillMaxSize()) {
 		val grid = vm.grid
 		val layout = remember(maxWidth, maxHeight, grid) {
@@ -162,7 +166,12 @@ private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit
 		Column(
 			Modifier
 				.place(panel)
-				.background(MaterialTheme.colorScheme.surface)
+				.drawBehind {
+					// The pane's colour goes on under the cutout and the bars; what it holds stays clear of them.
+					val top = if (layout.sideBySide) bars.getTop(this).toFloat() else 0f
+					val right = bars.getRight(this, layoutDirection)
+					drawRect(surface, Offset(0f, -top), Size(size.width + right, size.height + top + bars.getBottom(this)))
+				}
 				.semantics { isTraversalGroup = true }
 				.padding(horizontal = layout.panelPadding.dp)
 				.testTag("edit_panel"),
@@ -172,11 +181,11 @@ private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit
 			// While typing in a low window the field needs the room; closing the keyboard brings the header back.
 			if (panel.height == layout.panel.height || panel.height >= RoomForHeader) {
 				Row(Modifier.fillMaxWidth().heightIn(min = HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
-					Column(Modifier.weight(1f).padding(end = 8.dp)) {
+					Box(Modifier.weight(1f).padding(end = 6.dp)) {
 						when (vm.tab) {
-							Tab.SOUND -> SoundTitle(vm)
-							Tab.AUTO_PLAY -> AutoPlayTitle(vm)
-							Tab.INFO -> PanelTitle(stringResource(R.string.pack_edit_tab_info), null)
+							Tab.SOUND -> SoundTitle(vm, narrow)
+							Tab.AUTO_PLAY -> AutoPlayTitle(vm, narrow)
+							Tab.INFO -> PanelTitle(stringResource(R.string.pack_edit_tab_info), null, narrow)
 						}
 					}
 					SaveButton(vm, narrow, onClose)
@@ -192,11 +201,11 @@ private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit
 }
 
 private const val NarrowPanel = 240f
-private const val RoomForHeader = 210f
-private val HeaderHeight = 56.dp
+private const val RoomForHeader = 150f
+private val HeaderHeight = EditTouch
 
 /** From this width the chosen step's buttons fit in its own line. */
-private const val InlineSteps = 312f
+private const val InlineSteps = 256f
 
 /** The one orange button: saves what changed, and with nothing changed is simply done. */
 @Composable
@@ -206,8 +215,8 @@ private fun SaveButton(vm: PackEditViewModel, narrow: Boolean, onClose: () -> Un
 	// The drawn button is lower than the area that takes the press.
 	Box(
 		Modifier
-			.heightIn(min = MainTouchSize)
-			.widthIn(min = MainTouchSize)
+			.heightIn(min = EditTouch)
+			.widthIn(min = EditTouch)
 			.focusRing(shape)
 			.clip(shape)
 			.clickable(enabled = !vm.busy, role = Role.Button) { if (vm.changed) vm.save() else onClose() }
@@ -217,14 +226,14 @@ private fun SaveButton(vm: PackEditViewModel, narrow: Boolean, onClose: () -> Un
 	) {
 		Row(
 			Modifier
-				.heightIn(min = 40.dp)
+				.heightIn(min = 32.dp)
 				.background(if (vm.recording) MaterialTheme.colorScheme.surfaceVariant else BrandOrange, shape)
-				.padding(horizontal = if (narrow) 10.dp else 16.dp),
+				.padding(horizontal = if (narrow) 8.dp else 12.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
-			if (vm.saving) CircularProgressIndicator(Modifier.size(20.dp), color = OnBrandOrange, strokeWidth = 2.dp)
-			else Icon(painterResource(R.drawable.sym_check), null, Modifier.size(20.dp), tint = OnBrandOrange)
-			if (!narrow) Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OnBrandOrange, maxLines = 1, modifier = Modifier.padding(start = 6.dp).clearAndSetSemantics {})
+			if (vm.saving) CircularProgressIndicator(Modifier.size(18.dp), color = OnBrandOrange, strokeWidth = 2.dp)
+			else Icon(painterResource(R.drawable.sym_check), null, Modifier.size(18.dp), tint = OnBrandOrange)
+			if (!narrow) Text(name, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = OnBrandOrange, maxLines = 1, modifier = Modifier.padding(start = 4.dp).clearAndSetSemantics {})
 		}
 	}
 }
@@ -242,16 +251,16 @@ private fun Rail(vm: PackEditViewModel, onBack: () -> Unit, modifier: Modifier) 
 			horizontalAlignment = Alignment.CenterHorizontally,
 			verticalArrangement = Arrangement.SpaceBetween,
 		) {
-			Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+			Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
 				RailItem(R.drawable.sym_arrow_back, stringResource(R.string.menu_back), "edit_back", enabled = !vm.saving, tint = MaterialTheme.colorScheme.onSurface, onClick = onBack)
-				Box(Modifier.width(32.dp).height(1.dp).background(MaterialTheme.colorScheme.surfaceVariant))
-				Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+				Box(Modifier.width(28.dp).height(1.dp).background(MaterialTheme.colorScheme.surfaceVariant))
+				Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 					RailTab(vm, Tab.SOUND, R.drawable.sym_music_note, stringResource(R.string.pack_edit_tab_sound))
 					RailTab(vm, Tab.AUTO_PLAY, R.drawable.sym_autoplay, stringResource(R.string.autoPlay))
 					RailTab(vm, Tab.INFO, R.drawable.sym_info, stringResource(R.string.pack_edit_tab_info))
 				}
 			}
-			Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+			Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 				RailItem(R.drawable.sym_undo, stringResource(R.string.pack_edit_undo), "edit_undo", enabled = vm.canUndo, onClick = vm::undo)
 				RailItem(R.drawable.sym_redo, stringResource(R.string.pack_edit_redo), "edit_redo", enabled = vm.canRedo, onClick = vm::redo)
 			}
@@ -259,7 +268,7 @@ private fun Rail(vm: PackEditViewModel, onBack: () -> Unit, modifier: Modifier) 
 	}
 }
 
-private val RailPadding = 6.dp
+private val RailPadding = 4.dp
 
 @Composable
 private fun RailTab(vm: PackEditViewModel, tab: Tab, @DrawableRes icon: Int, label: String) =
@@ -284,7 +293,7 @@ private fun RailItem(
 	NamedOnLongPress(label) { showName ->
 		Box(
 			Modifier
-				.size(MainTouchSize)
+				.size(EditTouch)
 				.focusRing(shape)
 				.clip(shape)
 				.background(if (chosen == true) colors.surfaceContainerHighest else if (pressed) colors.surfaceVariant else Color.Transparent)
