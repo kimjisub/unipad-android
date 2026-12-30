@@ -282,10 +282,13 @@ Main performance activity (1200+ lines):
 - Manages volume control via launchpad side buttons
 
 #### Pack Editor (`activity/PackEditActivity.kt`, `viewmodel/PackEditViewModel.kt`, `ui/compose/edit/`, `unipack/edit/`)
-Opened with the pencil in the main screen's pack panel; edits sounds, autoplay and pack info, not LEDs.
+Opened with the pencil in the main screen's pack panel; edits the pack's size, sounds and their files, autoplay and pack info, not LEDs.
 - `unipack/PackLines.kt` reads one keySound or autoPlay line and turns autoPlay lines into elements. `UniPackFolder` and the editor share it, so change the format's meaning only there.
 - `unipack/edit/` holds the draft without Android: line-preserving documents, undo history, recorder and `PackEditSession.save`. Nothing reaches the pack folder before a save.
-- `PackFilesTransaction` replaces all changed files together through a journal in the pack's `.unipad-edit` folder; `UniPackFolder.checkFile` undoes a save the app was closed in the middle of. Never write pack files past it.
+- `PackDraft.grid` is the one pack size; it comes from the draft's info. `PackDraft.withGrid` reads every document again for another one. Lines outside it stay in their files.
+- `PackSounds` is the draft's sound folder. A `SoundContent` keeps a sound's bytes reachable after a save took its file away, so undo reaches past saves.
+- Change single autoplay steps through `DraftReading.changeSteps`: it keeps every other step on its chain and counts those whose sound still changes.
+- `PackFilesTransaction` replaces and deletes all changed files together through a journal in the pack's `.unipad-edit` folder; `UniPackFolder.checkFile` undoes a save the app was closed in the middle of. Never write pack files past it.
 - `PackEditLayout` places the screen's parts in dp as a pure function; every supported window is in `PackEditLayoutTest`.
 
 #### 5. Database Layer (`app/src/main/java/com/kimjisub/launchpad/db/`)

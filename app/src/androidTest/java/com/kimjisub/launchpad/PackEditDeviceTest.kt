@@ -18,6 +18,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.PackEditActivity
 import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -188,5 +189,64 @@ class PackEditDeviceTest : BaseUITest() {
         found(By.res("edit_sound_0"))
         press(By.res("edit_back"))
         assertTrue("With the change undone, leaving must not ask", waitForMainScreen())
+    }
+
+    /** Down to a size without most of the test pack's lines, and back up again. */
+    @Test
+    fun anotherPackSizeIsSavedReadAgainAndTakenBack() {
+        val before = hashes()
+        openEditor()
+        press(By.res("edit_tab_info"))
+        press(By.res("edit_rows"))
+        found(By.res("edit_number")).text = "4"
+        press(By.res("edit_number_apply"))
+        press(By.res("edit_confirm"))
+        assertTrue("The grid kept its rows", device.wait(Until.gone(By.res("edit_pad_5_1")), 5_000L))
+        press(By.res("edit_stretched"))
+        takeScreenshot("pack_edit_size")
+        save()
+        val saved = UniPackFolder(pack).load().loadDetail()
+        assertEquals(listOf(4, 8, TestUniPack.CHAINS), listOf(saved.buttonX, saved.buttonY, saved.chain))
+        assertFalse(saved.squareButton)
+        assertEquals("Lines outside the size stay in their files", before - "info", hashes() - "info")
+
+        press(By.res("edit_undo"))
+        press(By.res("edit_undo"))
+        found(By.res("edit_pad_8_8"))
+        save()
+        assertEquals(before, hashes())
+    }
+
+    @Test
+    fun aRenamedSoundIsSavedWithTheLinesThatPlayIt() {
+        openEditor()
+        press(By.res("edit_pad_2_2"))
+        press(By.res("edit_pack_listen"))
+        press(By.res("edit_rename"))
+        found(By.res("edit_name")).text = "quiet one"
+        press(By.res("edit_name_apply"))
+        takeScreenshot("pack_edit_renamed")
+        save()
+        assertEquals(listOf("quiet_one.wav"), File(pack, "sounds").list()!!.toList())
+        val saved = UniPackFolder(pack).load().loadDetail()
+        assertEquals("quiet_one.wav", saved.soundGet(1, 7, 7)!!.file.name)
+        assertFalse(File(pack, "keySound").readText().contains("silence.wav"))
+    }
+
+    @Test
+    fun aStepAddedOnAPadIsSavedBetweenTheOthers() {
+        val old = UniPackFolder(pack).load().loadDetail().autoPlayTable!!.elements.filterIsInstance<AutoPlay.Element.On>()
+        openEditor()
+        press(By.res("edit_tab_auto_play"))
+        press(By.res("edit_step_1"))
+        press(By.res("edit_step_after"))
+        press(By.res("edit_chain_2"))
+        press(By.res("edit_pad_7_8"))
+        found(By.res("edit_step_2").selected(true))
+        takeScreenshot("pack_edit_step_added")
+        save()
+        val new = UniPackFolder(pack).load().loadDetail().autoPlayTable!!.elements.filterIsInstance<AutoPlay.Element.On>()
+        fun places(steps: List<AutoPlay.Element.On>) = steps.map { listOf(it.currChain, it.x, it.y) }
+        assertEquals(places(old).toMutableList().apply { add(1, listOf(1, 6, 7)) }, places(new))
     }
 }
