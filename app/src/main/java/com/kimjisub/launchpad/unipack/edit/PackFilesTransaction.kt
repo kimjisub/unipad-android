@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad.unipack.edit
 
+import com.kimjisub.launchpad.manager.PackFileNames
 import com.kimjisub.launchpad.tool.Log
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -25,21 +26,18 @@ class PackFilesTransaction(
 	private val copy: (File, File) -> Unit = ::copyToDisk,
 	private val move: (File, File) -> Unit = ::rename,
 ) {
-	/** [path] inside the pack gets what [write] puts into the file it is given. */
-	class Change(val path: String, val write: (File) -> Unit) {
+	/** [path] inside the pack gets what [write] puts into the file it is given, or is deleted without one. */
+	class Change(val path: String, val write: ((File) -> Unit)?) {
 		companion object {
-			fun of(path: String, bytes: ByteArray) = Change(path) { file ->
-				FileOutputStream(file).use {
-					it.write(bytes)
-					it.fd.sync()
-				}
-			}
+			fun of(path: String, bytes: ByteArray) = Change(path) { writeToDisk(bytes, it) }
 
 			fun copyOf(path: String, source: File) = Change(path) { copyToDisk(source, it) }
+
+			fun delete(path: String) = Change(path, null)
 		}
 	}
 
-	/** Replaces the files, then calls [validate]; when anything throws, the originals are back before it is rethrown. */
+	/** Replaces and deletes the files, then calls [validate]; when anything throws, the originals are back before it is rethrown. */
 	fun run(root: File, changes: List<Change>, validate: () -> Unit) = synchronized(lock) {
 		recover(root)
 		require(changes.map { it.path }.toSet().size == changes.size)
@@ -48,19 +46,24 @@ class PackFilesTransaction(
 		val journal = File(work, JOURNAL)
 		if (!preparing.mkdirs()) throw IOException("Cannot prepare the save")
 		try {
-			val newFolders = changes.mapNotNull { it.path.substringBeforeLast('/', "").ifEmpty { null } }.distinct()
+			val newFolders = changes.filter { it.write != null }.mapNotNull { it.path.substringBeforeLast('/', "").ifEmpty { null } }.distinct()
 				.filter { !File(root, it).exists() }
 			val entries = changes.mapIndexed { i, change ->
 				val target = File(root, change.path)
-				val existed = target.exists()
+				// Where case is ignored, a file being renamed only in case is found under its new name too.
+				val leaving = changes.any { it.write == null && it.path != change.path && PackFileNames.folded(it.path) == PackFileNames.folded(change.path) }
+				val existed = target.exists() && (!leaving || listed(target))
+				val write = change.write ?: return@mapIndexed Entry(change.path, existed, deleted = true)
 				if (existed) copy(target, File(preparing, "$OLD$i"))
-				change.write(File(preparing, "$NEW$i"))
+				write(File(preparing, "$NEW$i"))
 				Entry(change.path, existed)
 			}
-			Change.of(MANIFEST, encode(entries, newFolders).toByteArray()).write(File(preparing, MANIFEST))
+			writeToDisk(encode(entries, newFolders).toByteArray(), File(preparing, MANIFEST))
 			move(preparing, journal)
 			for (folder in newFolders) if (!File(root, folder).mkdir()) throw IOException("Cannot create $folder")
-			entries.forEachIndexed { i, entry -> move(File(journal, "$NEW$i"), File(root, entry.path)) }
+			// A deleted file only moves into the journal, where it is its own copy, and it goes first: its name may be needed.
+			entries.forEachIndexed { i, entry -> if (entry.deleted && entry.existed) move(File(root, entry.path), File(journal, "$OLD$i")) }
+			entries.forEachIndexed { i, entry -> if (!entry.deleted) move(File(journal, "$NEW$i"), File(root, entry.path)) }
 			val outer = saving.get()
 			saving.set(root)
 			try {
@@ -82,7 +85,7 @@ class PackFilesTransaction(
 		Unit
 	}
 
-	private data class Entry(val path: String, val existed: Boolean)
+	private data class Entry(val path: String, val existed: Boolean, val deleted: Boolean = false)
 
 	companion object {
 		/** Inside the pack folder; one name to look for when a pack is opened. */
@@ -121,15 +124,17 @@ class PackFilesTransaction(
 
 		private fun rollback(root: File, journal: File) {
 			val (entries, folders) = decode(File(journal, MANIFEST).readText())
-			// Renaming uses up each copy, so a stop in the middle continues here with those that are left.
+			// New files go first, by their exact names: an original may come back under the same name in another case.
 			entries.forEachIndexed { i, entry ->
 				val target = File(root, entry.path)
-				val old = File(journal, "$OLD$i")
-				if (entry.existed) {
-					if (old.exists()) rename(old, target)
-				} else if (!File(journal, "$NEW$i").exists() && target.exists() && !target.delete()) {
+				if (!entry.existed && !entry.deleted && !File(journal, "$NEW$i").exists() && target.exists() && listed(target) && !target.delete()) {
 					throw IOException("Cannot remove ${entry.path}")
 				}
+			}
+			// Renaming uses up each copy, so a stop in the middle continues here with those that are left.
+			entries.forEachIndexed { i, entry ->
+				val old = File(journal, "$OLD$i")
+				if (entry.existed && old.exists()) rename(old, File(root, entry.path))
 			}
 			for (folder in folders) File(root, folder).delete() // Only while empty.
 			rename(journal, File(journal.parentFile, COMMITTED))
@@ -137,7 +142,13 @@ class PackFilesTransaction(
 
 		private fun encode(entries: List<Entry>, folders: List<String>): String = JsonObject(mapOf(
 			"format" to JsonPrimitive(1),
-			"files" to JsonArray(entries.map { JsonObject(mapOf("path" to JsonPrimitive(it.path), "existed" to JsonPrimitive(it.existed))) }),
+			"files" to JsonArray(entries.map { entry ->
+				JsonObject(buildMap {
+					put("path", JsonPrimitive(entry.path))
+					put("existed", JsonPrimitive(entry.existed))
+					if (entry.deleted) put("deleted", JsonPrimitive(true))
+				})
+			}),
 			"folders" to JsonArray(folders.map(::JsonPrimitive)),
 		)).toString()
 
@@ -145,7 +156,12 @@ class PackFilesTransaction(
 			val json = Json.parseToJsonElement(manifest).jsonObject
 			check(json.getValue("format").jsonPrimitive.content == "1")
 			val files = json.getValue("files").jsonArray.map {
-				Entry(it.jsonObject.getValue("path").jsonPrimitive.content, it.jsonObject.getValue("existed").jsonPrimitive.content == "true")
+				val file = it.jsonObject
+				Entry(
+					file.getValue("path").jsonPrimitive.content,
+					file.getValue("existed").jsonPrimitive.content == "true",
+					file["deleted"]?.jsonPrimitive?.content == "true", // Not in journals from before files could be deleted.
+				)
 			}
 			val folders = json.getValue("folders").jsonArray.map { it.jsonPrimitive.content }
 			// A downloaded pack can carry a forged journal; it must not reach outside the pack.
@@ -157,8 +173,18 @@ class PackFilesTransaction(
 			throw IOException("Invalid save journal", e)
 		}
 
+		/** Whether the folder has the file under exactly this name, also where storage ignores case. */
+		private fun listed(file: File): Boolean = file.parentFile?.list()?.contains(file.name) ?: file.exists()
+
 		private fun rename(from: File, to: File) {
 			if (!from.renameTo(to)) throw IOException("Cannot replace ${to.name}")
+		}
+
+		private fun writeToDisk(bytes: ByteArray, to: File) {
+			FileOutputStream(to).use {
+				it.write(bytes)
+				it.fd.sync()
+			}
 		}
 
 		private fun copyToDisk(from: File, to: File) {
