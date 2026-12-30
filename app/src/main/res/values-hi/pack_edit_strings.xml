@@ -43,6 +43,33 @@
     <string name="pack_edit_changed_outside">पैक कहीं और बदला गया है। इसे फिर से खोलें।</string>
     <string name="pack_edit_save_failed">सहेजा नहीं जा सका। पैक पहले जैसा ही है।</string>
     <string name="pack_edit_website_bad">यह वेब पता नहीं है</string>
+    <string name="pack_edit_tab_light">लाइटें</string>
+    <string name="pack_edit_add_light">लाइट जोड़ें</string>
+    <string name="pack_edit_edit_light">लाइट संपादित करें</string>
+    <string name="pack_edit_no_light">कोई लाइट नहीं</string>
+    <string name="pack_edit_light">लाइट %1$d</string>
+    <string name="pack_edit_duplicate_light">लाइट की प्रतिलिपि बनाएँ</string>
+    <string name="pack_edit_copy_light">लाइट कॉपी करें</string>
+    <string name="pack_edit_paste">लाइट पेस्ट करें</string>
+    <string name="pack_edit_remove_light">लाइट हटाएँ</string>
+    <string name="pack_edit_play_light">लाइट चलाएँ</string>
+    <string name="pack_edit_light_list">लाइटों पर वापस</string>
+    <string name="pack_edit_frame">फ़्रेम %1$d</string>
+    <string name="pack_edit_add_frame">फ़्रेम जोड़ें</string>
+    <string name="pack_edit_duplicate_frame">फ़्रेम की प्रतिलिपि बनाएँ</string>
+    <string name="pack_edit_remove_frame">फ़्रेम हटाएँ</string>
+    <string name="pack_edit_frame_length">फ़्रेम की अवधि</string>
+    <string name="pack_edit_light_chain">चेन पर जाएँ</string>
+    <string name="pack_edit_eraser">इरेज़र</string>
+    <string name="pack_edit_color">रंग %1$d</string>
+    <string name="pack_edit_color_code">रंग कोड</string>
+    <string name="pack_edit_round_button">गोल बटन %1$d</string>
+    <string name="pack_edit_logo">लोगो</string>
+    <string name="pack_edit_unlit">बंद</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d लाइट</item>
+        <item quantity="other">%1$d लाइटें</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="one">%1$d साउंड</item>
         <item quantity="other">%1$d साउंड</item>
@@ -84,10 +111,6 @@
     <string name="pack_edit_lead">शुरू होने से पहले</string>
     <string name="pack_edit_remove_chain_move">चेन बदलाव हटाएँ</string>
     <string name="pack_edit_clear_auto_play">पूरा ऑटोप्ले हटाएँ</string>
-    <plurals name="pack_edit_light_count">
-        <item quantity="one">%1$d लाइट</item>
-        <item quantity="other">%1$d लाइटें</item>
-    </plurals>
     <plurals name="pack_edit_pad_count">
         <item quantity="one">%1$d पैड पर</item>
         <item quantity="other">%1$d पैड पर</item>

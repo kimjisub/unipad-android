@@ -54,7 +54,7 @@ class PackStructureSaveTest {
 		val before = contents(root)
 		val session = open(root)
 		val small = PackGrid(chains = 1, rows = 2, columns = 2)
-		assertEquals(OutsideGrid(sounds = 2, presses = 1, lights = 1), DraftReading(session.original).outside(small, session.lights))
+		assertEquals(OutsideGrid(sounds = 2, presses = 1, lights = 1), DraftReading(session.original).outside(small, session.original.lights.pads))
 		val draft = session.original.withGrid(small)
 		assertTrue(session.changed(draft))
 		val saved = session.save(draft)

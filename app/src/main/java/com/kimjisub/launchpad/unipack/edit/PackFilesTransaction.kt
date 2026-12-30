@@ -40,7 +40,7 @@ class PackFilesTransaction(
 	/** Replaces and deletes the files, then calls [validate]; when anything throws, the originals are back before it is rethrown. */
 	fun run(root: File, changes: List<Change>, validate: () -> Unit) = synchronized(lock) {
 		recover(root)
-		require(changes.map { it.path }.toSet().size == changes.size)
+		require(changes.map { it.path }.toSet().size == changes.size && changes.all { insidePack(it.path) })
 		val work = File(root, WORK)
 		val preparing = File(work, PREPARING)
 		val journal = File(work, JOURNAL)
@@ -54,7 +54,11 @@ class PackFilesTransaction(
 				val leaving = changes.any { it.write == null && it.path != change.path && PackFileNames.folded(it.path) == PackFileNames.folded(change.path) }
 				val existed = target.exists() && (!leaving || listed(target))
 				val write = change.write ?: return@mapIndexed Entry(change.path, existed, deleted = true)
-				if (existed) copy(target, File(preparing, "$OLD$i"))
+				if (existed) File(preparing, "$OLD$i").let { old ->
+					copy(target, old)
+					// Put back, it is the same file to whoever remembers its time.
+					old.setLastModified(target.lastModified())
+				}
 				write(File(preparing, "$NEW$i"))
 				Entry(change.path, existed)
 			}
@@ -165,13 +169,14 @@ class PackFilesTransaction(
 			}
 			val folders = json.getValue("folders").jsonArray.map { it.jsonPrimitive.content }
 			// A downloaded pack can carry a forged journal; it must not reach outside the pack.
-			check((files.map { it.path } + folders).all { path ->
-				path.isNotEmpty() && '\\' !in path && path.split('/').none { it.isEmpty() || it == "." || it == ".." }
-			})
+			check((files.map { it.path } + folders).all(::insidePack))
 			files to folders
 		} catch (e: RuntimeException) {
 			throw IOException("Invalid save journal", e)
 		}
+
+		private fun insidePack(path: String) =
+			path.isNotEmpty() && '\\' !in path && path.split('/').none { it.isEmpty() || it == "." || it == ".." }
 
 		/** Whether the folder has the file under exactly this name, also where storage ignores case. */
 		private fun listed(file: File): Boolean = file.parentFile?.list()?.contains(file.name) ?: file.exists()

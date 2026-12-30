@@ -43,6 +43,32 @@
     <string name="pack_edit_changed_outside">แพ็กถูกแก้ไขจากที่อื่น โปรดเปิดใหม่</string>
     <string name="pack_edit_save_failed">บันทึกไม่ได้ แพ็กไม่เปลี่ยนแปลง</string>
     <string name="pack_edit_website_bad">ไม่ใช่ที่อยู่เว็บ</string>
+    <string name="pack_edit_tab_light">ไฟ</string>
+    <string name="pack_edit_add_light">เพิ่มไฟ</string>
+    <string name="pack_edit_edit_light">แก้ไขไฟ</string>
+    <string name="pack_edit_no_light">ไม่มีไฟ</string>
+    <string name="pack_edit_light">ไฟ %1$d</string>
+    <string name="pack_edit_duplicate_light">ทำสำเนาไฟ</string>
+    <string name="pack_edit_copy_light">คัดลอกไฟ</string>
+    <string name="pack_edit_paste">วางไฟ</string>
+    <string name="pack_edit_remove_light">ลบไฟ</string>
+    <string name="pack_edit_play_light">เล่นไฟ</string>
+    <string name="pack_edit_light_list">กลับไปรายการไฟ</string>
+    <string name="pack_edit_frame">เฟรม %1$d</string>
+    <string name="pack_edit_add_frame">เพิ่มเฟรม</string>
+    <string name="pack_edit_duplicate_frame">ทำสำเนาเฟรม</string>
+    <string name="pack_edit_remove_frame">ลบเฟรม</string>
+    <string name="pack_edit_frame_length">ความยาวเฟรม</string>
+    <string name="pack_edit_light_chain">ไปที่เชน</string>
+    <string name="pack_edit_eraser">ยางลบ</string>
+    <string name="pack_edit_color">สี %1$d</string>
+    <string name="pack_edit_color_code">รหัสสี</string>
+    <string name="pack_edit_round_button">ปุ่มกลม %1$d</string>
+    <string name="pack_edit_logo">โลโก้</string>
+    <string name="pack_edit_unlit">ดับ</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">ไฟ %1$d ดวง</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="other">%1$d เสียง</item>
     </plurals>
@@ -82,9 +108,6 @@
     <string name="pack_edit_lead">ก่อนเริ่ม</string>
     <string name="pack_edit_remove_chain_move">ลบการเปลี่ยนเชน</string>
     <string name="pack_edit_clear_auto_play">ลบการเล่นอัตโนมัติทั้งหมด</string>
-    <plurals name="pack_edit_light_count">
-        <item quantity="other">ไฟ %1$d ดวง</item>
-    </plurals>
     <plurals name="pack_edit_pad_count">
         <item quantity="other">ใช้บนแพด %1$d ช่อง</item>
     </plurals>

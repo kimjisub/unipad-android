@@ -48,6 +48,6 @@ class PackEditStringsTest {
 
 	private companion object {
 		/** Names of parts and units that some languages share with English. */
-		val SAME_WORDS = setOf("pack_edit_pad", "pack_edit_seconds", "pack_edit_tab_sound", "pack_edit_repeat_times", "pack_edit_open")
+		val SAME_WORDS = setOf("pack_edit_pad", "pack_edit_seconds", "pack_edit_tab_sound", "pack_edit_repeat_times", "pack_edit_open", "pack_edit_logo")
 	}
 }

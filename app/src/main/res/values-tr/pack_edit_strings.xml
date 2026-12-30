@@ -43,6 +43,33 @@
     <string name="pack_edit_changed_outside">Paket başka bir yerde değiştirildi. Yeniden açın.</string>
     <string name="pack_edit_save_failed">Kaydedilemedi. Paket değişmedi.</string>
     <string name="pack_edit_website_bad">Web adresi değil</string>
+    <string name="pack_edit_tab_light">Işıklar</string>
+    <string name="pack_edit_add_light">Işık ekle</string>
+    <string name="pack_edit_edit_light">Işığı düzenle</string>
+    <string name="pack_edit_no_light">Işık yok</string>
+    <string name="pack_edit_light">Işık %1$d</string>
+    <string name="pack_edit_duplicate_light">Işığı çoğalt</string>
+    <string name="pack_edit_copy_light">Işığı kopyala</string>
+    <string name="pack_edit_paste">Işığı yapıştır</string>
+    <string name="pack_edit_remove_light">Işığı sil</string>
+    <string name="pack_edit_play_light">Işığı oynat</string>
+    <string name="pack_edit_light_list">Işıklara dön</string>
+    <string name="pack_edit_frame">Kare %1$d</string>
+    <string name="pack_edit_add_frame">Kare ekle</string>
+    <string name="pack_edit_duplicate_frame">Kareyi çoğalt</string>
+    <string name="pack_edit_remove_frame">Kareyi sil</string>
+    <string name="pack_edit_frame_length">Kare süresi</string>
+    <string name="pack_edit_light_chain">Zincire geç</string>
+    <string name="pack_edit_eraser">Silgi</string>
+    <string name="pack_edit_color">Renk %1$d</string>
+    <string name="pack_edit_color_code">Renk kodu</string>
+    <string name="pack_edit_round_button">Yuvarlak düğme %1$d</string>
+    <string name="pack_edit_logo">Logo</string>
+    <string name="pack_edit_unlit">Kapalı</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d ışık</item>
+        <item quantity="other">%1$d ışık</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="one">%1$d ses</item>
         <item quantity="other">%1$d ses</item>
@@ -84,10 +111,6 @@
     <string name="pack_edit_lead">Başlamadan önce</string>
     <string name="pack_edit_remove_chain_move">Zincir geçişini kaldır</string>
     <string name="pack_edit_clear_auto_play">Tüm otomatik oynatmayı sil</string>
-    <plurals name="pack_edit_light_count">
-        <item quantity="one">%1$d ışık</item>
-        <item quantity="other">%1$d ışık</item>
-    </plurals>
     <plurals name="pack_edit_pad_count">
         <item quantity="one">%1$d padde</item>
         <item quantity="other">%1$d padde</item>

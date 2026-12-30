@@ -43,6 +43,33 @@
     <string name="pack_edit_changed_outside">Nabago ang pack sa ibang lugar. Buksan itong muli.</string>
     <string name="pack_edit_save_failed">Hindi na-save. Hindi nagbago ang pack.</string>
     <string name="pack_edit_website_bad">Hindi ito web address</string>
+    <string name="pack_edit_tab_light">Mga ilaw</string>
+    <string name="pack_edit_add_light">Magdagdag ng ilaw</string>
+    <string name="pack_edit_edit_light">I-edit ang ilaw</string>
+    <string name="pack_edit_no_light">Walang ilaw</string>
+    <string name="pack_edit_light">Ilaw %1$d</string>
+    <string name="pack_edit_duplicate_light">I-duplicate ang ilaw</string>
+    <string name="pack_edit_copy_light">Kopyahin ang ilaw</string>
+    <string name="pack_edit_paste">I-paste ang ilaw</string>
+    <string name="pack_edit_remove_light">Alisin ang ilaw</string>
+    <string name="pack_edit_play_light">I-play ang ilaw</string>
+    <string name="pack_edit_light_list">Bumalik sa mga ilaw</string>
+    <string name="pack_edit_frame">Ika-%1$d frame</string>
+    <string name="pack_edit_add_frame">Magdagdag ng frame</string>
+    <string name="pack_edit_duplicate_frame">I-duplicate ang frame</string>
+    <string name="pack_edit_remove_frame">Alisin ang frame</string>
+    <string name="pack_edit_frame_length">Haba ng frame</string>
+    <string name="pack_edit_light_chain">Pumunta sa chain</string>
+    <string name="pack_edit_eraser">Pambura</string>
+    <string name="pack_edit_color">Kulay %1$d</string>
+    <string name="pack_edit_color_code">Code ng kulay</string>
+    <string name="pack_edit_round_button">Bilog na button %1$d</string>
+    <string name="pack_edit_logo">Logo</string>
+    <string name="pack_edit_unlit">Patay</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d ilaw</item>
+        <item quantity="other">%1$d na ilaw</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="one">%1$d tunog</item>
         <item quantity="other">%1$d na tunog</item>
@@ -84,10 +111,6 @@
     <string name="pack_edit_lead">Bago magsimula</string>
     <string name="pack_edit_remove_chain_move">Alisin ang palit ng chain</string>
     <string name="pack_edit_clear_auto_play">Burahin ang buong autoplay</string>
-    <plurals name="pack_edit_light_count">
-        <item quantity="one">%1$d ilaw</item>
-        <item quantity="other">%1$d na ilaw</item>
-    </plurals>
     <plurals name="pack_edit_pad_count">
         <item quantity="one">Nasa %1$d pad</item>
         <item quantity="other">Nasa %1$d na pad</item>

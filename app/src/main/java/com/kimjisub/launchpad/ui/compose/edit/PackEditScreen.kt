@@ -77,7 +77,7 @@ import com.kimjisub.launchpad.viewmodel.PackEditViewModel.Question
 import com.kimjisub.launchpad.viewmodel.PackEditViewModel.Tab
 
 /**
- * The pack editor: a rail with its three parts, the pack's own pads and chains, and a panel for what is
+ * The pack editor: a rail with its four parts, the pack's own pads and chains, and a panel for what is
  * chosen, laid out by [PackEditLayout]. [onBack] asks before a change is lost; [onClose] leaves at once.
  * [onPickReplacement] picks one file for the chosen sound of the pack.
  */
@@ -155,8 +155,11 @@ private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit
 	val surface = MaterialTheme.colorScheme.surface
 	BoxWithConstraints(Modifier.fillMaxSize()) {
 		val grid = vm.grid
-		val layout = remember(maxWidth, maxHeight, grid) {
-			PackEditLayout.of(maxWidth.value, maxHeight.value, grid.rows, grid.columns, grid.chains)
+		val painting = vm.tab == Tab.LIGHT && vm.lights.openId != null
+		val layout = remember(maxWidth, maxHeight, grid, painting) {
+			// A light's round buttons take the room of the chains and of a pad on each side.
+			if (painting) PackEditLayout.of(maxWidth.value, maxHeight.value, grid.rows + 2, grid.columns + 2, 1)
+			else PackEditLayout.of(maxWidth.value, maxHeight.value, grid.rows, grid.columns, grid.chains)
 		}
 		// The keyboard takes the bottom of the window: the panel moves above it, over the pads if it must.
 		val keyboard = with(density) { (ime.getBottom(density) - bars.getBottom(density)).coerceAtLeast(0).toDp().value }
@@ -166,7 +169,9 @@ private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit
 			layout.panel.copy(y = minOf(layout.panel.y, room - height), height = height)
 		}
 		Rail(vm, onBack, Modifier.place(layout.rail))
-		EditPadGrid(vm, layout.cell, Modifier.place(layout.grid))
+		if (painting) LightCanvas(vm, layout.area, Modifier.place(layout.area))
+		else if (vm.tab == Tab.LIGHT) LightPads(vm, layout.cell, Modifier.place(layout.grid))
+		else EditPadGrid(vm, layout.cell, Modifier.place(layout.grid))
 		if (layout.chainColumns > 0) EditChains(vm, layout.chainColumns, Modifier.place(layout.chains))
 		Column(
 			Modifier
@@ -189,6 +194,7 @@ private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit
 					Box(Modifier.weight(1f).padding(end = 6.dp)) {
 						when (vm.tab) {
 							Tab.SOUND -> SoundTitle(vm, narrow)
+							Tab.LIGHT -> LightTitle(vm, narrow)
 							Tab.AUTO_PLAY -> AutoPlayTitle(vm, narrow)
 							Tab.INFO -> PanelTitle(stringResource(R.string.pack_edit_tab_info), null, narrow)
 						}
@@ -198,6 +204,7 @@ private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit
 			}
 			when (vm.tab) {
 				Tab.SOUND -> SoundPanel(vm, narrow, onPickSounds, onPickReplacement, content)
+				Tab.LIGHT -> LightPanel(vm, narrow, short = panel.height < RoomForPalette * density.fontScale, content)
 				Tab.AUTO_PLAY -> AutoPlayPanel(vm, layout.shortPanel(density.fontScale), narrow, roomy = panel.width >= InlineSteps * density.fontScale, width = panel.width - 2 * layout.panelPadding, content)
 				Tab.INFO -> InfoPanel(vm, narrow, content)
 			}
@@ -208,6 +215,9 @@ private fun Editor(vm: PackEditViewModel, bars: WindowInsets, onBack: () -> Unit
 private const val NarrowPanel = 240f
 private const val RoomForHeader = 150f
 private val HeaderHeight = EditTouch
+
+/** Lower than this the palette has no height of its own under the frames. */
+private const val RoomForPalette = 300f
 
 /** From this width the chosen step's buttons fit in its own line. */
 private const val InlineSteps = 256f
@@ -261,6 +271,7 @@ private fun Rail(vm: PackEditViewModel, onBack: () -> Unit, modifier: Modifier) 
 				Box(Modifier.width(28.dp).height(1.dp).background(MaterialTheme.colorScheme.surfaceVariant))
 				Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 					RailTab(vm, Tab.SOUND, R.drawable.sym_music_note, stringResource(R.string.pack_edit_tab_sound))
+					RailTab(vm, Tab.LIGHT, R.drawable.sym_lightbulb, stringResource(R.string.pack_edit_tab_light))
 					RailTab(vm, Tab.AUTO_PLAY, R.drawable.sym_autoplay, stringResource(R.string.autoPlay))
 					RailTab(vm, Tab.INFO, R.drawable.sym_info, stringResource(R.string.pack_edit_tab_info))
 				}

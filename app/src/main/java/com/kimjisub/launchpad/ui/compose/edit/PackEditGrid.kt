@@ -73,10 +73,10 @@ import com.kimjisub.launchpad.viewmodel.Placing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val PadWithSound = Color(0xFF283A54)
-private val PadPlain = Color(0xFF222E42)
+internal val PadWithSound = Color(0xFF283A54)
+internal val PadPlain = Color(0xFF222E42)
 internal val PadEmptyLine = Color(0xFF3A4B68)
-private val PadLabel = Color(0xFFC9D4E5)
+internal val PadLabel = Color(0xFFC9D4E5)
 
 /** What one pad shows. [after] counts the steps from the chosen one, 0 for the chosen one itself. */
 private data class PadLook(
@@ -242,7 +242,7 @@ private fun PadCell(vm: PackEditViewModel, x: Int, y: Int, look: PadLook, cell: 
 
 /** Sized to the pad, not to the text size setting: it has to fit inside it. */
 @Composable
-private fun PadText(text: String, size: Dp, color: Color, modifier: Modifier = Modifier, bold: Boolean = false) {
+internal fun PadText(text: String, size: Dp, color: Color, modifier: Modifier = Modifier, bold: Boolean = false) {
 	val sp = with(LocalDensity.current) { size.toSp() }
 	Text(
 		text,
@@ -257,7 +257,7 @@ private fun PadText(text: String, size: Dp, color: Color, modifier: Modifier = M
 	)
 }
 
-private const val LabelMinCell = 26f
+internal const val LabelMinCell = 26f
 
 /** A screen reader's press has no length; a sound that lasts while held is let go after this. */
 private const val ScreenReaderHoldMs = 600L

@@ -139,7 +139,7 @@ internal fun PanelTitle(title: String, under: String?, narrow: Boolean) {
 }
 
 /** The cyan bar of the one chosen row, as on the main screen's list. */
-private fun Modifier.chosenBar(chosen: Boolean): Modifier = if (!chosen) this else drawBehind {
+internal fun Modifier.chosenBar(chosen: Boolean): Modifier = if (!chosen) this else drawBehind {
 	val width = 3.dp.toPx()
 	drawRoundRect(
 		PadCyan,
@@ -198,7 +198,7 @@ internal fun SoundPanel(vm: PackEditViewModel, narrow: Boolean, onPickSounds: ()
 	) { vm.setLoop(chosen.mapped.id, it - 1) }
 }
 
-private const val MaxRepeats = 999L
+internal const val MaxRepeats = 999L
 
 /** A press lets the sound be heard and chooses it; the plus gives it to the chosen pad. One no pad plays has the empty pads' line. */
 @Composable
@@ -306,7 +306,7 @@ private fun SoundList(vm: PackEditViewModel, pad: PadPlace, sounds: List<DraftSo
 	}
 }
 
-private val RowGap = 3.dp
+internal val RowGap = 3.dp
 
 @Composable
 private fun SoundRow(vm: PackEditViewModel, sound: DraftSound, index: Int, count: Int, narrow: Boolean, onHandle: suspend PointerInputScope.() -> Unit, modifier: Modifier) {
@@ -390,7 +390,7 @@ private fun SoundRow(vm: PackEditViewModel, sound: DraftSound, index: Int, count
 }
 
 @Composable
-private fun secondsText(ms: Long): String {
+internal fun secondsText(ms: Long): String {
 	val locale: Locale = LocalConfiguration.current.locales[0]
 	return stringResource(R.string.pack_edit_seconds, String.format(locale, "%.2f", ms / 1000.0))
 }

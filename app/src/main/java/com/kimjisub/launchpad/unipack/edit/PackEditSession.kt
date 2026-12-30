@@ -4,8 +4,6 @@ import com.kimjisub.launchpad.manager.PackFileNames
 import com.kimjisub.launchpad.tool.AutoPlayFileReplacer
 import com.kimjisub.launchpad.unipack.PackGrid
 import com.kimjisub.launchpad.unipack.UniPackFolder
-import com.kimjisub.launchpad.unipack.packIntOrNull
-import com.kimjisub.launchpad.unipack.splitTokens
 import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import com.kimjisub.launchpad.unipack.struct.Sound
 import java.io.File
@@ -38,10 +36,10 @@ class PackEditSession private constructor(
 	private val aside: File?,
 	/** Whether an earlier auto play is kept beside the current one. */
 	val hasPreviousAutoPlay: Boolean,
-	/** The pads the pack's light files are for, whatever its size. */
-	val lights: List<PadPlace>,
+	private val lights: LightFolder,
 ) {
 	private class Opened(val file: File, val bytes: ByteArray)
+
 
 	/** [sounds] has the length and time of each sound file by its place, to see a change made elsewhere. */
 	private class Files(val info: Opened, val keySound: Opened, val autoPlay: Opened?, val sounds: Map<String, Pair<Long, Long>>)
@@ -49,7 +47,8 @@ class PackEditSession private constructor(
 	val grid: PackGrid get() = original.grid
 	val sounds: PackSounds get() = original.sounds
 
-	fun changed(draft: PackDraft): Boolean = infoChanged(draft) || keySoundChanged(draft) || autoPlayChanged(draft) || soundFilesChanged(draft)
+	fun changed(draft: PackDraft): Boolean =
+		infoChanged(draft) || keySoundChanged(draft) || autoPlayChanged(draft) || soundFilesChanged(draft) || lights.changed(draft.lights)
 
 	private fun infoChanged(draft: PackDraft) = !draft.info.text.sameContent(original.info.text)
 	private fun keySoundChanged(draft: PackDraft) = !draft.keySound.text.sameContent(original.keySound.text)
@@ -74,15 +73,19 @@ class PackEditSession private constructor(
 		try {
 			PackFilesTransaction.recover(root)
 			files.autoPlay?.let { AutoPlayFileReplacer().recover(it.file) }
-			val changes = changes(draft)
+			val plan = lights.plan(draft.lights)
+			val changes = changes(draft) + plan?.changes().orEmpty()
 			if (!root.canWrite()) throw PackSaveException(PackSaveException.Reason.READ_ONLY)
 			// Space runs out, if it does, while the copies are made and before any file of the pack changes.
 			val leaving = keepLeavingSounds(draft)
 			// Taken now: a renamed sound is no longer where it was once its new file is to be compared.
 			val lengths = draft.storedSounds().mapValues { it.value.file.length() }
-			transaction.run(root, changes) { verify(draft, lengths) }
+			transaction.run(root, changes) {
+				verify(draft, lengths)
+				plan?.verify()
+			}
 			for ((content, copy) in leaving) content.file = copy
-			return open(root, aside, draft.storedSounds().mapValues { it.value.content })
+			return open(root, aside, draft.storedSounds().mapValues { it.value.content }, plan?.saved() ?: lights)
 		} catch (e: PackSaveException) {
 			throw e
 		} catch (e: Exception) {
@@ -180,9 +183,10 @@ class PackEditSession private constructor(
 			generateSequence(e) { it.cause }.any { cause -> cause.message.orEmpty().let { "ENOSPC" in it || "No space left" in it } }
 
 		/** Throws when the pack cannot be opened at all. [aside] is where sounds are kept that a save removes. */
-		fun open(root: File, aside: File? = null): PackEditSession = open(root, aside, emptyMap())
+		fun open(root: File, aside: File? = null): PackEditSession = open(root, aside, emptyMap(), null)
 
-		private fun open(root: File, aside: File?, known: Map<String, SoundContent>): PackEditSession {
+		/** [known] and [saved] are the sounds and lights just written, which later drafts still refer to. */
+		private fun open(root: File, aside: File?, known: Map<String, SoundContent>, saved: LightFolder?): PackEditSession {
 			val pack = UniPackFolder(root).load() as UniPackFolder
 			if (pack.criticalError) throw IOException("The pack cannot be opened")
 			fun read(file: File) = Opened(file, file.readBytes())
@@ -197,24 +201,21 @@ class PackEditSession private constructor(
 			val info = InfoDocument(PackText.read(files.info.bytes))
 			val grid = info.grid
 			check(grid == PackGrid(pack.chain, pack.buttonX, pack.buttonY)) { "The pack's size is read differently" }
+			val lights = saved ?: LightFolder.open(root, pack.keyLedDir)
 			val original = PackDraft(
 				info = info,
 				keySound = KeySoundDocument(PackText.read(files.keySound.bytes), grid),
 				autoPlay = files.autoPlay?.let { AutoPlayDocument(PackText.read(it.bytes), grid) },
 				sounds = sounds,
+				lights = lights.original,
 			)
-			return PackEditSession(root, original, files, aside, hasPrevious, pack.keyLedDir?.let(::lightPads).orEmpty())
+			return PackEditSession(root, original, files, aside, hasPrevious, lights)
 		}
 
 		/** The auto play file, or where one would be: the earlier version is kept beside it also once it was deleted. */
 		private fun autoPlayPlace(root: File, file: File?): File = file ?: File(root, AUTO_PLAY)
 
 		private fun stamp(file: File): Pair<Long, Long> = file.length() to file.lastModified()
-
-		private fun lightPads(folder: File): List<PadPlace> = PackFileNames.children(folder).filter { it.file.isFile }.mapNotNull { (name) ->
-			val tokens = name.trim().splitTokens().take(3).mapNotNull(::packIntOrNull)
-			if (tokens.size == 3) PadPlace(tokens[0] - 1, tokens[1] - 1, tokens[2] - 1) else null
-		}
 
 		private fun describe(element: AutoPlay.Element): List<Any> = when (element) {
 			is AutoPlay.Element.On -> listOf("on", element.x, element.y, element.currChain, element.num)

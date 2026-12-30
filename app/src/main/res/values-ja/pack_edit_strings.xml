@@ -43,6 +43,32 @@
     <string name="pack_edit_changed_outside">パックが別の場所で変更されました。開き直してください。</string>
     <string name="pack_edit_save_failed">保存できませんでした。パックは元のままです。</string>
     <string name="pack_edit_website_bad">ウェブアドレスではありません</string>
+    <string name="pack_edit_tab_light">ライト</string>
+    <string name="pack_edit_add_light">ライトを追加</string>
+    <string name="pack_edit_edit_light">ライトを編集</string>
+    <string name="pack_edit_no_light">ライトなし</string>
+    <string name="pack_edit_light">ライト%1$d</string>
+    <string name="pack_edit_duplicate_light">ライトを複製</string>
+    <string name="pack_edit_copy_light">ライトをコピー</string>
+    <string name="pack_edit_paste">ライトを貼り付け</string>
+    <string name="pack_edit_remove_light">ライトを削除</string>
+    <string name="pack_edit_play_light">ライトを再生</string>
+    <string name="pack_edit_light_list">ライト一覧へ戻る</string>
+    <string name="pack_edit_frame">フレーム%1$d</string>
+    <string name="pack_edit_add_frame">フレームを追加</string>
+    <string name="pack_edit_duplicate_frame">フレームを複製</string>
+    <string name="pack_edit_remove_frame">フレームを削除</string>
+    <string name="pack_edit_frame_length">フレームの長さ</string>
+    <string name="pack_edit_light_chain">チェーン移動</string>
+    <string name="pack_edit_eraser">消しゴム</string>
+    <string name="pack_edit_color">色%1$d</string>
+    <string name="pack_edit_color_code">カラーコード</string>
+    <string name="pack_edit_round_button">丸ボタン%1$d</string>
+    <string name="pack_edit_logo">ロゴ</string>
+    <string name="pack_edit_unlit">消灯</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">ライト%1$d個</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="other">サウンド%1$d個</item>
     </plurals>
@@ -82,9 +108,6 @@
     <string name="pack_edit_lead">始まる前</string>
     <string name="pack_edit_remove_chain_move">チェーンの切り替えを削除</string>
     <string name="pack_edit_clear_auto_play">自動再生をすべて削除</string>
-    <plurals name="pack_edit_light_count">
-        <item quantity="other">ライト%1$d個</item>
-    </plurals>
     <plurals name="pack_edit_pad_count">
         <item quantity="other">パッド%1$d個で使用</item>
     </plurals>

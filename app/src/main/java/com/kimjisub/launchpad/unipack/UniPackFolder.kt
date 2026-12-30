@@ -4,8 +4,6 @@ import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PackFileNames
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.packWebsiteAddress
-import com.kimjisub.launchpad.manager.LaunchpadColor.ARGB
-import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.unipack.edit.PackFilesTransaction
 import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import com.kimjisub.launchpad.unipack.struct.LedAnimation
@@ -61,33 +59,7 @@ internal fun inKeyLedOrder(files: List<PackFileNames.Entry>): List<PackFileNames
 
 class UniPackFolder(val rootFolder: File) : UniPack() {
 	private companion object {
-		val ROUND_TOKENS = setOf("*", "mc")
 		val INFO_KEYS = setOf("title", "producerName", "buttonX", "buttonY", "chain")
-		const val LOGO_TOKEN = "l"
-		val AUTO_TOKENS = setOf("auto", "a")
-
-		fun rgbColor(token: String): Int {
-			if (token.length !in 1..6 || !token.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) throw NumberFormatException("Expected one to six ASCII hex digits")
-			return token.toInt(16) + -0x1000000
-		}
-
-		/**
-		 * `mc 1`..`mc 32` as a round LED index. Anything else is dropped without a warning, as the drivers
-		 * dropped it before; index 32 would otherwise light the logo.
-		 */
-		fun roundLedIndex(token: String): Int? =
-			zeroBased(token).takeIf { it in 0 until DriverRef.ROUND_BUTTON_COUNT }
-
-		/**
-		 * The colour tokens of a logo line, read as iOS reads them: `o l color`, `o l auto velocity`, and the
-		 * forms with a placeholder where other lines have y, `o l _ color` and `o l _ color|auto velocity`.
-		 */
-		fun logoColorTokens(split: Array<String>): List<String> = when (split.size) {
-			3 -> listOf(split[2])
-			4 -> if (split[2] in AUTO_TOKENS) listOf(split[2], split[3]) else listOf(split[3])
-			5 -> listOf(split[3], split[4])
-			else -> emptyList()
-		}
 	}
 
 	private var issueSource = PackIssue(PackFile.INFO)
@@ -383,35 +355,16 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 				if (file.isFile) {
 					val fileName: String = originalName.trim()
 					issueSource = PackIssue(PackFile.KEY_LED, fileName = originalName, line = originalName)
-					val split1 = fileName.trim().splitTokens().toTypedArray()
-					var c: Int
-					var x: Int
-					var y: Int
-					var loop = 1
-					try {
-						if (split1.size <= 2) continue
-						c = zeroBased(split1[0])
-						x = zeroBased(split1[1])
-						y = zeroBased(split1[2])
-						if (split1.size >= 4) loop = packInt(split1[3])
-						if (c < 0 || c >= chain) {
-							report("keyLed : [$fileName] chain is incorrect")
-							continue
-						} else if (x < 0 || x >= buttonX) {
-							report("keyLed : [$fileName] x is incorrect")
-							continue
-						} else if (y < 0 || y >= buttonY) {
-							report("keyLed : [$fileName] y is incorrect")
-							continue
-						} else if (loop < 0) {
-							report("keyLed : [$fileName] loop is incorrect")
+					val (c, x, y, loop, problem) = when (val read = LedFileName.read(fileName, grid)) {
+						LedFileName.Skipped -> continue
+						LedFileName.BadFormat -> {
+							report("keyLed : [$fileName] format is incorrect")
 							continue
 						}
-					} catch (e: NumberFormatException) {
-						report("keyLed : [$fileName] format is incorrect")
-						continue
-					} catch (e: IndexOutOfBoundsException) {
-						report("keyLed : [$fileName] format is incorrect")
+						is LedFileName.Light -> read
+					}
+					if (problem != null) {
+						report("keyLed : [$fileName] $problem is incorrect")
 						continue
 					}
 					if (countOnly) {
@@ -427,100 +380,13 @@ class UniPackFolder(val rootFolder: File) : UniPack() {
 					}
 					BufferedReader(bomAwareReader(inputStream)).use { reader ->
 						var lineNumber = 0
-						loop@ while (true) {
+						while (true) {
 							val raw = reader.readLine() ?: break
 							issueSource = issueSource.copy(lineNumber = ++lineNumber, line = raw)
-							val s = raw.trimLine()
-							if (s.isEmpty()) continue@loop
-							val split2 = s.trim().splitTokens().toTypedArray()
-							var option: String
-							var ledX = -1L
-							var ledY = -1L
-							var ledColor = -1
-							var ledVelocity = 4
-							var ledDelay = -1
-							try {
-								option = split2[0]
-								when (option) {
-									"on", "o" -> {
-										val xToken = split2[1]
-										val colorTokens: List<String>
-										if (xToken in ROUND_TOKENS) {
-											// Round/chain LED: o * {y} ... or o mc {y} ...
-											if (split2.size !in 4..5) {
-												report("keyLed : [$fileName].[$s] format is incorrect")
-												continue@loop
-											}
-											ledX = -1
-											ledY = (roundLedIndex(split2[2]) ?: continue@loop).toLong()
-											colorTokens = split2.drop(3)
-										} else if (xToken == LOGO_TOKEN) {
-											ledX = -1
-											ledY = DriverRef.LOGO_FUNCTION_KEY.toLong()
-											colorTokens = logoColorTokens(split2)
-										} else {
-											ledX = storedZeroBased(xToken)
-											ledY = storedZeroBased(split2[2])
-											colorTokens = split2.drop(3)
-										}
-										when (colorTokens.size) {
-											1 -> ledColor = rgbColor(colorTokens[0])
-											2 -> {
-												ledVelocity = packInt(colorTokens[1])
-												ledColor = if (colorTokens[0] in AUTO_TOKENS) ARGB[ledVelocity].toInt()
-												else rgbColor(colorTokens[0])
-											}
-											else -> {
-												report("keyLed : [$fileName].[$s] format is incorrect")
-												continue@loop
-											}
-										}
-									}
-
-									"off", "f" -> {
-										val xToken = split2[1]
-										if (xToken in ROUND_TOKENS) {
-											ledX = -1
-											ledY = (roundLedIndex(split2[2]) ?: continue@loop).toLong()
-										} else if (xToken == LOGO_TOKEN) {
-											ledX = -1
-											ledY = DriverRef.LOGO_FUNCTION_KEY.toLong()
-										} else {
-											ledX = storedZeroBased(xToken)
-											ledY = storedZeroBased(split2[2])
-										}
-									}
-
-									"delay", "d" -> ledDelay = packInt(split2[1])
-									"chain", "c" -> {
-										val chainValue = storedZeroBased(split2[1])
-										ledList.add(LedAnimation.LedEvent.Chain(chainValue))
-										continue@loop
-									}
-									else -> {
-										report("keyLed : [$fileName].[$s] format is incorrect")
-										continue@loop
-									}
-								}
-							} catch (e: NumberFormatException) {
-								report("keyLed : [$fileName].[$s] format is incorrect")
-								continue
-							} catch (e: IndexOutOfBoundsException) {
-								report("keyLed : [$fileName].[$s] format is incorrect")
-								continue
-							}
-							when (option) {
-								"on", "o" -> ledList.add(
-									LedAnimation.LedEvent.On(
-										ledX,
-										ledY,
-										ledColor,
-										ledVelocity
-									)
-								)
-
-								"off", "f" -> ledList.add(LedAnimation.LedEvent.Off(ledX, ledY))
-								"delay", "d" -> ledList.add(LedAnimation.LedEvent.Delay(ledDelay))
+							when (val read = LedLine.read(raw)) {
+								LedLine.Skipped -> {}
+								LedLine.BadFormat -> report("keyLed : [$fileName].[${raw.trimLine()}] format is incorrect")
+								is LedLine.Event -> ledList.add(read.event)
 							}
 						}
 					}

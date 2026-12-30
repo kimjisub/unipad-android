@@ -43,6 +43,34 @@
     <string name="pack_edit_changed_outside">O pack foi alterado em outro lugar. Abra-o de novo.</string>
     <string name="pack_edit_save_failed">Não foi possível salvar. O pack não mudou.</string>
     <string name="pack_edit_website_bad">Não é um endereço da web</string>
+    <string name="pack_edit_tab_light">Luzes</string>
+    <string name="pack_edit_add_light">Adicionar luz</string>
+    <string name="pack_edit_edit_light">Editar luz</string>
+    <string name="pack_edit_no_light">Sem luz</string>
+    <string name="pack_edit_light">Luz %1$d</string>
+    <string name="pack_edit_duplicate_light">Duplicar luz</string>
+    <string name="pack_edit_copy_light">Copiar luz</string>
+    <string name="pack_edit_paste">Colar luz</string>
+    <string name="pack_edit_remove_light">Remover luz</string>
+    <string name="pack_edit_play_light">Tocar luz</string>
+    <string name="pack_edit_light_list">Voltar às luzes</string>
+    <string name="pack_edit_frame">Quadro %1$d</string>
+    <string name="pack_edit_add_frame">Adicionar quadro</string>
+    <string name="pack_edit_duplicate_frame">Duplicar quadro</string>
+    <string name="pack_edit_remove_frame">Excluir quadro</string>
+    <string name="pack_edit_frame_length">Duração do quadro</string>
+    <string name="pack_edit_light_chain">Ir para a cadeia</string>
+    <string name="pack_edit_eraser">Borracha</string>
+    <string name="pack_edit_color">Cor %1$d</string>
+    <string name="pack_edit_color_code">Código da cor</string>
+    <string name="pack_edit_round_button">Botão redondo %1$d</string>
+    <string name="pack_edit_logo">Logotipo</string>
+    <string name="pack_edit_unlit">Apagado</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d luz</item>
+        <item quantity="many">%1$d de luzes</item>
+        <item quantity="other">%1$d luzes</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="one">%1$d som</item>
         <item quantity="many">%1$d sons</item>
@@ -86,11 +114,6 @@
     <string name="pack_edit_lead">Antes de começar</string>
     <string name="pack_edit_remove_chain_move">Remover mudança de cadeia</string>
     <string name="pack_edit_clear_auto_play">Excluir toda a reprodução automática</string>
-    <plurals name="pack_edit_light_count">
-        <item quantity="one">%1$d luz</item>
-        <item quantity="many">%1$d luzes</item>
-        <item quantity="other">%1$d luzes</item>
-    </plurals>
     <plurals name="pack_edit_pad_count">
         <item quantity="one">Em %1$d pad</item>
         <item quantity="many">Em %1$d pads</item>

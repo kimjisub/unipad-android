@@ -31,6 +31,7 @@ import com.kimjisub.launchpad.unipack.edit.InfoDocument
 import com.kimjisub.launchpad.unipack.edit.InfoField
 import com.kimjisub.launchpad.unipack.edit.PackDraft
 import com.kimjisub.launchpad.unipack.edit.PackEditSession
+import com.kimjisub.launchpad.unipack.edit.PackLights
 import com.kimjisub.launchpad.unipack.edit.PackSaveException
 import com.kimjisub.launchpad.unipack.edit.PackSound
 import com.kimjisub.launchpad.unipack.edit.PadPlace
@@ -72,7 +73,7 @@ class PackEditViewModel(
 	private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 	enum class Phase { LOADING, FAILED, READY }
-	enum class Tab { SOUND, AUTO_PLAY, INFO }
+	enum class Tab { SOUND, LIGHT, AUTO_PLAY, INFO }
 	enum class Message { SAVED, READ_ONLY, NO_SPACE, CHANGED_OUTSIDE, SAVE_FAILED, SOUND_UNREADABLE, SOUND_NO_SPACE }
 	enum class Question { LEAVE, REPLACE_AUTO_PLAY }
 
@@ -112,7 +113,7 @@ class PackEditViewModel(
 	val grid: PackGrid get() = draft?.grid ?: PackGrid(0, 0, 0)
 	val draft: PackDraft? get() = current?.draft
 	internal val reading: DraftReading? get() = current?.reading
-	internal val lightPads: List<PadPlace> get() = session?.lights.orEmpty()
+	internal val lightPads: List<PadPlace> get() = draft?.lights?.pads.orEmpty()
 	val changed: Boolean get() = current?.changed == true
 	val canUndo: Boolean get() = current?.canUndo == true && !busy
 	val canRedo: Boolean get() = current?.canRedo == true && !busy
@@ -146,6 +147,17 @@ class PackEditViewModel(
 
 	/** Something runs that the draft must hold still for. */
 	val busy: Boolean get() = saving || recording || fitting != null
+
+	val lights = PackEditLights(object : PackEditLights.Host {
+		override val lights get() = current?.draft?.lights
+		override val grid get() = this@PackEditViewModel.grid
+		override val pad get() = this@PackEditViewModel.pad
+		override val busy get() = this@PackEditViewModel.busy
+		override fun edit(merge: Any?, change: (PackLights) -> PackLights) = this@PackEditViewModel.edit(merge) { it.copy(lights = change(it.lights)) }
+		override fun unreadable(e: IOException) {
+			if ((e as? PackSaveException)?.reason == PackSaveException.Reason.CHANGED_OUTSIDE) messageChannel.trySend(Message.CHANGED_OUTSIDE)
+		}
+	}, viewModelScope, io)
 
 	private val messageChannel = Channel<Message>(Channel.BUFFERED)
 	val messages: Flow<Message> = messageChannel.receiveAsFlow()
@@ -209,7 +221,8 @@ class PackEditViewModel(
 		stopPlaying()
 		history.edit(change(history.current), merge)
 		refresh()
-		prepareSounds()
+		// A stroke of the light brush is many edits, and none of them changes what can be heard.
+		if (tab != Tab.LIGHT) prepareSounds()
 	}
 
 	fun undo() = step { it.undo() }
@@ -240,6 +253,7 @@ class PackEditViewModel(
 		val sounds = sounds(pad)
 		if (sounds.none { it.mapped.id == soundId }) soundId = (sounds.getOrNull(soundIndex) ?: sounds.lastOrNull())?.mapped?.id
 		readDurations()
+		if (tab == Tab.LIGHT) lights.draftChanged()
 	}
 
 	fun setInfo(field: InfoField, value: String) = edit(merge = field) { it.copy(info = it.info.with(field, value)) }
@@ -342,6 +356,7 @@ class PackEditViewModel(
 		stopPlaying()
 		fitJob?.cancel()
 		tab = next
+		lights.padChanged()
 		if (next == Tab.AUTO_PLAY) steps.firstOrNull { it.id == stepId }?.let { showChain(it.pad.chain) }
 		prepareSounds()
 	}
@@ -363,6 +378,7 @@ class PackEditViewModel(
 		if (chain == next) return
 		chain = next
 		soundId = sounds(pad).firstOrNull()?.mapped?.id
+		if (tab == Tab.LIGHT) lights.padChanged()
 	}
 
 	fun chooseSound(id: Int) {
@@ -394,6 +410,7 @@ class PackEditViewModel(
 	fun padDown(x: Int, y: Int, atMs: Long = now()) {
 		if (phase != Phase.READY || saving) return
 		if (playing) stopPlaying()
+		if (tab == Tab.LIGHT) return choosePad(x, y)
 		val pressed = PadPlace(chain, x, y)
 		val placed = structure.padPressed(pressed)
 		when (tab) {
@@ -404,7 +421,7 @@ class PackEditViewModel(
 				readDurations()
 			}
 			Tab.AUTO_PLAY -> if (!recording && !placed) nearSteps()[x to y]?.let { stepId = steps[it].id }
-			Tab.INFO -> {}
+			Tab.LIGHT, Tab.INFO -> {}
 		}
 		val turn = turns[pressed] ?: 0
 		turns[pressed] = turn + 1
@@ -419,6 +436,15 @@ class PackEditViewModel(
 		if (sound == null) return
 		if (tab == Tab.SOUND) soundId = sound.mapped.id
 		sound.file?.let { if (takeFocus()) pads.press(pressed, it, sound.mapped.loop) }
+	}
+
+	/** Chooses a pad without a sound, for its lights. */
+	private fun choosePad(x: Int, y: Int) {
+		if (place == x to y) return lights.stop()
+		place = x to y
+		turns.clear()
+		soundId = sounds(pad).firstOrNull()?.mapped?.id
+		lights.padChanged()
 	}
 
 	@MainThread
@@ -580,6 +606,7 @@ class PackEditViewModel(
 		val draft = draft ?: return
 		structure.stopPlacing()
 		stopPlaying()
+		lights.stop()
 		saving = true
 		viewModelScope.launch {
 			val message = try {
@@ -602,7 +629,7 @@ class PackEditViewModel(
 		}
 	}
 
-	/** Back was pressed: true when the screen may close now. Otherwise it asks, or ends what is running first. */
+	/** Back was pressed: true when the screen may close now. Otherwise it asks, or ends what is running or open first. */
 	fun leave(): Boolean {
 		if (saving) return false
 		if (recording) {
@@ -610,6 +637,10 @@ class PackEditViewModel(
 			return false
 		}
 		if (structure.stopPlacing()) return false
+		if (lights.openId != null) {
+			lights.close()
+			return false
+		}
 		if (!changed) return true
 		stopPlaying()
 		question = Question.LEAVE
@@ -632,6 +663,7 @@ class PackEditViewModel(
 		// Pads held as the screen goes will never be let go on it.
 		if (recording) stopRecording()
 		stopPlaying()
+		lights.stop()
 		player.pause()
 		dropFocus()
 	}

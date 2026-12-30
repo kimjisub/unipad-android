@@ -43,6 +43,34 @@
     <string name="pack_edit_changed_outside">El pack se modificó en otro lugar. Ábrelo de nuevo.</string>
     <string name="pack_edit_save_failed">No se pudo guardar. El pack no ha cambiado.</string>
     <string name="pack_edit_website_bad">No es una dirección web</string>
+    <string name="pack_edit_tab_light">Luces</string>
+    <string name="pack_edit_add_light">Añadir luz</string>
+    <string name="pack_edit_edit_light">Editar luz</string>
+    <string name="pack_edit_no_light">Sin luz</string>
+    <string name="pack_edit_light">Luz %1$d</string>
+    <string name="pack_edit_duplicate_light">Duplicar luz</string>
+    <string name="pack_edit_copy_light">Copiar luz</string>
+    <string name="pack_edit_paste">Pegar luz</string>
+    <string name="pack_edit_remove_light">Quitar luz</string>
+    <string name="pack_edit_play_light">Reproducir luz</string>
+    <string name="pack_edit_light_list">Volver a las luces</string>
+    <string name="pack_edit_frame">Fotograma %1$d</string>
+    <string name="pack_edit_add_frame">Añadir fotograma</string>
+    <string name="pack_edit_duplicate_frame">Duplicar fotograma</string>
+    <string name="pack_edit_remove_frame">Eliminar fotograma</string>
+    <string name="pack_edit_frame_length">Duración del fotograma</string>
+    <string name="pack_edit_light_chain">Ir a la cadena</string>
+    <string name="pack_edit_eraser">Borrador</string>
+    <string name="pack_edit_color">Color n.º %1$d</string>
+    <string name="pack_edit_color_code">Código de color</string>
+    <string name="pack_edit_round_button">Botón redondo %1$d</string>
+    <string name="pack_edit_logo">Logotipo</string>
+    <string name="pack_edit_unlit">Apagado</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d luz</item>
+        <item quantity="many">%1$d de luces</item>
+        <item quantity="other">%1$d luces</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="one">%1$d sonido</item>
         <item quantity="many">%1$d sonidos</item>
@@ -86,11 +114,6 @@
     <string name="pack_edit_lead">Antes de empezar</string>
     <string name="pack_edit_remove_chain_move">Quitar cambio de cadena</string>
     <string name="pack_edit_clear_auto_play">Eliminar toda la reproducción automática</string>
-    <plurals name="pack_edit_light_count">
-        <item quantity="one">%1$d luz</item>
-        <item quantity="many">%1$d luces</item>
-        <item quantity="other">%1$d luces</item>
-    </plurals>
     <plurals name="pack_edit_pad_count">
         <item quantity="one">En %1$d pad</item>
         <item quantity="many">En %1$d pads</item>

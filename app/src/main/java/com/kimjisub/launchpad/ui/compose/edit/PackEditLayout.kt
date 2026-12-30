@@ -23,6 +23,8 @@ data class PackEditLayout(
 	val chainColumns: Int,
 	val panel: EditRect,
 	val panelPadding: Float,
+	/** The room the pads and chains are centred in. */
+	val area: EditRect = grid,
 ) {
 	/** Too low for a list between fixed parts at this text size: everything above the bottom row scrolls together. */
 	fun shortPanel(fontScale: Float): Boolean = panel.height < SHORT_PANEL * fontScale
@@ -92,7 +94,7 @@ data class PackEditLayout(
 				EditRect(grid.right + GAP, y, chainColumns * TOUCH, chainHeight)
 			}
 			val padding = if (panel.width < 230f || panel.height < 230f || width < 960f) 8f else 12f
-			return PackEditLayout(sideBySide, rail, grid, cell, chainRect, chainColumns, panel, padding)
+			return PackEditLayout(sideBySide, rail, grid, cell, chainRect, chainColumns, panel, padding, EditRect(left, edge, areaWidth, areaHeight))
 		}
 	}
 }

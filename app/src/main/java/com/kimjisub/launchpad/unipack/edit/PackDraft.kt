@@ -15,8 +15,9 @@ data class PackDraft(
 	val autoPlay: AutoPlayDocument?,
 	val sounds: PackSounds,
 	val fit: AutoPlayFit? = null,
+	val lights: PackLights = PackLights(),
 ) {
-	/** The pack's size, which every part of the draft is read by; [withGrid] changes it in all of them. */
+	/** The pack's size, which every part of the draft is read by; [withGrid] changes it in all of them. Lights keep every pad's files. */
 	val grid: PackGrid get() = info.grid
 
 	/** The lines that play each sound, those of pads outside the grid included. */

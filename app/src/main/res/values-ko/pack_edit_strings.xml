@@ -43,6 +43,32 @@
     <string name="pack_edit_changed_outside">팩이 다른 곳에서 바뀌었어요. 다시 열어 주세요.</string>
     <string name="pack_edit_save_failed">저장하지 못했어요. 팩은 그대로예요.</string>
     <string name="pack_edit_website_bad">웹 주소가 아니에요</string>
+    <string name="pack_edit_tab_light">불빛</string>
+    <string name="pack_edit_add_light">불빛 추가</string>
+    <string name="pack_edit_edit_light">불빛 고치기</string>
+    <string name="pack_edit_no_light">불빛 없음</string>
+    <string name="pack_edit_light">불빛 %1$d</string>
+    <string name="pack_edit_duplicate_light">불빛 복제</string>
+    <string name="pack_edit_copy_light">불빛 복사</string>
+    <string name="pack_edit_paste">불빛 붙여넣기</string>
+    <string name="pack_edit_remove_light">불빛 지우기</string>
+    <string name="pack_edit_play_light">불빛 재생</string>
+    <string name="pack_edit_light_list">불빛 목록으로</string>
+    <string name="pack_edit_frame">프레임 %1$d</string>
+    <string name="pack_edit_add_frame">프레임 추가</string>
+    <string name="pack_edit_duplicate_frame">프레임 복제</string>
+    <string name="pack_edit_remove_frame">프레임 지우기</string>
+    <string name="pack_edit_frame_length">프레임 길이</string>
+    <string name="pack_edit_light_chain">체인 이동</string>
+    <string name="pack_edit_eraser">지우개</string>
+    <string name="pack_edit_color">색 %1$d</string>
+    <string name="pack_edit_color_code">색 코드</string>
+    <string name="pack_edit_round_button">둥근 버튼 %1$d</string>
+    <string name="pack_edit_logo">로고</string>
+    <string name="pack_edit_unlit">꺼짐</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">불빛 %1$d개</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="other">소리 %1$d개</item>
     </plurals>
@@ -82,9 +108,6 @@
     <string name="pack_edit_lead">시작 전</string>
     <string name="pack_edit_remove_chain_move">체인 이동 지우기</string>
     <string name="pack_edit_clear_auto_play">자동재생 모두 지우기</string>
-    <plurals name="pack_edit_light_count">
-        <item quantity="other">불빛 %1$d개</item>
-    </plurals>
     <plurals name="pack_edit_pad_count">
         <item quantity="other">패드 %1$d개에서 써요</item>
     </plurals>
