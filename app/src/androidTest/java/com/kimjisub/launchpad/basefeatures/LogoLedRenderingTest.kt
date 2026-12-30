@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.layout.Layout
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -44,10 +46,14 @@ class LogoLedRenderingTest : PlaybackScreenTest() {
             scenario.onActivity { activity: PlayActivity ->
                 activity.setContent {
                     SideEffect { compositions.incrementAndGet() }
-                    Layout(content = { LogoLedImage(image) { color.intValue } }, modifier = Modifier.size(64.dp)) { measurables, constraints ->
-                        measurements.incrementAndGet()
-                        val logo = measurables.single().measure(constraints)
-                        layout(logo.width, logo.height) { logo.place(0, 0) }
+                    // The window draws edge to edge: at its origin the logo can lie under a side
+                    // navigation bar's translucent background, which tints the captured pixels.
+                    Box(Modifier.safeDrawingPadding()) {
+                        Layout(content = { LogoLedImage(image) { color.intValue } }, modifier = Modifier.size(64.dp)) { measurables, constraints ->
+                            measurements.incrementAndGet()
+                            val logo = measurables.single().measure(constraints)
+                            layout(logo.width, logo.height) { logo.place(0, 0) }
+                        }
                     }
                 }
             }

@@ -37,8 +37,8 @@ android {
 		applicationId = "com.kimjisub.launchpad"
 		minSdkVersion 24
 		targetSdkVersion 37
-		versionCode = 119
-		versionName = "4.2.0"
+		versionCode = 129
+		versionName = "4.5.1"
 		testInstrumentationRunner = "com.kimjisub.launchpad.BrowserTestRunner"
 		vectorDrawables.useSupportLibrary = true
 		// renderscriptTargetApi 19
@@ -163,14 +163,6 @@ android {
 					outputs.upToDateWhen { false }
 				} else {
 					exclude '**/StorePackLedTimingTest*'
-				}
-				// Choosing listed sections reads real pack archives, which stay out of the repository too.
-				def sectionPacks = project.findProperty('sectionPacks')
-				if (sectionPacks) {
-					systemProperty 'sections.packs', rootProject.file(sectionPacks).absolutePath
-					outputs.upToDateWhen { false }
-				} else {
-					exclude '**/StorePackSectionSurveyTest*'
 				}
 			}
 		}
@@ -334,14 +326,23 @@ dependencies {
 
 
 	// Firebase (using BOM for version management)
-	implementation platform('com.google.firebase:firebase-bom:34.18.0')
+	// 35.3.0 carries the Realtime Database fix for malformed server messages (firebase-android-sdk#8764)
+	// and the Performance fix for a request finished on two threads (firebase-android-sdk#8642).
+	implementation platform('com.google.firebase:firebase-bom:35.3.0')
 	implementation 'com.google.firebase:firebase-firestore'
 	implementation 'com.google.firebase:firebase-database'
 	implementation 'com.google.firebase:firebase-messaging'
 	implementation 'com.google.firebase:firebase-perf'
-	implementation 'com.google.firebase:firebase-crashlytics'
+	// Crashlytics stays on 21.0.1, the last release before 21.1.0 started uploading heap dumps of
+	// out-of-memory exits on Android 17+ and attaching logs and custom keys to those exits. Its only
+	// app-side switch is the whole crash collection setting, so a newer version would collect more.
+	implementation('com.google.firebase:firebase-crashlytics') {
+		version { strictly '21.0.1' }
+	}
 	// Native crashes (Android's drawing thread, the Oboe audio engine) with the same keys and logs.
-	implementation 'com.google.firebase:firebase-crashlytics-ndk'
+	implementation('com.google.firebase:firebase-crashlytics-ndk') {
+		version { strictly '21.0.1' }
+	}
 	implementation 'com.google.firebase:firebase-analytics'
 	constraints {
 		// Firestore's gRPC and the Analytics measurement libraries still bring Guava 32.1.3,
@@ -364,6 +365,15 @@ dependencies {
 	implementation 'com.orhanobut:logger:2.2.0'
 	implementation 'net.lingala.zip4j:zip4j:2.11.6'
 	implementation 'com.squareup.okhttp3:okhttp:5.5.1'
+	constraints {
+		// OkHttp 5.5.1 brings Okio 3.18.1, whose ByteString.base64() and base64Url() give
+		// different output to libraries compiled against Okio 3.17 or earlier (fixed in 3.18.2 and 3.19.0).
+		implementation('com.squareup.okio:okio:3.19.0') {
+			because 'Okio 3.19.0 restores base64Url() for callers compiled against older Okio, ' +
+				'always verifies AES/GCM and AES/CCM tags in CipherSource, ' +
+				'and fixes HMAC with segmented keys and ZIP64 offsets in FileSystem.openZip'
+		}
+	}
 	//noinspection GradleDependency
 	implementation 'com.google.android.gms:play-services-oss-licenses:17.5.2'
 	// Lets the pack list fetch a newer Play build in the background and install it when asked

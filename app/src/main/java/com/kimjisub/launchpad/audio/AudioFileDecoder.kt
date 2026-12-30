@@ -156,7 +156,12 @@ internal class AudioFileDecoder(
 		if (interrupted()) throw DecodeInterruptedException()
 		val decodeInspection = AudioFileInspector.inspectForDecode(file)
 		if (interrupted()) throw DecodeInterruptedException()
-		return (openSource(file) ?: return null).use { source ->
+		val opened = openSource(file)
+		if (opened == null) {
+			Log.err("decode failed: no audio track in ${file.name}")
+			return null
+		}
+		return opened.use { source ->
 			val format = source.format
 			val mime = format.getString(MediaFormat.KEY_MIME) ?: return null
 			val codecConfig = format.getByteBuffer("csd-0")?.duplicate()

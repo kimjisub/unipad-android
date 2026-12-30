@@ -142,7 +142,7 @@ internal class PeripheralMidiTransport(
                         output = opened.output(outputPort) { bytes, offset, count ->
                             synchronized(lock) {
                                 if (current === session && session.generation == generation && !session.ending)
-                                    session.rules.receive(bytes, offset, count)
+                                    reply(session, session.rules.receive(bytes, offset, count))
                             }
                         }
                     } catch (_: Exception) { /* The required outgoing port remains usable. */ }
@@ -176,6 +176,24 @@ internal class PeripheralMidiTransport(
                 }
                 return true
             } catch (_: RejectedExecutionException) { overflow(session); return false }
+        }
+    }
+
+    /**
+     * Replies go on the session's one send queue, after the presses already queued, and only while
+     * it accepts sends: a question that arrives while the ports are still opening or closing gets no
+     * reply, and the computer asks again. Replies use at most half of the queue and are dropped past
+     * that, so a computer asking too often cannot fill it and end the session through the presses.
+     */
+    private fun reply(session: Session, replies: List<ByteArray>) {
+        if (replies.isEmpty() || !session.accepting) return
+        for (bytes in replies) {
+            if (session.writer.queue.size >= REPLY_QUEUE_LIMIT) return
+            try {
+                session.writer.execute {
+                    try { session.input!!.send(bytes) } catch (_: Exception) { end(session, failed(Failure.SEND)) }
+                }
+            } catch (_: RejectedExecutionException) { return }
         }
     }
 
@@ -279,6 +297,8 @@ internal class PeripheralMidiTransport(
             if (current == null) shutdown() else disconnect()
         }
     }
+
+    private companion object { const val REPLY_QUEUE_LIMIT = 512 }
 
     private fun shutdown() { timer.shutdownNow(); io.shutdown(); closer.shutdown() }
     private fun safelyClose(resource: AutoCloseable?): Boolean = try { resource?.close(); true } catch (_: Exception) { false }
