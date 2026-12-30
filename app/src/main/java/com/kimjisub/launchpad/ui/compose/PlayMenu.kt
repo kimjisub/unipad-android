@@ -126,7 +126,7 @@ class PlayMenuContent(
 	val onQuit: () -> Unit,
 )
 
-private val BAR = 40.dp
+private val BAR = 48.dp
 private val MARGIN = 4.dp
 private val GAP = 4.dp
 private val ROW_START = 12.dp

@@ -37,10 +37,21 @@ class PackEditDeviceTest : BaseUITest() {
         file.relativeTo(pack).path to MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
     }
 
+    /** The first full-screen window on a device gets the system's own notice over it: one button, or on older Samsungs a swipe and a button for each of its pages. */
+    private fun closeFullScreenNotice() {
+        repeat(4) {
+            if (device.hasObject(By.res("edit_save"))) return
+            device.swipe(1, device.displayHeight / 2, device.displayWidth / 2, device.displayHeight / 2, 40)
+            device.wait(Until.findObject(By.clazz("android.widget.Button").clickable(true)), 3_000L)?.click()
+            device.wait(Until.hasObject(By.res("edit_save")), 2_000L)
+        }
+    }
+
     private fun openEditor() {
         launchToMainScreen()
         selectTestPack()
         assertTrue("No pencil in the pack's panel", clickFresh { device.findObject(By.desc(str(R.string.pack_edit_open))) })
+        if (!device.wait(Until.hasObject(By.res("edit_save")), 10_000L)) closeFullScreenNotice()
         assertTrue("The editor did not open", device.wait(Until.hasObject(By.res("edit_save")), 10_000L))
     }
 
