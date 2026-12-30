@@ -137,6 +137,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.offset
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -1548,7 +1549,10 @@ class PlayActivity : BaseActivity() {
 					currentCoroutineContext().ensureActive()
 				}
 			}
-			snapshotFlow { Triple(clearOfNotice, controlsTop, noticeInWindow) }.collect { (clear, top, position) ->
+			snapshotFlow {
+				// A closing menu takes its notice away at once; its rows slide out from where they are.
+				if (vm.isOptionWindowVisible) Triple(clearOfNotice, controlsTop, noticeInWindow) else null
+			}.filterNotNull().collect { (clear, top, position) ->
 				if (clear == 0 || position == null) {
 					// Moving back comes before the room goes, which would otherwise clamp the menu scrolled to its end.
 					liftTo(0)

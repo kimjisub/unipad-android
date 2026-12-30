@@ -353,17 +353,19 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
   assertions are identical in every language. Mapping menu clicks wait for save/restore
   message bars to leave the bottom rows before tapping, including when restoring twice.
   Two scenarios instead press Restore while its message bar is still up, and check that the
-  bar sits beside the open menu rather than over it and wholly inside the window: one on the
+  bar lies wholly over the open menu, clear of every pad left visible: one on the
   device's own screen, one with the screen set to a tablet size (`wm size 1000x1600`,
   `wm density 266`, about 960 x 600 dp) and put back afterwards. A third sets a small split-screen
-  size (`wm size 1080x1140`, `wm density 420`, about 434 x 411 dp in landscape) with no room beside
-  the menu, so the bar lies over the menu's bottom: it checks that the Restore row has moved up
+  size (`wm size 1080x1140`, `wm density 420`, about 434 x 411 dp in landscape): it checks that the Restore row has moved up
   clear of the bar and that pressing it opens its confirmation while the bar is up.
   On Android 10 and later, two scenarios extend the accessibility message timeout to 20 seconds
   and confirm Restore while the mapping bar is still showing. One taps the exposed top of the row
   to isolate the queued restore's position; the other requires the entire row to clear the mapping
   bar and taps its centre. The restore bar must leave the Restore row pressable even as it replaces
   the preceding bar. The timeout setting and window size are restored afterwards.
+  Two scenarios press Back while a bar is up and read every frame of the closing menu: the bar must
+  go at once, the menu rows must slide out without dropping, and a bar still waiting behind the one
+  whose Undo was pressed must not show over the pads afterwards.
 - Settings, Theme and other Play controls use translated text/content descriptions. Old FAB and `fragment_panel` IDs are gone. Back in Play opens/closes the option
   panel; Quit returns to Main.
 - `StoreTest` uses `createEmptyComposeRule` with the activity's real semantics tree. Tags

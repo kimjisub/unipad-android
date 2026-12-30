@@ -56,10 +56,19 @@ internal class PlayNotices(private val root: ViewGroup) {
         for (entry in notices) {
             if (!entry.overMenu || entry.leaving) continue
             entry.leaving = true
-            // Material skips its slide out for a hidden bar.
-            entry.bar.view.visibility = View.INVISIBLE
-            entry.bar.dismiss()
+            // Material sets a bar's visibility itself as it slides in, but not its alpha.
+            entry.bar.view.alpha = 0f
+            takeAway(entry)
         }
+    }
+
+    /**
+     * Material ends a bar that leaves the window, without sliding it out. Dismissing is not enough: Material reports
+     * a bar still queued behind another as dismissed, yet shows it once the other has gone. That one is taken away
+     * as it enters the window. Posted, because this can run while the window's views are being gone through.
+     */
+    private fun takeAway(entry: Notice) {
+        root.post { (entry.bar.view.parent as? ViewGroup)?.removeView(entry.bar.view) }
     }
 
     /**
@@ -81,6 +90,13 @@ internal class PlayNotices(private val root: ViewGroup) {
         next.view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             updateAfterLayout()
         }
+        next.view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) {
+                if (entry.leaving) takeAway(entry)
+            }
+
+            override fun onViewDetachedFromWindow(view: View) = Unit
+        })
         next.addCallback(object : Snackbar.Callback() {
             override fun onShown(snackbar: Snackbar) {
                 update()

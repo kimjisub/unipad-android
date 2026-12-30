@@ -623,12 +623,10 @@ class AutoMappingDeviceTest : BaseUITest() {
         val notice = settledNotice()
         val menu = device.findObject(By.res("play_options")).visibleBounds
         assertTrue("Notice $notice is not over the menu $menu", menu.contains(notice))
-        // Back without waiting for the screen to settle, which would let the whole slide pass unseen.
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val now = SystemClock.uptimeMillis()
-        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
-            assertTrue("Back was not sent", automation.injectInputEvent(KeyEvent(now, now, action, KeyEvent.KEYCODE_BACK, 0), false))
-        }
+        device.waitForIdle()
+        val rowsBefore = closingSample().rowTop
+        assertNotNull("Fit row not drawn", rowsBefore)
+        pressBackAtOnce()
         // Frame by frame while the menu slides away, uncovering the pads under it: a notice still drawn must lie
         // within the menu where it is drawn at that moment.
         val samples = mutableListOf<ClosingSample>()
@@ -636,7 +634,7 @@ class AutoMappingDeviceTest : BaseUITest() {
         do {
             samples += closingSample()
             SystemClock.sleep(8)
-        } while (samples.last().noticeShown && SystemClock.uptimeMillis() < deadline)
+        } while (samples.last().run { noticeShown || menuFrame != null } && SystemClock.uptimeMillis() < deadline)
         println("Closing menu $menu: " + samples.joinToString { "${it.noticeFrame}/${it.noticeShown} in ${it.menuFrame}" })
         assertFalse("Notice stayed after the menu closed", samples.last().noticeShown)
         assertTrue("Play option panel did not close", device.wait(Until.gone(By.res("play_options")), 5000L))
@@ -644,18 +642,80 @@ class AutoMappingDeviceTest : BaseUITest() {
         val outside = samples.filter { it.noticeShown && it.menuFrame?.contains(it.noticeFrame!!) != true }
         assertTrue("Closing notice lay outside the menu as drawn (open: $menu): " +
             outside.joinToString { "${it.noticeFrame} in ${it.menuFrame}" }, outside.isEmpty())
+        // The rows made room for the notice; they slide out as they are instead of dropping back into that room.
+        val rowTops = samples.mapNotNull { it.rowTop }
+        assertTrue("Menu rows moved from $rowsBefore while the menu closed: $rowTops", rowTops.all { it == rowsBefore })
     }
 
-    private class ClosingSample(val noticeFrame: Rect?, val noticeShown: Boolean, val menuFrame: Rect?)
+    /**
+     * Undo's own result waits behind the notice whose Undo was pressed until that one has slid out. Closing the menu in
+     * between must drop the waiting one too: shown later, it would lie over the pads the menu uncovered.
+     */
+    @Test
+    fun closingTheMenuDropsTheNoticeStillWaitingBehindAnother() {
+        val screen = FeatureScreen()
+        enterPack()
+        clickRow(str(R.string.autoMapping))
+        clickRow(str(R.string.autoMappingApply))
+        assertNotNull("Fitted notice missing", device.wait(Until.findObject(By.text(str(R.string.autoMappingSaved))), 30_000L))
+        val file = File(TestUniPack.folder(context), "autoPlay")
+        val vm = screen.vm()
+        // The swap can take longer than the pressed notice needs to leave; the next notice has Undo as well.
+        val waiting = (1..5).any {
+            settledNotice()
+            val undo = device.findObject(By.res(Pattern.compile(".*:id/snackbar_action")).text(str(R.string.undo)))
+            val pressed = screen.onMain { noticeBar() }
+            val before = file.readText()
+            undo.click()
+            assertTrue("Undo did not swap", waitUntil(30_000L) { file.readText() != before && screen.onMain { !vm.autoMappingActive } })
+            // Its result is out by now; with the pressed notice still in the window it has to wait.
+            screen.onMain { pressed != null && noticeBar() === pressed }.also { queued ->
+                if (queued) pressBackAtOnce()
+                else assertTrue("Next notice missing", waitUntil(5000L) { screen.onMain { noticeBar().let { it != null && it !== pressed } } })
+            }
+        }
+        assertTrue("No result had to wait behind the pressed notice", waiting)
+        val start = SystemClock.uptimeMillis()
+        val shown = mutableListOf<String>()
+        while (SystemClock.uptimeMillis() - start < 3000L) {
+            val sample = closingSample()
+            if (sample.noticeShown && sample.menuFrame?.contains(sample.noticeFrame!!) != true) {
+                shown += "+${SystemClock.uptimeMillis() - start}ms ${sample.noticeFrame} in ${sample.menuFrame}"
+            }
+            SystemClock.sleep(8)
+        }
+        takeScreenshot("waiting_notice_dropped_with_menu")
+        assertFalse("Play option panel did not close", device.hasObject(By.res("play_options")))
+        assertTrue("A notice lay over the pads after the menu closed: ${shown.take(3)} … ${shown.lastOrNull()}", shown.isEmpty())
+    }
+
+    /** Back without waiting for the screen to settle, which would let the whole slide pass unseen. */
+    private fun pressBackAtOnce() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            assertTrue("Back was not sent", automation.injectInputEvent(KeyEvent(now, now, action, KeyEvent.KEYCODE_BACK, 0), false))
+        }
+    }
+
+    /** The notice in the window, drawn or not. Read on the main thread. */
+    private fun noticeBar(): View? {
+        val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+        val content = activity.findViewById<View>(android.R.id.content)
+        var frame: View? = activity.findViewById(com.google.android.material.R.id.snackbar_text)
+        while (frame != null && frame.parent !== content) frame = frame.parent as? View
+        return frame
+    }
+
+    /** [rowTop] is where the fit row starts, wherever the menu has slid to. */
+    private class ClosingSample(val noticeFrame: Rect?, val noticeShown: Boolean, val menuFrame: Rect?, val rowTop: Int?)
 
     /** The notice frame on screen and whether it is still drawn, and the menu on screen while it is drawn. */
     private fun closingSample(): ClosingSample {
         var result: ClosingSample? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
-            val content = activity.findViewById<View>(android.R.id.content)
-            var frame: View? = activity.findViewById(com.google.android.material.R.id.snackbar_text)
-            while (frame != null && frame.parent !== content) frame = frame.parent as? View
+            val frame = noticeBar()
             val shown = frame != null && frame.isShown && frame.alpha > 0f
             val bounds = frame?.let { view ->
                 IntArray(2).also(view::getLocationOnScreen).let { (x, y) -> Rect(x, y, x + view.width, y + view.height) }
@@ -664,13 +724,16 @@ class AutoMappingDeviceTest : BaseUITest() {
                 ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { roots(group.getChildAt(it)) } }
                 ?: emptyList()
             val window = IntArray(2).also(activity.window.decorView::getLocationOnScreen)
-            val menuFrame = roots(activity.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
-                .firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "play_options" }
+            val nodes = roots(activity.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+            val menuFrame = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "play_options" }
                 ?.boundsInWindow?.let {
                     Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt())
                         .apply { offset(window[0], window[1]) }
                 }
-            result = ClosingSample(bounds, shown, menuFrame)
+            val label = str(R.string.autoMapping)
+            val rowTop = nodes.firstOrNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }
+                ?.positionInWindow?.y?.roundToInt()
+            result = ClosingSample(bounds, shown, menuFrame, rowTop)
         }
         return result!!
     }
