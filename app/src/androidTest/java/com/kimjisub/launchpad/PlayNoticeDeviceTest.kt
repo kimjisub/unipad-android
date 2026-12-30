@@ -3,6 +3,7 @@ package com.kimjisub.launchpad
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Rect
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -245,9 +246,25 @@ class PlayNoticeDeviceTest : BaseUITest() {
                     }
                     assertTrue("The last menu row cannot be scrolled above the notice: row=${row?.visibleBounds} panel=$panel bar=$bar",
                         row?.visibleBounds?.let { it.bottom <= bar.top } == true)
+                    // A press while the list still glides, or springs back from its end, only stops it, notice or not.
+                    // Springing back leaves the row's bounds as they are, so they have to hold for a while.
+                    var still: Rect? = null
+                    var stillSince = 0L
+                    val atRest = waitUntil(5000L) {
+                        val now = device.findObject(recordRow)?.visibleBounds
+                        if (now != still) {
+                            still = now
+                            stillSince = SystemClock.uptimeMillis()
+                        }
+                        now != null && SystemClock.uptimeMillis() - stillSince >= LIST_REST_MS
+                    }
+                    assertTrue("The menu did not come to rest: row=$still", atRest)
+                    val pressed = still!!
+                    val notice = barBounds()
+                    assertTrue("The last menu row came to rest under the notice: row=$pressed notice=$notice", pressed.bottom <= notice.top)
                     val wasRecording = screen.onMain { vm.scbRecord.checked }
-                    row!!.click()
-                    assertTrue("The notice took the last row's tap", waitUntil(2000L) {
+                    device.click(pressed.centerX(), pressed.centerY())
+                    assertTrue("The last row did not take the tap: row=$pressed notice=$notice", waitUntil(2000L) {
                         screen.onMain { vm.scbRecord.checked != wasRecording }
                     })
                     takeScreenshot("play_notice_last_row_above_notice")
@@ -308,5 +325,10 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 AppLanguage.set(language)
             }
         }
+    }
+
+    private companion object {
+        /** On a Galaxy S22+ (Android 16) a press stopped missing the row about 0.3 s after the swipe ended. */
+        const val LIST_REST_MS = 1000L
     }
 }
