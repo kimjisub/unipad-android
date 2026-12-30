@@ -451,11 +451,8 @@
     <string name="midi_help_apps_missing">목록에 앱이 없어요</string>
     <string name="midi_help_apps_missing_body">• 상대 앱을 먼저 여세요. 실행 중일 때만 MIDI 장치를 제공하는 앱도 있어요.\n• ‘다시 찾기’를 누르세요. UniPad는 요청할 때만 목록을 읽어요.\n• 블루투스·네트워크 MIDI 장치는 여기 나오지 않아요.</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">패드 누르기</string>
 	<string name="first_play_coach_title_ring">테두리 표시된 패드를 눌러 보세요</string>
 	<string name="first_play_coach_title_any">아무 패드나 눌러 보세요</string>
-	<string name="first_play_coach_title_short">패드를 눌러 보세요</string>
-	<string name="first_play_coach_help">소리가 안 나요?</string>
 	<string name="first_play_coach_close">닫기</string>
 	<string name="first_play_help_title">소리가 안 나요?</string>
 	<string name="first_play_help_volume">기기의 미디어 음량을 올려 주세요.</string>
@@ -471,12 +468,9 @@
 	<string name="preview_stopped">멈춤</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">팩 받기</string>
-	<string name="first_play_step_open">열기</string>
 	<string name="first_play_store_title">마음에 드는 곡을 골라요</string>
-	<string name="first_play_store_body">목록에서 누르면 여기에서 받을 수 있어요.</string>
-	<string name="first_play_store_net">팩을 받으려면 인터넷 연결이 필요해요.</string>
-	<string name="first_play_store_hide">안내 닫기</string>
+	<string name="first_play_store_get">이 곡을 받아 보세요</string>
+	<string name="first_play_store_play">이제 연주해 보세요</string>
 	<string name="first_play_phrase_hint">불이 켜진 패드를 눌러 보세요</string>
 	<string name="first_play_phrase_done">잘했어요!</string>
 	<string name="first_play_phrase_keep">계속 연주</string>

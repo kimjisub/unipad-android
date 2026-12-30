@@ -1,7 +1,6 @@
 package com.kimjisub.launchpad.viewmodel
 
 import com.kimjisub.launchpad.manager.FirstPlayGuide
-import com.kimjisub.launchpad.ui.compose.FirstPlayTipForm
 import com.kimjisub.launchpad.viewmodel.FirstPlayTip.Pad
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -153,20 +152,5 @@ class FirstPlayTipTest {
 		tip.autoPlayStarted()
 		tip.padPressed(requestedSound = true)
 		assertFalse("Only a press while the tip is up is counted", guide.directPressCounted)
-	}
-
-	@Test fun theFullTipWhenItFitsThenTheShortOneThenNone() {
-		val full = FirstPlayTipForm.Need(minWidth = 150, height = 200)
-		val short = FirstPlayTipForm.Need(minWidth = 60, height = 80)
-		assertEquals(FirstPlayTipForm.FULL, FirstPlayTipForm.choose(full, short, maxWidth = 150, maxHeight = 200))
-		assertEquals(FirstPlayTipForm.SHORT, FirstPlayTipForm.choose(full.copy(height = 201), short, maxWidth = 150, maxHeight = 200))
-		assertEquals(FirstPlayTipForm.NONE, FirstPlayTipForm.choose(full.copy(height = 300), short.copy(height = 201), maxWidth = 150, maxHeight = 200))
-	}
-
-	@Test fun aColumnTooNarrowForTheLongestWordFallsBackRatherThanBreakingWords() {
-		val full = FirstPlayTipForm.Need(minWidth = 150, height = 200)
-		val short = FirstPlayTipForm.Need(minWidth = 60, height = 80)
-		assertEquals("Tall enough but a word would break", FirstPlayTipForm.SHORT, FirstPlayTipForm.choose(full, short, maxWidth = 149, maxHeight = 1000))
-		assertEquals(FirstPlayTipForm.NONE, FirstPlayTipForm.choose(full, short, maxWidth = 59, maxHeight = 1000))
 	}
 }

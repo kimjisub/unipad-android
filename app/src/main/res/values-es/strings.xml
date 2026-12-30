@@ -374,11 +374,8 @@
     <string name="midi_tab_usb">Dispositivos USB</string>
     <string name="midi_tab_apps">Apps de este teléfono</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Toca un pad</string>
 	<string name="first_play_coach_title_ring">Toca el pad marcado</string>
 	<string name="first_play_coach_title_any">Toca cualquier pad</string>
-	<string name="first_play_coach_title_short">Toca un pad para empezar</string>
-	<string name="first_play_coach_help">¿No hay sonido?</string>
 	<string name="first_play_coach_close">Cerrar</string>
 	<string name="first_play_help_title">¿No hay sonido?</string>
 	<string name="first_play_help_volume">Sube el volumen multimedia del dispositivo.</string>
@@ -394,12 +391,9 @@
 	<string name="preview_stopped">Detenido</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Consigue un pack</string>
-	<string name="first_play_step_open">Abrir</string>
 	<string name="first_play_store_title">Elige una canción que te guste</string>
-	<string name="first_play_store_body">Toca una en la lista para descargarla aquí.</string>
-	<string name="first_play_store_net">Necesitas conexión a internet para descargar packs.</string>
-	<string name="first_play_store_hide">Ocultar consejo</string>
+	<string name="first_play_store_get">Descarga esta canción</string>
+	<string name="first_play_store_play">Ahora tócala</string>
 	<string name="first_play_phrase_hint">Toca el pad iluminado</string>
 	<string name="first_play_phrase_done">¡Bien tocado!</string>
 	<string name="first_play_phrase_keep">Seguir tocando</string>

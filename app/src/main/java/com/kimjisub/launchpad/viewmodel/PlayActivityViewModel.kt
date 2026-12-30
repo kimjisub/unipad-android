@@ -253,7 +253,7 @@ class PlayActivityViewModel(
 		if (firstPlayTipOnScreen) firstPlayTip.textDrawn()
 	}
 
-	/** "No sound?" help, from the first-pad tip or the menu's "Playing help" row. */
+	/** "No sound?" help, from the menu's "Playing help" row. */
 	var soundHelpVisible by mutableStateOf(false)
 	var isOptionWindowVisible by mutableStateOf(false)
 
@@ -1392,6 +1392,7 @@ class PlayActivityViewModel(
 	}
 
 	private fun autoPlayGuidePad(x: Int, y: Int, onOff: Boolean, targetWallTimeMs: Long = 0) {
+		firstPhrase.guideLight(FirstPlayTip.Pad(x, y), onOff)
 		if (onOff) {
 			channelManager.add(x, y, Channel.GUIDE, ChannelManager.NO_COLOR, LED_ORANGE)
 			uiCallback?.setLedPad(x, y)
@@ -1405,6 +1406,7 @@ class PlayActivityViewModel(
 
 	fun autoPlayRemoveGuide() {
 		log("autoPlayRemoveGuide")
+		firstPhrase.guideLight(null, on = false)
 		if (!isChannelManagerInitialized) return
 		try {
 			for (i in 0 until unipack.buttonX) for (j in 0 until unipack.buttonY) {

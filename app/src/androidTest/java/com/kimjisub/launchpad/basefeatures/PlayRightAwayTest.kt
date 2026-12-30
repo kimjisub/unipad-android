@@ -1,11 +1,15 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.graphics.Rect
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
 import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.ScreenReader
+import com.kimjisub.launchpad.ScreenReaderOrder
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.manager.ChannelManager.Channel
@@ -113,12 +117,18 @@ class PlayRightAwayTest {
         assertEquals(File(screen.workspace, FirstPlayPack.code).path, screen.onMain { screen.vm().unipack.getPathString() })
         screen.node(By.text(screen.text(R.string.first_play_phrase_hint)))
         screen.capture("play-now-phrase")
-        assertEquals(FirstPlayPack.phrasePresses, playPhrase())
+        screen.tapPad(litPads().single())
+        screen.await("the dimmed guide stayed after the first press") { phrase().played == 1 && !screen.has(By.res("guide_bubble")) }
+        screen.node(By.res("first_phrase"))
+        screen.capture("play-now-second-pad")
+        assertEquals(FirstPlayPack.phrasePresses - 1, playPhrase())
         screen.node(By.text(screen.text(R.string.first_play_phrase_done)))
         assertPracticeIsOff()
+        screen.node(By.res("phrase_done"))
+        SystemClock.sleep(400) // The card fades in.
         screen.capture("play-now-done")
         screen.click(By.res("phrase_keep"))
-        screen.await("the finished phrase stayed") { !screen.has(By.res("first_phrase")) }
+        screen.await("the finished phrase stayed") { !screen.has(By.res("first_phrase")) && !screen.has(By.res("phrase_done")) }
         screen.tapPad(0)
         assertPracticeIsOff()
         assertEquals(listOf("https://fixture.invalid/store.zip"), network.requests.toList())
@@ -131,7 +141,8 @@ class PlayRightAwayTest {
         screen.click(By.res("phrase_more"))
         screen.awaitActivity(MainActivity::class.java)
         screen.node(By.res("main_store"))
-        assertFalse(screen.has(By.res("store_guide")))
+        screen.node(By.res("store_summary"))
+        assertFalse(screen.within(1000) { screen.has(By.res("guide_bubble")) })
     }
 
     @Test fun closingThePhraseMidwayLeavesFreePlay() {
@@ -143,6 +154,59 @@ class PlayRightAwayTest {
         screen.await("the phrase stayed") { phrase().stage == FirstPhrase.Stage.OFF }
         assertPracticeIsOff()
         assertTrue("closing left the pack", screen.resumed() is PlayActivity)
+    }
+
+    @Test fun theDimmedGuideNeverTrapsThePlayScreen() {
+        screen.launch(MainActivity::class.java)
+        startPhrase()
+        screen.node(By.res("guide_bubble"))
+        // The menu under the scrim opens as always, and the guide is not drawn behind it.
+        screen.clickDescription(R.string.menu)
+        screen.await("the menu did not open") { screen.onMain { screen.vm().isOptionWindowVisible } }
+        screen.await("the guide stayed behind the menu") { !screen.has(By.res("guide_bubble")) }
+        screen.device.pressBack()
+        screen.node(By.res("guide_bubble"))
+        // A press on another pad reaches it and leaves the guide where it was.
+        val lit = litPads().single()
+        val bubble = screen.node(By.res("guide_bubble")).visibleBounds
+        val other = screen.padBounds().indices.first { it != lit && !Rect.intersects(screen.padBounds()[it], bubble) }
+        screen.tapPad(other)
+        assertEquals(0, phrase().played)
+        assertTrue(phrase().playing)
+        screen.click(By.res("guide_close"))
+        screen.await("the phrase stayed") { phrase().stage == FirstPhrase.Stage.OFF }
+        assertPracticeIsOff()
+        assertFalse(screen.has(By.res("guide_bubble")))
+    }
+
+    @Test fun backEndsThePhraseAndStaysOnThePads() {
+        screen.launch(MainActivity::class.java)
+        startPhrase()
+        screen.node(By.res("guide_bubble"))
+        screen.device.pressBack()
+        screen.await("the phrase stayed") { phrase().stage == FirstPhrase.Stage.OFF }
+        assertPracticeIsOff()
+        assertFalse(screen.onMain { screen.vm().isOptionWindowVisible })
+        assertTrue(screen.resumed() is PlayActivity)
+    }
+
+    @Test fun aScreenReaderMeetsTheSentenceAndItsCloseButtonFirst() {
+        // Compose links its items in reading order only while a screen reader runs.
+        ScreenReader.with(screen.device) {
+            screen.launch(MainActivity::class.java)
+            startPhrase()
+            screen.node(By.res("guide_bubble"))
+            val wanted = listOf(screen.text(R.string.first_play_phrase_hint), screen.text(R.string.first_play_coach_close))
+            var stops = emptyList<ScreenReaderOrder.Stop>()
+            val inOrder = screen.within(10000) {
+                stops = ScreenReaderOrder.read(automation = ScreenReader.automation())
+                stops.map { it.name }.take(2) == wanted
+            }
+            println("play_now reading order: $stops")
+            assertTrue("the guide is not read first: $stops", inOrder)
+            assertTrue("the close button is not offered as one: $stops", stops[1].actionable)
+            screen.close()
+        }
     }
 
     @Test fun cancellingReturnsToTheButtonAndInstallsNothing() {
@@ -182,24 +246,36 @@ class PlayRightAwayTest {
         startPhrase()
     }
 
-    /** The panel stays beside the pads and whole, also on a small phone with large text. */
-    @Test fun thePanelNeverCoversThePads() {
+    /** Bubble, progress and end card are whole, and nothing covers the pad to press, also with large text. */
+    @Test fun theGuideNeverCoversThePadToPress() {
         val oldLanguage = AppLanguage.get()
         val oldScale = screen.device.executeShellCommand("settings get system font_scale").trim()
         try {
-            for ((name, size, density) in listOf(Triple("914x411", 1080 to 2400, 420), Triple("640x360", 720 to 1280, 320))) {
-                for ((language, scale) in listOf("ko" to "1.0", "ko" to "2.0", "de" to "2.0")) {
+            for ((name, size, density) in SIZES) for ((language, scale) in listOf("ko" to "1.0", "ko" to "2.0", "de" to "2.0")) {
+                screen.close()
+                AppLanguage.set(language)
+                screen.device.executeShellCommand("settings put system font_scale $scale")
+                DisplaySettings.withPhoneDisplay(screen.device, size, density) {
+                    val case = "$name-$language-$scale"
+                    screen.launch(MainActivity::class.java)
+                    startPhrase()
+                    screen.node(By.res("guide_bubble"))
+                    screen.capture("play-now-$case-phrase")
+                    val lit = screen.padBounds()[litPads().single()]
+                    assertWhole(case, "guide_bubble", "guide_close")
+                    assertFalse("$case: the bubble covers the pad", Rect.intersects(lit, screen.node(By.res("guide_bubble")).visibleBounds))
+                    screen.tapPad(litPads().single())
+                    screen.await("$case: the first press did not count") { phrase().played == 1 }
+                    assertWhole(case, "first_phrase", "phrase_close")
+                    screen.capture("play-now-$case-progress")
+                    val progress = screen.node(By.res("first_phrase")).visibleBounds
+                    assertTrue("$case: the progress $progress covers a pad", screen.padBounds().none { Rect.intersects(it, progress) })
+                    playPhrase()
+                    screen.node(By.res("phrase_done"))
+                    SystemClock.sleep(400)
+                    screen.capture("play-now-$case-done")
+                    assertWhole(case, "phrase_done", "phrase_keep", "phrase_more")
                     screen.close()
-                    AppLanguage.set(language)
-                    screen.device.executeShellCommand("settings put system font_scale $scale")
-                    DisplaySettings.withPhoneDisplay(screen.device, size, density) {
-                        screen.launch(MainActivity::class.java)
-                        startPhrase()
-                        assertClearOfPads("$name-$language-$scale-phrase", "phrase_dots", "phrase_close")
-                        playPhrase()
-                        assertClearOfPads("$name-$language-$scale-done", "phrase_keep", "phrase_more", "phrase_close")
-                        screen.close()
-                    }
                 }
             }
         } finally {
@@ -208,15 +284,20 @@ class PlayRightAwayTest {
         }
     }
 
-    private fun assertClearOfPads(case: String, vararg parts: String) {
-        val panel = screen.node(By.res("first_phrase")).visibleBounds
-        val whole = parts.map { screen.node(By.res(it)).visibleBounds }
-        screen.capture("play-now-$case")
-        val pads = screen.padBounds()
-        assertTrue("$case: the panel $panel covers a pad", pads.none { android.graphics.Rect.intersects(it, panel) })
+    /** [buttons] are inside [panel] and at least 48 dp on both sides. */
+    private fun assertWhole(case: String, panel: String, vararg buttons: String) {
+        val area = screen.node(By.res(panel)).visibleBounds
         val density = screen.onMain { screen.resumed().resources.displayMetrics.density }
-        parts.zip(whole).filter { it.first != "phrase_dots" }.forEach { (part, bounds) ->
-            assertTrue("$case: $part is cut to $bounds", bounds.height() >= 48 * density - 1 && panel.contains(bounds))
+        for (button in buttons) {
+            val bounds = screen.node(By.res(button)).visibleBounds
+            assertTrue("$case: $button is cut to $bounds in $area",
+                minOf(bounds.width(), bounds.height()) >= 48 * density - 1 && area.contains(bounds))
         }
+    }
+
+    private companion object {
+        val SIZES = listOf(
+            Triple("914x411", 1080 to 2400, 420), Triple("640x360", 720 to 1280, 320), Triple("1280x800", 1600 to 2560, 320),
+        )
     }
 }

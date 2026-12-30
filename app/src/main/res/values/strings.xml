@@ -464,11 +464,8 @@
     <string name="midi_help_apps_missing">The app isn\'t in the list</string>
     <string name="midi_help_apps_missing_body">• Open the other app first. Some apps offer their MIDI device only while they run.\n• Tap “Search again”. UniPad reads the list only when you ask.\n• Bluetooth and network MIDI devices aren\'t listed here.</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Tap a pad</string>
 	<string name="first_play_coach_title_ring">Tap the outlined pad</string>
 	<string name="first_play_coach_title_any">Tap any pad</string>
-	<string name="first_play_coach_title_short">Tap a pad</string>
-	<string name="first_play_coach_help">No sound?</string>
 	<string name="first_play_coach_close">Close</string>
 	<string name="first_play_help_title">No sound?</string>
 	<string name="first_play_help_volume">Turn up your device\'s media volume.</string>
@@ -484,12 +481,9 @@
 	<string name="preview_stopped">Stopped</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Get a pack</string>
-	<string name="first_play_step_open">Open</string>
 	<string name="first_play_store_title">Pick a song you like</string>
-	<string name="first_play_store_body">Tap one in the list to get it here.</string>
-	<string name="first_play_store_net">You need an internet connection to get packs.</string>
-	<string name="first_play_store_hide">Hide tip</string>
+	<string name="first_play_store_get">Get this song</string>
+	<string name="first_play_store_play">Now play it</string>
 	<string name="first_play_phrase_hint">Tap the glowing pad</string>
 	<string name="first_play_phrase_done">Nice playing!</string>
 	<string name="first_play_phrase_keep">Keep playing</string>

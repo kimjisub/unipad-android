@@ -375,11 +375,8 @@
     <string name="midi_tab_usb">USB-устройства</string>
     <string name="midi_tab_apps">Приложения на этом телефоне</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Нажать пэд</string>
 	<string name="first_play_coach_title_ring">Нажмите пэд с рамкой</string>
 	<string name="first_play_coach_title_any">Нажмите любой пэд</string>
-	<string name="first_play_coach_title_short">Нажмите на пэд</string>
-	<string name="first_play_coach_help">Нет звука?</string>
 	<string name="first_play_coach_close">Закрыть</string>
 	<string name="first_play_help_title">Нет звука?</string>
 	<string name="first_play_help_volume">Увеличьте громкость мультимедиа на устройстве.</string>
@@ -395,12 +392,9 @@
 	<string name="preview_stopped">Остановлено</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Получить пак</string>
-	<string name="first_play_step_open">Открыть</string>
 	<string name="first_play_store_title">Выберите песню по вкусу</string>
-	<string name="first_play_store_body">Нажмите на неё в списке, чтобы скачать здесь.</string>
-	<string name="first_play_store_net">Чтобы скачивать паки, нужно подключение к интернету.</string>
-	<string name="first_play_store_hide">Скрыть подсказку</string>
+	<string name="first_play_store_get">Скачайте эту песню</string>
+	<string name="first_play_store_play">Теперь сыграйте её</string>
 	<string name="first_play_phrase_hint">Нажмите на светящийся пэд</string>
 	<string name="first_play_phrase_done">Отлично сыграно!</string>
 	<string name="first_play_phrase_keep">Играть дальше</string>

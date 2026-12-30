@@ -373,11 +373,8 @@
     <string name="midi_tab_usb">USB cihazları</string>
     <string name="midi_tab_apps">Bu telefondaki uygulamalar</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Pad\'e dokunun</string>
 	<string name="first_play_coach_title_ring">Çerçeveli pad\'e dokunun</string>
 	<string name="first_play_coach_title_any">Herhangi bir pad\'e dokunun</string>
-	<string name="first_play_coach_title_short">Bir pad\'e dokunun</string>
-	<string name="first_play_coach_help">Ses yok mu?</string>
 	<string name="first_play_coach_close">Kapat</string>
 	<string name="first_play_help_title">Ses yok mu?</string>
 	<string name="first_play_help_volume">Cihazınızın medya sesini açın.</string>
@@ -393,12 +390,9 @@
 	<string name="preview_stopped">Durduruldu</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Paket al</string>
-	<string name="first_play_step_open">Aç</string>
 	<string name="first_play_store_title">Sevdiğiniz bir şarkı seçin</string>
-	<string name="first_play_store_body">Buraya indirmek için listeden birine dokunun.</string>
-	<string name="first_play_store_net">Paket indirmek için internet bağlantısı gerekir.</string>
-	<string name="first_play_store_hide">İpucunu gizle</string>
+	<string name="first_play_store_get">Bu şarkıyı indirin</string>
+	<string name="first_play_store_play">Şimdi çalın</string>
 	<string name="first_play_phrase_hint">Yanan pad\'e dokunun</string>
 	<string name="first_play_phrase_done">Harika çaldınız!</string>
 	<string name="first_play_phrase_keep">Çalmaya devam et</string>

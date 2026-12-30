@@ -29,8 +29,8 @@ class FirstPlayTip(private val guide: FirstPlayGuide?) {
 
 	/**
 	 * The pack is loaded and playable: puts the tip up if the guide still owes it, with [findTarget]
-	 * on the current chain. It counts as shown only once its words are drawn ([textDrawn]), so a
-	 * screen too small for them leaves it owed for the next time.
+	 * on the current chain. It counts as shown only once its words are drawn ([textDrawn]), so one
+	 * that stayed behind the menu or a system window is still owed the next time.
 	 */
 	fun start(findTarget: () -> Pad?) {
 		if (visible || guide?.playTipDue != true) return
@@ -67,7 +67,7 @@ class FirstPlayTip(private val guide: FirstPlayGuide?) {
 		fold()
 	}
 
-	/** The tip's close button: the guide ends. */
+	/** The tip's close button, or the system back: the guide ends. */
 	fun close() {
 		guide?.end()
 		fold()
@@ -80,8 +80,8 @@ class FirstPlayTip(private val guide: FirstPlayGuide?) {
 
 	companion object {
 		/**
-		 * The ready pad nearest the tip, which sits left of the grid: the leftmost column first, then
-		 * the pad closest to the middle row. A ready pad that also [lights] comes before every ready pad
+		 * The ready pad with the most free screen beside it for the tip's words: the leftmost column
+		 * first, then the pad closest to the middle row. A ready pad that also [lights] comes before every ready pad
 		 * that does not, so a press shows something even with the sound down; without one, the nearest
 		 * ready pad. Null when no pad of the chain has a loaded sound.
 		 */

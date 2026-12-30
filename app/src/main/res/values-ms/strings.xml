@@ -372,11 +372,8 @@
     <string name="midi_tab_usb">Peranti USB</string>
     <string name="midi_tab_apps">Apl pada telefon ini</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Ketik pad</string>
 	<string name="first_play_coach_title_ring">Ketik pad yang bergaris</string>
 	<string name="first_play_coach_title_any">Ketik mana-mana pad</string>
-	<string name="first_play_coach_title_short">Ketik satu pad</string>
-	<string name="first_play_coach_help">Tiada bunyi?</string>
 	<string name="first_play_coach_close">Tutup</string>
 	<string name="first_play_help_title">Tiada bunyi?</string>
 	<string name="first_play_help_volume">Kuatkan kelantangan media peranti anda.</string>
@@ -392,12 +389,9 @@
 	<string name="preview_stopped">Berhenti</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Dapatkan pack</string>
-	<string name="first_play_step_open">Buka</string>
 	<string name="first_play_store_title">Pilih lagu yang anda suka</string>
-	<string name="first_play_store_body">Ketik satu dalam senarai untuk mendapatkannya di sini.</string>
-	<string name="first_play_store_net">Sambungan internet diperlukan untuk mendapatkan pack.</string>
-	<string name="first_play_store_hide">Sembunyikan petua</string>
+	<string name="first_play_store_get">Dapatkan lagu ini</string>
+	<string name="first_play_store_play">Sekarang mainkannya</string>
 	<string name="first_play_phrase_hint">Ketik pad yang menyala</string>
 	<string name="first_play_phrase_done">Permainan hebat!</string>
 	<string name="first_play_phrase_keep">Terus bermain</string>

@@ -373,11 +373,8 @@
     <string name="midi_tab_usb">USB डिवाइस</string>
     <string name="midi_tab_apps">इस फ़ोन के ऐप</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">पैड टैप करें</string>
 	<string name="first_play_coach_title_ring">घेरे वाले पैड को टैप करें</string>
 	<string name="first_play_coach_title_any">कोई भी पैड टैप करें</string>
-	<string name="first_play_coach_title_short">एक पैड टैप करें</string>
-	<string name="first_play_coach_help">आवाज़ नहीं आ रही?</string>
 	<string name="first_play_coach_close">बंद करें</string>
 	<string name="first_play_help_title">आवाज़ नहीं आ रही?</string>
 	<string name="first_play_help_volume">अपने डिवाइस का मीडिया वॉल्यूम बढ़ाएँ।</string>
@@ -393,12 +390,9 @@
 	<string name="preview_stopped">रुका हुआ</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">पैक पाएँ</string>
-	<string name="first_play_step_open">खोलें</string>
 	<string name="first_play_store_title">अपनी पसंद का गाना चुनें</string>
-	<string name="first_play_store_body">सूची में किसी एक पर टैप करें, वह यहीं मिलेगा।</string>
-	<string name="first_play_store_net">पैक पाने के लिए इंटरनेट कनेक्शन चाहिए।</string>
-	<string name="first_play_store_hide">टिप छिपाएँ</string>
+	<string name="first_play_store_get">यह गाना पाएँ</string>
+	<string name="first_play_store_play">अब इसे बजाएँ</string>
 	<string name="first_play_phrase_hint">चमकता हुआ पैड टैप करें</string>
 	<string name="first_play_phrase_done">बहुत बढ़िया!</string>
 	<string name="first_play_phrase_keep">बजाते रहें</string>

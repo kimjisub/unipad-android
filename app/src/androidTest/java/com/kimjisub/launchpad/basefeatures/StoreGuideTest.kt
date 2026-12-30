@@ -1,9 +1,11 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.content.Intent
+import android.graphics.Point
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import androidx.test.filters.SdkSuppress
 import androidx.lifecycle.ViewModelProvider
@@ -93,56 +95,140 @@ class StoreGuideTest {
         }.commit()
     }
 
-    /** Shown once on the way in from the empty list; picking a pack hides it but the guide goes on. */
-    @Test fun pickTipShowsOnceFromTheEmptyListAndPickingAPackKeepsTheGuide() {
+    private fun bubble(text: Int) = By.text(screen.text(text)).hasAncestor(By.res("guide_bubble"))
+
+    /** Shown once on the way in from the empty list, over the store as it is; it follows the chosen pack and leaving keeps the guide going. */
+    @Test fun theGuideShowsOnceFromTheEmptyListAndFollowsTheChosenPack() {
         openStoreFromTheEmptyList()
-        screen.node(By.text(screen.text(R.string.first_play_store_title)))
-        assertTrue("the tip was not recorded as shown", guidePrefs.getBoolean("store_tip_shown", false))
-        screen.capture("store-guide-tip")
+        screen.node(bubble(R.string.first_play_store_title))
+        screen.node(By.res("store_summary"))
+        assertTrue("the guide was not recorded as shown", guidePrefs.getBoolean("store_tip_shown", false))
+        assertBubbleBeside("store-guide-pick", "store_list")
 
         screen.node(By.text(STORE_TITLE)).click()
-        screen.await("the pick-a-song tip stayed after picking a pack") { !screen.has(By.text(screen.text(R.string.first_play_store_title))) }
-        assertFalse("steps stayed after picking", screen.has(By.text(screen.text(R.string.first_play_step_get))))
-        screen.capture("store-guide-picked")
-        assertTrue("picking a pack ended the guide", guide.running && guide.playTipDue)
+        screen.node(bubble(R.string.first_play_store_get))
+        screen.node(By.res("store_detail"))
+        assertFalse(screen.has(bubble(R.string.first_play_store_title)))
+        assertBubbleBeside("store-guide-get", "store_action")
 
         screen.node(By.text(STORE_TITLE)).click()
-        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
-        assertFalse("the tip came back after closing the pack", screen.has(By.text(screen.text(R.string.first_play_store_title))))
-        screen.device.pressBack()
+        screen.node(bubble(R.string.first_play_store_title))
+        screen.clickDescription(R.string.main_tab_library)
+        assertTrue("leaving the store ended the guide", guide.running && guide.playTipDue)
         openStoreFromTheEmptyList()
-        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
-        assertFalse("the tip showed a second time", screen.has(By.text(screen.text(R.string.first_play_store_title))))
+        screen.node(By.res("store_summary"))
+        assertFalse("the guide showed a second time", screen.within(1000) { screen.has(By.res("guide_bubble")) })
     }
 
-    /** "Hide tip" ends the whole guide, so the play screen's tip will not show either. */
-    @Test fun hideTipEndsTheGuideSoThePlayTipDoesNotShow() {
+    /** Closing ends the whole guide, so the play screen's tip will not show either. */
+    @Test fun closingTheGuideEndsItSoThePlayTipDoesNotShow() {
         openStoreFromTheEmptyList()
-        screen.clickText(R.string.first_play_store_hide)
-        screen.await("the tip stayed after Hide tip") { !screen.has(By.text(screen.text(R.string.first_play_store_title))) }
-        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
+        screen.node(bubble(R.string.first_play_store_title))
+        screen.click(By.res("guide_close"))
+        assertGuideEndedInTheStore()
+        screen.node(By.text(STORE_TITLE)).click()
+        screen.node(screen.storeDownloadButton())
+        assertFalse("the guide came back for the chosen pack", screen.within(1000) { screen.has(By.res("guide_bubble")) })
+    }
+
+    /** Back takes the guide away first and stays in the store. */
+    @Test fun backEndsTheGuideAndStaysInTheStore() {
+        openStoreFromTheEmptyList()
+        screen.node(bubble(R.string.first_play_store_title))
+        screen.device.pressBack()
+        assertGuideEndedInTheStore()
+        screen.device.pressBack()
+        screen.node(By.res("empty_library"))
+    }
+
+    private fun assertGuideEndedInTheStore() {
+        screen.await("the guide stayed") { !screen.has(By.res("guide_bubble")) }
+        screen.node(By.res("store_summary"))
         assertFalse("the guide still runs", guide.running)
         assertFalse("the play tip is still owed", guide.playTipDue)
-        assertFalse("hiding counted as a direct press", guide.directPressCounted)
-        screen.node(By.text(STORE_TITLE)).click()
-        assertFalse("the steps stayed on the pack card", screen.has(By.text(screen.text(R.string.first_play_step_get))))
+        assertFalse("closing counted as a direct press", guide.directPressCounted)
     }
 
-    /** After the download, "Play now" opens that pack, and the guide's first-pad tip follows. */
-    @Test fun playNowOpensTheDownloadedPackWithTheFirstPadTip() {
+    /** A system window over the store, such as the notification question, never has the guide showing behind it. */
+    @Test fun theGuideStepsAsideForASystemWindow() {
+        openStoreFromTheEmptyList()
+        screen.node(bubble(R.string.first_play_store_title))
+        val main = screen.resumed()
+        val density = main.resources.displayMetrics.density
+        val inBubble = screen.node(By.res("guide_bubble")).visibleBounds.let { Point(it.left + (6 * density).toInt(), it.centerY()) }
+        val shown = pixel(inBubble)
+        screen.onMain { android.app.AlertDialog.Builder(main).setMessage("window").create().also { window = it }.show() }
+        try {
+            screen.await("the window did not take the focus") { screen.onMain { !main.hasWindowFocus() } }
+            screen.await("the guide shows behind the window") { pixel(inBubble) != shown }
+            screen.capture("store-guide-behind-window")
+        } finally {
+            screen.onMain { window?.dismiss() }
+        }
+        screen.node(bubble(R.string.first_play_store_title))
+    }
+
+    private var window: android.app.Dialog? = null
+
+    private fun pixel(at: Point): Int = screen.instrumentation.uiAutomation.takeScreenshot().let { shot ->
+        shot.getPixel(at.x, at.y).also { shot.recycle() }
+    }
+
+    /** The download is not covered while it runs; then the play button opens that pack, and the first-pad tip follows. */
+    @Test fun theGuideLeadsThroughTheDownloadToTheFirstPad() {
+        network.downloadRelease = CountDownLatch(1)
         openStoreFromTheEmptyList()
         screen.node(By.text(STORE_TITLE)).click()
+        screen.node(bubble(R.string.first_play_store_get))
         screen.clickWhenStationary(screen.storeDownloadButton())
-        screen.node(By.text(screen.text(R.string.downloaded)))
-        assertFalse("steps stayed after downloading", screen.has(By.text(screen.text(R.string.first_play_step_open))))
-        screen.capture("store-guide-downloaded")
+        assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
+        screen.await("the guide covers the running download") { !screen.has(By.res("guide_bubble")) }
+        screen.capture("store-guide-downloading")
+        network.downloadRelease!!.countDown()
+        screen.node(bubble(R.string.first_play_store_play))
+        assertBubbleBeside("store-guide-play", "store_action")
         screen.clickDescription(R.string.unipack_play)
         screen.awaitActivity(PlayActivity::class.java)
         val opened = (screen.resumed() as PlayActivity).intent.getStringExtra("path")
         assertEquals(File(screen.workspace, FeatureScreen.STORE_ID).path, opened)
-        val tips = listOf(R.string.first_play_coach_title_ring, R.string.first_play_coach_title_any, R.string.first_play_coach_title_short)
-        screen.await("the first-pad tip did not follow Play now") { tips.any { screen.has(By.text(screen.text(it))) } }
-        screen.capture("store-guide-play-now")
+        screen.await("the first-pad tip did not follow") { FIRST_PAD.any { screen.has(bubble(it)) } }
+        screen.capture("store-guide-first-pad")
+
+        val target = screen.onMain { screen.vm().firstPlayTip.target }!!
+        val pad = screen.padBounds()[target.x * 8 + target.y]
+        assertFalse("the bubble covers its pad", Rect.intersects(pad, screen.node(By.res("guide_bubble")).visibleBounds))
+        screen.tapPad(target.x * 8 + target.y)
+        screen.await("the tip stayed after its pad was pressed") { !screen.has(By.res("guide_bubble")) }
+        assertTrue("the press was not counted", guide.directPressCounted)
+    }
+
+    /** Back on the first-pad tip ends the tip and stays on the pads. */
+    @Test fun backEndsTheFirstPadTip() {
+        screen.install()
+        screen.launch(MainActivity::class.java)
+        screen.node(By.text(FeatureScreen.TITLE)).click()
+        screen.clickDescription(R.string.unipack_play)
+        screen.awaitActivity(PlayActivity::class.java)
+        screen.await("the first-pad tip did not show") { FIRST_PAD.any { screen.has(bubble(it)) } }
+        screen.device.pressBack()
+        screen.await("the tip stayed") { !screen.has(By.res("guide_bubble")) }
+        assertFalse(guide.running)
+        assertFalse("back opened the menu as well", screen.onMain { screen.vm().isOptionWindowVisible })
+        assertTrue(screen.resumed() is PlayActivity)
+    }
+
+    /** The bubble is whole on the screen, its close button is 48 dp, and it does not lie over what it points at. */
+    private fun assertBubbleBeside(case: String, target: String) {
+        SystemClock.sleep(400) // The scrim and the panel fade in.
+        screen.capture(case)
+        val bubble = screen.node(By.res("guide_bubble")).visibleBounds
+        val close = screen.node(By.res("guide_close")).visibleBounds
+        val pointed = screen.node(By.res(target)).visibleBounds
+        val density = screen.onMain { screen.resumed().resources.displayMetrics.density }
+        println("guide_bubble $case bubble=$bubble close=$close target=$pointed density=$density")
+        assertTrue("$case: the close button is cut to $close", close.width() >= 48 * density - 1 && close.height() >= 48 * density - 1)
+        assertTrue("$case: the close button $close is outside the bubble $bubble", bubble.contains(close))
+        assertFalse("$case: the bubble $bubble covers $target $pointed", Rect.intersects(bubble, pointed))
     }
 
     /** "Open a file" in the Store returns to the list and opens the file picker there, once. */
@@ -163,7 +249,8 @@ class StoreGuideTest {
             closeFilePicker()
         }
         screen.awaitActivity(MainActivity::class.java)
-        screen.node(By.text(screen.text(R.string.first_play_store_title)))
+        screen.node(openFile)
+        assertFalse("the guide points at a list that failed", screen.has(By.res("guide_bubble")))
         assertFalse("the picker opened a second time", screen.within(1500) { screen.device.hasObject(By.pkg(PICKER)) })
     }
 
@@ -333,39 +420,31 @@ class StoreGuideTest {
         screen.node(By.text(FeatureScreen.TITLE)).click()
         screen.clickDescription(R.string.unipack_play)
         screen.awaitActivity(PlayActivity::class.java)
-        val tips = listOf(R.string.first_play_coach_title_ring, R.string.first_play_coach_title_any, R.string.first_play_coach_title_short)
-        screen.await("the guide did not continue after the library download") { tips.any { screen.has(By.text(screen.text(it))) } }
+        screen.await("the guide did not continue after the library download") { FIRST_PAD.any { screen.has(bubble(it)) } }
         screen.capture("store-guide-library-play-tip")
     }
 
-    /** Same main-screen actions at the phone sizes and languages named by the guide specification. */
+    /** The bubble at the phone sizes and a tablet's, in short and long languages and with large text. */
     @Test fun guideAtTheRequiredSizes() {
         val oldLanguage = AppLanguage.get()
         val oldScale = screen.device.executeShellCommand("settings get system font_scale").trim()
         val oldRotation = screen.device.executeShellCommand("settings get system accelerometer_rotation").trim()
         try {
             screen.device.executeShellCommand("settings put system accelerometer_rotation 1")
-            if (screen.context.resources.configuration.smallestScreenWidthDp >= 600) {
-                AppLanguage.set("ko")
-                openStoreFromTheEmptyList()
-                screen.node(By.text(screen.text(R.string.first_play_store_title)))
-                screen.capture("store-guide-tablet-ko")
-                return
-            }
-            for ((name, dimensions, density) in listOf(Triple("914x411", 1080 to 2400, 420), Triple("640x360", 720 to 1280, 320))) {
+            for ((name, dimensions, density) in SIZES) {
                 DisplaySettings.withPhoneDisplay(screen.device, dimensions, density) {
-                    val cases = if (name == "914x411") listOf("ko" to 1f, "en" to 1f) else listOf("en" to 1f, "ko" to 2f)
-                    for ((language, scale) in cases) {
+                    for ((language, scale) in listOf("ko" to 1f, "de" to 1f, "ko" to 2f, "de" to 2f)) {
                         screen.close()
                         mainOpen = false
                         AppLanguage.set(language)
                         screen.device.executeShellCommand("settings put system font_scale $scale")
                         assertTrue(guidePrefs.edit().putBoolean("store_tip_shown", false).commit())
                         openStoreFromTheEmptyList()
-                        screen.node(By.text(screen.text(R.string.first_play_store_title)))
-                        screen.capture("store-guide-$name-$language-$scale-top")
-                        screen.scrollTo(By.text(screen.text(R.string.first_play_store_hide)), Direction.DOWN)
-                        screen.capture("store-guide-$name-$language-$scale-end")
+                        screen.node(bubble(R.string.first_play_store_title))
+                        assertBubbleBeside("store-guide-$name-$language-$scale-pick", "store_list")
+                        screen.node(By.text(STORE_TITLE)).click()
+                        screen.node(bubble(R.string.first_play_store_get))
+                        assertBubbleBeside("store-guide-$name-$language-$scale-get", "store_action")
                     }
                 }
             }
@@ -379,8 +458,8 @@ class StoreGuideTest {
     }
 
     /**
-     * A failed list on a small phone keeps both of its actions reachable, with or without the tip under
-     * it and at the largest text size, each at least 48 dp, named for screen readers and working.
+     * A failed list on a small phone keeps both of its actions reachable, also at the largest text size
+     * and with the guide still owed, each at least 48 dp, named for screen readers and working.
      * The larger phone keeps them one above the other.
      */
     @Test fun failedListKeepsBothActionsReachableAtTheRequiredSizes() {
@@ -390,15 +469,15 @@ class StoreGuideTest {
         try {
             screen.device.executeShellCommand("settings put system accelerometer_rotation 1")
             if (screen.context.resources.configuration.smallestScreenWidthDp >= 600) {
-                checkFailedList("tablet", "ko", 1f, tip = true, stacked = true)
+                checkFailedList("tablet", "ko", 1f, stacked = true)
                 return
             }
             DisplaySettings.withPhoneDisplay(screen.device, 1080 to 2400, 420) {
-                checkFailedList("914x411", "ko", 1f, tip = true, stacked = true)
+                checkFailedList("914x411", "ko", 1f, stacked = true)
             }
             DisplaySettings.withPhoneDisplay(screen.device, 720 to 1280, 320) {
-                for (tip in listOf(true, false)) for (scale in listOf(1f, 2f)) for (language in listOf("ko", "en")) {
-                    checkFailedList("640x360", language, scale, tip, stacked = false)
+                for (scale in listOf(1f, 2f)) for (language in listOf("ko", "en")) {
+                    checkFailedList("640x360", language, scale, stacked = false)
                 }
             }
         } finally {
@@ -410,13 +489,13 @@ class StoreGuideTest {
         }
     }
 
-    private fun checkFailedList(size: String, language: String, scale: Float, tip: Boolean, stacked: Boolean) {
-        val case = "$size-$language-$scale-${if (tip) "tip" else "no-tip"}"
+    private fun checkFailedList(size: String, language: String, scale: Float, stacked: Boolean) {
+        val case = "$size-$language-$scale"
         screen.close()
         mainOpen = false
         AppLanguage.set(language)
         screen.device.executeShellCommand("settings put system font_scale $scale")
-        assertTrue(guidePrefs.edit().putBoolean("ended", !tip).putBoolean("store_tip_shown", !tip).putBoolean("play_tip_shown", !tip).commit())
+        assertTrue(guidePrefs.edit().putBoolean("ended", false).putBoolean("store_tip_shown", false).putBoolean("play_tip_shown", false).commit())
         network.catalog.silent = true
         screen.launch(MainActivity::class.java)
         mainOpen = true
@@ -427,7 +506,7 @@ class StoreGuideTest {
         }
         screen.click(storeButton)
         assertTrue("$case: the list failure never showed", screen.within(LIST_FAILURE_MS) { screen.has(By.res("store_unreachable")) })
-        val panel = screen.node(By.res(if (tip) "store_guide" else "store_summary")).visibleBounds
+        val panel = screen.node(By.res("store_summary")).visibleBounds
         val density = screen.context.resources.displayMetrics.density
         val retry = reachable(case, R.string.update_retry, panel, density)
         val import = reachable(case, R.string.import_unipack, panel, density)
@@ -529,6 +608,10 @@ class StoreGuideTest {
 
     private companion object {
         const val GUIDE_PREFS = "first_play_guide"
+        val FIRST_PAD = listOf(R.string.first_play_coach_title_ring, R.string.first_play_coach_title_any)
+        val SIZES = listOf(
+            Triple("914x411", 1080 to 2400, 420), Triple("640x360", 720 to 1280, 320), Triple("1280x800", 1600 to 2560, 320),
+        )
         const val STORE_TITLE = "Offline Store Fixture"
         // The Store gives its list 10 s before saying it failed.
         const val LIST_FAILURE_MS = 20000L

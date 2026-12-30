@@ -373,11 +373,8 @@
     <string name="midi_tab_usb">USB-Geräte</string>
     <string name="midi_tab_apps">Apps auf diesem Telefon</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Pad antippen</string>
 	<string name="first_play_coach_title_ring">Tippen Sie auf das umrandete Pad</string>
 	<string name="first_play_coach_title_any">Tippen Sie auf ein beliebiges Pad</string>
-	<string name="first_play_coach_title_short">Tippen Sie auf ein Pad</string>
-	<string name="first_play_coach_help">Kein Ton?</string>
 	<string name="first_play_coach_close">Schließen</string>
 	<string name="first_play_help_title">Kein Ton?</string>
 	<string name="first_play_help_volume">Erhöhen Sie die Medienlautstärke Ihres Geräts.</string>
@@ -393,12 +390,9 @@
 	<string name="preview_stopped">Angehalten</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Pack holen</string>
-	<string name="first_play_step_open">Öffnen</string>
 	<string name="first_play_store_title">Wählen Sie einen Song, der Ihnen gefällt</string>
-	<string name="first_play_store_body">Tippen Sie in der Liste auf einen, um ihn hier zu laden.</string>
-	<string name="first_play_store_net">Zum Laden von Packs ist eine Internetverbindung nötig.</string>
-	<string name="first_play_store_hide">Tipp ausblenden</string>
+	<string name="first_play_store_get">Laden Sie diesen Song</string>
+	<string name="first_play_store_play">Spielen Sie ihn jetzt</string>
 	<string name="first_play_phrase_hint">Tippe auf das leuchtende Pad</string>
 	<string name="first_play_phrase_done">Gut gespielt!</string>
 	<string name="first_play_phrase_keep">Weiterspielen</string>

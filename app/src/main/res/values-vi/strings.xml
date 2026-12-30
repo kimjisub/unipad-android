@@ -372,11 +372,8 @@
     <string name="midi_tab_usb">Thiết bị USB</string>
     <string name="midi_tab_apps">Ứng dụng trên điện thoại này</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Chạm vào pad</string>
 	<string name="first_play_coach_title_ring">Chạm vào pad có viền</string>
 	<string name="first_play_coach_title_any">Chạm vào pad bất kỳ</string>
-	<string name="first_play_coach_title_short">Chạm vào một pad</string>
-	<string name="first_play_coach_help">Không có âm thanh?</string>
 	<string name="first_play_coach_close">Đóng</string>
 	<string name="first_play_help_title">Không có âm thanh?</string>
 	<string name="first_play_help_volume">Hãy tăng âm lượng nội dung nghe nhìn của thiết bị.</string>
@@ -392,12 +389,9 @@
 	<string name="preview_stopped">Đã dừng</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Lấy pack</string>
-	<string name="first_play_step_open">Mở</string>
 	<string name="first_play_store_title">Chọn bài bạn thích</string>
-	<string name="first_play_store_body">Chạm vào một bài trong danh sách để tải tại đây.</string>
-	<string name="first_play_store_net">Cần kết nối internet để tải pack.</string>
-	<string name="first_play_store_hide">Ẩn mẹo</string>
+	<string name="first_play_store_get">Tải bài này</string>
+	<string name="first_play_store_play">Giờ hãy chơi thử</string>
 	<string name="first_play_phrase_hint">Chạm vào pad đang sáng</string>
 	<string name="first_play_phrase_done">Chơi hay lắm!</string>
 	<string name="first_play_phrase_keep">Chơi tiếp</string>

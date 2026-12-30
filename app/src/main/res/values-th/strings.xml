@@ -372,11 +372,8 @@
     <string name="midi_tab_usb">อุปกรณ์ USB</string>
     <string name="midi_tab_apps">แอปในโทรศัพท์นี้</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">แตะแพด</string>
 	<string name="first_play_coach_title_ring">แตะแพดที่มีกรอบ</string>
 	<string name="first_play_coach_title_any">แตะแพดใดก็ได้</string>
-	<string name="first_play_coach_title_short">ลองแตะแพด</string>
-	<string name="first_play_coach_help">ไม่มีเสียงใช่ไหม</string>
 	<string name="first_play_coach_close">ปิด</string>
 	<string name="first_play_help_title">ไม่มีเสียงใช่ไหม</string>
 	<string name="first_play_help_volume">เพิ่มระดับเสียงสื่อของอุปกรณ์</string>
@@ -392,12 +389,9 @@
 	<string name="preview_stopped">หยุดแล้ว</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">รับแพ็ค</string>
-	<string name="first_play_step_open">เปิด</string>
 	<string name="first_play_store_title">เลือกเพลงที่คุณชอบ</string>
-	<string name="first_play_store_body">แตะเพลงในรายการเพื่อดาวน์โหลดที่นี่</string>
-	<string name="first_play_store_net">ต้องเชื่อมต่ออินเทอร์เน็ตเพื่อดาวน์โหลดแพ็ค</string>
-	<string name="first_play_store_hide">ซ่อนคำแนะนำ</string>
+	<string name="first_play_store_get">ดาวน์โหลดเพลงนี้</string>
+	<string name="first_play_store_play">ลองเล่นเลย</string>
 	<string name="first_play_phrase_hint">แตะแพดที่ไฟติด</string>
 	<string name="first_play_phrase_done">เล่นได้ดีมาก!</string>
 	<string name="first_play_phrase_keep">เล่นต่อ</string>

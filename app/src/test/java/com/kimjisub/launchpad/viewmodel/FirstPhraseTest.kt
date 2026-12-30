@@ -36,6 +36,19 @@ class FirstPhraseTest {
 		assertEquals(3, phrase.played)
 	}
 
+	@Test fun theNextPadsFollowTheGuideLights() {
+		val first = FirstPlayTip.Pad(1, 2)
+		val second = FirstPlayTip.Pad(3, 4)
+		phrase.guideLight(first, on = true)
+		phrase.guideLight(second, on = true)
+		phrase.guideLight(second, on = true)
+		assertEquals(listOf(first, second), phrase.next)
+		phrase.guideLight(first, on = false)
+		assertEquals(listOf(second), phrase.next)
+		phrase.guideLight(null, on = false)
+		assertEquals(emptyList<FirstPlayTip.Pad>(), phrase.next)
+	}
+
 	@Test fun itBeginsOnlyWhenAskedFor() {
 		phrase.begin(3)
 		assertEquals(Stage.OFF, phrase.stage)

@@ -2,7 +2,6 @@ package com.kimjisub.launchpad.activity
 
 import android.Manifest.permission
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -63,20 +62,25 @@ import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
 import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.tool.splitties.browse
+import com.kimjisub.launchpad.ui.compose.GuideOverlay
+import com.kimjisub.launchpad.ui.compose.GuideStep
+import com.kimjisub.launchpad.ui.compose.GuideTarget
 import com.kimjisub.launchpad.ui.compose.MainBrowseLayout
 import com.kimjisub.launchpad.ui.compose.MainPackRow
 import com.kimjisub.launchpad.ui.compose.MainRowShape
 import com.kimjisub.launchpad.ui.compose.PackProblemAction
 import com.kimjisub.launchpad.ui.compose.RowStatus
-import com.kimjisub.launchpad.ui.compose.StoreGuideTipContent
 import com.kimjisub.launchpad.ui.compose.StoreWholeWordText
 import com.kimjisub.launchpad.ui.compose.StorePackAction
 import com.kimjisub.launchpad.ui.compose.StorePackInfoPanel
 import com.kimjisub.launchpad.ui.compose.StoreSummaryPanel
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
+import com.kimjisub.launchpad.ui.compose.guideTarget
 import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import com.kimjisub.launchpad.viewmodel.StoreGuideVisit
+import com.kimjisub.launchpad.viewmodel.StoreGuideVisit.ChosenPack
+import com.kimjisub.launchpad.viewmodel.StoreGuideVisit.Step
 import com.kimjisub.launchpad.viewmodel.StoreViewModel
 import com.kimjisub.launchpad.viewmodel.StoreViewModel.CatalogState
 import org.koin.android.ext.android.inject
@@ -175,7 +179,7 @@ internal fun StoreContent(
 	onPlayPack: (String) -> Unit = {},
 	onShowInLibrary: (String) -> Unit = {},
 	onImportClick: (() -> Unit)? = null,
-	guideVisit: StoreGuideVisit? = null,
+	guideTargets: StoreGuideTargets? = null,
 ) {
 	val context = LocalContext.current
 	val selected = store.selectedItem
@@ -200,12 +204,7 @@ internal fun StoreContent(
 			),
 			panel = { panelModifier ->
 				Crossfade(targetState = selected, label = "panel", modifier = panelModifier) { item ->
-					if (item == null && guideVisit?.tipVisible == true) StoreGuideTipContent(
-						showSteps = true,
-						onHide = guideVisit::hide,
-						offline = !hasInternet(context.getSystemService(ConnectivityManager::class.java)),
-						modifier = Modifier.testTag("store_guide"),
-					) else if (item == null) StoreSummaryPanel(
+					if (item == null) StoreSummaryPanel(
 						packCount = if (loaded) store.storeItems.size else null,
 						downloadedCount = if (loaded) store.storeItems.count { it.downloaded } else null,
 						modifier = Modifier.testTag("store_summary"),
@@ -232,19 +231,55 @@ internal fun StoreContent(
 						onLibraryClick = { item.storeVO.code?.let(onShowInLibrary) },
 						onImportClick = onImportClick ?: {},
 						modifier = Modifier.testTag("store_detail"),
+						actionModifier = if (guideTargets != null) Modifier.guideTarget(guideTargets.action) else Modifier,
 					)
 				}
 			},
 			list = { listModifier, reachesBottom, _ ->
 				val bottom = if (reachesBottom) safeBottom.asPaddingValues().calculateBottomPadding() else 0.dp
 				when {
-					loaded -> StoreList(store, scrollTopKey, bottom, listModifier, guideVisit)
+					loaded -> StoreList(
+						store, scrollTopKey, bottom,
+						if (guideTargets != null) listModifier.guideTarget(guideTargets.list) else listModifier,
+					)
 					store.catalogState == CatalogState.FAILED -> StoreUnreachable(store::retry, onImportClick, listModifier)
 					else -> StoreListLoading(listModifier)
 				}
 			},
 		)
 	}
+}
+
+/** Where the store's list and the chosen pack's round button are, for [StoreGuide]. */
+internal class StoreGuideTargets {
+	val list = GuideTarget()
+	val action = GuideTarget()
+}
+
+/** The first-play guide over the store tab: the list, then the chosen pack's download button, then its play button. */
+@Composable
+internal fun StoreGuide(visit: StoreGuideVisit, store: StoreViewModel, targets: StoreGuideTargets, libraryEmpty: Boolean) {
+	val step = visit.step(
+		chosen = store.selectedItem?.let { ChosenPack(downloaded = it.downloaded, failed = it.failed) },
+		downloading = store.downloading,
+		libraryEmpty = libraryEmpty,
+	)
+	BackHandler(enabled = step != null, onBack = visit::close)
+	val bounds = (if (step == Step.PICK) targets.list else targets.action).bounds
+	GuideOverlay(
+		step = if (step == null || bounds == null) null else GuideStep(
+			targets = listOf(bounds),
+			text = stringResource(
+				when (step) {
+					Step.PICK -> R.string.first_play_store_title
+					Step.GET -> R.string.first_play_store_get
+					Step.PLAY -> R.string.first_play_store_play
+				}
+			),
+			round = step != Step.PICK,
+		),
+		onClose = visit::close,
+	)
 }
 
 private fun StoreItemState.action(): StorePackAction = when {
@@ -255,7 +290,7 @@ private fun StoreItemState.action(): StorePackAction = when {
 }
 
 @Composable
-private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier, guideVisit: StoreGuideVisit?) {
+private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier) {
 	val downloadedText = stringResource(R.string.downloaded)
 	val failedText = stringResource(R.string.failed)
 	val error = MaterialTheme.colorScheme.error
@@ -275,7 +310,7 @@ private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: android
 				isBookmarked = false,
 				isError = false,
 				selected = item.isToggle,
-				onClick = { guideVisit?.onPackPicked(); store.toggle(item) },
+				onClick = { store.toggle(item) },
 				status = when {
 					item.downloading -> RowStatus(
 						text = item.downloadFraction?.let { "${(it * 100).toInt()}%" } ?: item.playText,

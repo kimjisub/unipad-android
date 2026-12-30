@@ -8,11 +8,11 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * The first-pad tip picks its form by the widest piece of its words a line may not break inside.
+ * The guide's bubble takes a place only where the widest piece of its words a line may not break inside fits.
  * Each language's own line-break rules decide those pieces, so a language written without spaces
  * is not measured as one unbreakable sentence.
  */
-class FirstPlayTipLineBreakTest {
+class GuideLineBreakTest {
 
 	private fun strings(folder: String): Map<String, String> {
 		val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/$folder/strings.xml"))
@@ -55,12 +55,12 @@ class FirstPlayTipLineBreakTest {
 
 	private companion object {
 		val TIP_KEYS = setOf(
-			"first_play_step_tap",
 			"first_play_coach_title_ring",
 			"first_play_coach_title_any",
-			"first_play_coach_title_short",
-			"first_play_coach_help",
-			"first_play_coach_close",
+			"first_play_phrase_hint",
+			"first_play_store_title",
+			"first_play_store_get",
+			"first_play_store_play",
 		)
 	}
 }

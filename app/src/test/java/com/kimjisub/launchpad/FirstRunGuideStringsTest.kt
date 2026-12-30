@@ -100,12 +100,11 @@ class FirstRunGuideStringsTest {
 		val GUIDE = listOf("unipack_play")
 		/** The first-play guide's tips, the "No sound?" help, the play menu row and the Settings row. */
 		val FIRST_PLAY = listOf(
-			"first_play_step_tap", "first_play_coach_title_ring", "first_play_coach_title_any", "first_play_coach_title_short",
-			"first_play_coach_help", "first_play_coach_close", "first_play_help_title", "first_play_help_volume",
+			"first_play_coach_title_ring", "first_play_coach_title_any",
+			"first_play_coach_close", "first_play_help_title", "first_play_help_volume",
 			"first_play_help_output", "first_play_help_silent_pads", "first_play_help_back", "first_play_menu_help",
 			"first_play_menu_help_desc", "first_play_set_title",
-			"first_play_step_get", "first_play_step_open", "first_play_store_title", "first_play_store_body",
-			"first_play_store_net", "first_play_store_hide",
+			"first_play_store_title", "first_play_store_get", "first_play_store_play",
 			"first_play_phrase_hint", "first_play_phrase_done", "first_play_phrase_keep", "first_play_phrase_more",
 		)
 		val EMPTY_LIBRARY = listOf(

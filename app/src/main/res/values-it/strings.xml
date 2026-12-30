@@ -374,11 +374,8 @@
     <string name="midi_tab_usb">Dispositivi USB</string>
     <string name="midi_tab_apps">App su questo telefono</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Tocca un pad</string>
 	<string name="first_play_coach_title_ring">Tocca il pad contornato</string>
 	<string name="first_play_coach_title_any">Tocca un pad qualsiasi</string>
-	<string name="first_play_coach_title_short">Tocca un pad per iniziare</string>
-	<string name="first_play_coach_help">Nessun suono?</string>
 	<string name="first_play_coach_close">Chiudi</string>
 	<string name="first_play_help_title">Nessun suono?</string>
 	<string name="first_play_help_volume">Alza il volume multimediale del dispositivo.</string>
@@ -394,12 +391,9 @@
 	<string name="preview_stopped">Fermo</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Ottieni un pack</string>
-	<string name="first_play_step_open">Apri</string>
 	<string name="first_play_store_title">Scegli un brano che ti piace</string>
-	<string name="first_play_store_body">Toccane uno nell\'elenco per scaricarlo qui.</string>
-	<string name="first_play_store_net">Serve una connessione Internet per scaricare i pack.</string>
-	<string name="first_play_store_hide">Nascondi suggerimento</string>
+	<string name="first_play_store_get">Scarica questo brano</string>
+	<string name="first_play_store_play">Ora suonalo</string>
 	<string name="first_play_phrase_hint">Tocca il pad illuminato</string>
 	<string name="first_play_phrase_done">Ben suonato!</string>
 	<string name="first_play_phrase_keep">Continua a suonare</string>

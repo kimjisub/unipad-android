@@ -372,11 +372,8 @@
     <string name="midi_tab_usb">USBデバイス</string>
     <string name="midi_tab_apps">このスマホのアプリ</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">パッドをタップ</string>
 	<string name="first_play_coach_title_ring">枠の付いたパッドをタップしてください</string>
 	<string name="first_play_coach_title_any">どれかのパッドをタップしてください</string>
-	<string name="first_play_coach_title_short">パッドをタップしてください</string>
-	<string name="first_play_coach_help">音が出ませんか？</string>
 	<string name="first_play_coach_close">閉じる</string>
 	<string name="first_play_help_title">音が出ませんか？</string>
 	<string name="first_play_help_volume">端末のメディア音量を上げてください。</string>
@@ -392,12 +389,9 @@
 	<string name="preview_stopped">停止</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">パックを入手</string>
-	<string name="first_play_step_open">開く</string>
 	<string name="first_play_store_title">好きな曲を選びましょう</string>
-	<string name="first_play_store_body">リストでタップすると、ここでダウンロードできます。</string>
-	<string name="first_play_store_net">パックの入手にはインターネット接続が必要です。</string>
-	<string name="first_play_store_hide">ヒントを閉じる</string>
+	<string name="first_play_store_get">この曲をダウンロードしましょう</string>
+	<string name="first_play_store_play">さっそく演奏しましょう</string>
 	<string name="first_play_phrase_hint">光っているパッドをタップ</string>
 	<string name="first_play_phrase_done">いい演奏です！</string>
 	<string name="first_play_phrase_keep">演奏を続ける</string>

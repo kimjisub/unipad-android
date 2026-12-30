@@ -28,6 +28,10 @@ class FirstPhrase(private val guide: FirstPlayGuide?) {
 	var total by mutableIntStateOf(0)
 		private set
 
+	/** The pads step practice lights now: the ones to press next. */
+	var next by mutableStateOf(emptyList<FirstPlayTip.Pad>())
+		private set
+
 	val playing: Boolean get() = stage == Stage.PLAYING
 	val onScreen: Boolean get() = playing || stage == Stage.DONE
 
@@ -46,6 +50,15 @@ class FirstPhrase(private val guide: FirstPlayGuide?) {
 	/** The phrase cannot be played after all; nothing was shown, so the guide keeps its own tip. */
 	fun skip() {
 		if (stage == Stage.WAITING) stage = Stage.OFF
+	}
+
+	/** A guide light went on or off at [pad]; a null pad is all of them going off. */
+	fun guideLight(pad: FirstPlayTip.Pad?, on: Boolean) {
+		next = when {
+			pad == null -> emptyList()
+			on -> next - pad + pad
+			else -> next - pad
+		}
 	}
 
 	/** A lit pad was pressed. True when it was the phrase's last one. */

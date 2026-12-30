@@ -146,6 +146,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -188,12 +189,12 @@ import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.service.BackgroundPlayService
 import com.kimjisub.launchpad.ui.compose.LogoLedImage
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
-import com.kimjisub.launchpad.ui.compose.FirstPhrasePanel
-import com.kimjisub.launchpad.ui.compose.FirstPlayTipForm
-import com.kimjisub.launchpad.ui.compose.FirstPlayTipOutline
-import com.kimjisub.launchpad.ui.compose.FirstPlayTipText
+import com.kimjisub.launchpad.ui.compose.FirstPhraseDone
+import com.kimjisub.launchpad.ui.compose.FirstPhraseProgress
+import com.kimjisub.launchpad.ui.compose.GuideOverlay
+import com.kimjisub.launchpad.ui.compose.GuideStep
+import com.kimjisub.launchpad.ui.compose.GuideTarget
 import com.kimjisub.launchpad.ui.compose.SoundHelpDialog
-import com.kimjisub.launchpad.ui.compose.firstPlayTipOutlineOutset
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.Log.log
@@ -213,6 +214,8 @@ import com.kimjisub.launchpad.ui.compose.PressOverlayIconButton
 import com.kimjisub.launchpad.ui.compose.PressOverlayTextButton
 import com.kimjisub.launchpad.ui.compose.WithoutRipple
 import com.kimjisub.launchpad.ui.compose.focusRing
+import com.kimjisub.launchpad.ui.compose.gridCell
+import com.kimjisub.launchpad.ui.compose.guideTarget
 import com.kimjisub.launchpad.ui.theme.PlayPalette
 import com.kimjisub.launchpad.ui.theme.Red
 import com.kimjisub.launchpad.ui.theme.White
@@ -226,6 +229,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
+import com.kimjisub.launchpad.viewmodel.FirstPhrase
+import com.kimjisub.launchpad.viewmodel.FirstPlayTip
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.CHAIN_INDEX_OFFSET
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel.Companion.CIRCLE_ARRAY_SIZE
@@ -295,6 +300,7 @@ class PlayActivity : BaseActivity() {
 	private var indicatorAbove by mutableStateOf(false)
 	/** The first phrase lies in a row above the pads: the space beside them is too narrow for it. */
 	private var phraseAbove by mutableStateOf(false)
+	private val padsTarget = GuideTarget()
 	/**
 	 * The play indicator's box is drawn. Where it fits neither beside nor above the pads it is not, and
 	 * the menu button's "!" alone tells a failure or a lost output. Written while the play screen is measured.
@@ -577,6 +583,8 @@ class PlayActivity : BaseActivity() {
 						finish()
 					} else if (!vm.isOptionWindowVisible && vm.firstPhrase.onScreen) {
 						vm.closeFirstPhrase()
+					} else if (!vm.isOptionWindowVisible && vm.firstPlayTipOnScreen) {
+						vm.firstPlayTip.close()
 					} else if (vm.isOptionWindowVisible) {
 						when (vm.menuPage) {
 							MenuPage.RETRY_CONFIRM -> vm.menuPage = MenuPage.SOUND_FAILURES
@@ -1092,7 +1100,7 @@ class PlayActivity : BaseActivity() {
 									orientation = LinearLayout.VERTICAL
 									layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 								}.also { padsContainer = it } },
-								modifier = Modifier.wrapContentSize().padTouchInput()
+								modifier = Modifier.wrapContentSize().guideTarget(padsTarget).padTouchInput()
 							)
 							AndroidView(
 								factory = { ctx -> LinearLayout(ctx).apply {
@@ -1141,35 +1149,9 @@ class PlayActivity : BaseActivity() {
 							} else {
 								Spacer(Modifier.size(0.dp))
 							}
-							val tip = vm.firstPlayTip
-							// The outline waits for the words that explain it: none before a form is chosen or when none fits.
-							var tipForm by remember { mutableStateOf<FirstPlayTipForm?>(null) }
-							val tipWords = tipForm == FirstPlayTipForm.FULL || tipForm == FirstPlayTipForm.SHORT
-							val tipVisible = vm.firstPlayTipOnScreen
-							if (tipVisible && tip.target != null && tipWords) FirstPlayTipOutline() else Spacer(Modifier.size(0.dp))
-							if (vm.firstPhrase.onScreen) {
-								FirstPhrasePanel(
-									phrase = vm.firstPhrase,
-									wide = phraseAbove,
-									onClose = vm::closeFirstPhrase,
-									onFindSongs = {
-										setResult(RESULT_FIND_SONGS)
-										finish()
-									},
-								)
-							} else if (tipVisible) {
-								FirstPlayTipText(
-									outlined = tip.target != null,
-									onHelp = { vm.soundHelpVisible = true },
-									onClose = tip::close,
-									onForm = {
-										tipForm = it
-										if (it != FirstPlayTipForm.NONE) vm.firstPlayTipTextDrawn()
-									},
-								)
-							} else {
-								Spacer(Modifier.size(0.dp))
-							}
+							// Until the first press the guide's bubble says it all.
+							if (vm.firstPhrase.onScreen && vm.firstPhrase.played > 0) FirstPhraseProgress(vm.firstPhrase, wide = phraseAbove, onClose = vm::closeFirstPhrase)
+							else Spacer(Modifier.size(0.dp))
 							PlayIndicator()
 						},
 						modifier = Modifier.fillMaxSize()
@@ -1229,36 +1211,26 @@ class PlayActivity : BaseActivity() {
 							else measurables[7].measure(Constraints.fixed(width, (width / aspect).toInt()))
 						}
 						val logoLedPlaceable = measurables[8].measure(Constraints.fixed(logoLedBounds.width, logoLedBounds.height))
-						// The outline goes around the target's cell; pads are equal cells in rows of buttonY.
-						val tipTarget = vm.firstPlayTip.target
-						val cellWidth = if (tipTarget == null) 0 else padPlaceable.width / vm.unipack.buttonY.coerceAtLeast(1)
-						val cellHeight = if (tipTarget == null) 0 else padPlaceable.height / vm.unipack.buttonX.coerceAtLeast(1)
-						val outlineOutset = if (tipTarget == null) 0 else firstPlayTipOutlineOutset(minOf(cellWidth, cellHeight), this)
-						val outlinePlaceable = measurables[9].measure(
-							Constraints.fixed(cellWidth + 2 * outlineOutset, cellHeight + 2 * outlineOutset)
-						)
-						// The tip takes the free space left of the pads and of any shown chain strip, clear of the
+						// The free space left of the pads and of any shown chain strip, clear of the
 						// cutout. A strip whose chains are all hidden keeps its size but shows nothing, so it is free.
-						val tipGap = FIRST_PLAY_TIP_GAP.roundToPx()
-						val tipLeft = leftInsetPx + tipGap - paddingPx
+						val sideGap = PLAY_SIDE_GAP.roundToPx()
+						val sideLeft = leftInsetPx + sideGap - paddingPx
 						val chainSides = PlayLayout.chainSides(vm.scbProLightMode.isChecked(), vm.unipack.chain)
-						val tipRight = listOfNotNull(
+						val sideRight = listOfNotNull(
 							IntRect(IntOffset(padX, padY), IntSize(padPlaceable.width, padPlaceable.height)),
 							IntRect(leftPos, IntSize(leftPlaceable.width, leftPlaceable.height)).takeIf { chainSides.left },
 							IntRect(topPos, IntSize(topPlaceable.width, topPlaceable.height)).takeIf { chainSides.top },
 							IntRect(bottomPos, IntSize(bottomPlaceable.width, bottomPlaceable.height)).takeIf { chainSides.bottom },
-						).filter { it.width > 0 && it.height > 0 }.minOfOrNull { it.left }?.minus(tipGap) ?: 0
-						// The first phrase stands closer to the edge and the pads where the space is narrow, and takes
-						// the row above the pads only where there is one (an upright tablet, a tall split screen).
-						val phraseShown = vm.firstPhrase.onScreen
-						val spare = if (phraseShown && tipRight - tipLeft < PHRASE_WIDTH.roundToPx()) PHRASE_SPARE_GAP.roundToPx() else 0
-						val besideLeft = tipLeft - spare
-						val besideWidth = (tipRight + spare - besideLeft).coerceAtLeast(0)
-						val phraseInRow = phraseShown && besideWidth < PHRASE_MIN_WIDTH.roundToPx() && padY >= PHRASE_ROW_HEIGHT.roundToPx()
+						).filter { it.width > 0 && it.height > 0 }.minOfOrNull { it.left }?.minus(sideGap) ?: 0
+						// The first phrase's progress stands in that space, or in the row above the pads where only that
+						// one is wide enough (an upright tablet, a tall split screen).
+						val phraseMin = PHRASE_PROGRESS_MIN.roundToPx()
+						val besideWidth = (sideRight - sideLeft).coerceAtLeast(0)
+						val phraseInRow = besideWidth < phraseMin && padY >= phraseMin
 						if (phraseAbove != phraseInRow) phraseAbove = phraseInRow
-						val tipPlaceable = measurables[10].measure(
+						val phrasePlaceable = measurables[9].measure(
 							Constraints(
-								maxWidth = if (phraseInRow) (constraints.maxWidth - tipLeft - rightInsetPx - tipGap).coerceAtLeast(0) else besideWidth,
+								maxWidth = if (phraseInRow) (constraints.maxWidth - sideLeft - rightInsetPx - sideGap).coerceAtLeast(0) else besideWidth,
 								maxHeight = constraints.maxHeight,
 							)
 						)
@@ -1272,25 +1244,25 @@ class PlayActivity : BaseActivity() {
 						// Where that space is too narrow it takes the left end of the row above them, in its short
 						// form and clear of the logo, the menu column and the cutout; where that row is too low for
 						// it as well, it is not drawn. Its announcer is placed in every case.
-						val indicatorWidth = tipRight - tipLeft
+						val indicatorWidth = sideRight - sideLeft
 						val beside = indicatorWidth >= PLAY_INDICATOR_MIN_WIDTH.roundToPx()
 						if (indicatorAbove == beside) indicatorAbove = !beside
 						val indicatorPlaceable = if (beside) {
 							if (!indicatorDrawn) indicatorDrawn = true
-							measurables[11].measure(Constraints(maxWidth = indicatorWidth, maxHeight = constraints.maxHeight))
+							measurables[10].measure(Constraints(maxWidth = indicatorWidth, maxHeight = constraints.maxHeight))
 						} else {
-							val rowHeight = above - tipGap
+							val rowHeight = above - sideGap
 							val rowRight = listOfNotNull(
 								logoPlaceable?.let { IntRect(IntOffset(logoRight - it.width, logoTop), IntSize(it.width, it.height)) },
 								IntRect(chromePos, IntSize(chromePlaceable.width, chromePlaceable.height)),
 								logoLedBounds,
-							).filter { it.width > 0 && it.height > 0 && it.top < rowHeight && it.bottom > 0 && it.right > tipLeft }
-								.minOfOrNull { it.left - tipGap }
-								?: (constraints.maxWidth - (rightInsetPx - paddingPx).coerceAtLeast(0) - tipGap)
-							val placeable = measurables[11].measure(
-								Constraints(maxWidth = (rowRight - tipLeft).coerceAtLeast(0), maxHeight = constraints.maxHeight)
+							).filter { it.width > 0 && it.height > 0 && it.top < rowHeight && it.bottom > 0 && it.right > sideLeft }
+								.minOfOrNull { it.left - sideGap }
+								?: (constraints.maxWidth - (rightInsetPx - paddingPx).coerceAtLeast(0) - sideGap)
+							val placeable = measurables[10].measure(
+								Constraints(maxWidth = (rowRight - sideLeft).coerceAtLeast(0), maxHeight = constraints.maxHeight)
 							)
-							val fits = rowRight > tipLeft && placeable.height <= rowHeight
+							val fits = rowRight > sideLeft && placeable.height <= rowHeight
 							if (indicatorDrawn != fits) indicatorDrawn = fits
 							placeable
 						}
@@ -1304,16 +1276,13 @@ class PlayActivity : BaseActivity() {
 							chromePlaceable.place(chromePos)
 							logoPlaceable?.place(logoRight - logoPlaceable.width, logoTop)
 							logoLedPlaceable.place(logoLedBounds.topLeft)
-							if (tipTarget != null) outlinePlaceable.place(
-								padX + tipTarget.y * cellWidth - outlineOutset,
-								padY + tipTarget.x * cellHeight - outlineOutset,
-							)
-							if (phraseInRow) tipPlaceable.place((constraints.maxWidth - tipPlaceable.width) / 2, 0)
-							else if (besideWidth > 0) tipPlaceable.place(besideLeft, (constraints.maxHeight - tipPlaceable.height) / 2)
-							indicatorPlaceable.place(tipLeft, 0)
+							if (phraseInRow) phrasePlaceable.place((constraints.maxWidth - phrasePlaceable.width) / 2, (padY - phrasePlaceable.height) / 2)
+							else if (besideWidth >= phraseMin) phrasePlaceable.place(sideLeft, (constraints.maxHeight - phrasePlaceable.height) / 2)
+							indicatorPlaceable.place(sideLeft, 0)
 						}
 					}
 				}
+				PlayGuide()
 				AnimatedVisibility(visible = vm.isOptionWindowVisible, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
 					// While the scrim fades out of a closed window, a pad pressed under it plays.
 					Box(
@@ -1346,6 +1315,56 @@ class PlayActivity : BaseActivity() {
 			}
 			PlayAnnouncer()
 		}
+	}
+
+	/**
+	 * The first-play guide over the pads: the first phrase, or the first-pad tip for any other pack. The
+	 * scrim goes with the phrase's first press, so the pack's lights show; the next pad keeps its ring.
+	 * A composable of its own, so a press redraws this and not the play screen.
+	 */
+	@Composable
+	private fun PlayGuide() {
+		val phrase = vm.firstPhrase
+		val menuOpen = vm.isOptionWindowVisible
+		if (phrase.stage == FirstPhrase.Stage.DONE) {
+			var due by remember { mutableStateOf(false) }
+			LaunchedEffect(Unit) {
+				delay(PHRASE_DONE_DELAY_MS)
+				due = true
+			}
+			if (due && !menuOpen && LocalWindowInfo.current.isWindowFocused) FirstPhraseDone(
+				onKeep = vm::closeFirstPhrase,
+				onFindSongs = {
+					setResult(RESULT_FIND_SONGS)
+					finish()
+				},
+			)
+			return
+		}
+		val grid = padsTarget.bounds
+		fun cell(pad: FirstPlayTip.Pad) = grid?.gridCell(pad.x, pad.y, vm.unipack.buttonX, vm.unipack.buttonY)
+		val step = when {
+			menuOpen || grid == null -> null
+			phrase.playing -> GuideStep(
+				targets = phrase.next.mapNotNull(::cell),
+				text = stringResource(string.first_play_phrase_hint).takeIf { phrase.played == 0 },
+				keepClear = grid,
+			)
+			vm.firstPlayTipOnScreen -> {
+				val pad = vm.firstPlayTip.target?.let(::cell)
+				GuideStep(
+					targets = listOf(pad ?: grid),
+					text = stringResource(if (pad != null) string.first_play_coach_title_ring else string.first_play_coach_title_any),
+					keepClear = grid,
+				)
+			}
+			else -> null
+		}
+		GuideOverlay(
+			step = step,
+			onClose = { if (phrase.onScreen) vm.closeFirstPhrase() else vm.firstPlayTip.close() },
+			onShown = vm::firstPlayTipTextDrawn,
+		)
 	}
 
 	/**
@@ -2523,14 +2542,12 @@ class PlayActivity : BaseActivity() {
 	// endregion
 }
 
-/** Between the first-pad tip and the screen edge, and between it and the pads. */
-private val FIRST_PLAY_TIP_GAP = 16.dp
-// The first phrase's own width; with less beside the pads it gives up this much of the gap on each side.
-private val PHRASE_WIDTH = 116.dp
-private val PHRASE_SPARE_GAP = 8.dp
-// Narrower than this it goes above the pads, where that row is at least this high.
-private val PHRASE_MIN_WIDTH = 72.dp
-private val PHRASE_ROW_HEIGHT = 56.dp
+/** Between what stands left of the pads and the screen edge, and between it and the pads. */
+private val PLAY_SIDE_GAP = 16.dp
+// The first phrase's progress is as wide as its 48 dp close button beside the pads, and as high above them.
+private val PHRASE_PROGRESS_MIN = 48.dp
+// How long the light of the phrase's last press plays before the card dims the pads.
+private const val PHRASE_DONE_DELAY_MS = 800L
 // Narrower than this, there is no room for the indicator beside the pads: its red mark is a 48 dp target.
 private val PLAY_INDICATOR_MIN_WIDTH = 48.dp
 // How long the screen reader's "all sounds are ready" stays reachable after it was announced.

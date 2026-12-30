@@ -338,6 +338,7 @@ fun StorePackInfoPanel(
 	onLibraryClick: () -> Unit,
 	onImportClick: () -> Unit,
 	modifier: Modifier = Modifier,
+	actionModifier: Modifier = Modifier,
 ) {
 	PanelSurface(modifier) {
 		Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
@@ -385,20 +386,20 @@ fun StorePackInfoPanel(
 				else -> {}
 			}
 			Spacer(Modifier.weight(1f))
-			StoreActionButton(action, progress, status, onAction)
+			StoreActionButton(action, progress, status, onAction, actionModifier)
 		}
 	}
 }
 
 @Composable
-private fun StoreActionButton(action: StorePackAction, progress: Float?, status: String, onClick: () -> Unit) {
+private fun StoreActionButton(action: StorePackAction, progress: Float?, status: String, onClick: () -> Unit, modifier: Modifier) {
 	val name = when (action) {
 		StorePackAction.PLAY -> stringResource(R.string.unipack_play)
 		StorePackAction.DOWNLOADING -> status
 		else -> stringResource(R.string.download)
 	}
 	Box(
-		Modifier
+		modifier
 			.size(MainPlaySize)
 			.focusRing(CircleShape)
 			.clip(CircleShape)

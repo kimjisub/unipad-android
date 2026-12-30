@@ -374,11 +374,8 @@
     <string name="midi_tab_usb">USB 设备</string>
     <string name="midi_tab_apps">本机应用</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">点按打击垫</string>
 	<string name="first_play_coach_title_ring">点按带边框的打击垫</string>
 	<string name="first_play_coach_title_any">点按任意打击垫</string>
-	<string name="first_play_coach_title_short">点按一个打击垫</string>
-	<string name="first_play_coach_help">没有声音？</string>
 	<string name="first_play_coach_close">关闭</string>
 	<string name="first_play_help_title">没有声音？</string>
 	<string name="first_play_help_volume">请调高设备的媒体音量。</string>
@@ -394,12 +391,9 @@
 	<string name="preview_stopped">已停止</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">获取包</string>
-	<string name="first_play_step_open">打开</string>
 	<string name="first_play_store_title">选一首你喜欢的歌</string>
-	<string name="first_play_store_body">在列表中点按一首，即可在这里下载。</string>
-	<string name="first_play_store_net">需要连接互联网才能获取包。</string>
-	<string name="first_play_store_hide">隐藏提示</string>
+	<string name="first_play_store_get">下载这首歌</string>
+	<string name="first_play_store_play">现在来演奏吧</string>
 	<string name="first_play_phrase_hint">点按亮起的打击垫</string>
 	<string name="first_play_phrase_done">弹得不错！</string>
 	<string name="first_play_phrase_keep">继续演奏</string>

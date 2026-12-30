@@ -110,7 +110,9 @@ class PlayActivityViewModelFirstPhraseTest {
 	}
 
 	private fun awaitLit(pad: Pair<Int, Int>) =
-		until("pad $pad is not the only one lit: ${lit()}") { lit() == setOf(pad.first - 1 to pad.second - 1) }
+		until("pad $pad is not the only one lit: ${lit()}") { 
+			lit() == setOf(pad.first - 1 to pad.second - 1) && vm.firstPhrase.next == listOf(FirstPlayTip.Pad(pad.first - 1, pad.second - 1))
+		}
 
 	private val song = (1..14).map { (it - 1) % 7 + 1 to 1 }
 
@@ -119,6 +121,7 @@ class PlayActivityViewModelFirstPhraseTest {
 		until("the practice run did not end") { !vm.autoPlayRunning }
 		assertEquals(PlayMode.None, vm.playMode)
 		assertEquals("A guide light stayed on", emptySet<Pair<Int, Int>>(), lit())
+		assertEquals("The guide still points at a pad", emptyList<FirstPlayTip.Pad>(), vm.firstPhrase.next)
 		assertFalse(vm.autoPlayControlVisible)
 		assertFalse(vm.scbAutoPlay.checked)
 		assertFalse("The first-pad tip must not follow the phrase", vm.firstPlayTip.visible)

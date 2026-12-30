@@ -194,6 +194,7 @@ class MainActivity : BaseActivity() {
 
 	// Compose state
 	private var storeGuideVisit by mutableStateOf<StoreGuideVisit?>(null)
+	private val storeGuideTargets = StoreGuideTargets()
 	private val unipackList = mutableStateListOf<UniPackItem>()
 	private var selectedItem by mutableStateOf<UniPackItem?>(null)
 	private var lastPlayPath by mutableStateOf<String?>(null)
@@ -352,7 +353,7 @@ class MainActivity : BaseActivity() {
 		if (mainTab == MainTab.STORE) {
 			store.open()
 			if (savedInstanceState?.getBoolean(STATE_STORE_TIP) == true) {
-				storeGuideVisit = StoreGuideVisit(firstPlayGuide, fromGuide = true, restoredTip = true)
+				storeGuideVisit = StoreGuideVisit(firstPlayGuide, fromGuide = true, restored = true)
 			}
 		}
 
@@ -590,7 +591,7 @@ class MainActivity : BaseActivity() {
 		} else false
 	}
 
-	/** Only the empty library's Store action starts the store's first-play tip. */
+	/** Only the empty library's Store action starts the store's part of the first-play guide. */
 	private fun openStore(fromGuide: Boolean) {
 		storeGuideVisit = StoreGuideVisit(firstPlayGuide, fromGuide)
 		store.toggle(null)
@@ -606,7 +607,6 @@ class MainActivity : BaseActivity() {
 	private fun selectTab(tab: MainTab) {
 		// A running transfer cannot be left, as when it was a screen of its own.
 		if (transferScreen == true) return
-		if (mainTab == MainTab.STORE) storeGuideVisit?.onPackPicked()
 		if (tab == mainTab) {
 			when (tab) {
 				MainTab.LIBRARY -> scrollToTopTrigger++
@@ -615,7 +615,7 @@ class MainActivity : BaseActivity() {
 			}
 			return
 		}
-		if (tab == MainTab.STORE) store.open()
+		if (tab == MainTab.STORE) store.open() else storeGuideVisit?.leave()
 		// The preview belongs to the library's chosen row: another tab ends it, as dragging the list does.
 		if (tab != MainTab.LIBRARY) preview?.stop()
 		mainTab = tab
@@ -644,7 +644,7 @@ class MainActivity : BaseActivity() {
 	override fun onSaveInstanceState(outState: Bundle) {
 		super.onSaveInstanceState(outState)
 		outState.putString(STATE_TAB, mainTab.name)
-		outState.putBoolean(STATE_STORE_TIP, storeGuideVisit?.tipVisible == true)
+		outState.putBoolean(STATE_STORE_TIP, storeGuideVisit?.active == true)
 	}
 
 	// MIDI navigation
@@ -925,11 +925,14 @@ class MainActivity : BaseActivity() {
 						MainTab.LIBRARY -> LibraryTab(onStoreClick, onLoadUniPackClick, onItemClick, onPlayClick)
 						MainTab.STORE -> StoreContent(
 							store = store,
-							guideVisit = storeGuideVisit.takeIf { unipackList.isEmpty() },
+							guideTargets = storeGuideTargets,
 							onBackClick = null,
 							onDownloadStarted = notificationPermission::askIfUnanswered,
 							scrollTopKey = storeScrollTopTrigger,
-							onPlayPack = { code -> openStorePack(code, play = true) },
+							onPlayPack = { code ->
+								storeGuideVisit?.leave()
+								openStorePack(code, play = true)
+							},
 							onShowInLibrary = { code -> openStorePack(code, play = false) },
 							onImportClick = onLoadUniPackClick,
 							modifier = Modifier.testTag("main_store"),
@@ -949,6 +952,9 @@ class MainActivity : BaseActivity() {
 					}
 				}
 			}
+		}
+		storeGuideVisit?.let { visit ->
+			if (mainTab == MainTab.STORE) StoreGuide(visit, store, storeGuideTargets, libraryEmpty = unipackList.isEmpty())
 		}
 	}
 
