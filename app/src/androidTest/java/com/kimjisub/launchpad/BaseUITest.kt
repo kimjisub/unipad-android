@@ -2,9 +2,12 @@ package com.kimjisub.launchpad
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Point
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -639,6 +642,35 @@ abstract class BaseUITest {
             return block()
         } finally {
             configurator.waitForIdleTimeout = previous
+        }
+    }
+
+    /**
+     * Hold a finger on [point] while [block] runs, then lift it. UiObject2.longClick returns only after
+     * lifting the finger and waiting for the screen to settle, so what a press shows only for a moment
+     * can be gone before the first look; [block] looks while the press lasts.
+     */
+    protected fun <T> whilePressing(point: Point, block: () -> T): T {
+        val x = point.x.toFloat()
+        val y = point.y.toFloat()
+        val downTime = SystemClock.uptimeMillis()
+        injectTouch(MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0))
+        try {
+            return block()
+        } finally {
+            injectTouch(MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0))
+        }
+    }
+
+    private fun injectTouch(event: MotionEvent) {
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        try {
+            assertTrue(
+                "Touch could not be injected",
+                InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true)
+            )
+        } finally {
+            event.recycle()
         }
     }
 
