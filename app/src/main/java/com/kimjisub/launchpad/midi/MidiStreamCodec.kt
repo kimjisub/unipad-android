@@ -2,7 +2,7 @@ package com.kimjisub.launchpad.midi
 
 /**
  * A MIDI 1.0 byte stream has no USB cable/CIN header. Stores at most one incomplete message: a channel
- * message, or a SysEx of up to [SHORT_SYSEX] data bytes, which [sysEx] receives without F0 and F7. A
+ * message, or a SysEx of up to [LONGEST_SYSEX] data bytes, which [sysEx] receives without F0 and F7. A
  * longer SysEx, or one cut off by another status byte, is dropped; real-time bytes inside it are skipped.
  */
 internal class MidiStreamDecoder(
@@ -11,8 +11,8 @@ internal class MidiStreamDecoder(
 ) {
 	private var status = 0
 	private var first = -1
-	private val sysExData = ByteArray(SHORT_SYSEX)
-	/** -1 outside a SysEx; past [SHORT_SYSEX] once it is too long to keep. */
+	private val sysExData = ByteArray(LONGEST_SYSEX)
+	/** -1 outside a SysEx; past [LONGEST_SYSEX] once it is too long to keep. */
 	private var sysExSize = -1
 
 	@Synchronized
@@ -22,15 +22,15 @@ internal class MidiStreamDecoder(
 			val value = bytes[i].toInt() and 0xff
 			if (value >= 0xf8) continue
 			if (value >= 0x80) {
-				if (value == 0xf7 && sysExSize in 0..SHORT_SYSEX) sysEx(sysExData.copyOf(sysExSize))
+				if (value == 0xf7 && sysExSize in 0..LONGEST_SYSEX) sysEx(sysExData.copyOf(sysExSize))
 				sysExSize = if (value == 0xf0) 0 else -1
 				status = if (value < 0xf0) value else 0
 				first = -1
 				continue
 			}
 			if (sysExSize >= 0) {
-				if (sysExSize < SHORT_SYSEX) sysExData[sysExSize] = value.toByte()
-				if (sysExSize <= SHORT_SYSEX) sysExSize++
+				if (sysExSize < LONGEST_SYSEX) sysExData[sysExSize] = value.toByte()
+				if (sysExSize <= LONGEST_SYSEX) sysExSize++
 				continue
 			}
 			when (status shr 4) {
@@ -50,7 +50,8 @@ internal class MidiStreamDecoder(
 	}
 
 	companion object {
-		const val SHORT_SYSEX = 16
+		/** Long enough for a Launchpad MK2 light message for all 80 buttons ([Mk2LightSysEx]). */
+		const val LONGEST_SYSEX = Mk2LightSysEx.LONGEST
 	}
 }
 

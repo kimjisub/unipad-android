@@ -72,14 +72,11 @@ result, duplicate result or failure still fails the run. Without a device API, a
 Run this case on an API 33+ phone when one is available; an emulator compatibility check does
 not replace that phone check.
 
-The connected XML reporter can write a JUnit assumption as a failure. The checker recognizes
-only the exact platform-locale assumption for the name and device APIs below. It reports the
-original XML failure count alongside the separate skip count. Any other exception, including
-an additional cleanup failure, remains a failure.
+The connected XML reporter writes the JUnit assumption as a skip and Gradle succeeds. An
+assumption written as a failure (as the reporter of Android Gradle plugin 9.4 did) stays a failure.
 The connected runner preserves every nonzero Gradle exit as a failed run, even when the XML
-contains only allowed assumptions. It records the original `connected_gradle_exit_code` in
+contains only allowed skips. It records the original `connected_gradle_exit_code` in
 `ui-status.txt`. Failed device restoration also fails the run.
-Missing or inconsistent XML totals also keep the run failed.
 
 | Test | Below API 33 | Reason |
 |---|---|---|
@@ -476,6 +473,10 @@ lock of 270 degrees it left made a later tablet bar test refuse to change the de
 display that does not return within 10 seconds fails the closing test, naming what it read. Screens
 closed inside a display change that locks the rotation itself (`DisplaySettings.with` with a
 rotation) leave the lock to that change, which puts back the lock it found when it ends.
+A run started with `./gradlew` alone from a lock other than the natural rotation fails at the first
+close: the lock holds, but a phone's home screen in front shows only the natural rotation, and the
+failure says so. `scripts/ci-connected-tests.sh` moves such a lock to the natural rotation before
+the run and puts it back afterwards.
 
 `DisplayOverlays` switches the emulated navigation mode and display cutout,
 `emptyLibraryGuideStaysClearOfGestureNavigation` sets the largest font size, and the tablet tests in
@@ -494,7 +495,9 @@ by hand in the device's Settings app, rotating the same screens without switchin
 on Android 13 and 14, so this came from the test's own overlay switching, not from the app.
 On Samsung Android 12 phones, the navigation fixture also saves and restores
 `navigation_bar_gesture_while_hidden`: selecting an AOSP overlay alone changes bar resources
-without selecting Samsung's gesture mode. The same mode and rendered-inset checks still apply.
+without selecting Samsung's gesture mode. A run stopped inside the fixture leaves both; the
+repository runners record them before the run and write them back afterwards
+([device preparation](../../../../../../../../scripts/DEVICE_SETTINGS.md)). The same mode and rendered-inset checks still apply.
 Tablet-density checks below API 33 use the existing size-and-density helper; API 33+ keeps its
 window-configuration wait.
 

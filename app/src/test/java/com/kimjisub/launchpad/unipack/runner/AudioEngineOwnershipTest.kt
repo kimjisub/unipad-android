@@ -196,9 +196,20 @@ class AudioEngineOwnershipTest {
 		}, ownership, stream, lengthMs = 10_000)
 		preview.start()
 		assertTrue(heard.await(5, TimeUnit.SECONDS))
+		// The first sound can play before the second (read five seconds ahead) is prepared; a stop in
+		// between rightly drops the second unloaded, so the callers' "both released" needs it loaded first.
+		awaitEvent(engine, "load 1.wav")
 		preview.stop(packPath)
 		awaitStream()
 		assertTrue(engine.open)
+	}
+
+	private fun awaitEvent(engine: PackPreviewTest.PreviewEngine, event: String) {
+		val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+		while (event !in engine.events) {
+			assertTrue("$event never came: ${engine.events}", System.nanoTime() < deadline)
+			Thread.sleep(1)
+		}
 	}
 
 	@Test

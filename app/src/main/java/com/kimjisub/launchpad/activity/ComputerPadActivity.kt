@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.kimjisub.launchpad.midi.Mk2Layout
+import com.kimjisub.launchpad.midi.PadLight
 import com.kimjisub.launchpad.midi.PeripheralDevice
 import com.kimjisub.launchpad.midi.UsbPeripheralConnection
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
@@ -90,7 +91,7 @@ internal class ComputerPadController(
 ) {
 	data class Connected(val device: String, val pressPort: String, val lightPort: String?)
 
-	val colors = mutableStateListOf<Int>().apply { repeat(Mk2Layout.SIZE) { add(0) } }
+	val colors = mutableStateListOf<PadLight>().apply { repeat(Mk2Layout.SIZE) { add(PadLight.OFF) } }
 	val pressed = mutableStateListOf<Boolean>().apply { repeat(Mk2Layout.SIZE) { add(false) } }
 	var deviceId by mutableStateOf<Int?>(null)
 	var pressPort by mutableStateOf<Int?>(null)

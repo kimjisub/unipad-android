@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.midi
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.media.midi.MidiDevice
 import android.media.midi.MidiDeviceInfo
 import android.media.midi.MidiManager
@@ -55,6 +56,7 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 
 /**
  * The computer pad screen against real Android MIDI ports of a test-only virtual peer, which
@@ -299,6 +301,32 @@ class ComputerPadScreenTest {
 		compose.onNodeWithTag(ComputerPadTags.STATUS).assertTextEquals(context.getString(R.string.computer_pad_port_open))
 	}
 
+	/**
+	 * Light show software for a Launchpad MK2, Amethyst among them, lights the pads with RGB SysEx
+	 * (0Bh, each color 0 to 63) and turns them all off with set-all color 0 (0Eh 00h).
+	 */
+	@Test fun launchpadMk2RgbSysExDrawsEachColorAndSetAllZeroTurnsEveryPadOff() {
+		open()
+		val sent = linkedMapOf(
+			0 to listOf(63, 0, 0), 9 to listOf(0, 63, 0), 18 to listOf(0, 0, 63), 27 to listOf(63, 32, 0),
+			64 to listOf(63, 0, 63), 72 to listOf(0, 63, 63),
+		)
+		val drawn = mapOf(0 to 0xFFFF0000, 9 to 0xFF00FF00, 18 to 0xFF0000FF, 27 to 0xFFFF8200, 64 to 0xFFFF00FF, 72 to 0xFF00FFFF)
+		val off = (0 until Mk2Layout.SIZE).associateWith { 0 }
+		computerSends(*launchpadMk2(0x0b, *sent.flatMap { (index, rgb) -> listOf(Mk2Layout.address(index)!!.number) + rgb }.toIntArray()))
+		compose.waitUntil(5000) { sent.keys.all { lightOf(it) != 0 } }
+		// Each RGB light is read as the closest palette color number.
+		awaitDescriptions(sent.keys.associateWith { lightOf(it) })
+		val screen = screenshot()
+		for ((index, argb) in drawn) assertDrawn(screen, index, argb)
+		capture("mk2_rgb_sysex_lit")
+		computerSends(*launchpadMk2(0x0e, 0))
+		awaitDescriptions(off)
+		val dark = screenshot()
+		for ((index, argb) in drawn) assertDrawn(dark, index, argb, expected = false)
+		capture("mk2_rgb_sysex_all_off")
+	}
+
 	@Test fun aScreenReaderReadsRowColumnNumberAndLightAndItsClickIsAPressReleasePair() {
 		open()
 		val node = compose.onNodeWithContentDescriptionOf(9)
@@ -390,6 +418,38 @@ class ComputerPadScreenTest {
 	private fun capture(name: String) {
 		compose.waitForIdle()
 		TestCaptures.screenshot(UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()), "computer_pad/$name.png")
+	}
+
+	private fun launchpadMk2(command: Int, vararg data: Int) = intArrayOf(0xf0, 0x00, 0x20, 0x29, 0x02, 0x18, command, *data, 0xf7)
+
+	/** Sends [bytes] to the screen's light port as the computer would. */
+	private fun computerSends(vararg bytes: Int) {
+		val packet = byteArrayOf(4) + ByteArray(bytes.size) { bytes[it].toByte() }
+		observer.openInputPort(1)!!.use { it.send(packet, 0, packet.size) }
+	}
+
+	/** Waits until the screen reader is told each light; the screen copies lights once a frame. */
+	private fun awaitDescriptions(expected: Map<Int, Int>) = compose.waitUntil(5000) {
+		expected.all { (index, color) ->
+			compose.onAllNodes(hasContentDescription(cellDescription(context.resources, index, color))).fetchSemanticsNodes().isNotEmpty()
+		}
+	}
+
+	private fun screenshot(): Bitmap {
+		compose.waitForIdle()
+		return InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()!!.copy(Bitmap.Config.ARGB_8888, false)
+	}
+
+	/** Reads the pad's fill above its number label, inside both the square and the round buttons. */
+	private fun assertDrawn(screen: Bitmap, index: Int, argb: Long, expected: Boolean = true) {
+		val grid = compose.onNodeWithTag(ComputerPadTags.GRID).fetchSemanticsNode()
+		val pitch = minOf(grid.size.width, grid.size.height) / PadGridGeometry.CELLS.toFloat()
+		val (row, column) = PadGridGeometry.position(index)
+		val x = (grid.positionOnScreen.x + (column + 0.5f) * pitch).toInt()
+		val y = (grid.positionOnScreen.y + (row + 0.22f) * pitch).toInt()
+		val pixel = screen.getPixel(x, y)
+		val close = listOf(16, 8, 0).all { shift -> abs((pixel shr shift and 255) - (argb shr shift and 255).toInt()) <= 8 }
+		assertEquals("pad $index at ($x, $y) is #%06x".format(pixel and 0xffffff), expected, close)
 	}
 
 	private fun gridWidth() = compose.onNodeWithTag(ComputerPadTags.GRID).fetchSemanticsNode().size.width

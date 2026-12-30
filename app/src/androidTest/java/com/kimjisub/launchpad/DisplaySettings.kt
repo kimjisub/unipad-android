@@ -326,10 +326,23 @@ internal object DisplaySettings {
             }
             SystemClock.sleep(ROTATION_READ_POLL_MS)
         }
-        throw AssertionError(
-            "Display did not return to the rotation lock $locked the test began with within ${APPLY_TIMEOUT_MS}ms " +
-                "after its screens closed (last read: lock $current, display rotation ${shown()}, after $writes writes)",
-        )
+        throw AssertionError(restoreLockedRotationFailure(locked, current, shown(), writes))
+    }
+
+    /**
+     * Why [restoreLockedRotation] gave up. With the lock read back as [locked] but the display not
+     * showing it, the screen in front after the test's screens closed does not turn to a lock other
+     * than the natural rotation: a phone's home screen shows only that rotation. A run started from
+     * such a lock with `./gradlew` alone ends every test this way; `scripts/ci-connected-tests.sh`
+     * moves the lock to the natural rotation before the run and puts it back afterwards.
+     */
+    internal fun restoreLockedRotationFailure(locked: Int, current: Int?, shown: Int, writes: Int): String {
+        val failure = "Display did not return to the rotation lock $locked the test began with within ${APPLY_TIMEOUT_MS}ms " +
+            "after its screens closed (last read: lock $current, display rotation $shown, after $writes writes)"
+        if (current != locked || shown == locked || locked == Surface.ROTATION_0) return failure
+        return "$failure: the lock holds, but the screen left in front after the test's screens closed does not " +
+            "turn to it, as a phone's home screen shows only the natural rotation. Start the run with auto-rotate on " +
+            "or the rotation locked to the natural one; scripts/ci-connected-tests.sh does this itself"
     }
 
     /**
