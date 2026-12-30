@@ -390,7 +390,7 @@
 
 	<!-- First-play store tip and catalogue failure -->
 	<string name="first_play_store_title">好きな曲を選びましょう</string>
-	<string name="first_play_store_get">この曲をダウンロードしましょう</string>
+	<string name="first_play_store_get">この曲をダウンロード</string>
 	<string name="first_play_store_play">さっそく演奏しましょう</string>
 	<string name="first_play_phrase_hint">光っているパッドをタップ</string>
 	<string name="first_play_phrase_done">いい演奏です！</string>

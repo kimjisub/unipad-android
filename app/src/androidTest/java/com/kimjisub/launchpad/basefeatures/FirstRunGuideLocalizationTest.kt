@@ -74,6 +74,7 @@ class FirstRunGuideLocalizationTest {
                 val keys = listOf(R.string.first_play_store_get, R.string.guide_download_new, R.string.guide_import_external)
                 screen.node(By.text(context.getString(keys.first())).hasAncestor(By.res("guide_bubble")))
                 SystemClock.sleep(400) // The scrim fades in.
+                compose.waitForIdle() // Under the Compose rule the ring follows a late layout only now.
                 screen.capture("first-guide-$language-default")
                 if (language != "en") keys.forEach { key ->
                     assertNotEquals("Guide must not fall back to English: $key", english.getString(key), context.getString(key))
