@@ -358,6 +358,7 @@ class MainActivity : BaseActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		turnWithDeviceOnCoverScreen()
 		configureSearchWindowInsets(window)
 		savedInstanceState?.getString(STATE_TAB)?.let { saved ->
 			mainTab = MainTab.entries.firstOrNull { it.name == saved } ?: MainTab.LIBRARY
@@ -947,6 +948,7 @@ class MainActivity : BaseActivity() {
 			modifier = Modifier
 				.fillMaxSize()
 				.background(MaterialTheme.colorScheme.background)
+				.belowCoverScreenCamera()
 				.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal))
 				.semantics { testTagsAsResourceId = true },
 		) {

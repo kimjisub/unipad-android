@@ -453,6 +453,7 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `BackupFolderTest.themeImportWithoutFilePickerStaysOpen` | With the file pickers disabled, theme ZIP import leaves the theme screen open. |
 | `BackupFolderTest.packImportWithoutFilePickerStaysOpen` | With the file picker disabled, Import leaves Main open. |
 | `ThemeTest.testThemeActivityNavigation` | Open themes, apply an available alternate theme, open Add, and return; restore original theme. Refetch Apply during preview recomposition and require the stored selection within the existing deadline. |
+| `CoverScreenOrientationDeviceTest.screensTurnWithTheDeviceOnlyOnACoverScreen` | Main, settings, MIDI connection, theme and store each ask for sensor landscape on a phone. On a sideways foldable emulator (Android 16 QPR2 or later, which lists the built-in screens) each is opened folded, unfolded and folded again: folded it leaves the orientation to the device, unfolded it asks for landscape. |
 | `ThemePreviewLayoutTest.narrowPreviewShowsEveryChainButton` | In a 180 × 260 dp preview, all eight chain buttons and the full pad grid fit beside the logo. |
 | `ThemePreviewLayoutTest.widePreviewShowsTheWholeLogo` | In a 320 × 120 dp preview, pads and chains fit without covering or clipping the logo. |
 | `ThemePreviewLayoutTest.squarePreviewShowsPadsChainsAndLogo` | In a 220 × 220 dp preview, pads, chains and logo stay fully inside the preview. |

@@ -112,6 +112,7 @@ class MidiSelectActivity : BaseActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		turnWithDeviceOnCoverScreen()
 		setContent {
 			UniPadTheme {
 				MidiConnectContent(onClose = { finish() })
