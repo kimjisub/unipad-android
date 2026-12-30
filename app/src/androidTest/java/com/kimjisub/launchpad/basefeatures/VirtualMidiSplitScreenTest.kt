@@ -18,6 +18,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.R
@@ -184,18 +185,10 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		val stopLabel = Pattern.compile(Pattern.quote(screen.context.getString(R.string.background_play_stop)), Pattern.CASE_INSENSITIVE)
 		try {
 			assertTrue("The notification shade did not open", screen.device.openNotification())
-			val shown = checkNotNull(screen.device.wait(Until.findObject(By.text(title)), 10_000)) {
-				"The notification shade does not show the pack's notification"
-			}
+			val shown = whereATapReachesIt(By.text(title), "the pack's notification")
 			// A low-priority notification can be collapsed, hiding its action until it is expanded.
-			checkNotNull(screen.device.findObject(By.text(stopLabel)) ?: run {
-				expandNotification(shown)
-				screen.device.wait(Until.findObject(By.text(stopLabel)), 5_000)
-			}) {
-				screen.capture("background-play-notification-without-stop")
-				"The notification shows no Stop"
-			}
-			val stop = stopWhereATapReachesIt(stopLabel)
+			if (!screen.device.hasObject(By.text(stopLabel))) expandNotification(shown)
+			val stop = whereATapReachesIt(By.text(stopLabel), "the notification's Stop")
 			screen.capture("background-play-notification")
 			stop.click()
 			assertBackgroundPlayEnded("tapping Stop in the notification shade")
@@ -400,8 +393,9 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		assertPlaysPress("returning")
 	}
 
+	// The split can stand upright or on its side ([enterSplitScreen]); either way the display must turn.
 	@Test fun rotatingWhileHeldLeavesNothingStuck() = changeWindowWhileHeld("rotating") {
-		screen.device.setOrientationLeft()
+		if (screen.device.isNaturalOrientation) screen.device.setOrientationLeft() else screen.device.setOrientationNatural()
 	}
 
 	@Test fun resizingWhileHeldLeavesNothingStuck() = changeWindowWhileHeld("resizing the display", restore = {
@@ -439,30 +433,35 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 
 	private fun hideByHome() = screen.goHome { screen.onMain { !vm.screenVisible } }
 
-	/** Expands the notification showing [title] by its expand button, or by pulling it down. */
 	/**
-	 * The notification's Stop where a tap reaches it. Below other notifications, an expanded one can
-	 * leave Stop under the shade's footer (Android 9 Samsung), where a tap lands on the footer; the
-	 * list is then pushed up, slowly so it scrolls rather than closing the shade, until Stop is clear.
+	 * [what] in the open notification shade, where a tap reaches it. Below other notifications it
+	 * starts past the shade's edge, where it cannot be found at all, or under the shade's footer
+	 * (Android 9 Samsung), where a tap lands on the footer. The list is then pushed up, slowly so it
+	 * scrolls rather than closing the shade, until [what] is clear or the list has reached its end,
+	 * where nothing lies under the footer.
 	 */
-	private fun stopWhereATapReachesIt(label: Pattern): UiObject2 {
+	private fun whereATapReachesIt(selector: BySelector, what: String): UiObject2 {
 		val height = screen.device.displayHeight
-		val minHeight = (24 * screen.context.resources.displayMetrics.density).toInt()
-		var bounds: android.graphics.Rect? = null
-		repeat(5) {
-			val stop = checkNotNull(screen.device.wait(Until.findObject(By.text(label)), 5_000)) {
-				"The notification's Stop disappeared while scrolling the shade (last at $bounds)"
-			}
-			val at = stop.visibleBounds.also { bounds = it }
-			if (at.height() >= minHeight && at.bottom <= height * 3 / 4) return stop
+		val minHeight = (16 * screen.context.resources.displayMetrics.density).toInt()
+		var last: android.graphics.Rect? = null
+		screen.device.wait(Until.hasObject(selector), 5_000)
+		repeat(SHADE_PUSHES) {
+			val found = screen.device.findObject(selector)
+			val at = found?.let { runCatching { it.visibleBounds }.getOrNull() }
+			if (at != null && at.height() >= minHeight && (at.bottom <= height * 3 / 4 || at == last)) return found
+			last = at
 			val x = screen.device.displayWidth / 2
 			screen.device.swipe(x, height * 3 / 4, x, height * 9 / 20, 40)
 			screen.device.waitForIdle()
 		}
-		screen.capture("background-play-notification-stop-out-of-reach")
-		throw AssertionError("The notification's Stop stayed out of reach at $bounds on a $height px display")
+		screen.capture("background-play-notification-out-of-reach")
+		throw AssertionError("The notification shade does not show $what where a tap reaches it " +
+			"(last at $last on a $height px display); it shows " +
+			screen.device.findObjects(By.pkg("com.android.systemui").text(Pattern.compile(".+", Pattern.DOTALL)))
+				.mapNotNull { runCatching { it.text }.getOrNull() })
 	}
 
+	/** Expands the notification showing [title] by its expand button, or by pulling it down. */
 	private fun expandNotification(title: UiObject2) {
 		val expand = By.res("android", "expand_button")
 		var row: UiObject2? = title
@@ -650,6 +649,7 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 			if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
 				screen.device.executeShellCommand("am stack movetask $playTask $DOCKED_STACK true")
 			} else {
+				keepDisplayOnItsSide()
 				// From Android 9 stacks are numbered as created, so the system docks the top task itself,
 				// as when the user long-presses Overview.
 				assertTrue("The system refused to split the screen",
@@ -684,6 +684,20 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		}
 		screen.device.waitForIdle()
 		screen.capture("virtual-midi-split-entered")
+	}
+
+	/**
+	 * The play screen turns the display on its side by itself, and no longer once it is docked: a
+	 * display locked upright then turns back while the split is forming. Android 9 (Samsung) places the
+	 * two windows by the display as it was before that turn as often as after it, leaving the play
+	 * screen partly off the display or the other app's window wholly below it. Locked as the play
+	 * screen turned it, the display does not turn. [leaveSplitScreen] and the closing screen undo it.
+	 */
+	private fun keepDisplayOnItsSide() {
+		screen.await("The play screen did not turn the display on its side") {
+			screen.device.displayWidth > screen.device.displayHeight
+		}
+		screen.device.freezeRotation()
 	}
 
 	/**
@@ -774,6 +788,8 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		const val PAD = "Fixture pad"
 		// Samsung's Android 12 hid the play screen about 1.3 s after Home; the margin covers a busy phone.
 		const val HOME_HIDE_MS = 5_000L
+		// Each push moves the shade's list by about a third of the display.
+		const val SHADE_PUSHES = 12
 		// Fixed stack ids before Android 9 (ActivityManager.StackId).
 		const val FULL_SCREEN_STACK = 1
 		const val DOCKED_STACK = 3
