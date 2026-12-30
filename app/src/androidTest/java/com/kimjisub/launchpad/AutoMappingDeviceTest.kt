@@ -716,10 +716,12 @@ class AutoMappingDeviceTest : BaseUITest() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
             val frame = noticeBar()
-            val shown = frame != null && frame.isShown && frame.alpha > 0f
             val bounds = frame?.let { view ->
                 IntArray(2).also(view::getLocationOnScreen).let { (x, y) -> Rect(x, y, x + view.width, y + view.height) }
             }
+            // A bar sliding out goes past the bottom of the screen; only what is on it can cover anything.
+            val screen = Rect().also(activity.window.decorView::getGlobalVisibleRect)
+            val shown = frame != null && frame.isShown && frame.alpha > 0f && bounds!!.intersect(screen)
             fun roots(view: View): List<ViewRootForTest> = (view as? ViewRootForTest)?.let(::listOf)
                 ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { roots(group.getChildAt(it)) } }
                 ?: emptyList()
