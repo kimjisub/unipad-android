@@ -23,8 +23,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
 /**
  * Settings Tests
@@ -366,7 +368,8 @@ class SettingsTest : BaseUITest() {
                 takeScreenshot("settings_language_row_without_system_screen")
                 return
             }
-            val korean = By.pkg(SYSTEM_SETTINGS_PACKAGE).text("한국어")
+            // AOSP names it "한국어"; Samsung adds the region, "한국어(대한민국)".
+            val korean = By.pkg(SYSTEM_SETTINGS_PACKAGE).text(Pattern.compile("^한국어.*"))
             val list = device.wait(Until.findObject(By.pkg(SYSTEM_SETTINGS_PACKAGE).scrollable(true)), 10000L)
             assertNotNull("The system language screen for UniPad did not open", list)
             assertNotNull(
@@ -410,24 +413,62 @@ class SettingsTest : BaseUITest() {
      */
     @Test
     fun testLinksWithoutHandlingAppKeepSettingsOpen() {
-        withoutHandlers(
-            "-a android.intent.action.VIEW -d https://github.com/kimjisub/unipad-android",
-            "-a android.intent.action.SENDTO -d mailto:0226unipad@gmail.com",
-        ) {
+        val browser = "-a android.intent.action.VIEW -d https://github.com/kimjisub/unipad-android"
+        val mail = "-a android.intent.action.SENDTO -d mailto:0226unipad@gmail.com"
+        withoutHandlers(browser, mail) {
             launchToMainScreen()
             openSettings()
             openCategory(R.string.settings_info)
 
-            settingRow(R.string.github).click()
-            takeScreenshot("settings_github_without_browser")
-            assertSettingsStillOpen("GitHub")
+            tapWithoutHandlerKeepsSettingsOpen(browser, "GitHub", "settings_github_without_browser") {
+                settingRow(R.string.github).click()
+            }
 
             openCategory(R.string.community)
             assertTrue("Community list not found", device.wait(Until.hasObject(By.text(str(R.string.officialHomepage))), 5000L))
-            settingRow(R.string.email).click()
-            takeScreenshot("settings_email_without_mail_app")
-            assertSettingsStillOpen("community e-mail")
+            tapWithoutHandlerKeepsSettingsOpen(mail, "community e-mail", "settings_email_without_mail_app") {
+                settingRow(R.string.email).click()
+            }
         }
+    }
+
+    /**
+     * Taps a link with [tap] while no app handles [query] and checks Settings stays open.
+     *
+     * Samsung's One UI can enable a disabled app again the moment its link is tapped (its
+     * `auto_disabler` turned Gmail back on, which then opened over Settings). Such a tap never
+     * tested the case without a handler: the app it opened is closed and disabled again and the
+     * tap repeated, at most [attempts] times. A handler that keeps coming back fails the test,
+     * since the case could not be prepared; it never counts as a pass.
+     */
+    private fun tapWithoutHandlerKeepsSettingsOpen(query: String, link: String, screenshot: String, attempts: Int = 3, tap: () -> Unit) {
+        val returned = mutableListOf<List<String>>()
+        repeat(attempts) { attempt ->
+            assertEquals("An app handles the $link link before it is tapped", emptyList<String>(), handlersOf(query))
+            tap()
+            device.waitForIdle()
+            Thread.sleep(1500L)
+            val handlers = handlersOf(query)
+            if (handlers.isEmpty()) {
+                takeScreenshot(screenshot)
+                assertSettingsStillOpen(link)
+                return
+            }
+            returned += handlers
+            takeScreenshot("${screenshot}_handler_enabled_again_${attempt + 1}")
+            println("The system enabled $handlers again when the $link link was tapped (attempt ${attempt + 1} of $attempts)")
+            // Each was disabled for this test or before it; withoutHandlers enables the former afterwards.
+            handlers.forEach {
+                device.executeShellCommand("am force-stop $it")
+                device.executeShellCommand("pm disable-user --user 0 $it")
+            }
+            assertTrue(
+                "Settings did not return after closing $handlers",
+                device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).text(str(R.string.settings_storage))), 5000L)
+            )
+        }
+        fail("The system enabled a handler again on every one of $attempts taps of the $link link ($returned); " +
+            "the case without a handling app could not be prepared")
     }
 
     /**

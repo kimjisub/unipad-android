@@ -3,7 +3,7 @@ package com.kimjisub.launchpad.basefeatures
 import org.junit.runner.RunWith
 import org.junit.runners.Suite
 
-/** Release preflight subset. No production network, skipped tests, or legacy helper edits. */
+/** Offline preflight subset. Platform-language assumptions are reported separately below API 33. */
 @RunWith(Suite::class)
 @Suite.SuiteClasses(
     LibraryAndFileTest::class,

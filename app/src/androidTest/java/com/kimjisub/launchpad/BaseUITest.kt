@@ -229,13 +229,16 @@ abstract class BaseUITest {
     /** A string in the app language, as the screens show it. */
     protected fun str(resId: Int): String = AppLanguage.localized(context).getString(resId)
 
+    /** The enabled apps that resolve the given `cmd package query-activities` arguments. */
+    protected fun handlersOf(query: String): List<String> =
+        device.executeShellCommand("cmd package query-activities --brief $query")
+            .lines()
+            .mapNotNull { Regex("""^\s+([\w.]+)/\S+$""").find(it)?.groupValues?.get(1) }
+            .distinct()
+
     /** Runs [block] with every app that resolves the given `cmd package query-activities` arguments disabled. */
     protected fun withoutHandlers(vararg queries: String, block: () -> Unit) {
-        val packages = queries.flatMap { query ->
-            device.executeShellCommand("cmd package query-activities --brief $query")
-                .lines()
-                .mapNotNull { Regex("""^\s+([\w.]+)/\S+$""").find(it)?.groupValues?.get(1) }
-        }.distinct()
+        val packages = queries.flatMap(::handlersOf).distinct()
         try {
             packages.forEach { device.executeShellCommand("pm disable-user --user 0 $it") }
             block()
@@ -320,9 +323,12 @@ abstract class BaseUITest {
     protected fun waitForTab(name: String, timeoutMs: Long = 5000L): Boolean =
         device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).res("main_tab_$name").selected(true)), timeoutMs)
 
-    /** The store is shown when its summary panel (store pack count, packs received) appears. */
+    /**
+     * The store is shown when its summary panel (store pack count, packs received) appears, or its
+     * list on an upright cover screen, which leaves that panel out.
+     */
     protected fun waitForStoreScreen(timeoutMs: Long = 10000L): Boolean =
-        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).res("store_summary")), timeoutMs)
+        device.wait(Until.hasObject(By.pkg(PACKAGE_NAME).res(Pattern.compile("store_(summary|list)"))), timeoutMs)
 
     /**
      * The exact tagged list row of [TestUniPack], scrolled into view. A title also appears in the

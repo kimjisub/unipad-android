@@ -38,6 +38,9 @@ class DeviceSettingsTest(unittest.TestCase):
                 values["display.density"] = samsung_density
             # The secure settings hold whatever `wm` last wrote, as on the phone.
             values.update(samsung_settings or {})
+        # The navigation overlays installed, each enabled or not, as `cmd overlay list` prints them.
+        self.overlays = {settings.NAVIGATION_OVERLAY + mode: mode == "threebutton"
+                         for mode in ("threebutton", "twobutton", "gestural")}
         calls = []
         # Process ids the device reports for each look at the test processes; then none are left.
         self.running = []
@@ -63,6 +66,16 @@ class DeviceSettingsTest(unittest.TestCase):
                 return f"Physical {name}: {physical[name]}" + (f"\nOverride {name}: {override}" if override else "")
             if args[:2] == ("shell", "getprop"):
                 return properties.get(args[2], "")
+            if args[:3] == ("shell", "cmd", "overlay"):
+                if args[3] == "list":
+                    return "android\n" + "\n".join(f"{'[x]' if on else '[ ]'} {name}"
+                                                    for name, on in self.overlays.items())
+                if args[3] == "enable-exclusive":
+                    for name in self.overlays:
+                        self.overlays[name] = name == args[5]
+                elif args[3] == "disable":
+                    self.overlays[args[4]] = False
+                return ""
             if args[:3] == ("shell", "am", "force-stop"):
                 return ""
             if args[0] == "shell" and args[1].startswith("pgrep -f "):
@@ -92,10 +105,12 @@ class DeviceSettingsTest(unittest.TestCase):
         self.assertEqual(record["before"]["values"], original | {"display.size": "", "display.density": ""})
         self.assertEqual(set(record["reset"]), set(original))
         self.assertTrue(all(record["after"]["values"][key] == "1.0" for key in original))
-        self.assertEqual(record["final"]["values"]["global.animator_duration_scale"], "10")
+        # A setting changed during the run is put back to what preparation left.
+        self.assertEqual(record["settings_restore"], {"status": "restored", "found": {"global.animator_duration_scale": "10"}})
+        self.assertEqual(record["final"]["values"]["global.animator_duration_scale"], "1.0")
         self.assertEqual(record["status"], "ready")
         self.assertIn("verified_at", record)
-        self.assertEqual(len([args for args in calls if args[2] == "put"]), 4)
+        self.assertEqual(len([args for args in calls if args[2] == "put"]), 5)
         summary = (device.directory / "device-settings-summary.txt").read_text()
         self.assertIn("system.font_scale='2.0'->'1.0'", summary)
         self.assertEqual(len(summary.splitlines()), 1)
@@ -455,19 +470,62 @@ class DeviceSettingsTest(unittest.TestCase):
             device.finish()
         self.assertIn("final_error", json.loads(device.path.read_text()))
 
-    def test_rotation_is_preserved_instead_of_normalized_and_restored_after_instrumentation(self):
+    def test_natural_rotation_lock_is_kept_and_restored_after_instrumentation(self):
         device, values, calls = self.device()
-        values["system.user_rotation"] = "2"
         device.prepare()
-        self.assertEqual(values["system.user_rotation"], "2")
+        self.assertEqual(values["system.user_rotation"], "0")
         self.assertFalse(any(args[2] == "put" for args in calls))
         values["system.user_rotation"] = "3"
         device.finish()
-        self.assertEqual(values["system.user_rotation"], "2")
+        self.assertEqual(values["system.user_rotation"], "0")
         record = json.loads(device.path.read_text())
-        self.assertEqual(record["rotation_before"]["user_rotation"], "2")
+        self.assertNotIn("rotation_prepared", record)
         self.assertEqual(record["rotation_before_restore"]["user_rotation"], "3")
         self.assertEqual(record["rotation_restore_status"], "restored")
+
+    def test_other_rotation_lock_runs_at_the_natural_rotation_and_is_restored_after_instrumentation(self):
+        # A phone left locked in reverse landscape: below Android 13 the display tests refuse that
+        # lock, and the landscape checks could not turn the display from it.
+        device, values, calls = self.device()
+        values["system.user_rotation"] = "3"
+        device.prepare()
+        self.assertEqual((values["system.accelerometer_rotation"], values["system.user_rotation"]), ("0", "0"))
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["rotation_before"], {"accelerometer_rotation": "0", "user_rotation": "3"})
+        self.assertEqual(record["rotation_prepared"], {"accelerometer_rotation": "0", "user_rotation": "0"})
+        self.assertIn("rotation_prepared=0 ", (device.directory / "device-settings-summary.txt").read_text())
+        self.assertNotIn(("shell", "settings", "put", "system", "accelerometer_rotation", "1"), calls)
+        values["system.user_rotation"] = "1"
+        device.finish()
+        self.assertEqual((values["system.accelerometer_rotation"], values["system.user_rotation"]), ("0", "3"))
+        self.assertEqual(json.loads(device.path.read_text())["rotation_restore_status"], "restored")
+
+    def test_rotation_lock_that_does_not_move_fails_preparation_and_is_still_restored(self):
+        device, values, _ = self.device()
+        values["system.user_rotation"] = "2"
+        real_adb = device.adb
+
+        def adb(*args, **kwargs):
+            if args == ("shell", "settings", "put", "system", "user_rotation", "0"):
+                return ""  # The phone ignores the write.
+            return real_adb(*args, **kwargs)
+        device.adb = adb
+        with self.assertRaisesRegex(RuntimeError, "stayed locked to 2"):
+            device.prepare()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["status"], "failed")
+        self.assertEqual(record["rotation_prepared"]["user_rotation"], "2")
+        device.finish()
+        self.assertEqual(values["system.user_rotation"], "2")
+        self.assertEqual(json.loads(device.path.read_text())["rotation_restore_status"], "restored")
+
+    def test_unreadable_resolution_changes_no_rotation(self):
+        device, values, calls = self.device(samsung_density="abc")
+        values["system.user_rotation"] = "3"
+        with self.assertRaises(RuntimeError):
+            device.prepare()
+        self.assertEqual(values["system.user_rotation"], "3")
+        self.assertFalse(any(args[:3] == ("shell", "settings", "put") for args in calls))
 
     def test_enabled_auto_rotation_keeps_its_saved_angle_too(self):
         device, values, _ = self.device()
@@ -581,11 +639,123 @@ class DeviceSettingsTest(unittest.TestCase):
             with self.subTest(command_line=command_line):
                 self.assertFalse(pattern.search(command_line))
 
+    def test_navigation_mode_left_by_a_stopped_test_is_put_back_preference_first(self):
+        # A Samsung Android 12 phone in button mode; the gesture test was stopped inside its switch.
+        device, values, calls = self.device(values={f"{ns}.{key}": "1.0" for ns, key in settings.SETTINGS}
+                                            | {"global.navigation_bar_gesture_while_hidden": "0"})
+        device.prepare()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["navigation_before"],
+                         {"samsung_gestures": "0", "overlay": settings.NAVIGATION_OVERLAY + "threebutton"})
+        values["global.navigation_bar_gesture_while_hidden"] = "1"
+        device.adb("shell", "cmd", "overlay", "enable-exclusive", "--category", settings.NAVIGATION_OVERLAY + "gestural")
+        start = len(calls)
+        device.finish()
+        self.assertEqual(values["global.navigation_bar_gesture_while_hidden"], "0")
+        self.assertEqual([name for name, on in self.overlays.items() if on], [settings.NAVIGATION_OVERLAY + "threebutton"])
+        writes = [args for args in calls[start:] if args[2] in ("put", "enable-exclusive", "disable")
+                  or args[3:4] == ("enable-exclusive",)]
+        self.assertEqual(writes[0], ("shell", "settings", "put", "global", "navigation_bar_gesture_while_hidden", "0"))
+        self.assertEqual(writes[1][:4], ("shell", "cmd", "overlay", "enable-exclusive"))
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["navigation_restore"]["status"], "restored")
+        self.assertEqual(record["navigation_restore"]["found"]["samsung_gestures"], "1")
+        self.assertIn(" navigation_restore=restored rotation_restore=",
+                      (device.directory / "device-settings-summary.txt").read_text())
+
+    def test_font_size_and_animations_left_by_a_stopped_run_are_put_back(self):
+        # The largest font size a stopped test left, and the animations Gradle turned off for the run.
+        device, values, calls = self.device()
+        device.prepare()
+        values.update({"system.font_scale": "2.0", "global.window_animation_scale": "0",
+                       "global.transition_animation_scale": "0", "global.animator_duration_scale": "0"})
+        device.finish()
+        self.assertTrue(all(values[f"{ns}.{key}"] == "1.0" for ns, key in settings.SETTINGS))
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["settings_restore"]["status"], "restored")
+        self.assertEqual(record["settings_restore"]["found"]["system.font_scale"], "2.0")
+        self.assertIn(" settings_restore=restored navigation_restore=",
+                      (device.directory / "device-settings-summary.txt").read_text())
+
+    def test_settings_a_run_left_at_their_defaults_are_not_written(self):
+        device, values, calls = self.device()
+        values.pop("system.font_scale")  # absent on a fresh phone, which is the default
+        device.prepare()
+        start = len(calls)
+        device.finish()
+        self.assertFalse([args for args in calls[start:] if args[2] in ("put", "delete")])
+        self.assertNotIn("system.font_scale", values)
+        self.assertEqual(json.loads(device.path.read_text())["settings_restore"], {"status": "unchanged", "found": {}})
+
+    def test_a_setting_that_does_not_go_back_fails_the_run_after_the_other_restores(self):
+        device, values, _ = self.device()
+        device.prepare()
+        values.update({"system.font_scale": "2.0", "system.user_rotation": "3"})
+        adb = device.adb
+        device.adb = lambda *args, **kwargs: "" if args[2:5] == ("put", "system", "font_scale") else adb(*args, **kwargs)
+        with self.assertRaisesRegex(RuntimeError, "Font and animation settings were not restored"):
+            device.finish()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["settings_restore"]["status"], "failed")
+        self.assertEqual(record["rotation_restore_status"], "restored")
+
+    def test_navigation_mode_the_tests_put_back_is_left_alone(self):
+        device, _, calls = self.device()
+        device.prepare()
+        start = len(calls)
+        device.finish()
+        self.assertFalse([args for args in calls[start:] if args[2] in ("put", "delete")
+                          or args[2:4] in (("overlay", "enable-exclusive"), ("overlay", "disable"))])
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["navigation_before"]["samsung_gestures"], "null")
+        self.assertEqual(record["navigation_restore"]["status"], "unchanged")
+
+    def test_a_navigation_preference_the_phone_did_not_have_is_deleted_and_an_overlay_disabled(self):
+        device, values, calls = self.device()
+        for name in self.overlays:
+            self.overlays[name] = False
+        device.prepare()
+        self.assertIsNone(json.loads(device.path.read_text())["navigation_before"]["overlay"])
+        values["global.navigation_bar_gesture_while_hidden"] = "1"
+        self.overlays[settings.NAVIGATION_OVERLAY + "gestural"] = True
+        device.finish()
+        self.assertNotIn("global.navigation_bar_gesture_while_hidden", values)
+        self.assertFalse(any(self.overlays.values()))
+        self.assertIn(("shell", "cmd", "overlay", "disable", settings.NAVIGATION_OVERLAY + "gestural"), calls)
+
+    def test_a_navigation_restore_that_does_not_apply_fails_the_run_after_the_rotation_restore(self):
+        device, values, _ = self.device()
+        device.prepare()
+        self.overlays[settings.NAVIGATION_OVERLAY + "threebutton"] = False
+        self.overlays[settings.NAVIGATION_OVERLAY + "gestural"] = True
+        values["system.user_rotation"] = "3"
+        adb = device.adb
+        device.adb = lambda *args, **kwargs: "" if args[2:4] == ("overlay", "enable-exclusive") else adb(*args, **kwargs)
+        with self.assertRaisesRegex(RuntimeError, "Navigation settings were not restored"):
+            device.finish()
+        record = json.loads(device.path.read_text())
+        self.assertEqual(record["navigation_restore"]["status"], "failed")
+        self.assertEqual(values["system.user_rotation"], "0")
+        self.assertEqual(record["rotation_restore_status"], "restored")
+
+    def test_navigation_without_cmd_overlay_is_recorded_as_no_overlay(self):
+        device, _, _ = self.device()
+        adb = device.adb
+        device.adb = lambda *args, **kwargs: ("cmd: Can't find service: overlay"
+                                              if args[1:3] == ("cmd", "overlay") else adb(*args, **kwargs))
+        device.prepare()
+        device.finish()
+        record = json.loads(device.path.read_text())
+        self.assertIsNone(record["navigation_before"]["overlay"])
+        self.assertEqual(record["navigation_restore"]["status"], "unchanged")
+
     def test_finish_after_preparation_stopped_before_reading_rotation_says_nothing_was_saved(self):
         device, _, _ = self.device()
         device.save({"started_at": settings.now(), "status": "failed", "reset": []})
         device.finish()
         self.assertEqual(json.loads(device.path.read_text())["rotation_restore_status"], "not_saved")
+        self.assertEqual(json.loads(device.path.read_text())["navigation_restore"]["status"], "not_saved")
+        self.assertEqual(json.loads(device.path.read_text())["settings_restore"]["status"], "not_saved")
         self.assertIn(" rotation_restore=not_saved ",
                       (device.directory / "device-settings-summary.txt").read_text())
 

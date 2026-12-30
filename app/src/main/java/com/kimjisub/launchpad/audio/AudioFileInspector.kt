@@ -187,13 +187,13 @@ private fun mpegAudioEnd(d: AudioData, start: Long, end: Long): Long {
     }
 }
 
-private data class MpegFrame(val rate: Int, val channels: Int, val samples: Int,
-    val bytes: Int, val version: Int, val layer: Int) {
+internal data class MpegFrame(val rate: Int, val channels: Int, val samples: Int,
+    val bytes: Int, val version: Int, val layer: Int, val kbps: Int) {
     fun sameStream(other: MpegFrame) = rate == other.rate && channels == other.channels &&
         version == other.version && layer == other.layer
 }
 
-private fun mpegFrame(d: AudioData, at: Long, end: Long): MpegFrame? {
+internal fun mpegFrame(d: AudioData, at: Long, end: Long): MpegFrame? {
     if (at < 0 || at > end || end - at < 4) return null
     val h = d.uint(at, 4)
     if (h ushr 21 != 0x7ffL) return null
@@ -216,7 +216,7 @@ private fun mpegFrame(d: AudioData, at: Long, end: Long): MpegFrame? {
     val samples = when { layer == 3 -> 384; layer == 1 && version != 3 -> 576; else -> 1152 }
     val bytes = if (layer == 3) (12_000 * bitrate / rate + padding) * 4
         else (if (samples == 576) 72_000 else 144_000) * bitrate / rate + padding
-    return MpegFrame(rate, channels, samples, bytes, version, layer)
+    return MpegFrame(rate, channels, samples, bytes, version, layer, bitrate)
 }
 
 private fun inspectMpegOrAdts(d: AudioData, start: Long = 0, payloadEnd: Long = d.size): AudioFileFacts {
