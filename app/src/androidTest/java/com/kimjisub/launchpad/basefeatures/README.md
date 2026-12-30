@@ -569,7 +569,11 @@ A half turn keeps the window's frame, and on an API 37 emulator accessibility we
 new layout through the previous rotation for a few reads, so the main screen's top bar was reported
 mirrored along the bottom edge. Before dragging lists and again before the check, the test reads
 the controls until each lies on a clickable view or Compose element the app laid out there
-(`FeatureScreen.controlsWhereLaidOut`, which prints how many reads it waited out); the free-area
+(`FeatureScreen.controlsWhereLaidOut`, which prints how many reads it waited out). The first read
+after a rotation must hold for 500 ms: the mirroring starts with the system's rotation animation,
+about 75 ms after the rotation on an Android 18 emulator, and lasts about a second, so a single
+early read passed and the bounds read after it were mirrored. This shows only with window animations
+on, as in `scripts/run-base-features.sh`; the connected Gradle run turns them off. The free-area
 check itself is unchanged, so a control the app really places under a bar still fails.
 A failure names every control outside the free area by its description, resource name or text and
 its class, with the iteration and rotation, and points to that step's screenshot, window dump and

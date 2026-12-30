@@ -31,6 +31,8 @@ internal object DisplaySettings {
     private val SIZE = Regex("""(\d+)x(\d+)""")
     private val ROTATION_FIELDS = listOf("mDisplayRotation", "mRotation")
         .map { Regex("\\b$it=ROTATION_(0|90|180|270)\\b") }
+    /** A display neither waiting to be removed nor to be laid out again (see [applied]). */
+    private val LAYOUT_FINISHED = Regex("""\b(?:deferred|isRemovalRequested)=false mLayoutNeeded=false\b""")
     /** An activity record of [RotationNeutralActivity], `pkg/.Name t8}` or `pkg/full.Name} t8}`. */
     private val NEUTRAL_RECORD = Regex("""[/.]${RotationNeutralActivity::class.java.simpleName}[ }]""")
 
@@ -527,6 +529,7 @@ internal object DisplaySettings {
     /**
      * Android 13 and later print the display's own configuration after its `Display:` line and name
      * its rotation `mDisplayRotation`; Android 12 prints it just before that line, with only `mRotation`.
+     * The Android 18 beta names the display's pending removal `isRemovalRequested` instead of `deferred`.
      */
     internal fun applied(windows: String, size: Pair<Int, Int>, density: Int, userRotation: String, expectedUserRotation: String): Boolean {
         if ("mDisplayId=0 " !in windows) return false
@@ -540,6 +543,6 @@ internal object DisplaySettings {
         val (width, height) = if (actualRotation % 2 == 0) size else size.second to size.first
         return userRotation == expectedUserRotation &&
             " cur=${width}x$height " in display && " ${density}dpi " in config &&
-            "deferred=false mLayoutNeeded=false" in display
+            LAYOUT_FINISHED.containsMatchIn(display)
     }
 }
