@@ -103,6 +103,40 @@ class AudioPacketSourceTest {
         verify(exactly = 1) { anyConstructed<MediaExtractor>().release() }
     }
 
+    /** The platform's MIDI extractor claims some MP3 files and reports no track in them. */
+    @Test fun mp3WithoutAPlatformTrackUsesTheMpegFrames() {
+        every { anyConstructed<MediaExtractor>().trackCount } returns 0
+        openAudioPacketSource(fixture("info.mp3", "mpeg-fallback"))!!.use { source ->
+            assertTrue("An MP3 without a platform track must use the MPEG frames", source is MpegPacketSource)
+            assertSame(fallbackFormat, source.format)
+            verify { MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_MPEG, 44_100, 2) }
+            verify { fallbackFormat.setInteger("encoder-delay", 576) }
+            verify { fallbackFormat.setInteger("encoder-padding", 1170) }
+            val packet = ByteBuffer.allocate(4096)
+            assertEquals(417, source.readPacket(packet))
+            assertEquals(0xfffb9044.toInt(), packet.getInt(0))
+            assertEquals(0L, source.packetTimeUs)
+            source.advance()
+            assertEquals(418, source.readPacket(packet))
+            assertEquals(1152L * 1_000_000 / 44_100, source.packetTimeUs)
+            repeat(12) { source.advance() }
+            assertEquals(-1, source.readPacket(packet))
+        }
+        verify(exactly = 0) { anyConstructed<MediaExtractor>().selectTrack(any()) }
+        verify(exactly = 1) { anyConstructed<MediaExtractor>().release() }
+    }
+
+    @Test fun mp3WithAPlatformTrackKeepsThePlatformSource() {
+        every { platformFormat.getString(MediaFormat.KEY_MIME) } returns MediaFormat.MIMETYPE_AUDIO_MPEG
+        openAudioPacketSource(fixture("info.mp3", "mpeg-fallback"))!!.use { assertSame(platformFormat, it.format) }
+    }
+
+    @Test fun noTrackInAnythingElseIsNoSource() {
+        every { anyConstructed<MediaExtractor>().trackCount } returns 0
+        assertNull(openAudioPacketSource(fixture("tone.m4a")))
+        verify(exactly = 1) { anyConstructed<MediaExtractor>().release() }
+    }
+
     private fun assertFallback() {
         openAudioPacketSource(fixture())!!.use { source ->
             assertTrue("Incomplete platform tracks must use the MP4 Opus reader", source is Mp4OpusPacketSource)
@@ -114,7 +148,7 @@ class AudioPacketSourceTest {
         verify(exactly = 1) { anyConstructed<MediaExtractor>().release() }
     }
 
-    private fun fixture(name: String = "libopus-48000-1.m4a"): File = temporary.newFile(name).also { file ->
-        javaClass.getResourceAsStream("/audio-safety/$name")!!.use { input -> file.outputStream().use(input::copyTo) }
+    private fun fixture(name: String = "libopus-48000-1.m4a", folder: String = "audio-safety"): File = temporary.newFile(name).also { file ->
+        javaClass.getResourceAsStream("/$folder/$name")!!.use { input -> file.outputStream().use(input::copyTo) }
     }
 }

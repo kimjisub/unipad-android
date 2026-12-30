@@ -219,19 +219,17 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True)
         return root, result
 
-    def platform_locale_run(self, api=31, xml_failures=1, **options):
+    def platform_locale_run(self, api=31, **options):
         name = 'com.kimjisub.launchpad.basefeatures.AppearanceAndInsetsTest'
         method = 'languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin'
-        xml = (f'<testsuite tests="1" failures="{xml_failures}" errors="0" skipped="0">'
-               f'<testcase classname="{name}" name="{method}"><failure>'
+        # The connected XML reporter writes the assumption as a skip, and Gradle succeeds.
+        xml = ('<testsuite tests="1" failures="0" errors="0" skipped="1">'
+               f'<testcase classname="{name}" name="{method}"><skipped>'
                'org.junit.AssumptionViolatedException: Requires API 33: LocaleManager.applicationLocales\n'
-               '\tat org.junit.Assume.assumeTrue(Assume.java:68)\n</failure></testcase></testsuite>')
-        arguments = dict(gradle_exit=1,
-                         gradle_output="FAILURE: Build failed with an exception.\n* What went wrong:\n"
-                                       "Execution failed for task ':app:connectedDebugAndroidTest'.\n"
-                                       "> There were failing tests. See the report at: report.html\n",
+               '\tat org.junit.Assume.assumeTrue(Assume.java:68)\n</skipped></testcase></testsuite>')
+        arguments = dict(gradle_exit=0, gradle_output='BUILD SUCCESSFUL\n',
                          sources={'app': {name: (1, '')}, 'design': {'DesignTest': (1, '')}},
-                         results={'app': [(name, method, 'failure')], 'design': passed(1, 'DesignTest')},
+                         results={'app': [(name, method, 'skipped')], 'design': passed(1, 'DesignTest')},
                          source_replacements={'app': {'test0': method}},
                          result_xml={'app': xml, 'design': '<testsuite tests="1" failures="0" errors="0" skipped="0">'
                                      '<testcase classname="DesignTest" name="test0"/></testsuite>'})
@@ -240,17 +238,18 @@ class ConnectedTestRunnerTest(unittest.TestCase):
             return self.run_runner(**arguments)
 
     @run_alone
-    def test_platform_locale_reporter_failures_are_separate_skips(self):
-        _, result = self.platform_locale_run(gradle_exit=0, gradle_output='BUILD SUCCESSFUL\n')
+    def test_platform_locale_skip_passes_below_api_33(self):
+        _, result = self.platform_locale_run()
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         for line in ('total_passed=1', 'total_skipped=1', 'total_failure=0',
-                     'raw_xml_failures=1', 'connected_gradle_exit_code=0', 'run_verdict=pass',
-                     'first_failure=none'):
+                     'connected_gradle_exit_code=0', 'run_verdict=pass', 'first_failure=none'):
             self.assertIn(line, result.stdout)
 
     @run_alone
     def test_platform_locale_skips_do_not_excuse_gradle_failure(self):
-        _, result = self.platform_locale_run()
+        _, result = self.platform_locale_run(gradle_exit=1, gradle_output="FAILURE: Build failed with an exception.\n* What went wrong:\n"
+                                                 "Execution failed for task ':app:connectedDebugAndroidTest'.\n"
+                                                 "> There were failing tests. See the report at: report.html\n")
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         for line in ('total_skipped=1', 'connected_gradle_exit_code=1', 'run_verdict=fail',
                      'test_verdict=pass'):
@@ -263,26 +262,24 @@ class ConnectedTestRunnerTest(unittest.TestCase):
                   "> There were failing tests. See the report at: report.html\n"
                   "Execution failed for task ':app:mergeDebugAndroidTestAssets'.\n"
                   "> Could not read an input file.\n")
-        _, result = self.platform_locale_run(gradle_output=output)
+        _, result = self.platform_locale_run(gradle_exit=1, gradle_output=output)
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn('run_verdict=fail', result.stdout)
 
     @run_alone
     def test_platform_locale_reporter_exception_keeps_other_gradle_errors(self):
-        for options in ({'gradle_exit': 2}, {'gradle_output': 'Unknown platform error: There were failing tests.'}):
+        for options in ({'gradle_exit': 2},
+                        {'gradle_exit': 1, 'gradle_output': 'Unknown platform error: There were failing tests.'}):
             _, result = self.platform_locale_run(**options)
             self.assertNotEqual(0, result.returncode, result.stdout + result.stderr)
             self.assertIn('run_verdict=fail', result.stdout)
         _, result = self.platform_locale_run(api=37)
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn('run_verdict=fail', result.stdout)
-        _, result = self.platform_locale_run(xml_failures=2)
-        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
-        self.assertIn('run_verdict=fail', result.stdout)
 
     @run_alone
     def test_platform_locale_reporter_exception_keeps_cleanup_failure(self):
-        _, result = self.platform_locale_run(restore_fails=True, gradle_exit=0, gradle_output='BUILD SUCCESSFUL\n')
+        _, result = self.platform_locale_run(restore_fails=True)
         self.assertEqual(1, result.returncode, result.stdout + result.stderr)
         self.assertIn('cleanup_failure=', result.stdout)
         self.assertIn('run_verdict=fail', result.stdout)
@@ -321,7 +318,7 @@ class ConnectedTestRunnerTest(unittest.TestCase):
         self.assertIn("diagnostic-output", (root / ".ci-results/logcat.txt").read_text())
         self.assertRegex(self.status(root), rf"exit_code={exit_code}\nelapsed_seconds=\d+\n")
         self.assertCountEqual([line for line in (root / "adb-calls.txt").read_text().splitlines()
-                          if not any(part in line for part in ("shell settings", "shell wm ", "DeviceSettingsProbe", " install -r ",
+                          if not any(part in line for part in ("shell settings", "shell wm ", "shell cmd overlay ", "DeviceSettingsProbe", " install -r ",
                                                                " shell pgrep -f "))],
                          [f"-s emulator-5678 uninstall {package}" for package in TEST_PACKAGES]
                          + [f"-s emulator-5678 uninstall {package}" for package in TEST_PACKAGES[:2]]

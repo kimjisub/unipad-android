@@ -3,6 +3,7 @@ package com.kimjisub.launchpad
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Rect
+import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -18,6 +19,7 @@ import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.activity.PlayActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -252,9 +254,25 @@ class PlayNoticeDeviceTest : BaseUITest() {
                         }
                     }
                     assertTrue("The record switch cannot be brought clear of the notice: switch=${switch?.visibleBounds} bar=$bar", clear(switch))
+                    // A press while the list still glides, or springs back from its end, only stops it, notice or not.
+                    // Springing back leaves the switch's bounds as they are, so they have to hold for a while.
+                    var still: Rect? = null
+                    var stillSince = 0L
+                    val atRest = waitUntil(5000L) {
+                        val now = device.findObject(record)?.visibleBounds
+                        if (now != still) {
+                            still = now
+                            stillSince = SystemClock.uptimeMillis()
+                        }
+                        now != null && SystemClock.uptimeMillis() - stillSince >= LIST_REST_MS
+                    }
+                    assertTrue("The menu did not come to rest: switch=$still", atRest)
+                    val pressed = still!!
+                    val notice = barBounds()
+                    assertFalse("The record switch came to rest under the notice: switch=$pressed notice=$notice", Rect.intersects(pressed, notice))
                     val wasRecording = screen.onMain { vm.scbRecord.checked }
-                    switch!!.click()
-                    assertTrue("The notice took the record switch's tap", waitUntil(2000L) {
+                    device.click(pressed.centerX(), pressed.centerY())
+                    assertTrue("The record switch did not take the tap: switch=$pressed notice=$notice", waitUntil(2000L) {
                         screen.onMain { vm.scbRecord.checked != wasRecording }
                     })
                     takeScreenshot("play_notice_record_clear_of_notice")
@@ -312,5 +330,10 @@ class PlayNoticeDeviceTest : BaseUITest() {
                 AppLanguage.set(language)
             }
         }
+    }
+
+    private companion object {
+        /** On a Galaxy S22+ (Android 16) a press stopped missing the row about 0.3 s after the swipe ended. */
+        const val LIST_REST_MS = 1000L
     }
 }
