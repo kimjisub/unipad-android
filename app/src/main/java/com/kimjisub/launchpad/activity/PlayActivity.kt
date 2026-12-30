@@ -1044,7 +1044,10 @@ class PlayActivity : BaseActivity() {
 			remember(logo) { logo.toBitmap().asImageBitmap() }
 		}
 		// The open menu covers the chain buttons, so Tab must not reach them behind it.
-		LaunchedEffect(vm.isOptionWindowVisible) { setChainsFocusable(!vm.isOptionWindowVisible) }
+		LaunchedEffect(vm.isOptionWindowVisible) {
+			setChainsFocusable(!vm.isOptionWindowVisible)
+			playNotices.setMenuOpen(vm.isOptionWindowVisible)
+		}
 
 		Box(modifier = Modifier.fillMaxSize().acceptEveryTouch().onPlaced { screenCoordinates = it }) {
 			// Background - always visible

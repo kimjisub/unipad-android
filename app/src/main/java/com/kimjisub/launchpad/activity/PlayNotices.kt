@@ -12,6 +12,7 @@ import com.google.android.material.snackbar.Snackbar
 internal class PlayNotices(private val root: ViewGroup) {
 
     private var menuWidth = 0
+    private var menuOpen = false
     private class Notice(val bar: Snackbar, val overMenu: Boolean) {
         private val margins = bar.view.layoutParams as ViewGroup.MarginLayoutParams
         val originalMargins = Rect(margins.leftMargin, margins.topMargin, margins.rightMargin, margins.bottomMargin)
@@ -19,6 +20,8 @@ internal class PlayNotices(private val root: ViewGroup) {
         // What this class added to each side, on top of the original margins.
         var appliedLeft = 0
         var appliedRight = 0
+        // Left with the menu: it keeps where it was until it is gone.
+        var leaving = false
     }
 
     // A replacement is queued while the previous bar exits. Both must avoid a moving menu.
@@ -35,15 +38,35 @@ internal class PlayNotices(private val root: ViewGroup) {
     fun setMenuWidth(width: Int) {
         if (menuWidth == width) return
         menuWidth = width
-        // A notice over the menu belongs to it; left behind, it would lie over the pads.
-        if (width == 0) notices.filter { it.overMenu }.forEach { it.bar.dismiss() }
+        if (width == 0) leaveMenu()
         update()
+    }
+
+    /**
+     * The menu starts sliding away as soon as it is closed, uncovering the pads under it, and its width
+     * only goes once it has gone.
+     */
+    fun setMenuOpen(open: Boolean) {
+        menuOpen = open
+        if (!open) leaveMenu()
+    }
+
+    /** A notice over the menu belongs to it; left behind, or sliding out, it would lie over the pads. */
+    private fun leaveMenu() {
+        for (entry in notices) {
+            if (!entry.overMenu || entry.leaving) continue
+            entry.leaving = true
+            // Material skips its slide out for a hidden bar.
+            entry.bar.view.visibility = View.INVISIBLE
+            entry.bar.dismiss()
+        }
     }
 
     /**
      * [prepare] runs on the new bar before it is shown, so callers can follow where it sits.
      * With [overMenu] the notice lies over the bottom of the open menu instead of beside it, so it covers
-     * no pad left visible; the menu makes room for it below its rows.
+     * no pad left visible; the menu makes room for it below its rows. With the menu closed or closing it is
+     * an ordinary notice.
      */
     fun show(message: CharSequence, overMenu: Boolean = false, prepare: (Snackbar) -> Unit = {}) {
         val next = Snackbar.make(root, message, Snackbar.LENGTH_SHORT)
@@ -51,8 +74,9 @@ internal class PlayNotices(private val root: ViewGroup) {
         text.maxLines = Int.MAX_VALUE
         text.ellipsize = null
         // A tablet's notice is wider than the menu by default.
-        if (overMenu) next.view.minimumWidth = 0
-        val entry = Notice(next, overMenu)
+        val overOpenMenu = overMenu && menuOpen
+        if (overOpenMenu) next.view.minimumWidth = 0
+        val entry = Notice(next, overOpenMenu)
         notices += entry
         next.view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             updateAfterLayout()
@@ -88,6 +112,8 @@ internal class PlayNotices(private val root: ViewGroup) {
         val minimumWidth = (MINIMUM_WIDTH_DP * metrics.density * root.resources.configuration.fontScale.coerceAtLeast(1f)).toInt()
         val onLeft = root.layoutDirection == View.LAYOUT_DIRECTION_RTL
         for (entry in notices) {
+            // Placed for the menu, it would widen over the pads as the menu's width goes.
+            if (entry.leaving) continue
             val originalMargins = entry.originalMargins
             val view = entry.bar.view
             val params = view.layoutParams as ViewGroup.MarginLayoutParams

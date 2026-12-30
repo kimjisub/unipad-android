@@ -5,6 +5,7 @@ import android.content.pm.ActivityInfo
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
@@ -619,10 +620,59 @@ class AutoMappingDeviceTest : BaseUITest() {
         clickRow(str(R.string.autoMapping))
         clickRow(str(R.string.autoMappingApply))
         assertNotNull("Fitted notice missing", device.wait(Until.findObject(By.text(str(R.string.autoMappingSaved))), 30_000L))
-        closePlayOptions()
-        assertTrue("Notice stayed after the menu closed",
-            device.wait(Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 5000L))
+        val notice = settledNotice()
+        val menu = device.findObject(By.res("play_options")).visibleBounds
+        assertTrue("Notice $notice is not over the menu $menu", menu.contains(notice))
+        // Back without waiting for the screen to settle, which would let the whole slide pass unseen.
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            assertTrue("Back was not sent", automation.injectInputEvent(KeyEvent(now, now, action, KeyEvent.KEYCODE_BACK, 0), false))
+        }
+        // Frame by frame while the menu slides away, uncovering the pads under it: a notice still drawn must lie
+        // within the menu where it is drawn at that moment.
+        val samples = mutableListOf<ClosingSample>()
+        val deadline = SystemClock.uptimeMillis() + 5000L
+        do {
+            samples += closingSample()
+            SystemClock.sleep(8)
+        } while (samples.last().noticeShown && SystemClock.uptimeMillis() < deadline)
+        println("Closing menu $menu: " + samples.joinToString { "${it.noticeFrame}/${it.noticeShown} in ${it.menuFrame}" })
+        assertFalse("Notice stayed after the menu closed", samples.last().noticeShown)
+        assertTrue("Play option panel did not close", device.wait(Until.gone(By.res("play_options")), 5000L))
         takeScreenshot("notice_gone_with_menu")
+        val outside = samples.filter { it.noticeShown && it.menuFrame?.contains(it.noticeFrame!!) != true }
+        assertTrue("Closing notice lay outside the menu as drawn (open: $menu): " +
+            outside.joinToString { "${it.noticeFrame} in ${it.menuFrame}" }, outside.isEmpty())
+    }
+
+    private class ClosingSample(val noticeFrame: Rect?, val noticeShown: Boolean, val menuFrame: Rect?)
+
+    /** The notice frame on screen and whether it is still drawn, and the menu on screen while it is drawn. */
+    private fun closingSample(): ClosingSample {
+        var result: ClosingSample? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+            val content = activity.findViewById<View>(android.R.id.content)
+            var frame: View? = activity.findViewById(com.google.android.material.R.id.snackbar_text)
+            while (frame != null && frame.parent !== content) frame = frame.parent as? View
+            val shown = frame != null && frame.isShown && frame.alpha > 0f
+            val bounds = frame?.let { view ->
+                IntArray(2).also(view::getLocationOnScreen).let { (x, y) -> Rect(x, y, x + view.width, y + view.height) }
+            }
+            fun roots(view: View): List<ViewRootForTest> = (view as? ViewRootForTest)?.let(::listOf)
+                ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { roots(group.getChildAt(it)) } }
+                ?: emptyList()
+            val window = IntArray(2).also(activity.window.decorView::getLocationOnScreen)
+            val menuFrame = roots(activity.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+                .firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "play_options" }
+                ?.boundsInWindow?.let {
+                    Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt())
+                        .apply { offset(window[0], window[1]) }
+                }
+            result = ClosingSample(bounds, shown, menuFrame)
+        }
+        return result!!
     }
 
     private fun assertNoRestoreRow() {
