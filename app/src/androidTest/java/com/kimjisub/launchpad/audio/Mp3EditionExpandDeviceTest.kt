@@ -37,7 +37,7 @@ class Mp3EditionExpandDeviceTest {
             File(pack, "keySound").writeText("1 1 1 pair.mp3\n1 1 2 pair.mp3 0\n")
             copyAsset("pair.mp3", File(pack, "sounds/pair.mp3").apply { parentFile!!.mkdirs() })
 
-            assertEquals(1, Mp3EditionExpander().expand(pack) { false })
+            assertEquals(1, Mp3EditionExpander().expand(pack, { false }))
 
             assertEquals("1 1 1 pair.wav\n1 1 2 pair.wav 0\n", File(pack, "keySound").readText())
             assertFalse(File(pack, "sounds/pair.mp3").exists())

@@ -182,6 +182,7 @@ class StoreViewModel(
 		val itemCode = item.storeVO.code ?: return false
 		val context = getApplication<Application>()
 		item.failed = false
+		item.importing = false
 		item.playText = "0%"
 		item.downloadFraction = 0f
 		item.downloading = true
@@ -212,6 +213,12 @@ class StoreViewModel(
 					item.downloadFraction = null
 				}
 
+				override fun onDecodeProgress(done: Int, total: Int) {
+					item.importing = true
+					item.playText = "${context.getString(R.string.importing)}\n$done / $total"
+					item.downloadFraction = UniPackDownloader.fraction(done.toLong(), total.toLong())
+				}
+
 				override fun onInstallComplete(folder: File, unipack: UniPack) {
 					item.playText = context.getString(R.string.downloaded)
 					item.downloading = false
@@ -233,12 +240,14 @@ class StoreViewModel(
 			scope = viewModelScope,
 			resolveUrl = downloadSource::resolve,
 			smallerEdition = downloadSource::smallerEdition,
-			expandEdition = { folder, interrupted -> Mp3EditionExpander().expand(folder, interrupted) },
+			expandEdition = { folder, interrupted, progress -> Mp3EditionExpander().expand(folder, interrupted, progress) },
 		)
 		return true
 	}
 
 	private fun showProgress(item: StoreItemState, percent: Int, downloadedSize: Long, fileSize: Long) {
+		// Receiving again after a smaller edition that could not be used.
+		item.importing = false
 		val downloadedMB = FileManager.byteToMB(downloadedSize)
 		item.downloadFraction = UniPackDownloader.fraction(downloadedSize, fileSize)
 		item.playText = if (fileSize > 0) {

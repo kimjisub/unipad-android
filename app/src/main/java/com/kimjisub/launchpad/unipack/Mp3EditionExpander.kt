@@ -23,8 +23,7 @@ import kotlin.concurrent.thread
  * Any doubt fails the whole folder rather than leaving part of it decoded: a sound the decoder
  * cannot read, a WAVE file already named like the decoded one, renamed (mapped) file names, a
  * keySound that is not UTF-8, or a rewritten line that would no longer find its sound. The caller
- * then discards the folder and receives the original pack. [interrupted] is polled between files
- * and inside each decode.
+ * then discards the folder and receives the original pack.
  *
  * Up to [parallelism] files are decoded at once. Each worker decodes one file, writes it and only
  * then takes the next, so at most that many decoded files are held in memory. The first failure
@@ -37,8 +36,12 @@ internal class Mp3EditionExpander(
 ) {
 	class Failure(message: String, cause: Throwable? = null) : IOException(message, cause)
 
-	/** Decodes the MP3 files of the pack in [root]; returns how many it decoded. */
-	fun expand(root: File, interrupted: () -> Boolean): Int {
+	/**
+	 * Decodes the MP3 files of the pack in [root]; returns how many it decoded. [interrupted] is polled
+	 * between files and inside each decode. [onProgress] gets how many files are stored and how many
+	 * there are, first with none stored; the workers call it, so counts can arrive out of order.
+	 */
+	fun expand(root: File, interrupted: () -> Boolean, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> }): Int {
 		val children = PackFileNames.children(root)
 		val soundsDirs = children.filter { it.name.equals("sounds", ignoreCase = true) && it.file.isDirectory }.map { it.file }
 		val keySound = children.filter { it.name.equals("keySound", ignoreCase = true) && it.file.isFile }
@@ -62,7 +65,7 @@ internal class Mp3EditionExpander(
 		// Resolved before any file changes, the way the pack reader will resolve them.
 		val rewritten = keySound?.let { rewriteKeySound(it, SoundFileIndex(soundsDirs), targets) }
 
-		decodeAll(targets.entries.toList(), interrupted)
+		decodeAll(targets.entries.toList(), interrupted, onProgress)
 
 		if (keySound != null && rewritten != null) {
 			val (text, expected) = rewritten
@@ -80,7 +83,9 @@ internal class Mp3EditionExpander(
 		return targets.size
 	}
 
-	private fun decodeAll(targets: List<Map.Entry<File, File>>, interrupted: () -> Boolean) {
+	private fun decodeAll(targets: List<Map.Entry<File, File>>, interrupted: () -> Boolean, onProgress: (Int, Int) -> Unit) {
+		onProgress(0, targets.size)
+		val done = AtomicInteger()
 		val next = AtomicInteger()
 		val failure = AtomicReference<Throwable?>()
 		val stop = { failure.get() != null || interrupted() }
@@ -98,6 +103,7 @@ internal class Mp3EditionExpander(
 					} ?: throw Failure("Could not decode ${mp3.name}")
 					writePcm16Wave(wav, audio)
 					if (!mp3.delete()) throw Failure("Could not remove ${mp3.name}")
+					onProgress(done.incrementAndGet(), targets.size)
 				} catch (e: Throwable) {
 					// Out of memory too: the folder is discarded and the original received instead.
 					if (!failure.compareAndSet(null, e) && e !== failure.get()) failure.get()?.addSuppressed(e)

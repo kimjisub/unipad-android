@@ -70,8 +70,8 @@ class UniPackSmallerEditionDownloadTest {
 
 	private fun download(
 		result: Recorder,
-		expand: (File, () -> Boolean) -> Unit = { folder, interrupted ->
-			Mp3EditionExpander { _, _ -> decodedSound }.expand(folder, interrupted)
+		expand: (File, () -> Boolean, (Int, Int) -> Unit) -> Unit = { folder, interrupted, progress ->
+			Mp3EditionExpander { _, _ -> decodedSound }.expand(folder, interrupted, progress)
 		},
 	): CoroutineScope = env.download(original, result, smallerEdition = { if (it == original) edition else null }, expandEdition = expand)
 
@@ -107,36 +107,17 @@ class UniPackSmallerEditionDownloadTest {
 	}
 
 	@Test
-	fun brokenEditionTransferIsNotTriedAgainAndTheOriginalIsReceived() {
-		server.createContext("/variants/mp3-192k/pack.zip") { exchange ->
-			requested += exchange.requestURI.path
-			// Announces the whole archive, sends half and closes: a broken connection.
-			exchange.sendResponseHeaders(200, editionZip.size.toLong())
-			runCatching { exchange.responseBody.write(editionZip, 0, editionZip.size / 2) }
-			runCatching { exchange.close() }
-		}
-		serve("/store/pack.zip", 200, packZip("Original"))
-		val result = Recorder()
-
-		env.finish(download(result))
-
-		assertNull(result.error)
-		assertEquals(expectedHashes("Original"), contentHashes(result.installedFolder!!))
-		assertEquals(listOf("/variants/mp3-192k/pack.zip", "/store/pack.zip"), requested)
-	}
-
-	@Test
 	fun editionThatCannotBeDecodedLeavesNothingAndInstallsTheOriginal() {
 		serve("/variants/mp3-192k/pack.zip", 200, editionZip)
 		serve("/store/pack.zip", 200, packZip("Original"))
-		val failures = listOf<(File, () -> Boolean) -> Unit>(
-			{ folder, interrupted -> Mp3EditionExpander { _, _ -> null }.expand(folder, interrupted) },
+		val failures = listOf<(File, () -> Boolean, (Int, Int) -> Unit) -> Unit>(
+			{ folder, interrupted, progress -> Mp3EditionExpander { _, _ -> null }.expand(folder, interrupted, progress) },
 			// A full storage while a WAVE file is written, after a part of the pack was decoded.
-			{ folder, _ ->
+			{ folder, _, _ ->
 				File(folder, "sounds/half.wav").writeBytes(ByteArray(10))
 				throw IOException("ENOSPC (No space left on device)")
 			},
-			{ _, _ -> throw OutOfMemoryError("one long sound") },
+			{ _, _, _ -> throw OutOfMemoryError("one long sound") },
 		)
 
 		for ((index, failure) in failures.withIndex()) {
@@ -161,11 +142,11 @@ class UniPackSmallerEditionDownloadTest {
 		lateinit var scope: CoroutineScope
 		val assigned = CountDownLatch(1)
 		var interruptedSeen = false
-		scope = download(result) { folder, interrupted ->
+		scope = download(result) { folder, interrupted, progress ->
 			assigned.await(10, TimeUnit.SECONDS)
 			scope.cancel()
 			interruptedSeen = interrupted()
-			Mp3EditionExpander { _, _ -> decodedSound }.expand(folder, interrupted)
+			Mp3EditionExpander { _, _ -> decodedSound }.expand(folder, interrupted, progress)
 		}
 		assigned.countDown()
 

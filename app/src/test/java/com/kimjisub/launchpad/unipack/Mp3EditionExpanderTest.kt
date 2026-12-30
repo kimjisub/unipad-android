@@ -55,7 +55,7 @@ class Mp3EditionExpanderTest {
 			"autoPlay" to "o 1 1\n".toByteArray(),
 		))
 
-		val count = Mp3EditionExpander(decode = fake).expand(root) { false }
+		val count = Mp3EditionExpander(decode = fake).expand(root, { false })
 
 		assertEquals(3, count)
 		assertEquals(setOf("a.mp3", "b.mp3", "mono-unused.mp3"), decoded.toSet())
@@ -83,7 +83,7 @@ class Mp3EditionExpanderTest {
 	fun packWithoutMp3IsLeftAsItIs() {
 		val root = pack(mapOf("info" to info, "keySound" to "1 1 1 a.wav\n".toByteArray(), "sounds/a.wav" to byteArrayOf(1)))
 
-		assertEquals(0, Mp3EditionExpander(decode = fake).expand(root) { false })
+		assertEquals(0, Mp3EditionExpander(decode = fake).expand(root, { false }))
 		assertEquals("1 1 1 a.wav\n", File(root, "keySound").readText())
 		assertTrue(decoded.isEmpty())
 	}
@@ -93,10 +93,10 @@ class Mp3EditionExpanderTest {
 		val root = pack(mapOf("info" to info, "keySound" to "1 1 1 a.mp3\n".toByteArray(), "sounds/a.mp3" to byteArrayOf(1)))
 
 		assertThrows(Mp3EditionExpander.Failure::class.java) {
-			Mp3EditionExpander { _, _ -> null }.expand(root) { false }
+			Mp3EditionExpander { _, _ -> null }.expand(root, { false })
 		}
 		assertThrows(Mp3EditionExpander.Failure::class.java) {
-			Mp3EditionExpander { _, _ -> throw IllegalStateException("decoder broke") }.expand(root) { false }
+			Mp3EditionExpander { _, _ -> throw IllegalStateException("decoder broke") }.expand(root, { false })
 		}
 		// keySound is replaced only after every sound decoded.
 		assertEquals("1 1 1 a.mp3\n", File(root, "keySound").readText())
@@ -106,7 +106,7 @@ class Mp3EditionExpanderTest {
 	fun interruptionStopsBeforeTheNextFile() {
 		val root = pack(mapOf("info" to info, "keySound" to "1 1 1 a.mp3\n".toByteArray(), "sounds/a.mp3" to byteArrayOf(1)))
 
-		assertThrows(Mp3EditionExpander.Failure::class.java) { Mp3EditionExpander(decode = fake).expand(root) { true } }
+		assertThrows(Mp3EditionExpander.Failure::class.java) { Mp3EditionExpander(decode = fake).expand(root, { true }) }
 		assertTrue(decoded.isEmpty())
 	}
 
@@ -117,7 +117,7 @@ class Mp3EditionExpanderTest {
 			"sounds/a.mp3" to byteArrayOf(1), "sounds/A.wav" to byteArrayOf(9),
 		))
 
-		assertThrows(Mp3EditionExpander.Failure::class.java) { Mp3EditionExpander(decode = fake).expand(root) { false } }
+		assertThrows(Mp3EditionExpander.Failure::class.java) { Mp3EditionExpander(decode = fake).expand(root, { false }) }
 		assertArrayEquals(byteArrayOf(9), File(root, "sounds/A.wav").readBytes())
 		assertTrue(decoded.isEmpty())
 	}
@@ -129,7 +129,7 @@ class Mp3EditionExpanderTest {
 			"sounds/x.mp3" to byteArrayOf(1),
 		))
 
-		assertThrows(Mp3EditionExpander.Failure::class.java) { Mp3EditionExpander(decode = fake).expand(root) { false } }
+		assertThrows(Mp3EditionExpander.Failure::class.java) { Mp3EditionExpander(decode = fake).expand(root, { false }) }
 		assertTrue(decoded.isEmpty())
 	}
 
@@ -141,7 +141,7 @@ class Mp3EditionExpanderTest {
 		))
 		PackFileNames.write(File(root, "sounds"), mapOf(".unipad-entry-1.mp3" to "A.mp3"))
 
-		assertThrows(Mp3EditionExpander.Failure::class.java) { Mp3EditionExpander(decode = fake).expand(root) { false } }
+		assertThrows(Mp3EditionExpander.Failure::class.java) { Mp3EditionExpander(decode = fake).expand(root, { false }) }
 		assertTrue(decoded.isEmpty())
 	}
 
@@ -164,7 +164,7 @@ class Mp3EditionExpanderTest {
 			audioFor(file.name)
 		})
 
-		assertEquals(12, expander.expand(root) { false })
+		assertEquals(12, expander.expand(root, { false }))
 
 		assertEquals(4, most.get())
 		assertEquals((1..12).map { "s$it.mp3" }.toSet(), decoded.toSet())
@@ -189,7 +189,7 @@ class Mp3EditionExpanderTest {
 			}
 		})
 
-		val failure = assertThrows(Mp3EditionExpander.Failure::class.java) { expander.expand(root) { false } }
+		val failure = assertThrows(Mp3EditionExpander.Failure::class.java) { expander.expand(root, { false }) }
 
 		assertEquals("Could not decode ${failing.get()}", failure.message)
 		assertTrue("${started.get()} files started", started.get() <= 3)

@@ -95,8 +95,10 @@ class StoreItemState(
 	var downloading by mutableStateOf(false)
 	var isToggle by mutableStateOf(false)
 	var playText by mutableStateOf("")
-	/** Share of the pack received; null while its size is unknown or it is being unpacked. */
+	/** Share of the pack received, or of its sounds decoded while [importing]; null while neither is known. */
 	var downloadFraction by mutableStateOf<Float?>(0f)
+	/** The pack is received and its sounds are being decoded. */
+	var importing by mutableStateOf(false)
 	/** The last download of this pack failed; cleared when it is tried again. */
 	var failed by mutableStateOf(false)
 }
@@ -264,6 +266,7 @@ private fun StoreItemState.action(): StorePackAction = when {
 @Composable
 private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier, guideVisit: StoreGuideVisit?, keepChosenInSight: Boolean) {
 	val downloadedText = stringResource(R.string.downloaded)
+	val importingText = stringResource(R.string.importing)
 	val failedText = stringResource(R.string.failed)
 	val error = MaterialTheme.colorScheme.error
 	val listState = rememberResizeLazyListState(scrollTopKey)
@@ -299,7 +302,7 @@ private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: android
 				onClick = { guideVisit?.onPackPicked(); store.toggle(item) },
 				status = when {
 					item.downloading -> RowStatus(
-						text = item.downloadFraction?.let { "${(it * 100).toInt()}%" } ?: item.playText,
+						text = if (item.importing) importingText else item.downloadFraction?.let { "${(it * 100).toInt()}%" } ?: item.playText,
 						progress = RowStatus.Progress(item.downloadFraction),
 					)
 					item.downloaded -> RowStatus(downloadedText, icon = R.drawable.sym_check)

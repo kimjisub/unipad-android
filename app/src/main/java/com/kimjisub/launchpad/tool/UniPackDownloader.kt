@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.content.Context
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.analytics.FailureStage
+import com.kimjisub.launchpad.analytics.PackEdition
 import com.kimjisub.launchpad.analytics.PackImportReport
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PackArchive
@@ -13,8 +14,13 @@ import com.kimjisub.launchpad.unipack.UniPackFolder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,16 +43,25 @@ class UniPackDownloader(
 	resolveUrl: suspend (String) -> String = { it },
 	/**
 	 * The address of the pack's smaller edition beside the resolved original, or null when it has
-	 * none. That edition is tried first; if it cannot be received, unpacked, [expandEdition]ed or
-	 * read as a pack, everything it left is removed and the original is received as before.
+	 * none. That edition is tried first, over a broken connection as often as the original would be; if it
+	 * is not there or cannot be received, unpacked, [expandEdition]ed or read as a pack, everything it
+	 * left is removed and the original is received as before.
 	 */
 	smallerEdition: (String) -> String? = { null },
-	/** Restores the unpacked smaller edition to the original pack's form; throws when it cannot. */
-	expandEdition: (File, () -> Boolean) -> Unit = { _, _ -> },
+	/**
+	 * Restores the unpacked smaller edition to the original pack's form; throws when it cannot. Polls the
+	 * second argument to stop, and tells the third how many sounds are done and how many there are.
+	 */
+	expandEdition: (File, () -> Boolean, (Int, Int) -> Unit) -> Unit = { _, _, _ -> },
+	private val nanoTime: () -> Long = System::nanoTime,
 ) {
 	companion object {
 		private const val PROGRESS_UPDATE_INTERVAL_MS = 20
+
+		/** Android drops notification updates sent more than a few times a second. */
+		private const val DECODE_NOTIFICATION_INTERVAL_MS = 250L
 		private const val PERCENT_MULTIPLIER = 100
+		private const val HTTP_NOT_FOUND = 404
 		private const val ARCHIVE_NAME = "download.zip"
 
 		/** Share of [fileSize] received, or null when the server did not say how large the file is. */
@@ -60,12 +75,16 @@ class UniPackDownloader(
 		fun onDownloadProgress(percent: Int, downloadedSize: Long, fileSize: Long)
 		fun onDownloadProgressPercent(percent: Int, downloadedSize: Long, fileSize: Long)
 		fun onImportStart(zip: File)
+
+		/** [done] of [total] sounds of the smaller edition are decoded; between import start and the end. */
+		fun onDecodeProgress(done: Int, total: Int) {}
 		fun onInstallComplete(folder: File, unipack: UniPack)
 
 		fun onException(throwable: Throwable)
 	}
 
 	private val notification = PackInstallNotification(context)
+	private var decodeNotifiedAt = 0L
 
 	val contentResolver: android.content.ContentResolver = context.contentResolver
 
@@ -82,6 +101,8 @@ class UniPackDownloader(
 			// What the download was doing when it failed: the same I/O error is a broken connection while
 			// the response is read and a storage problem while the file is written.
 			var stage = FailureStage.FILE
+			var receiveNanos = 0L
+			var decodeNanos: Long? = null
 			try {
 				withContext(Dispatchers.Main) { onInstallStart() }
 
@@ -89,14 +110,14 @@ class UniPackDownloader(
 
 				// Receives [source] and unpacks it into a staging folder checked as a pack; [expand]
 				// runs on the unpacked folder before that check.
-				suspend fun receiveAndUnpack(source: String, expand: ((File) -> Unit)?): File {
+				suspend fun receiveAndUnpack(source: String, expand: (suspend (File) -> Unit)?): File {
 					stage = FailureStage.FILE
 					val downloadFolder = PackStaging.create(workspace)
 					download = downloadFolder
 					val unipackFile = File(downloadFolder, ARCHIVE_NAME)
 
 					stage = FailureStage.NETWORK
-					PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, object : PackDownload.Listener {
+					val archive = PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, object : PackDownload.Listener {
 						private var prevPercent = -1
 						private var prevMillis = 0L
 
@@ -128,8 +149,13 @@ class UniPackDownloader(
 						// -1 (chunked) or 0 with no pre-known size gave Infinity%
 						private fun fileSize(contentLength: Long) =
 							contentLength.coerceAtLeast(preKnownFileSize).coerceAtLeast(0L)
-					// The edition is asked for once; the original stands behind any failure of it.
-					}, retryConnections = expand == null).receive()
+					})
+					val receiveStart = nanoTime()
+					try {
+						archive.receive()
+					} finally {
+						receiveNanos += nanoTime() - receiveStart
+					}
 
 					withContext(Dispatchers.Main) { onImportStart(unipackFile) }
 
@@ -158,12 +184,33 @@ class UniPackDownloader(
 					return stagedFolder
 				}
 
+				// Decoding reports from its own threads. The main thread shows the latest count it has time
+				// for, never an earlier one, and the last before the pack is checked.
+				suspend fun expandShowingProgress(folder: File) = coroutineScope {
+					val progress = MutableStateFlow<Pair<Int, Int>?>(null)
+					val shown = launch(Dispatchers.Main) {
+						progress.filterNotNull().collect { (done, total) -> onDecodeProgress(done, total) }
+					}
+					val start = nanoTime()
+					expandEdition(folder, { !isActive }) { done, total ->
+						progress.update { if (it == null || done > it.first) done to total else it }
+					}
+					decodeNanos = nanoTime() - start
+					shown.cancelAndJoin()
+					progress.value?.let { (done, total) -> withContext(Dispatchers.Main) { onDecodeProgress(done, total) } }
+					Unit
+				}
+
 				val original = resolveUrl(url)
-				val stagedFolder = smallerEdition(original)?.let { edition ->
+				var edition = PackEdition.ORIGINAL
+				val stagedFolder = smallerEdition(original)?.let { smaller ->
 					fun giveUp(e: Throwable): File? {
 						// A cancelled download stays cancelled; anything else falls back to the original.
 						ensureActive()
-						Log.err("Smaller edition failed, receiving the original: $edition", e)
+						val missing = e is HttpStatusException && e.status == HTTP_NOT_FOUND
+						if (missing) Log.download("No smaller edition") else Log.err("Smaller edition failed, receiving the original", e)
+						edition = if (missing) PackEdition.ORIGINAL else PackEdition.ORIGINAL_AFTER_MP3
+						decodeNanos = null
 						staged?.let(PackStaging::discard)
 						staged = null
 						download?.let(PackStaging::discard)
@@ -171,7 +218,7 @@ class UniPackDownloader(
 						return null
 					}
 					try {
-						receiveAndUnpack(edition) { folder -> expandEdition(folder) { !isActive } }
+						receiveAndUnpack(smaller, ::expandShowingProgress).also { edition = PackEdition.MP3 }
 					} catch (e: Exception) {
 						giveUp(e)
 					} catch (e: OutOfMemoryError) {
@@ -192,6 +239,7 @@ class UniPackDownloader(
 				withContext(Dispatchers.Main) {
 					// Transfer ownership before a completion listener can close the screen or throw.
 					claimedFolder = null
+					usage.succeeded(edition, receiveNanos, decodeNanos)
 					onInstallComplete(folder, unipack)
 				}
 
@@ -250,9 +298,19 @@ class UniPackDownloader(
 		listener.onImportStart(zip)
 	}
 
+	private fun onDecodeProgress(done: Int, total: Int) {
+		val now = SystemClock.elapsedRealtime()
+		if (done == 0 || done == total || now - decodeNotifiedAt >= DECODE_NOTIFICATION_INTERVAL_MS) {
+			decodeNotifiedAt = now
+			val text = "${context.getString(R.string.importing)} $done / $total"
+			notification.showProgress(title, text, done * PERCENT_MULTIPLIER / total, indeterminate = false)
+		}
+
+		listener.onDecodeProgress(done, total)
+	}
+
 	private fun onInstallComplete(folder: File, unipack: UniPack) {
 		notification.showResult(title, R.string.success)
-		usage.succeeded()
 		listener.onInstallComplete(folder, unipack)
 	}
 

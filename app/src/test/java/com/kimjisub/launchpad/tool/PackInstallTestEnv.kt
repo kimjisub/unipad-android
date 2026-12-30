@@ -176,7 +176,9 @@ class PackInstallTestEnv {
 		waitBeforeRetry: suspend (Long) -> Unit = {},
 		resolveUrl: suspend (String) -> String = { it },
 		smallerEdition: (String) -> String? = { null },
-		expandEdition: (File, () -> Boolean) -> Unit = { _, _ -> },
+		expandEdition: (File, () -> Boolean, (Int, Int) -> Unit) -> Unit = { _, _, _ -> },
+		// Still by default, so a busy machine does not change the reported duration bucket.
+		nanoTime: () -> Long = { 0L },
 	): CoroutineScope {
 		val scope = CoroutineScope(SupervisorJob())
 		UniPackDownloader(
@@ -192,6 +194,7 @@ class PackInstallTestEnv {
 			resolveUrl = resolveUrl,
 			smallerEdition = smallerEdition,
 			expandEdition = expandEdition,
+			nanoTime = nanoTime,
 		)
 		return scope
 	}
