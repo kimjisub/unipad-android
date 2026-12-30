@@ -53,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,6 +114,7 @@ class ThemeActivity : BaseActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		turnWithDeviceOnCoverScreen()
 
 		setContent {
 			ThemeContent(
@@ -120,6 +122,7 @@ class ThemeActivity : BaseActivity() {
 				prefManager = p,
 				onBackClick = { finish() },
 				onImportCount = { themeImports += it },
+				modifier = Modifier.belowCoverScreenCamera(),
 			)
 		}
 	}
@@ -310,26 +313,28 @@ private fun ThemeScreen(
 		// A third of a narrow window (split screen) cut the theme names to a letter; there the list
 		// takes up to 240 dp, leaving the preview at least three tenths.
 		val leftPanelWidth = (maxWidth * 0.35f).coerceAtLeast(minOf(THEME_LIST_MIN_WIDTH, maxWidth * 0.7f))
-		val animatedLeftWidth by animateDpAsState(
-			targetValue = if (isFullscreen) 0.dp else leftPanelWidth,
-			animationSpec = tween(300),
-			label = "leftPanelWidth",
-		)
+		// Upright on a cover screen a list beside the preview cuts the theme names, so the preview goes under it.
+		val stacked = onUprightCoverScreen()
+		val listSize = if (stacked) maxHeight * 0.5f else leftPanelWidth
+		val animatedListSize by key(stacked) {
+			animateDpAsState(
+				targetValue = if (isFullscreen) 0.dp else listSize,
+				animationSpec = tween(300),
+				label = "listSize",
+			)
+		}
 
 		// The list draws under a bottom navigation bar but ends above it; the preview stays above it.
 		val safeBottom = WindowInsets.barsAndCutout.only(WindowInsetsSides.Bottom)
-		Row(
-			modifier = Modifier
-				.fillMaxSize()
-				.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Horizontal)),
-		) {
-			// Left panel: theme list (animated slide)
+		// Theme list (animated slide)
+		val listPanel: @Composable (Modifier) -> Unit = { panelModifier ->
 			Column(
-				modifier = Modifier
-					.width(animatedLeftWidth)
-					.fillMaxHeight()
+				modifier = panelModifier
 					.clipToBounds()
-					.offset { IntOffset((animatedLeftWidth - leftPanelWidth).roundToPx(), 0) }
+					.offset {
+						val slide = (animatedListSize - listSize).roundToPx()
+						if (stacked) IntOffset(0, slide) else IntOffset(slide, 0)
+					}
 					.background(Color(0xFF111825)),
 			) {
 				Row(
@@ -361,7 +366,7 @@ private fun ThemeScreen(
 				// The one main action, Apply, sits under the list and only while the chosen theme is not
 				// the applied one; the applied theme carries the check instead.
 				val canApply = selectedIndex < themes.size && selectedIndex != appliedIndex
-				val bottomInset = safeBottom.asPaddingValues().calculateBottomPadding()
+				val bottomInset = if (stacked) 0.dp else safeBottom.asPaddingValues().calculateBottomPadding()
 				LazyColumn(
 					modifier = Modifier.weight(1f),
 					contentPadding = PaddingValues(
@@ -416,12 +421,11 @@ private fun ThemeScreen(
 					}
 				}
 			}
+		}
 
-			// Right panel
+		val previewPanel: @Composable (Modifier) -> Unit = { panelModifier ->
 			Box(
-				modifier = Modifier
-					.weight(1f)
-					.fillMaxHeight()
+				modifier = panelModifier
 					.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Vertical)),
 			) {
 				if (selectedIndex == themes.size) {
@@ -445,6 +449,17 @@ private fun ThemeScreen(
 					}
 				}
 			}
+		}
+
+		val panels = Modifier
+			.fillMaxSize()
+			.windowInsetsPadding(WindowInsets.barsAndCutout.only(WindowInsetsSides.Horizontal))
+		if (stacked) Column(panels) {
+			listPanel(Modifier.fillMaxWidth().height(animatedListSize))
+			previewPanel(Modifier.weight(1f).fillMaxWidth())
+		} else Row(panels) {
+			listPanel(Modifier.width(animatedListSize).fillMaxHeight())
+			previewPanel(Modifier.weight(1f).fillMaxHeight())
 		}
 	}
 }

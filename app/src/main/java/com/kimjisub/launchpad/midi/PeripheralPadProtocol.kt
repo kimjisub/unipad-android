@@ -13,7 +13,9 @@ internal interface MidiSessionRules {
 internal class PeripheralPadProtocol(private val lights: PeripheralLights) : MidiSessionRules {
     private val active = BooleanArray(Mk2Layout.SIZE)
     private val replies = ArrayList<ByteArray>()
-    private val parser = MidiStreamDecoder({ body -> Mk2Identity.reply(body)?.let(replies::add) }) { status, number, value ->
+    private val parser = MidiStreamDecoder({ body ->
+        Mk2Identity.reply(body)?.let(replies::add) ?: Mk2LightSysEx.changes(body)?.let(lights::accept)
+    }) { status, number, value ->
         lights.accept(status,number,value)
     }
     @Synchronized override fun receive(bytes: ByteArray, offset: Int, count: Int): List<ByteArray> {
