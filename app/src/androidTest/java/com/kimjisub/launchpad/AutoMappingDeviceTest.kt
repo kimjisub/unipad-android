@@ -663,16 +663,19 @@ class AutoMappingDeviceTest : BaseUITest() {
         // The swap can take longer than the pressed notice needs to leave; the next notice has Undo as well.
         val waiting = (1..5).any {
             settledNotice()
-            val undo = device.findObject(By.res(Pattern.compile(".*:id/snackbar_action")).text(str(R.string.undo)))
-            val pressed = screen.onMain { noticeBar() }
             val before = file.readText()
-            undo.click()
-            assertTrue("Undo did not swap", waitUntil(30_000L) { file.readText() != before && screen.onMain { !vm.autoMappingActive } })
-            // Its result is out by now; with the pressed notice still in the window it has to wait.
-            screen.onMain { pressed != null && noticeBar() === pressed }.also { queued ->
-                if (queued) pressBackAtOnce()
-                else assertTrue("Next notice missing", waitUntil(5000L) { screen.onMain { noticeBar().let { it != null && it !== pressed } } })
+            // Pressed and watched without UI Automator's waits, which outlast the quarter second the notice needs to leave.
+            val pressed = screen.onMain {
+                noticeBar()!!.also { it.findViewById<View>(com.google.android.material.R.id.snackbar_action).performClick() }
             }
+            val deadline = SystemClock.uptimeMillis() + 30_000L
+            while (screen.onMain { vm.autoMappingActive } && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(5)
+            // Its result is out by now; with the pressed notice still in the window it has to wait.
+            val queued = screen.onMain { noticeBar() === pressed }
+            if (queued) pressBackAtOnce()
+            else assertTrue("Next notice missing", waitUntil(5000L) { screen.onMain { noticeBar().let { it != null && it !== pressed } } })
+            assertTrue("Undo did not swap", file.readText() != before)
+            queued
         }
         assertTrue("No result had to wait behind the pressed notice", waiting)
         val start = SystemClock.uptimeMillis()
