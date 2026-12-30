@@ -51,6 +51,40 @@
     <string name="pack_edit_save_failed">Couldn\'t save. The pack is unchanged.</string>
     <string name="pack_edit_website_bad">Not a web address</string>
     <string name="pack_edit_ms" translatable="false">%1$s ms</string>
+    <string name="pack_edit_tab_light">Lights</string>
+    <string name="pack_edit_add_light">Add light</string>
+    <string name="pack_edit_edit_light">Edit light</string>
+    <string name="pack_edit_no_light">No light</string>
+    <!-- One light of a pad, counted from 1. -->
+    <string name="pack_edit_light">Light %1$d</string>
+    <string name="pack_edit_duplicate_light">Duplicate light</string>
+    <string name="pack_edit_copy_light">Copy light</string>
+    <!-- Puts the copied light on the chosen pad. -->
+    <string name="pack_edit_paste">Paste light</string>
+    <string name="pack_edit_remove_light">Remove light</string>
+    <string name="pack_edit_play_light">Play light</string>
+    <string name="pack_edit_light_list">Back to the lights</string>
+    <!-- One moment of a light, counted from 1. -->
+    <string name="pack_edit_frame">Frame %1$d</string>
+    <string name="pack_edit_add_frame">Add frame</string>
+    <string name="pack_edit_duplicate_frame">Duplicate frame</string>
+    <string name="pack_edit_remove_frame">Remove frame</string>
+    <string name="pack_edit_frame_length">Frame length</string>
+    <!-- The light moves to a chain in this frame; the value beside it is a number or "Stay". -->
+    <string name="pack_edit_light_chain">Go to chain</string>
+    <string name="pack_edit_eraser">Eraser</string>
+    <!-- A number of the Launchpad's palette. -->
+    <string name="pack_edit_color">Color %1$d</string>
+    <!-- Six hexadecimal digits. -->
+    <string name="pack_edit_color_code">Color code</string>
+    <string name="pack_edit_round_button">Round button %1$d</string>
+    <string name="pack_edit_logo">Logo</string>
+    <!-- Read by a screen reader for a pad that is dark in this frame. -->
+    <string name="pack_edit_unlit">Off</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="one">%1$d light</item>
+        <item quantity="other">%1$d lights</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="one">%1$d sound</item>
         <item quantity="other">%1$d sounds</item>

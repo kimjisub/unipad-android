@@ -43,6 +43,32 @@
     <string name="pack_edit_changed_outside">Pack ကို အခြားနေရာတွင် ပြောင်းထားသည်။ ပြန်ဖွင့်ပါ။</string>
     <string name="pack_edit_save_failed">မသိမ်းနိုင်ပါ။ Pack မပြောင်းလဲပါ။</string>
     <string name="pack_edit_website_bad">ဝက်ဘ်လိပ်စာ မဟုတ်ပါ</string>
+    <string name="pack_edit_tab_light">မီးများ</string>
+    <string name="pack_edit_add_light">မီးထည့်ရန်</string>
+    <string name="pack_edit_edit_light">မီးပြင်ရန်</string>
+    <string name="pack_edit_no_light">မီးမရှိပါ</string>
+    <string name="pack_edit_light">မီး %1$d</string>
+    <string name="pack_edit_duplicate_light">မီးပုံတူပွားရန်</string>
+    <string name="pack_edit_copy_light">မီးကူးယူရန်</string>
+    <string name="pack_edit_paste">မီးကူးထည့်ရန်</string>
+    <string name="pack_edit_remove_light">မီးဖျက်ရန်</string>
+    <string name="pack_edit_play_light">မီးဖွင့်ရန်</string>
+    <string name="pack_edit_light_list">မီးစာရင်းသို့ ပြန်ရန်</string>
+    <string name="pack_edit_frame">ဖရိမ် %1$d</string>
+    <string name="pack_edit_add_frame">ဖရိမ်ထည့်ရန်</string>
+    <string name="pack_edit_duplicate_frame">ဖရိမ်ပုံတူပွားရန်</string>
+    <string name="pack_edit_remove_frame">ဖရိမ်ဖျက်ရန်</string>
+    <string name="pack_edit_frame_length">ဖရိမ်ကြာချိန်</string>
+    <string name="pack_edit_light_chain">ချိန်းသို့ သွားရန်</string>
+    <string name="pack_edit_eraser">ခဲဖျက်</string>
+    <string name="pack_edit_color">အရောင် %1$d</string>
+    <string name="pack_edit_color_code">အရောင်ကုဒ်</string>
+    <string name="pack_edit_round_button">အဝိုင်းခလုတ် %1$d</string>
+    <string name="pack_edit_logo">လိုဂို</string>
+    <string name="pack_edit_unlit">ပိတ်ထား</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">မီး %1$d ခု</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="other">အသံ %1$d ခု</item>
     </plurals>

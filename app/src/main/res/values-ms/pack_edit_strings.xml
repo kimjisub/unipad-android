@@ -43,6 +43,32 @@
     <string name="pack_edit_changed_outside">Pek telah diubah di tempat lain. Buka semula.</string>
     <string name="pack_edit_save_failed">Tidak dapat menyimpan. Pek tidak berubah.</string>
     <string name="pack_edit_website_bad">Bukan alamat web</string>
+    <string name="pack_edit_tab_light">Lampu</string>
+    <string name="pack_edit_add_light">Tambah lampu</string>
+    <string name="pack_edit_edit_light">Edit lampu</string>
+    <string name="pack_edit_no_light">Tiada lampu</string>
+    <string name="pack_edit_light">Lampu %1$d</string>
+    <string name="pack_edit_duplicate_light">Gandakan lampu</string>
+    <string name="pack_edit_copy_light">Salin lampu</string>
+    <string name="pack_edit_paste">Tampal lampu</string>
+    <string name="pack_edit_remove_light">Buang lampu</string>
+    <string name="pack_edit_play_light">Mainkan lampu</string>
+    <string name="pack_edit_light_list">Kembali ke senarai lampu</string>
+    <string name="pack_edit_frame">Bingkai %1$d</string>
+    <string name="pack_edit_add_frame">Tambah bingkai</string>
+    <string name="pack_edit_duplicate_frame">Gandakan bingkai</string>
+    <string name="pack_edit_remove_frame">Padam bingkai</string>
+    <string name="pack_edit_frame_length">Tempoh bingkai</string>
+    <string name="pack_edit_light_chain">Pergi ke rantai</string>
+    <string name="pack_edit_eraser">Pemadam</string>
+    <string name="pack_edit_color">Warna %1$d</string>
+    <string name="pack_edit_color_code">Kod warna</string>
+    <string name="pack_edit_round_button">Butang bulat %1$d</string>
+    <string name="pack_edit_logo">Logo</string>
+    <string name="pack_edit_unlit">Padam</string>
+    <plurals name="pack_edit_light_count">
+        <item quantity="other">%1$d lampu</item>
+    </plurals>
     <plurals name="pack_edit_sound_count">
         <item quantity="other">%1$d bunyi</item>
     </plurals>

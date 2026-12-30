@@ -18,6 +18,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.PackEditActivity
 import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.unipack.struct.LedAnimation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -172,6 +173,38 @@ class PackEditDeviceTest : BaseUITest() {
         assertEquals(lines.toString(), listOf("c 1", "t 1 1", "t 3 4"), lines.filterNot { it.startsWith("d ") })
         assertTrue(lines.toString(), lines.single { it.startsWith("d ") }.substring(2).toInt() in 300..5_000)
         assertEquals(old, File(pack, "autoPlay_previous").readText())
+    }
+
+    @Test
+    fun aPaintedLightIsSavedAndReadAgain() {
+        val before = hashes()
+        openEditor()
+        press(By.res("edit_tab_light"))
+        press(By.res("edit_pad_1_1"))
+        found(By.res("edit_light_0"))
+        takeScreenshot("pack_edit_lights")
+        press(By.res("edit_light_open"))
+        found(By.res("edit_frame_1"))
+        press(By.res("edit_color_5"))
+        // A drag along the second row is one stroke.
+        val from = found(By.res("edit_pad_2_1")).visibleCenter
+        val to = found(By.res("edit_pad_2_4")).visibleCenter
+        device.swipe(from.x, from.y, to.x, to.y, 20)
+        press(By.res("edit_round_9"))
+        takeScreenshot("pack_edit_light_painted")
+        assertEquals("Nothing reaches the pack before the save", before, hashes())
+        save()
+
+        val after = hashes()
+        assertEquals(before.keys, after.keys)
+        assertEquals(setOf("keyLED/1 1 1 1"), after.keys.filter { after[it] != before[it] }.toSet())
+        val lit = UniPackFolder(pack).load().loadDetail().ledAnimationTable!![0][0][0]!!.single().ledEvents
+            .takeWhile { it !is LedAnimation.LedEvent.Delay }.map { (it as LedAnimation.LedEvent.On).let { on -> Triple(on.x, on.y, on.velocity) } }
+        assertEquals(setOf(Triple(0L, 0L, 5), Triple(1L, 0L, 5), Triple(1L, 1L, 5), Triple(1L, 2L, 5), Triple(1L, 3L, 5), Triple(-1L, 8L, 5)), lit.toSet())
+        press(By.res("edit_back"))
+        found(By.res("edit_light_0"))
+        press(By.res("edit_back"))
+        assertTrue("Leaving after a save must not ask", waitForMainScreen())
     }
 
     @Test
