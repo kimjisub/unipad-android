@@ -14,8 +14,11 @@ import com.kimjisub.launchpad.manager.PackStaging
 import com.kimjisub.launchpad.unipack.UniPack
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -140,10 +143,12 @@ class UniPackDownloader(
 			var stage = FailureStage.FILE
 			var receiveNanos = 0L
 			var decodeNanos: Long? = null
+			var returns: Job? = null
 			downloads?.started()
 			try {
 				withContext(Dispatchers.Main) { onInstallStart() }
 				beginBackgroundTransfer()
+				returns = launch(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) { watchReturns() }
 
 				val workspace = workspace()
 
@@ -221,11 +226,7 @@ class UniPackDownloader(
 							// Back on screen, the progress is current at once, also while no more bytes arrive.
 							val returning = launch(Dispatchers.Main) {
 								appVisible.drop(1).collect { visible ->
-									if (!visible) return@collect
-									// Also when no byte arrives during the visit: leaving again starts the time anew.
-									hiddenSince = null
-									if (backgroundTransfer?.running?.value == false) beginBackgroundTransfer()
-									progress.show()
+									if (visible) progress.show()
 								}
 							}
 							PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, {
@@ -288,7 +289,7 @@ class UniPackDownloader(
 							return resolveUrl(url)
 						} catch (e: IOException) {
 							ensureActive()
-							if (!waitWhileCutOff()) throw e
+							if (!isConnectionFailure(e) || !waitWhileCutOff()) throw e
 						}
 					}
 				}
@@ -351,6 +352,8 @@ class UniPackDownloader(
 				withContext(Dispatchers.Main) { onException(e) }
 			} finally {
 				downloads?.ended()
+				// A return must not ask for the background transfer again once it has ended.
+				withContext(NonCancellable) { returns?.cancelAndJoin() }
 				notification.cancelProgress()
 				// The system keeps the progress notification until its job ends.
 				backgroundTransfer?.end()
@@ -360,6 +363,16 @@ class UniPackDownloader(
 				staged?.let(PackStaging::discard)
 				download?.let(PackStaging::discard)
 			}
+		}
+	}
+
+	/** Whatever the download is doing, a return to the app asks again for a background transfer that was taken away or refused. */
+	private suspend fun watchReturns() {
+		appVisible.drop(1).collect { visible ->
+			if (!visible) return@collect
+			// Also when no byte arrives during the visit: leaving again starts the time anew.
+			hiddenSince = null
+			if (backgroundTransfer?.running?.value == false) beginBackgroundTransfer()
 		}
 	}
 

@@ -6,6 +6,8 @@ import com.kimjisub.launchpad.analytics.UsageEvent
 import com.kimjisub.launchpad.analytics.UsageParam
 import com.kimjisub.launchpad.api.BaseApiService
 import com.kimjisub.launchpad.api.file.FileApi
+import com.kimjisub.launchpad.network.accounting.FirebaseNetworkRule
+import com.kimjisub.launchpad.network.accounting.StoreDownloadSource
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.contentHashes
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.packFiles
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.packZip
@@ -15,6 +17,7 @@ import com.kimjisub.launchpad.tool.PackInstallTestEnv.FakeBackgroundTransfer
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Recorder
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +34,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import retrofit2.Call
 import java.io.File
@@ -46,6 +50,7 @@ import kotlin.concurrent.thread
 
 /** A connection that breaks while a pack is downloaded, over real HTTP. */
 class PackDownloadRetryTest {
+	@get:Rule val firebaseNetwork = FirebaseNetworkRule()
 	private val env = PackInstallTestEnv()
 	private val sink = RecordingUsageSink()
 	private val server = MockWebServer()
@@ -501,6 +506,57 @@ class PackDownloadRetryTest {
 
 		assertInstalled(result)
 		assertEquals(2, tries.get())
+	}
+
+	@Test
+	fun aServerAnswerWithoutAnAddressIsAFailureAlsoInTheBackground() {
+		for ((status, error) in listOf(404 to "not_found", 500 to "server", 302 to "server")) {
+			val events = RecordingUsageSink()
+			val result = Recorder()
+			serve({ response(status, ByteArray(0)) })
+			env.finish(env.download(server.url("/downloadUniPackLegacy?code=pack").toString(), result,
+				usage = events.analytics.packImport(PackImportSource.STORE), resolveUrl = StoreDownloadSource(legacyHost = server.hostName)::resolve,
+				appVisible = MutableStateFlow(false), backgroundTransfer = FakeBackgroundTransfer()))
+
+			assertEquals(status, (result.error as UniPackDownloader.HttpStatusException).status)
+			assertEquals(listOf(event("failure", error)), events.events)
+		}
+	}
+
+	@Test
+	fun aReturnWhileTheAddressIsResolvedAsksForTheJobAgain() {
+		val visible = MutableStateFlow(false)
+		serve(whole())
+		val asked = CountDownLatch(1)
+		val answer = CompletableDeferred<Unit>()
+		val transfer = FakeBackgroundTransfer()
+		val result = Recorder()
+		val scope = downloadInBackground(visible, transfer, result, resolveUrl = { asked.countDown(); answer.await(); it })
+
+		assertTrue(asked.await(10, TimeUnit.SECONDS))
+		assertEquals(listOf("begin"), transfer.calls)
+		visible.value = true
+		transfer.awaitCalls(2)
+		// Left again before the file is asked for.
+		visible.value = false
+		transfer.running.value = true
+		answer.complete(Unit)
+		env.finish(scope)
+
+		assertInstalled(result)
+		assertEquals(listOf("begin", "begin", "end"), transfer.calls)
+	}
+
+	@Test
+	fun aReturnWhileTheJobRunsDoesNotAskForItAgain() {
+		val visible = MutableStateFlow(false)
+		serve(whole())
+		val transfer = FakeBackgroundTransfer(running = true)
+		val result = Recorder()
+		env.finish(downloadInBackground(visible, transfer, result, resolveUrl = { visible.value = true; it }))
+
+		assertInstalled(result)
+		assertEquals(listOf("begin", "end"), transfer.calls)
 	}
 
 	@Test

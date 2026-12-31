@@ -1,9 +1,9 @@
 package com.kimjisub.launchpad.network.accounting
 
+import com.kimjisub.launchpad.tool.UniPackDownloader.HttpStatusException
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
 
 /** The legacy GET counts a started transfer. Resolve its uncounted HEAD instead. */
 internal class StoreDownloadSource(
@@ -18,6 +18,7 @@ internal class StoreDownloadSource(
         }
     }
 
+    /** Throws [HttpStatusException] when the server answers without a usable location. */
     suspend fun resolve(url: String): String {
         val parsed = url.toHttpUrlOrNull() ?: return url
         if (parsed.host != legacyHost ||
@@ -26,7 +27,8 @@ internal class StoreDownloadSource(
             val destination = response.header("Location")?.let(parsed::resolve)
             if (response.code !in 300..399 || destination == null || destination.scheme != "https" ||
                 (destination.host == legacyHost && destination.pathSegments.firstOrNull() in
-                    setOf("downloadUniPackLegacy", "increaseDownloadCount"))) throw IOException("Pack download location unavailable")
+                    setOf("downloadUniPackLegacy", "increaseDownloadCount")))
+                throw HttpStatusException(response.code, "Pack download location unavailable (HTTP ${response.code})")
             destination.toString()
         }
     }

@@ -399,6 +399,11 @@ class PackInstallTestEnv {
 		override fun end() {
 			calls += "end"
 		}
+
+		fun awaitCalls(count: Int) {
+			val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+			while (calls.size < count && System.nanoTime() < deadline) Thread.sleep(10)
+		}
 	}
 
 	/** What a posted notification displayed, recorded from the builder calls that made it. */

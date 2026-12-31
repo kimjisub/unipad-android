@@ -54,12 +54,13 @@ internal class PackDownloadJob(private val scheduler: JobScheduler, private val 
 		this.notificationId = notificationId
 		this.notification = notification
 		synchronized(downloads) { downloads[id] = this }
-		val job = JobInfo.Builder(id, service).apply {
-			setUserInitiated(true)
-			// Any connection to the internet, metered or not, also through a VPN.
-			setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-		}.build()
 		val accepted = try {
+			val job = JobInfo.Builder(id, service).apply {
+				setUserInitiated(true)
+				// Metered or not, also through a VPN. The system adds that it must have found the internet through
+				// the connection; where its check is blocked, the download goes on while the app is on screen.
+				setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+			}.build()
 			scheduler.schedule(job) == JobScheduler.RESULT_SUCCESS
 		} catch (e: RuntimeException) {
 			Log.err("Background download job could not be scheduled", e)

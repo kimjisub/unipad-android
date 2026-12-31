@@ -82,7 +82,7 @@ internal class PackDownload(
 				resume = false
 			} catch (e: IOException) {
 				currentCoroutineContext().ensureActive()
-				if (stage != FailureStage.NETWORK || !isConnectionFailure(e)) throw e
+				if (stage != FailureStage.NETWORK || !isConnectionFailure(e, receivingBody)) throw e
 				if (delivered) retriesBeforeBreak = retries
 				delivered = false
 				if (waitWhileCutOff()) {
@@ -219,14 +219,6 @@ internal class PackDownload(
 	private fun isUnencoded(headers: Headers): Boolean =
 		headers["Content-Encoding"].let { it == null || it.equals("identity", ignoreCase = true) }
 
-	/** Whether the connection failed, as opposed to a server that answered or is not the one asked for. */
-	private fun isConnectionFailure(error: IOException): Boolean = when (error) {
-		is HttpStatusException, is SSLPeerUnverifiedException, is UnknownServiceException -> false
-		// Before the body this is an answer that makes no sense, such as too many redirects; in the body it is cut short.
-		is ProtocolException -> receivingBody
-		else -> generateSequence<Throwable>(error) { it.cause }.take(MAX_CAUSE_DEPTH).none { it is CertificateException }
-	}
-
 	private companion object {
 		const val BUFFER_SIZE = 8 * 1024
 
@@ -237,7 +229,16 @@ internal class PackDownload(
 		const val UNKNOWN_LENGTH = -1L
 		const val HTTP_PARTIAL = 206
 		const val HTTP_RANGE_NOT_SATISFIABLE = 416
-		const val MAX_CAUSE_DEPTH = 5
 		val CONTENT_RANGE = Regex("""bytes (\d+)-(\d+)/(\d+)""")
 	}
+}
+
+private const val MAX_CAUSE_DEPTH = 5
+
+/** Whether the connection failed, as opposed to a server that answered or is not the one asked for. */
+internal fun isConnectionFailure(error: IOException, receivingBody: Boolean = false): Boolean = when (error) {
+	is HttpStatusException, is SSLPeerUnverifiedException, is UnknownServiceException -> false
+	// Before the body this is an answer that makes no sense, such as too many redirects; in the body it is cut short.
+	is ProtocolException -> receivingBody
+	else -> generateSequence<Throwable>(error) { it.cause }.take(MAX_CAUSE_DEPTH).none { it is CertificateException }
 }
