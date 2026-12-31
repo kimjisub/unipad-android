@@ -5,12 +5,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.documentfile.provider.DocumentFile
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kimjisub.launchpad.TestCaptures
+import com.kimjisub.launchpad.assertOriginalNamesPack
 import com.kimjisub.launchpad.audio.OboeAudioEngine
 import com.kimjisub.launchpad.manager.PackArchive
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.tool.SafMigrationHelper
 import kotlinx.coroutines.runBlocking
 import com.kimjisub.launchpad.unipack.conformance.*
+import com.kimjisub.launchpad.unipack.struct.LedAnimation
 import kotlinx.serialization.json.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -93,6 +95,10 @@ class PackStorageObservationDeviceTest {
             for ((path, text) in LIFECYCLE_PACK) File(installed, path).apply { parentFile!!.mkdirs(); writeText(text) }
             val stored = installed.walkTopDown().filter { it.isFile }.map { it.relativeTo(installed).path }.toSet()
             assertEquals("Internal storage keeps every original name apart", LIFECYCLE_PACK.keys, stored)
+            // The two animation names sort alike, so the folder's own listing order, which storage does
+            // not promise, sets their order. Whatever it is, both moves must keep it.
+            val velocities = ledVelocities(UniPackFolder(installed).load().loadDetail())
+            assertEquals("Both animations of the pad are read", listOf(5, 6), velocities.sorted())
             val helper = SafMigrationHelper(context)
             for ((from, to) in listOf(internal to external, external to internal)) {
                 val moved = runBlocking {
@@ -100,7 +106,7 @@ class PackStorageObservationDeviceTest {
                 }
                 assertEquals(moved.errors.toString(), 1, moved.transferred)
                 assertTrue(!File(from, "Pack").exists())
-                checkedLifecyclePack(File(to, "Pack"))
+                assertOriginalNamesPack(File(to, "Pack"), velocities)
             }
             val plain = File(internal, "Plain").apply { check(mkdirs()) }
             for ((path, text) in PLAIN_PACK) File(plain, path).apply { parentFile!!.mkdirs(); writeText(text) }
@@ -114,6 +120,10 @@ class PackStorageObservationDeviceTest {
         } finally { listOf(internal, external).forEach { it.deleteRecursively() } }
     }
 
+    private fun ledVelocities(pack: UniPack) = pack.ledAnimationTable!![0][0][0]!!.map {
+        (it.ledEvents.first() as LedAnimation.LedEvent.On).velocity
+    }
+
     private fun checkedLifecyclePack(root: File): UniPackFolder {
         val pack = UniPackFolder(root)
         pack.load().loadDetail()
@@ -121,9 +131,7 @@ class PackStorageObservationDeviceTest {
         assertEquals(listOf("lower", "upper", "composed", "decomposed"), (0..3).map {
             pack.soundTable!![0][0][it]!!.first().file.readText()
         })
-        assertEquals(listOf(5, 6), pack.ledAnimationTable!![0][0][0]!!.map {
-            (it.ledEvents.first() as com.kimjisub.launchpad.unipack.struct.LedAnimation.LedEvent.On).velocity
-        })
+        assertEquals(listOf(5, 6), ledVelocities(pack))
         assertEquals("delay 10\n", pack.autoPlayFile!!.readText())
         assertTrue(root.walkTopDown().any { it.isFile && it.readText() == "delay 20\n" })
         return pack

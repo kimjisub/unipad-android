@@ -24,12 +24,12 @@ if ! plan="$(python3 "$CHECKER" --plan ${SELECTION[@]+"${SELECTION[@]}"} "${MODU
 fi
 read -r -a MODULES <<< "$(sed -n 's/^modules=//p' <<< "$plan")"
 if (( $# )); then
-  RUNNER_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.tests_regex='$(sed -n 's/^tests_regex=//p' <<< "$plan")'")
+  RUNNER_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.tests_regex=$(sed -n 's/^tests_regex=//p' <<< "$plan")")
 fi
 not_class="$(sed -n 's/^not_class=//p' <<< "$plan")"
 if [[ -n "$not_class" ]]; then
-  # Quotes preserve comma-separated values through Gradle's property parsing.
-  RUNNER_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.notClass='$not_class'")
+  # AGP quotes runner values for the device shell; extra quotes would become literal data.
+  RUNNER_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$not_class")
 fi
 mkdir -p "$RESULTS"
 for output in gradle-ui.txt test-starts.txt preflight-build.txt device-settings-app.txt; do

@@ -160,7 +160,6 @@ class MainScreenReaderOrderTest : BaseUITest() {
         rows.forEach { assertTrue("a row is not actionable: $it", it.actionable) }
         val guides = listOfNotNull(
             str(R.string.guide_download_new), str(R.string.guide_import_external),
-            str(R.string.guide_restore_packs).takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.R },
         )
         val rest = afterControls.drop(rows.size).map { it.name }
         assertTrue("after the rows only the guide actions should follow, in order:\n$everything",

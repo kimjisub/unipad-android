@@ -1,6 +1,10 @@
 package com.kimjisub.launchpad
 
+import android.content.res.Configuration
 import android.graphics.Rect
+import android.os.Build
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -10,6 +14,7 @@ import com.kimjisub.launchpad.manager.UpdateStatus
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.TimeoutException
 import java.util.regex.Pattern
 import kotlin.math.abs
 
@@ -28,7 +33,7 @@ class InfoPanelEdgeTest : BaseUITest() {
     @Test fun libraryPanelWithTheUpdateNoticeOnA868x411PhoneWithLargeText() = checkLibraryPanel(WIDE, 1.3f)
 
     private fun checkPackPanel(display: Display, scale: Float) = onDisplay(display, scale) { name ->
-        launchToMainScreen()
+        launchOnDisplay(display, scale)
         selectTestPack()
         val panel = device.wait(Until.findObject(By.res("main_detail_${TestUniPack.FOLDER_NAME}")), 5000L)
         assertNotNull("pack panel missing", panel)
@@ -50,7 +55,7 @@ class InfoPanelEdgeTest : BaseUITest() {
                 lastAutoCheckAt = null; declinedAt = null; installPostponedAt = null; downloadRequested = false
             }
             MainActivity.appUpdateSourceForTest = { source }
-            launchToMainScreen()
+            launchOnDisplay(display, scale)
             assertTrue("update notice missing", device.wait(Until.hasObject(By.res("app_update_notice")), 10000L))
             val panel = device.wait(Until.findObject(By.res("main_info_panel")), 5000L)
             assertNotNull("library panel missing", panel)
@@ -60,6 +65,38 @@ class InfoPanelEdgeTest : BaseUITest() {
         } finally {
             MainActivity.appUpdateSourceForTest = null
         }
+    }
+
+    /** A visible library can still be the portrait window from before the launch rotation. */
+    private fun launchOnDisplay(display: Display, scale: Float) {
+        launchToMainScreen()
+        val ready = waitUntil(DisplaySettings.APPLY_TIMEOUT_MS) {
+            // Check the display as well as the activity: during rotation their configurations
+            // can disagree, and a coordinate read from the old window misses the pack row.
+            val displayReady = device.displayWidth == display.size.second &&
+                device.displayHeight == display.size.first &&
+                // Older window-manager dumps use other formats; the activity is checked below.
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || DisplaySettings.applied(
+                    device.executeShellCommand("dumpsys window displays"),
+                    display.size, display.density, "free", "free",
+                ))
+            displayReady && try {
+                ActivityReadiness.onMain(1000L) {
+                    val activity = ActivityLifecycleMonitorRegistry.getInstance()
+                        .getActivitiesInStage(Stage.RESUMED).filterIsInstance<MainActivity>().singleOrNull()
+                    val config = activity?.resources?.configuration
+                    val decor = activity?.window?.decorView
+                    config?.orientation == Configuration.ORIENTATION_LANDSCAPE &&
+                        config.densityDpi == display.density && abs(config.fontScale - scale) < 0.01f &&
+                        decor != null && decor.isShown && decor.hasWindowFocus() && decor.isLaidOut &&
+                        !decor.isLayoutRequested && decor.width > decor.height
+                }
+            } catch (_: TimeoutException) {
+                false // Keep the display deadline when the main thread cannot answer this poll.
+            }
+        }
+        if (!ready) ActivityReadiness.capture(context, device, "info-panel-display-${display.name}_$scale")
+        assertTrue("Information panel display did not settle (${display.name}, font scale $scale)", ready)
     }
 
     /**

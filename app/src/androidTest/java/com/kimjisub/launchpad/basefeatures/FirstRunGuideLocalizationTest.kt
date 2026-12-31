@@ -1,8 +1,12 @@
 package com.kimjisub.launchpad.basefeatures
 
 import android.content.res.Configuration
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import com.kimjisub.launchpad.AppLanguage
@@ -16,7 +20,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
 
-/** Check the real empty library, including the translated button names inserted into its steps. */
+/** Check the real empty library, with the same short labels in every language. */
 class FirstRunGuideLocalizationTest {
     @get:Rule val compose = createEmptyComposeRule()
     private lateinit var screen: FeatureScreen
@@ -58,27 +62,23 @@ class FirstRunGuideLocalizationTest {
                 val english = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
                     setLocale(Locale.ENGLISH)
                 })
-                val keys = listOf(R.string.guide_empty_title, R.string.guide_empty_step_get,
-                    R.string.guide_empty_step_play, R.string.guide_empty_step_pads, R.string.guide_empty_link,
-                    R.string.update_check)
-                val texts = listOf(
-                    context.getString(R.string.guide_empty_title),
-                    context.getString(R.string.guide_empty_step_get,
-                        context.getString(R.string.guide_download_new), context.getString(R.string.guide_import_external)),
-                    context.getString(R.string.guide_empty_step_play, context.getString(R.string.unipack_play)),
-                    context.getString(R.string.guide_empty_step_pads),
-                    context.getString(R.string.guide_empty_link),
-                )
+                val keys = listOf(R.string.empty_title, R.string.empty_body, R.string.empty_primary,
+                    R.string.empty_file, R.string.empty_guide)
+                val texts = keys.map(context::getString)
                 // Save the initial screen before scrolling to verify every sentence and link.
                 compose.onNodeWithText(texts.first()).assertIsDisplayed()
                 screen.capture("first-guide-$language-default")
                 if (language != "en") keys.forEach { key ->
                     assertNotEquals("Guide must not fall back to English: $key", english.getString(key), context.getString(key))
                 }
-                texts.forEach { text -> compose.onNodeWithText(text).performScrollTo().assertIsDisplayed() }
-                listOf(R.string.guide_download_new, R.string.guide_import_external).forEach { key ->
-                    compose.onNodeWithText(context.getString(key)).performScrollTo().assertIsDisplayed()
+                keys.forEach { key ->
+                    if (key == R.string.empty_primary) {
+                        // In some languages the first step above says the same as the button.
+                        compose.onNodeWithTag("empty_get_pack").assertIsDisplayed().assertIsEnabled()
+                            .assertHasClickAction().assertTextEquals(context.getString(key))
+                    } else compose.onNodeWithText(context.getString(key)).performScrollTo().assertIsDisplayed()
                 }
+
             }
         } finally {
             AppLanguage.set(oldLanguage)

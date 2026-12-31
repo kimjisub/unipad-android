@@ -92,17 +92,23 @@ class AccessibilityClickTest {
     @Test fun rotatingAndReplacingPickerReacquiresBeforeOneAcceptedClick() {
         val screen = FeatureScreen()
         try {
+            screen.assertDedicatedWorkspace()
+            screen.cleanPacks()
+            ActivityReadiness.wakeForTest(screen.device)
             screen.launch(MainActivity::class.java)
-            screen.clickText(R.string.guide_import_external)
+            screen.clickText(R.string.empty_file)
             val picker = "com.google.android.documentsui"
             val selector = By.pkg(picker).clazz("android.widget.ImageButton")
                 .hasAncestor(By.res(picker, "toolbar"))
             val oldButton = screen.node(selector)
             screen.device.setOrientationLeft()
             // Replace the picker while rotated so the first lookup has the original, invalid window.
-            screen.device.pressBack()
+            // The picker can reopen in a subfolder, where Back only goes up a level. Right after the
+            // rotation its window has no readable root yet, which would read as already closed.
+            screen.node(By.pkg(picker))
+            screen.dismissDocumentPicker()
             screen.awaitActivity(MainActivity::class.java)
-            screen.clickText(R.string.guide_import_external)
+            screen.clickText(R.string.empty_file)
             screen.node(selector)
             var queries = 0
             var accepted = 0
@@ -118,9 +124,7 @@ class AccessibilityClickTest {
             screen.capture("rotated-picker-reacquired")
             ActivityReadiness.captureState(screen.context, screen.device, "basefeatures-captures", "rotated-picker-reacquired")
         } finally {
-            repeat(2) {
-                if (screen.device.hasObject(By.pkg("com.google.android.documentsui"))) screen.device.pressBack()
-            }
+            runCatching { screen.dismissDocumentPicker() }
             screen.device.setOrientationNatural()
             screen.device.unfreezeRotation()
             screen.close()
@@ -131,17 +135,22 @@ class AccessibilityClickTest {
         val screen = FeatureScreen()
         val picker = "com.google.android.documentsui"
         try {
+            screen.assertDedicatedWorkspace()
+            screen.cleanPacks()
+            ActivityReadiness.wakeForTest(screen.device)
             screen.launch(MainActivity::class.java)
-            screen.clickText(R.string.guide_import_external)
+            screen.clickText(R.string.empty_file)
             val selector = By.pkg(picker).clazz("android.widget.ImageButton")
                 .hasAncestor(By.res(picker, "toolbar"))
             // Keep the raw node: replacement happens after UiObject2's freshness check.
             val oldNode = screen.node(selector).accessibilityNodeInfo
             screen.device.setOrientationLeft()
-            screen.device.pressBack()
+            // As above: wait for the rotated picker to be readable, then leave it from any folder.
+            screen.node(By.pkg(picker))
+            screen.dismissDocumentPicker()
             screen.awaitActivity(MainActivity::class.java)
             screen.device.setOrientationNatural()
-            screen.clickText(R.string.guide_import_external)
+            screen.clickText(R.string.empty_file)
             screen.node(selector)
             assertFalse("The replaced window must reject the action",
                 oldNode.performAction(AccessibilityNodeInfo.ACTION_CLICK))
@@ -156,7 +165,7 @@ class AccessibilityClickTest {
             assertEquals("Only one click may be accepted", 1, accepted)
             screen.node(By.res(picker, "roots_list"))
         } finally {
-            repeat(2) { if (screen.device.hasObject(By.pkg(picker))) screen.device.pressBack() }
+            runCatching { screen.dismissDocumentPicker() }
             screen.device.setOrientationNatural()
             screen.device.unfreezeRotation()
             screen.close()

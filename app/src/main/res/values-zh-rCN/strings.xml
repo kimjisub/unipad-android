@@ -6,7 +6,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">接受</string>
 	<string name="cancel">取消</string>
 	<string name="warning">警告</string>
 	<string name="error">错误</string>
@@ -26,7 +25,6 @@
 	<string name="edit">编辑</string>
 	<string name="ignore">忽略</string>
 	<string name="apply">应用</string>
-	<string name="restart">重新启动</string>
 	<string name="using">使用中</string>
 	<string name="path">路径</string>
 	<string name="quit">退出</string>
@@ -37,7 +35,6 @@
 	<string name="general">常规</string>
 	<string name="notice">通知</string>
 	<string name="newUniPack">新 UniPack</string>
-	<string name="exceptionOccurred">发生异常</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">连接 MIDI 设备</string>
@@ -124,12 +121,6 @@
 	<string name="openSettings">打开设置</string>
 	<string name="guide_download_new">下载新包</string>
 	<string name="guide_import_external">导入已下载的包</string>
-	<string name="guide_restore_packs">恢复丢失的包</string>
-	<string name="guide_empty_title">演奏您的第一个 UniPack</string>
-	<string name="guide_empty_step_get">获取包：点按“%1$s”使用商店，或点按“%2$s”导入已有的 .zip 文件。</string>
-	<string name="guide_empty_step_play">在列表中点按包，然后点按“%1$s”。</string>
-	<string name="guide_empty_step_pads">没有 Launchpad？直接点按屏幕上的打击垫即可。</string>
-	<string name="guide_empty_link">入门指南</string>
 	<string name="unipack_play">演奏</string>
 	<string name="deletePackTitle">删除“%1$s”</string>
 	<string name="deleteFailed">无法删除</string>
@@ -139,15 +130,12 @@
 	<string name="import_not_zip">不是 ZIP 文件</string>
 	<string name="import_not_unipack">不是 UniPack</string>
 	<string name="import_cannot_open">无法打开此文件</string>
+	<string name="import_multiple_packs">包含多个 UniPack</string>
 	<string name="import_pick_another">选择其他文件</string>
 	<string name="import_pack_structure">UniPack 结构</string>
 	<string name="close">关闭</string>
 	<string name="copied">已复制到剪贴板。</string>
-	<string name="skinMemoryErr">皮肤应用失败。\n重新启动应用程序。</string>
-	<string name="skinErr">皮肤应用失败。\n重置皮肤。</string>
 
-	<string name="outOfMemory">内存不足..\n释放一些内存并重试。</string>
-	<string name="outOfCPU">由于手机规格无法启动包…\n请重试。</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">打开</string>
@@ -158,7 +146,6 @@
 
 	<!--Theme-->
 	<string name="theme">主题</string>
-	<string name="doYouWantToRestartApp">您想重新启动应用吗？</string>
 
 	<string name="theme_import_success">主题导入成功。</string>
 	<string name="theme_import_failed">主题导入失败。</string>
@@ -402,62 +389,6 @@
 	<string name="first_play_menu_help_desc">没有声音时</string>
 	<string name="first_play_set_title">重新显示首次演奏提示</string>
 
-	<!-- Section challenge -->
-	<string name="challenge_menu">单段挑战</string>
-	<string name="challenge_section_name">段落 %1$d</string>
-	<string name="challenge_select_title">按自己的节奏完成一段</string>
-	<string name="challenge_select_detail">%1$s · %2$s · 简单</string>
-	<string name="challenge_select_text">会一直等到你按下正确的打击垫。</string>
-	<string name="challenge_prepare">准备</string>
-	<string name="challenge_back_to_free_play">返回自由演奏</string>
-	<string name="challenge_back_short">返回</string>
-	<string name="challenge_preparing_title">正在准备声音</string>
-	<string name="challenge_preparing_text">准备完成后即可点按“开始”。</string>
-	<string name="challenge_start">开始</string>
-	<string name="challenge_ready_title">可以开始了</string>
-	<string name="challenge_ready_text">实线框中的 1 是当前目标，虚线框中的 2 是下一个目标。它们不是打击垫位置，也不是页码。没有时间限制，也没有分数。</string>
-	<string name="challenge_progress">已完成 %1$d / %2$d</string>
-	<string name="challenge_progress_short">完成 %1$d/%2$d</string>
-	<string name="challenge_current_target">当前目标：</string>
-	<string name="challenge_press_text">按下实线框中的 1。</string>
-	<string name="challenge_pause">暂停一下</string>
-	<string name="challenge_target_short_before">目标</string>
-	<string name="challenge_target_short_after">· 实线</string>
-	<string name="challenge_pause_short">暂停</string>
-	<string name="challenge_paused_title">已暂停</string>
-	<string name="challenge_paused_text">点按“继续”，从下一个目标开始等待。</string>
-	<string name="challenge_continue">继续</string>
-	<string name="challenge_start_over">从头开始</string>
-	<string name="challenge_lost_title">演奏准备中断，已暂停</string>
-	<string name="challenge_lost_text">请重新检查声音和段落数据。</string>
-	<string name="challenge_prepare_again">重新准备</string>
-	<string name="challenge_preparing_again_text">准备完成后不会自动开始。</string>
-	<string name="challenge_ready_again_title">可以从头重新开始</string>
-	<string name="challenge_ready_again_text">上一次挑战因准备中断而停止。</string>
-	<string name="challenge_start_from_beginning">从开头开始</string>
-	<string name="challenge_failed_title">无法准备游戏</string>
-	<string name="challenge_failed_text">可以重新准备，或返回自由演奏。</string>
-	<string name="challenge_failed_retry">重试</string>
-	<string name="challenge_damaged_title">游戏数据已损坏，无法准备</string>
-	<string name="challenge_damaged_text">仍可使用能打开的包自由演奏。</string>
-	<string name="challenge_none_title">这个包没有准备好的游戏</string>
-	<string name="challenge_none_text">可以自由演奏。</string>
-	<string name="challenge_unconfirmed_title">无法确认声音</string>
-	<string name="challenge_unconfirmed_text">请重新准备。</string>
-	<string name="challenge_completed_title">完成了一段</string>
-	<plurals name="challenge_completed_text">
-		<item quantity="other">你按自己的节奏演奏了 %1$d 个目标。</item>
-	</plurals>
-	<string name="challenge_try_again">再次挑战</string>
-	<string name="challenge_retry_title">准备再次挑战</string>
-	<string name="challenge_retry_text">从头演奏同一段。</string>
-	<string name="challenge_chain_title">要返回自由演奏吗？</string>
-	<string name="challenge_chain_text">要换页，需要先退出游戏。</string>
-	<string name="challenge_keep_playing">继续挑战</string>
-	<string name="challenge_gone_title">无法打开原来的包</string>
-	<string name="challenge_gone_text">请从包列表中选择其他包。</string>
-	<string name="challenge_go_to_list">前往包列表</string>
-	<string name="challenge_target_description">当前目标，第 %1$d 行第 %2$d 列，已完成 %3$d / %4$d</string>
 	<string name="preview_name">试听</string>
 	<string name="preview_playing">正在播放</string>
 	<string name="preview_stopped">已停止</string>
@@ -470,4 +401,14 @@
 	<string name="first_play_store_net">需要连接互联网才能获取包。</string>
 	<string name="first_play_store_hide">隐藏提示</string>
 	<string name="store_listfail_title">无法加载包列表</string>
+
+	<string name="empty_title">轻触打击垫来演奏歌曲</string>
+	<string name="empty_body">从商店下载包后即可演奏，无需 Launchpad。</string>
+	<string name="empty_primary">获取包</string>
+	<string name="empty_file">打开文件</string>
+	<string name="empty_guide">详细指南</string>
+	<string name="offline_notice">当前处于离线状态。连接互联网后即可获取包。</string>
+	<string name="set_restore_title">恢复以前的包</string>
+	<string name="set_restore_desc">连接备份文件夹（Documents/Unipad）以恢复包</string>
+	<string name="restore_continue">继续</string>
 </resources>

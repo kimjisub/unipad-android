@@ -2,6 +2,8 @@ package com.kimjisub.launchpad
 
 import android.graphics.Rect
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.manager.PreferenceAppUpdateStore
@@ -88,8 +90,11 @@ class AppUpdateLayoutTest : BaseUITest() {
             assertTrue("settings were left", device.hasObject(By.text(str(R.string.settings_storage))))
             assertFalse(device.hasObject(By.res("app_update_dialog")))
             device.pressBack()
+            // The rail's store and settings buttons are there in every tab: wait for the library itself,
+            // whose tools (import among them) the rail shows only while it is open.
+            assertTrue("Back from the settings did not return to the library", waitForTab("library"))
             assertTrue(waitForMainScreen())
-            device.findObject(By.desc(str(R.string.import_unipack))).click()
+            importButton().click()
             assertTrue("file picker did not open", waitUntil(10000L) { device.currentPackageName != PACKAGE_NAME })
             val picker = device.currentPackageName
             source.emit(UpdateStatus.Downloaded)
@@ -186,7 +191,7 @@ class AppUpdateLayoutTest : BaseUITest() {
             assertTrue("update choices did not appear", device.wait(Until.hasObject(By.res("app_update_card")), 5000L))
             val download = By.text(str(R.string.update_download))
             if (!device.hasObject(download)) {
-                device.findObject(By.scrollable(true))?.scrollUntil(androidx.test.uiautomator.Direction.DOWN, Until.findObject(download))
+                scrollUntilFound(By.scrollable(true), androidx.test.uiautomator.Direction.DOWN, download)
             }
             assertTrue("tap did not open download choices", device.wait(Until.hasObject(download), 5000L))
             takeScreenshot("update_${language}_${scale}_choices")
@@ -210,6 +215,23 @@ class AppUpdateLayoutTest : BaseUITest() {
             device.executeShellCommand(if (originalScale == "null") "settings delete system font_scale" else "settings put system font_scale $originalScale")
             AppLanguage.set(originalLanguage)
         }
+    }
+
+    /**
+     * The library's import button on the rail. The rail scrolls in a short window, so a button below its
+     * edge is scrolled into view, as a user would. A missing button keeps the screen and its window state.
+     */
+    private fun importButton(): UiObject2 {
+        val import = By.desc(str(R.string.import_unipack))
+        val button = device.wait(Until.findObject(import), 5000L)
+            ?: scrollUntilFound(By.scrollable(true).hasAncestor(By.res("main_rail")), Direction.DOWN, import)
+        if (button == null) {
+            takeScreenshot("update-import-missing")
+            ActivityReadiness.captureState(context, device, "update-import-missing", "state")
+            TestCaptures.save(device, "update-import-missing/window.xml") { file -> device.dumpWindowHierarchy(file); true }
+        }
+        assertNotNull("import button missing in the library", button)
+        return button!!
     }
 
     private fun waitForState(title: Int): Boolean = waitUntil(10000L) { device.hasObject(By.text(str(title))) }

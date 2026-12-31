@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -206,12 +207,13 @@ class PlayActivityViewModelAutoPlayReleaseTest {
 		assertEquals(emptyMap<Int, Int>(), engine.voices)
 	}
 
-	@Test fun handPressOnAnotherChainReplacesTheLoopAutoplayHolds() {
+	@Test fun handPressOnAnotherChainOverlapsTheLoopAutoplayHolds() {
 		start("1 1 1 a.wav 0\n2 1 1 a.wav 0\n")
+		val automatic = engine.voices.toMap()
 		vm.chain.value = 1
 		vm.padTouch(0, 0, true)
 		val manual = mapOf(engine.playCount to -1)
-		assertEquals(manual, engine.voices)
+		assertEquals(automatic + manual, engine.voices)
 		vm.switchPlayMode(PlayMode.None)
 		assertEquals(manual, engine.voices)
 		vm.padTouch(0, 0, false)
@@ -353,7 +355,7 @@ class PlayActivityViewModelAutoPlayReleaseTest {
 	@Test fun controllerPadAfterPermanentFocusLossRequestsAudioAndPlays() =
 		manualPadAfterPermanentFocusLoss(controller = true)
 
-	@Test fun deniedPadPressShowsNoticeAndRequiresAnotherPress() {
+	@Test fun deniedPadPressMarksOutputWithoutANoticeAndRequiresAnotherPress() {
 		start(autoplay = false)
 		val ui = mockk<PlayActivityViewModel.UiCallback>(relaxed = true)
 		vm.uiCallback = ui
@@ -362,7 +364,8 @@ class PlayActivityViewModelAutoPlayReleaseTest {
 		vm.interruptPlayback()
 		vm.padTouch(0, 0, true)
 		vm.padTouch(0, 0, false)
-		verify(exactly = 1) { ui.showToast(com.kimjisub.launchpad.R.string.playback_audio_unavailable) }
+		verify(exactly = 0) { ui.showToast(any()) }
+		assertTrue(vm.playbackAudioUnavailable)
 		assertEquals(1, requests)
 		assertEquals(0, engine.playCount)
 		assertNull(vm.channelManager.get(0, 0))
@@ -375,10 +378,42 @@ class PlayActivityViewModelAutoPlayReleaseTest {
 		assertEquals("Granting a later request cannot recreate a rejected press", 0, engine.playCount)
 		vm.padTouch(0, 0, true)
 		assertEquals(2, requests)
+		assertFalse(vm.playbackAudioUnavailable)
 		assertEquals(1, engine.playCount)
 		vm.padTouch(0, 0, false)
 		assertTrue(engine.voices.isEmpty())
 	}
+
+	private fun focusGainClearsDeniedOutputWithoutResuming(controller: Boolean) {
+		start()
+		vm.interruptPlayback()
+		vm.requestAudioFocus = { false }
+		vm.autoPlayResume()
+		assertTrue(vm.playbackAudioUnavailable)
+		val plays = engine.playCount
+		val progress = vm.autoPlayRunner!!.progress
+
+		// Screen resume and window focus report a granted request through the same policy callback.
+		vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+		main.runAll()
+		assertTrue(vm.audioFocusPolicy.hasFocus)
+		assertFalse("A granted request must clear the output mark before another pad or Play press", vm.playbackAudioUnavailable)
+		assertFalse(vm.isAutoPlayPlaying)
+		assertTrue(vm.autoPlayRunner!!.suspended)
+		assertEquals(progress, vm.autoPlayRunner!!.progress)
+		assertEquals(plays, engine.playCount)
+		// An already restored focus must not require a second request, including on a controller.
+		if (controller) vm.controllerPadTouch(0, 0, true) else vm.padTouch(0, 0, true)
+		assertEquals(plays + 1, engine.playCount)
+		assertFalse(vm.playbackAudioUnavailable)
+		if (controller) vm.controllerPadTouch(0, 0, false) else vm.padTouch(0, 0, false)
+	}
+
+	@Test fun focusGainClearsDeniedOutputBeforeScreenPadInput() =
+		focusGainClearsDeniedOutputWithoutResuming(controller = false)
+
+	@Test fun focusGainClearsDeniedOutputBeforeControllerInput() =
+		focusGainClearsDeniedOutputWithoutResuming(controller = true)
 
 	private fun manualPadReacquiresAudioWithoutResumingTheInterruptedSong(controller: Boolean) {
 		start()

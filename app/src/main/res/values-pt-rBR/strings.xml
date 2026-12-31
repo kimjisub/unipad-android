@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Aceitar</string>
 	<string name="cancel">Cancelar</string>
 	<string name="warning">Aviso</string>
 	<string name="error">ERRO</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Editar</string>
 	<string name="ignore">Ignorar</string>
 	<string name="apply">Aplicar</string>
-	<string name="restart">Reiniciar</string>
 	<string name="using">Em uso</string>
 	<string name="path">Caminho</string>
 	<string name="quit">Sair</string>
@@ -36,7 +34,6 @@
 	<string name="general">Geral</string>
 	<string name="notice">Aviso</string>
 	<string name="newUniPack">Novo UniPack</string>
-	<string name="exceptionOccurred">Ocorreu uma Exceção</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Conectar dispositivo MIDI</string>
@@ -126,12 +123,6 @@
 	<string name="openSettings">Abrir configurações</string>
 	<string name="guide_download_new">Baixar novos packs</string>
 	<string name="guide_import_external">Importar packs baixados</string>
-	<string name="guide_restore_packs">Recuperar packs perdidos</string>
-	<string name="guide_empty_title">Toque seu primeiro UniPack</string>
-	<string name="guide_empty_step_get">Consiga um pack: toque em %1$s para usar a Loja, ou em %2$s para um .zip que você já tem.</string>
-	<string name="guide_empty_step_play">Toque no pack na lista e depois em %1$s.</string>
-	<string name="guide_empty_step_pads">Sem Launchpad? É só tocar nos pads da tela.</string>
-	<string name="guide_empty_link">Guia de primeiros passos</string>
 	<string name="unipack_play">Tocar</string>
 	<string name="deletePackTitle">Excluir \"%1$s\"</string>
 	<string name="deleteFailed">Não foi possível excluir</string>
@@ -141,15 +132,12 @@
 	<string name="import_not_zip">Não é um arquivo ZIP</string>
 	<string name="import_not_unipack">Não é um UniPack</string>
 	<string name="import_cannot_open">Não foi possível abrir este arquivo</string>
+	<string name="import_multiple_packs">Contém mais de um UniPack</string>
 	<string name="import_pick_another">Escolher outro arquivo</string>
 	<string name="import_pack_structure">Estrutura do pack</string>
 	<string name="close">Fechar</string>
 	<string name="copied">Copiado para a área de transferência.</string>
-	<string name="skinMemoryErr">Falha ao aplicar o skin.\nReiniciar app.</string>
-	<string name="skinErr">Falha ao aplicar o skin.\nRedefinir skin.</string>
 
-	<string name="outOfMemory">Sem memória..\nLibere memória e tente novamente.</string>
-	<string name="outOfCPU">Não foi possível iniciar o pack\npor causa das especificações do telefone…\nTente novamente.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Abrir</string>
@@ -160,7 +148,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Deseja reiniciar o app?</string>
 
 	<string name="theme_import_success">Tema importado com sucesso.</string>
 	<string name="theme_import_failed">Falha ao importar tema.</string>
@@ -402,64 +389,6 @@
 	<string name="first_play_menu_help_desc">Se não houver som</string>
 	<string name="first_play_set_title">Mostrar de novo as dicas iniciais</string>
 
-	<!-- Section challenge -->
-	<string name="challenge_menu">Desafio de um trecho</string>
-	<string name="challenge_section_name">Trecho %1$d</string>
-	<string name="challenge_select_title">Um trecho no seu ritmo</string>
-	<string name="challenge_select_detail">%1$s · %2$s · Fácil</string>
-	<string name="challenge_select_text">Vamos esperar até você tocar no pad certo.</string>
-	<string name="challenge_prepare">Preparar</string>
-	<string name="challenge_back_to_free_play">Voltar a tocar livremente</string>
-	<string name="challenge_back_short">Voltar</string>
-	<string name="challenge_preparing_title">Preparando os sons</string>
-	<string name="challenge_preparing_text">Você poderá tocar em “Começar” quando a preparação terminar.</string>
-	<string name="challenge_start">Começar</string>
-	<string name="challenge_ready_title">Tudo pronto para começar</string>
-	<string name="challenge_ready_text">O 1 dentro do contorno contínuo é o alvo atual, e o 2 dentro do contorno tracejado é o próximo. Não são posições de pads nem números de cadeia. Não há limite de tempo nem pontuação.</string>
-	<string name="challenge_progress">%1$d / %2$d concluídos</string>
-	<string name="challenge_progress_short">%1$d/%2$d feitos</string>
-	<string name="challenge_current_target">Alvo atual:</string>
-	<string name="challenge_press_text">Toque no 1 dentro do contorno contínuo.</string>
-	<string name="challenge_pause">Pausar</string>
-	<string name="challenge_target_short_before">Alvo</string>
-	<string name="challenge_target_short_after">· contínuo</string>
-	<string name="challenge_pause_short">Pausa</string>
-	<string name="challenge_paused_title">Em pausa</string>
-	<string name="challenge_paused_text">Toque em “Continuar” para seguir do próximo alvo.</string>
-	<string name="challenge_continue">Continuar</string>
-	<string name="challenge_start_over">Recomeçar</string>
-	<string name="challenge_lost_title">Em pausa porque a preparação foi perdida</string>
-	<string name="challenge_lost_text">Verifique novamente os sons e os dados do trecho.</string>
-	<string name="challenge_prepare_again">Preparar de novo</string>
-	<string name="challenge_preparing_again_text">O jogo não vai começar sozinho quando a preparação terminar.</string>
-	<string name="challenge_ready_again_title">Você pode recomeçar</string>
-	<string name="challenge_ready_again_text">A tentativa anterior parou porque a preparação foi perdida.</string>
-	<string name="challenge_start_from_beginning">Começar do início</string>
-	<string name="challenge_failed_title">Não foi possível preparar o jogo</string>
-	<string name="challenge_failed_text">Prepare de novo ou volte a tocar livremente.</string>
-	<string name="challenge_failed_retry">Tentar novamente</string>
-	<string name="challenge_damaged_title">Não foi possível preparar os dados danificados do jogo</string>
-	<string name="challenge_damaged_text">Você ainda pode tocar livremente com um pack que possa ser aberto.</string>
-	<string name="challenge_none_title">Não há jogo preparado para este pack</string>
-	<string name="challenge_none_text">Você pode tocar livremente.</string>
-	<string name="challenge_unconfirmed_title">Não foi possível confirmar o som</string>
-	<string name="challenge_unconfirmed_text">Prepare de novo.</string>
-	<string name="challenge_completed_title">Trecho concluído</string>
-	<plurals name="challenge_completed_text">
-		<item quantity="one">Você tocou %1$d alvo no seu ritmo.</item>
-		<item quantity="many">Você tocou todos os %1$d alvos no seu ritmo.</item>
-		<item quantity="other">Você tocou todos os %1$d alvos no seu ritmo.</item>
-	</plurals>
-	<string name="challenge_try_again">Jogar de novo</string>
-	<string name="challenge_retry_title">Prepare-se para tentar de novo</string>
-	<string name="challenge_retry_text">Toque o mesmo trecho desde o início.</string>
-	<string name="challenge_chain_title">Voltar a tocar livremente?</string>
-	<string name="challenge_chain_text">Para trocar de cadeia, é preciso sair do jogo.</string>
-	<string name="challenge_keep_playing">Continuar jogando</string>
-	<string name="challenge_gone_title">Não foi possível abrir o pack original</string>
-	<string name="challenge_gone_text">Escolha outro pack na lista.</string>
-	<string name="challenge_go_to_list">Ir para a lista de packs</string>
-	<string name="challenge_target_description">Alvo atual, linha %1$d, coluna %2$d, %3$d de %4$d concluídos</string>
 	<string name="preview_name">Prévia</string>
 	<string name="preview_playing">Tocando</string>
 	<string name="preview_stopped">Parado</string>
@@ -472,4 +401,14 @@
 	<string name="first_play_store_net">É preciso conexão com a internet para baixar packs.</string>
 	<string name="first_play_store_hide">Ocultar dica</string>
 	<string name="store_listfail_title">Não foi possível carregar a lista de packs</string>
+
+	<string name="empty_title">Toque nos pads para tocar músicas</string>
+	<string name="empty_body">Baixe um pacote da Loja e comece a tocar. Não precisa de Launchpad.</string>
+	<string name="empty_primary">Baixar um pacote</string>
+	<string name="empty_file">Abrir um arquivo</string>
+	<string name="empty_guide">Guia</string>
+	<string name="offline_notice">Você está offline. Conecte-se à internet para baixar pacotes.</string>
+	<string name="set_restore_title">Recuperar pacotes</string>
+	<string name="set_restore_desc">Conecte sua pasta de backup (Documents/Unipad) para recuperar pacotes</string>
+	<string name="restore_continue">Continuar</string>
 </resources>

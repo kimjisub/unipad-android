@@ -161,7 +161,8 @@ class BackupFolderTest : BaseUITest() {
         launchToMainScreen()
         openStorageSettings()
         checkBackupSettings {
-            clickWhenShown(scrollToText(str(R.string.backup_grant_access)))
+            clickWhenShown(scrollToText(str(R.string.set_restore_title)))
+            clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.restore_continue))), WAIT_MS))
             pickInFolderPicker(BACKUP_FOLDER_NAME)
 
             val recoveryTitle = By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_title))
@@ -173,6 +174,7 @@ class BackupFolderTest : BaseUITest() {
             )
             clickWhenShown(device.wait(Until.findObject(By.pkg(PACKAGE_NAME).text(str(R.string.backup_recovery_later))), WAIT_MS))
             assertTrue("Recovery offer did not close", device.wait(Until.gone(recoveryTitle), WAIT_MS))
+            assertNull("The recovery entry stayed after connecting", scrollToText(str(R.string.set_restore_title)))
             assertTrue("Backup folder count is not 1", waitUntil(WAIT_MS) { backupFolderCount() == counted(R.string.workspace_unipack_count, 1) })
 
             device.executeShellCommand("rm -rf $BACKUP_DIR/$BACKED_UP_PACK")

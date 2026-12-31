@@ -23,18 +23,21 @@ import com.kimjisub.launchpad.activity.ThemeActivity
 import com.kimjisub.launchpad.activity.TransferActivity
 import com.kimjisub.launchpad.adapter.ThemeTool
 import com.kimjisub.launchpad.manager.PreferenceManager
+import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.restore
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Assume.assumeTrue
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.Locale
+import java.util.regex.Pattern
 import com.kimjisub.launchpad.activity.cappedFontScale
 
 @RunWith(AndroidJUnit4::class)
 class AppearanceAndInsetsTest : PlaybackScreenTest() {
     @Test fun languageAndSkinSelectionPersistAndPlayLoadsSelectedSkin() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
+        assumeTrue("Requires API 33: LocaleManager.applicationLocales", android.os.Build.VERSION.SDK_INT >= 33)
         val prefs = PreferenceManager(screen.context)
         val theme = prefs.selectedTheme
         val localeManager = screen.context.getSystemService(android.app.LocaleManager::class.java)
@@ -43,7 +46,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             var settings = screen.launch(SettingsActivity::class.java)
             screen.node(By.text(screen.text(R.string.midi_connect_title)))
             // The language row is in the Information category; Settings open on Device.
-            screen.clickText(R.string.settings_info)
+            screen.clickSettingsCategory(R.string.settings_info)
             localeManager.applicationLocales = LocaleList(Locale.KOREAN)
             screen.awaitActivity(SettingsActivity::class.java, "ko")
             assertNotNull("Korean language row missing", screen.scrollTo(By.text("한국어"), Direction.DOWN))
@@ -59,17 +62,18 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             val reopenedSettings = screen.resumed()
             assertNotSame("Settings did not create a new screen", previousSettings, reopenedSettings)
             assertTrue("Previous Settings was not destroyed", screen.onMain { previousSettings.isDestroyed })
-            val topRow = screen.node(By.text(screen.text(R.string.midi_connect_title)))
-            screen.clickText(R.string.settings_info)
+            // Read the Device row now: opening Information replaces it, and a gone node cannot be read.
+            val topRow = screen.node(By.text(screen.text(R.string.midi_connect_title))).text
+            screen.clickSettingsCategory(R.string.settings_info)
             assertNotNull("Settings scroll container missing", screen.device.findObject(By.scrollable(true)))
             val languageVisible = screen.device.hasObject(By.text("English"))
             screen.capture("settings-english-fresh-top")
-            android.util.Log.i("LanguageRowRegression", "fresh_settings=true locale=en top_row=${topRow.text} language_visible=$languageVisible")
+            android.util.Log.i("LanguageRowRegression", "fresh_settings=true locale=en top_row=$topRow language_visible=$languageVisible")
             assertNotNull("English language row missing", screen.scrollTo(By.text("English"), Direction.DOWN))
             android.util.Log.i("LanguageRowRegression", "language_row_found=true direction=DOWN")
             screen.capture("settings-english-language-row")
             assertEquals("en", screen.onMain { screen.resumed().resources.configuration.locales[0].language })
-            screen.clickText(R.string.settings_theme)
+            screen.clickSettingsCategory(R.string.settings_theme)
             screen.node(By.desc(screen.text(R.string.theme_add_title)))
             val choices = ThemeTool.getThemePackList(screen.context)
             val selected = choices.first { it.id != theme }
@@ -78,7 +82,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             screen.await("Selected skin was not persisted after Apply") { prefs.selectedTheme == selected.id }
             assertEquals(selected.id, prefs.selectedTheme)
             screen.device.pressBack()
-            screen.clickText(R.string.settings_theme)
+            screen.clickSettingsCategory(R.string.settings_theme)
             screen.assertAppliedSkinOffersNoApply(
                 applied = selected.name, other = choices.first { it.id != selected.id }.name,
                 message = "Applied skin offered Apply again",
@@ -104,7 +108,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun rotationKeepsPackAndChainAndPadsStayClearOfBarsAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, DisplayOverlays.HOLE_CUTOUT) {
                 screen.openPlay()
@@ -145,7 +148,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun mainScreenButtonsStayClearOfSideNavigationBarAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             // A landscape phone with 3-button navigation puts the bar on a side, and a punch-hole camera
             // takes the opposite side; both are emulated through the system's own overlays. The main
@@ -163,7 +165,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun settingsScreenStaysClearOfSideNavigationBarAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, DisplayOverlays.HOLE_CUTOUT) {
                 screen.launch(SettingsActivity::class.java)
@@ -179,7 +180,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun themeScreenStaysClearOfSideNavigationBarAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, DisplayOverlays.HOLE_CUTOUT) {
                 screen.launch(ThemeActivity::class.java)
@@ -191,7 +191,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun transferScreenStaysClearOfSideNavigationBarAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, DisplayOverlays.HOLE_CUTOUT) {
                 launchTransfer(screen.workspace)
@@ -204,7 +203,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun midiSelectScreenStaysClearOfSideNavigationBarAndCutout() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, DisplayOverlays.HOLE_CUTOUT) {
                 screen.launch(MidiSelectActivity::class.java)
@@ -216,11 +214,21 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         }
     }
 
-    @Test fun midiSelectRotatesAfterReopeningFromReverseLandscape() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
+    // Twelve rounds in all, split in four so each test, run alone, ends within the connected
+    // runner's 10-minute limit on an Android 12 phone, where one round took 63 to 103 seconds and
+    // the runner itself 140 to 170.
+    @Test fun midiSelectRotatesAfterReopeningFromReverseLandscape() = reopenMidiSelectFromReverseLandscape()
+
+    @Test fun midiSelectRotatesAfterReopeningFromReverseLandscapeAgain() = reopenMidiSelectFromReverseLandscape()
+
+    @Test fun midiSelectRotatesAfterReopeningFromReverseLandscapeThirdTime() = reopenMidiSelectFromReverseLandscape()
+
+    @Test fun midiSelectRotatesAfterReopeningFromReverseLandscapeFourthTime() = reopenMidiSelectFromReverseLandscape()
+
+    private fun reopenMidiSelectFromReverseLandscape() {
         // Repeat the preceding screen's reverse rotation and overlay teardown. Overlapping the
         // overlay changes and a forced rotation left API 33's view wider than its native window.
-        repeat(10) {
+        repeat(3) {
             screen.install()
             mainScreenButtonsStayClearOfSideNavigationBarAndCutout()
             screen.close()
@@ -237,7 +245,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
      * gesture handle along the bottom when it uses gesture navigation (navigation_mode=2).
      */
     @Test fun midiSelectRotatesWithExistingNavigationSettings() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onPhoneSizedDisplay { rotateDisplay ->
             val navigationMode = screen.device.executeShellCommand("settings get secure navigation_mode").trim()
             println("Existing navigation_mode=$navigationMode")
@@ -291,7 +298,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun settingsScreenEndsAboveTabletNavigationBar() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onTabletWithButtonBar {
             screen.launch(SettingsActivity::class.java)
             assertControlsAboveBottomBar("settings-info") {
@@ -305,7 +311,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun themeScreenEndsAboveTabletNavigationBar() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onTabletWithButtonBar {
             screen.launch(ThemeActivity::class.java)
             assertControlsAboveBottomBar("theme") {
@@ -315,12 +320,13 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun transferScreenEndsAboveTabletNavigationBar() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         withTransferSource { source ->
             onTabletWithButtonBar {
                 launchTransfer(source)
                 assertControlsAboveBottomBar("transfer") {
-                    screen.node(By.text(transferFolderName(0)))
+                    // The screen lists the folders in the order the file system returns them, so any
+                    // of them marks the list as drawn; the first one created can be further down.
+                    screen.node(By.text(TRANSFER_FOLDER_PATTERN))
                     screen.node(By.text(screen.text(R.string.transfer_start)))
                 }
             }
@@ -328,7 +334,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun midiSelectScreenEndsAboveTabletNavigationBar() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         onTabletWithButtonBar {
             screen.launch(MidiSelectActivity::class.java)
             assertControlsAboveBottomBar("midi-select") {
@@ -338,16 +343,19 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     @Test fun emptyLibraryGuideStaysClearOfGestureNavigation() {
-        if (android.os.Build.VERSION.SDK_INT < 33) throw AssertionError("Base features requires API 33+; no tests are skipped")
         // At the largest font size the guide no longer fits a landscape phone and scrolls; its end must
         // then stop above the gesture handle.
         val fontScale = screen.device.executeShellCommand("settings get system font_scale").trim()
         try {
             screen.device.executeShellCommand("settings put system font_scale $LARGEST_FONT_SCALE")
+            screen.cleanPacks()
+            val legacyWindow = android.os.Build.VERSION.SDK_INT < 33
+            // Older One UI may hide the bar while the previous Settings window is being rebuilt.
+            // Keep the window under test in front during both the navigation change and restore.
+            if (legacyWindow) screen.launch(MainActivity::class.java)
             DisplayOverlays.with(screen.device, DisplayOverlays.GESTURAL_NAVIGATION) {
-                screen.cleanPacks()
-                screen.launch(MainActivity::class.java)
-                val guide = By.text(screen.text(R.string.guide_empty_title))
+                if (!legacyWindow) screen.launch(MainActivity::class.java)
+                val guide = By.text(screen.text(R.string.empty_title))
                 screen.node(guide)
                 screen.await("Gesture navigation did not reach the window") {
                     screen.onMain {
@@ -358,7 +366,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                 }
                 assertEquals(cappedFontScale(LARGEST_FONT_SCALE.toFloat()), screen.onMain { screen.resumed().resources.configuration.fontScale })
                 scrollToEnd(guide)
-                screen.node(By.clickable(true).hasDescendant(By.text(screen.text(R.string.guide_import_external))))
+                screen.node(By.clickable(true).hasDescendant(By.text(screen.text(R.string.empty_file))))
                 val controls = screen.freshControls()
                 val safe = screen.onMain { freeArea(screen.resumed().window.decorView)!! }
                 screen.capture("empty-library-gesture-navigation")
@@ -405,14 +413,19 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         // On a landscape phone the keyboard reaches up to the search field and leaves none of the list
         // in view, so this is checked where some rows stay above it.
         withTransferSource { source ->
+            // Directory enumeration order varies between device file systems.
+            val names = WorkspaceManager.packFolders(source).map { it.name }
+            val first = names.first()
+            val query = TRANSFER_FOLDER_PREFIX + if (first.startsWith("${TRANSFER_FOLDER_PREFIX}1")) "0" else "1"
+            val lastMatch = names.last { it.startsWith(query) }
             onTabletWithButtonBar {
                 launchTransfer(source)
-                screen.node(By.text(transferFolderName(0)))
+                screen.node(By.text(first))
                 val keyboardTop = openSearchKeyboard { screen.click(By.clazz("android.widget.EditText")) }
                 // Ten of the packs match, still more than the strip above the keyboard shows.
-                screen.node(By.focused(true)).text = "${TRANSFER_FOLDER_PREFIX}1"
-                screen.await("Search did not filter the packs") { !screen.device.hasObject(By.text(transferFolderName(0))) }
-                assertScrollsAboveKeyboard("transfer-search-results", By.text(transferFolderName(19)), keyboardTop)
+                screen.node(By.focused(true)).text = query
+                screen.await("Search did not filter the packs") { !screen.device.hasObject(By.text(first)) }
+                assertScrollsAboveKeyboard("transfer-search-results", By.text(lastMatch), keyboardTop)
             }
         }
     }
@@ -421,7 +434,13 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
      * Opens a search field with [open] (by default the main screen's) and waits for its keyboard to
      * finish opening; returns the keyboard's top on screen.
      */
-    private fun openSearchKeyboard(open: () -> Unit = { screen.clickDescription(R.string.transfer_search) }): Int {
+    private fun openSearchKeyboard(open: () -> Unit = {
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            // Navigation restoration can leave older windows with the previous touch transform.
+            // Invoke the displayed button's action; keyboard and scrolling checks remain unchanged.
+            screen.accessibilityClick(By.desc(screen.text(R.string.transfer_search)), "Main search click")
+        } else screen.clickDescription(R.string.transfer_search)
+    }): Int {
         open()
         return screen.awaitKeyboardTopOnScreen()
     }
@@ -512,6 +531,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             if (rotateDisplay) DisplaySettings.keepUserRotation(screen.device, "lock $expected")
             awaitSideBarAndCutout(expected)
             screen.instrumentation.waitForIdleSync()
+            screen.awaitScreenDrawn("$name-side-bar-$orientation")
             ready()
             val controls = screen.freshControls()
             val safe = screen.onMain { freeArea(screen.resumed().window.decorView)!! }
@@ -561,9 +581,16 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     /** Tablet metrics settle before switching navigation mode, and restore after its teardown. */
     private fun <T> onTabletWithButtonBar(block: () -> T): T {
         val (width, height) = DisplaySettings.read(screen.device).size
+        val density = minOf(width, height) * 160 / TABLET_SMALLEST_WIDTH_DP
+        // Older phones support size/density overrides, without the API 33 window-config wait.
+        if (android.os.Build.VERSION.SDK_INT < 33) {
+            return DisplaySettings.withPhoneDisplay(screen.device, width to height, density) {
+                DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, block = block)
+            }
+        }
         return DisplaySettings.with(
             screen.device,
-            density = minOf(width, height) * 160 / TABLET_SMALLEST_WIDTH_DP,
+            density = density,
             rotation = DisplaySettings.landscapeLock,
         ) {
             DisplayOverlays.with(screen.device, DisplayOverlays.THREE_BUTTON_NAVIGATION, block = block)
@@ -589,6 +616,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             }
         }
         screen.instrumentation.waitForIdleSync()
+        screen.awaitScreenDrawn("$name-bottom-bar")
         ready()
         screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true)).forEach(::scrollToEnd)
         val controls = screen.freshControls()
@@ -639,6 +667,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         const val LARGEST_FONT_SCALE = "2.0"
         const val MAX_DRAGS = 20
         const val TRANSFER_FOLDER_PREFIX = "insets-pack-"
+        val TRANSFER_FOLDER_PATTERN: Pattern = Pattern.compile("${Pattern.quote(TRANSFER_FOLDER_PREFIX)}\\d{2}")
         const val DRAG_MARGIN_PX = 8
         const val DRAG_STEPS = 20
         const val TABLET_SMALLEST_WIDTH_DP = 720

@@ -84,6 +84,30 @@ class DisplaySettingsTest {
      * in about a quarter of writes, and matched within 145 ms. Such a read is not Android replacing
      * the rotation, so it is read again and the rotation is written only once.
      */
+    @Test fun theLockedRotationComesFromTheSettingsOnlyWithAutoRotateOff() {
+        assertEquals(null, DisplaySettings.lockedRotation("1", "3"))
+        assertEquals(3, DisplaySettings.lockedRotation("0", "3"))
+        assertEquals(0, DisplaySettings.lockedRotation("0", "0"))
+        // Settings absent on a fresh device: auto-rotate off by default, natural rotation.
+        assertEquals(0, DisplaySettings.lockedRotation("null", "null"))
+        assertEquals(null, DisplaySettings.lockedRotation("0", "4"))
+    }
+
+    @Test fun aRestoredLockTheScreenInFrontDoesNotShowIsNamedAsTheCause() {
+        // A run started with `./gradlew` alone from a lock of 270 degrees: the lock holds, a phone's
+        // home screen shows 0.
+        val cause = DisplaySettings.restoreLockedRotationFailure(locked = 3, current = 3, shown = 0, writes = 0)
+        assertTrue(cause, cause.startsWith("Display did not return to the rotation lock 3 "))
+        assertTrue(cause, "(last read: lock 3, display rotation 0, after 0 writes)" in cause)
+        assertTrue(cause, "shows only the natural rotation" in cause && "scripts/ci-connected-tests.sh" in cause)
+        // A lock that did not hold, the natural lock, or a display that turned: no such cause.
+        for ((current, shown, locked) in listOf(Triple(0, 0, 3), Triple(null, 0, 3), Triple(0, 1, 0), Triple(1, 1, 1))) {
+            val failure = DisplaySettings.restoreLockedRotationFailure(locked, current, shown, writes = 3)
+            assertFalse(failure, "natural rotation" in failure)
+            assertTrue(failure, failure.endsWith("after 3 writes)"))
+        }
+    }
+
     @Test fun aLateReadBackRightAfterAWriteIsReadAgainNotWrittenOver() {
         val display = FakeRotation(lateBy = 145)
         display.await()
@@ -149,6 +173,43 @@ class DisplaySettingsTest {
         val replaced = FakeRotation(replacedAfter = 40, checksLayout = false)
         assertThrows(AssertionError::class.java) { replaced.await() }
         assertEquals("window reads", 1, replaced.windowReads)
+    }
+
+    @Test fun aRotationLeftByAClosedLandscapeScreenIsAwaitedBeforeTheResize() {
+        var clock = 0L
+        val reads = mutableListOf<Long>()
+        val setting = DisplaySettings.awaitRotationThatSurvivesResize(
+            read = { reads += clock; if (clock < 5000) "0" to "3" else "0" to "0" },
+            now = { clock },
+            sleep = { clock += it },
+        )
+        assertEquals("0" to "0", setting)
+        assertTrue("read until the lock went back: $reads", reads.last() in 5000L until DisplaySettings.ROTATION_SETTLE_MS)
+    }
+
+    @Test fun aRotationThatStaysLockedIsReturnedAfterTheWait() {
+        var clock = 0L
+        val setting = DisplaySettings.awaitRotationThatSurvivesResize(
+            read = { "0" to "1" },
+            now = { clock },
+            sleep = { clock += it },
+        )
+        assertEquals("0" to "1", setting)
+        assertTrue(clock >= DisplaySettings.ROTATION_SETTLE_MS)
+        assertFalse(DisplaySettings.survivesResize("0", "1"))
+        assertTrue(DisplaySettings.survivesResize("1", "3"))
+        assertTrue(DisplaySettings.survivesResize("0", "null"))
+    }
+
+    @Test fun aSettingThatAlreadySurvivesIsReadOnce() {
+        var reads = 0
+        val setting = DisplaySettings.awaitRotationThatSurvivesResize(
+            read = { reads++; "1" to "3" },
+            now = { 0L },
+            sleep = { throw AssertionError("slept") },
+        )
+        assertEquals("1" to "3", setting)
+        assertEquals(1, reads)
     }
 
     /**

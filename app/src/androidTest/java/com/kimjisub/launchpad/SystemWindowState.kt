@@ -15,6 +15,7 @@ internal object SystemWindowState {
     private val ACTIVITY_BLOCK = Regex("""\n(?=\s*\* )""")
     private val REPORTED_ASSETS = Regex("""mGlobalConfig=\{[^\n]*? as\.(\d+) """)
     private val CURRENT_ASSETS = Regex("""mGlobalConfiguration=\{[^\n]*? as\.(\d+) """)
+    private val DISPLAY_FROZEN = Regex("""^\s*mDisplayFrozen=(true|false)\b""", RegexOption.MULTILINE)
 
     /**
      * The processes whose "isn't responding" dialog is visible. The system server owns that dialog
@@ -45,9 +46,13 @@ internal object SystemWindowState {
     /**
      * Whether [home] is the focused app and, if so, whether it has settled: it has been sent the
      * system's current resources (an overlay change raises their sequence number, `as.N`), it is
-     * resumed with no relaunch pending, all its windows are drawn, its own window holds focus, and
-     * no "isn't responding" dialog is visible. [activities] is `dumpsys activity activities`, which
-     * also names the focused app and window; [windows] is `dumpsys window windows`.
+     * resumed with no relaunch pending, all its windows are drawn, its own window holds focus, no
+     * "isn't responding" dialog is visible, and the display is not frozen for a rotation. A home app
+     * turning the display back to portrait after a landscape screen closed can read as drawn while
+     * the display is still frozen; a landscape screen started then had its window laid out at 0x0 on
+     * an Android 12 One UI phone and never resized. [activities] is `dumpsys activity activities`,
+     * which also names the focused app and window; [windows] is `dumpsys window windows`, which
+     * prints `mDisplayFrozen` (taken as not frozen where it is missing).
      */
     fun home(home: String, activities: String, windows: String): Home {
         val (pkg, cls) = home.split('/', limit = 2)
@@ -73,11 +78,12 @@ internal object SystemWindowState {
         val window = windows.split(WINDOW_BLOCK).firstOrNull { it.lineSequence().first().trimEnd().endsWith("$fullName}:") }.orEmpty()
         val drawState = Regex("""mDrawState=(\w+)""").find(window)?.groupValues?.get(1)
         val notResponding = notResponding(windows)
-        val settled = reportedAssets != null && reportedAssets == currentAssets && state == "RESUMED" && !relaunching && allDrawn && focused && drawState == "HAS_DRAWN" && notResponding.isEmpty()
+        val displayFrozen = DISPLAY_FROZEN.find(windows)?.groupValues?.get(1) == "true"
+        val settled = reportedAssets != null && reportedAssets == currentAssets && state == "RESUMED" && !relaunching && allDrawn && focused && drawState == "HAS_DRAWN" && notResponding.isEmpty() && !displayFrozen
         return Home(
             inFront = true,
             settled = settled,
-            detail = "assets=$reportedAssets/$currentAssets state=$state relaunching=$relaunching allDrawn=$allDrawn drawState=$drawState $focus" +
+            detail = "assets=$reportedAssets/$currentAssets state=$state relaunching=$relaunching allDrawn=$allDrawn drawState=$drawState displayFrozen=$displayFrozen $focus" +
                 if (notResponding.isEmpty()) "" else " notResponding=$notResponding",
         )
     }

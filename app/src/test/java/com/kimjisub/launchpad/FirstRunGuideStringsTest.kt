@@ -37,7 +37,7 @@ class FirstRunGuideStringsTest {
 		assertTrue(languages().toString(), "values-ko" in languages() && "values-zh-rCN" in languages())
 		val problems = languages().flatMap { folder ->
 			val local = strings(folder)
-			(GUIDE + UPDATE_CHECK + FIRST_PLAY + STORE).mapNotNull { key ->
+			(GUIDE + EMPTY_LIBRARY + UPDATE_CHECK + FIRST_PLAY + STORE).mapNotNull { key ->
 				val text = local[key]
 				when {
 					text.isNullOrBlank() -> "$folder: $key missing"
@@ -90,10 +90,7 @@ class FirstRunGuideStringsTest {
 
 	private companion object {
 		val PLACEHOLDER = Regex("%\\d+\\$[sd]")
-		val GUIDE = listOf(
-			"guide_empty_title", "guide_empty_step_get", "guide_empty_step_play", "guide_empty_step_pads",
-			"guide_empty_link", "unipack_play",
-		)
+		val GUIDE = listOf("unipack_play")
 		/** The first-play guide's tips, the "No sound?" help, the play menu row and the Settings row. */
 		val FIRST_PLAY = listOf(
 			"first_play_step_tap", "first_play_coach_title_ring", "first_play_coach_title_any", "first_play_coach_title_short",
@@ -102,6 +99,10 @@ class FirstRunGuideStringsTest {
 			"first_play_menu_help_desc", "first_play_set_title",
 			"first_play_step_get", "first_play_step_open", "first_play_store_title", "first_play_store_body",
 			"first_play_store_net", "first_play_store_hide",
+		)
+		val EMPTY_LIBRARY = listOf(
+			"empty_title", "empty_body", "empty_primary", "empty_file", "empty_guide", "offline_notice",
+			"set_restore_title", "set_restore_desc", "restore_continue",
 		)
 		val STORE = listOf("store_listfail_title")
 		val UPDATE_CHECK = listOf(

@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">လက်ခံသည်</string>
 	<string name="cancel">ပယ်ဖျက်</string>
 	<string name="warning">သတိပေးချက်</string>
 	<string name="error">အမှား</string>
@@ -25,7 +24,6 @@
 	<string name="edit">ပြင်ဆင်</string>
 	<string name="ignore">လျစ်လျူရှု</string>
 	<string name="apply">အသုံးပြု</string>
-	<string name="restart">ပြန်စတင်</string>
 	<string name="using">အသုံးပြုနေသည်</string>
 	<string name="path">လမ်းကြောင်း</string>
 	<string name="quit">ထွက်မည်</string>
@@ -36,7 +34,6 @@
 	<string name="general">အထွေထွေ</string>
 	<string name="notice">အသိပေးချက်</string>
 	<string name="newUniPack">UniPack အသစ်</string>
-	<string name="exceptionOccurred">ခြွင်းချက်ဖြစ်ပွားခဲ့သည်</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI စက် ချိတ်ဆက်ရန်</string>
@@ -116,12 +113,6 @@
 	<string name="openSettings">ဆက်တင်များ ဖွင့်ရန်</string>
 	<string name="guide_download_new">pack အသစ်များ ဒေါင်းလုဒ်လုပ်ရန်</string>
 	<string name="guide_import_external">ဒေါင်းလုဒ်လုပ်ထားသော pack များ တင်သွင်းရန်</string>
-	<string name="guide_restore_packs">ပျောက်ဆုံးနေသော pack များ ပြန်လည်ရယူရန်</string>
-	<string name="guide_empty_title">သင့်ပထမဆုံး UniPack ကို တီးခတ်ပါ</string>
-	<string name="guide_empty_step_get">pack ရယူရန်: စတိုးကို သုံးရန် %1$s ကို နှိပ်ပါ၊ သို့မဟုတ် ရှိပြီးသား .zip အတွက် %2$s ကို နှိပ်ပါ။</string>
-	<string name="guide_empty_step_play">စာရင်းထဲရှိ pack ကို နှိပ်ပြီး %1$s ကို နှိပ်ပါ။</string>
-	<string name="guide_empty_step_pads">Launchpad မရှိဘူးလား? မျက်နှာပြင်ပေါ်ရှိ pad များကို နှိပ်ရုံပါပဲ။</string>
-	<string name="guide_empty_link">စတင်အသုံးပြုနည်း လမ်းညွှန်</string>
 	<string name="unipack_play">ဖွင့်ရန်</string>
 	<string name="deletePackTitle">\"%1$s\" ကို ဖျက်မည်</string>
 	<string name="deleteFailed">ဖျက်၍ မရပါ</string>
@@ -131,15 +122,12 @@
 	<string name="import_not_zip">zip ဖိုင် မဟုတ်ပါ</string>
 	<string name="import_not_unipack">UniPack မဟုတ်ပါ</string>
 	<string name="import_cannot_open">ဤဖိုင်ကို ဖွင့်၍မရပါ</string>
+	<string name="import_multiple_packs">UniPack တစ်ခုထက်ပို ပါဝင်နေသည်</string>
 	<string name="import_pick_another">အခြားဖိုင် ရွေးရန်</string>
 	<string name="import_pack_structure">Pack ဖွဲ့စည်းပုံ</string>
 	<string name="close">ပိတ်ရန်</string>
 	<string name="copied">ကလစ်ဘုတ်သို့ ကူးယူပြီး။</string>
-	<string name="skinMemoryErr">Skin အသုံးပြုခြင်း မအောင်မြင်ပါ။\nအက်ပ် ပြန်စတင်ပါ။</string>
-	<string name="skinErr">Skin အသုံးပြုခြင်း မအောင်မြင်ပါ။\nSkin ပြန်လည်သတ်မှတ်ပါ။</string>
 
-	<string name="outOfMemory">မမ်မိုရီ ကုန်သွားပါပြီ..\nမမ်မိုရီ ရှင်းလင်းပြီး ထပ်ကြိုးစားပါ။</string>
-	<string name="outOfCPU">ဖုန်းစွမ်းဆောင်ရည်ကြောင့်\npack စတင်၍မရပါ…\nထပ်ကြိုးစားပါ။</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">ဖွင့်</string>
@@ -150,7 +138,6 @@
 
 	<!--Theme-->
 	<string name="theme">အပြင်အဆင်</string>
-	<string name="doYouWantToRestartApp">အက်ပ် ပြန်စတင်လိုပါသလား?</string>
 
 	<string name="theme_import_success">အပြင်အဆင် အောင်မြင်စွာ ထည့်သွင်းပြီး။</string>
 	<string name="theme_import_failed">အပြင်အဆင် ထည့်သွင်းခြင်း မအောင်မြင်ပါ။</string>
@@ -392,62 +379,6 @@
 	<string name="first_play_menu_help_desc">အသံမထွက်သည့်အခါ</string>
 	<string name="first_play_set_title">ပထမဆုံး တီးခတ်ခြင်း လမ်းညွှန်ကို ထပ်ပြရန်</string>
 
-	<!-- Section challenge -->
-	<string name="challenge_menu">အပိုင်းတစ်ပိုင်း စိန်ခေါ်မှု</string>
-	<string name="challenge_section_name">အပိုင်း %1$d</string>
-	<string name="challenge_select_title">ကိုယ့်အရှိန်နဲ့ အပိုင်းတစ်ပိုင်း</string>
-	<string name="challenge_select_detail">%1$s · %2$s · လွယ်</string>
-	<string name="challenge_select_text">မှန်ကန်သော pad ကို နှိပ်သည်အထိ စောင့်ပါမည်။</string>
-	<string name="challenge_prepare">ပြင်ဆင်ရန်</string>
-	<string name="challenge_back_to_free_play">လွတ်လပ်စွာ တီးခတ်ခြင်းသို့ ပြန်ရန်</string>
-	<string name="challenge_back_short">ပြန်ရန်</string>
-	<string name="challenge_preparing_title">အသံများကို ပြင်ဆင်နေသည်</string>
-	<string name="challenge_preparing_text">ပြင်ဆင်ပြီးလျှင် “စတင်ရန်” ကို နှိပ်နိုင်ပါသည်။</string>
-	<string name="challenge_start">စတင်ရန်</string>
-	<string name="challenge_ready_title">စတင်ရန် အဆင်သင့်ဖြစ်ပါပြီ</string>
-	<string name="challenge_ready_text">မျဉ်းပြည့်အတွင်းရှိ 1 သည် လက်ရှိပစ်မှတ်ဖြစ်ပြီး မျဉ်းပြတ်အတွင်းရှိ 2 သည် နောက်ပစ်မှတ်ဖြစ်သည်။ pad တည်နေရာ သို့မဟုတ် ချိန်းနံပါတ် မဟုတ်ပါ။ အချိန်ကန့်သတ်ချက်နှင့် အမှတ် မရှိပါ။</string>
-	<string name="challenge_progress">%1$d / %2$d ပြီး</string>
-	<string name="challenge_progress_short">%1$d/%2$d ပြီး</string>
-	<string name="challenge_current_target">လက်ရှိပစ်မှတ်-</string>
-	<string name="challenge_press_text">မျဉ်းပြည့်အတွင်းရှိ 1 ကို နှိပ်ပါ။</string>
-	<string name="challenge_pause">ခဏရပ်ရန်</string>
-	<string name="challenge_target_short_before">ပစ်မှတ်</string>
-	<string name="challenge_target_short_after">· မျဉ်းပြည့်</string>
-	<string name="challenge_pause_short">ခဏရပ်</string>
-	<string name="challenge_paused_title">ခဏရပ်ထားသည်</string>
-	<string name="challenge_paused_text">နောက်ပစ်မှတ်မှ ဆက်ရန် “ဆက်လုပ်ရန်” ကို နှိပ်ပါ။</string>
-	<string name="challenge_continue">ဆက်လုပ်ရန်</string>
-	<string name="challenge_start_over">အစမှ ပြန်စရန်</string>
-	<string name="challenge_lost_title">ပြင်ဆင်မှု ပြတ်တောက်သွားသဖြင့် ခဏရပ်ထားသည်</string>
-	<string name="challenge_lost_text">အသံများနှင့် အပိုင်းဒေတာကို ပြန်စစ်ပါ။</string>
-	<string name="challenge_prepare_again">ထပ်မံပြင်ဆင်ရန်</string>
-	<string name="challenge_preparing_again_text">ပြင်ဆင်ပြီးလျှင် ဂိမ်းသည် အလိုအလျောက် မစတင်ပါ။</string>
-	<string name="challenge_ready_again_title">အစမှ ပြန်စနိုင်ပါပြီ</string>
-	<string name="challenge_ready_again_text">ယခင်ကြိုးစားမှုသည် ပြင်ဆင်မှု ပြတ်တောက်၍ ရပ်သွားသည်။</string>
-	<string name="challenge_start_from_beginning">အစမှ စတင်ရန်</string>
-	<string name="challenge_failed_title">ဂိမ်းကို မပြင်ဆင်နိုင်ပါ</string>
-	<string name="challenge_failed_text">ထပ်မံပြင်ဆင်ပါ သို့မဟုတ် လွတ်လပ်စွာ တီးခတ်ခြင်းသို့ ပြန်ပါ။</string>
-	<string name="challenge_failed_retry">ထပ်စမ်းရန်</string>
-	<string name="challenge_damaged_title">ဂိမ်းဒေတာ ပျက်စီးနေ၍ မပြင်ဆင်နိုင်ပါ</string>
-	<string name="challenge_damaged_text">ဖွင့်နိုင်သော pack ဖြင့် လွတ်လပ်စွာ ဆက်တီးခတ်နိုင်ပါသည်။</string>
-	<string name="challenge_none_title">ဤ pack အတွက် ပြင်ဆင်ထားသော ဂိမ်း မရှိပါ</string>
-	<string name="challenge_none_text">လွတ်လပ်စွာ တီးခတ်နိုင်ပါသည်။</string>
-	<string name="challenge_unconfirmed_title">အသံကို အတည်မပြုနိုင်ပါ</string>
-	<string name="challenge_unconfirmed_text">ထပ်မံပြင်ဆင်ပါ။</string>
-	<string name="challenge_completed_title">အပိုင်းတစ်ပိုင်း ပြီးပါပြီ</string>
-	<plurals name="challenge_completed_text">
-		<item quantity="other">ပစ်မှတ် %1$d ခုလုံးကို ကိုယ့်အရှိန်နဲ့ တီးခတ်ခဲ့သည်။</item>
-	</plurals>
-	<string name="challenge_try_again">ထပ်ကစားရန်</string>
-	<string name="challenge_retry_title">ထပ်ကစားရန် ပြင်ဆင်ပါ</string>
-	<string name="challenge_retry_text">တူညီသောအပိုင်းကို အစမှ တီးခတ်ပါ။</string>
-	<string name="challenge_chain_title">လွတ်လပ်စွာ တီးခတ်ခြင်းသို့ ပြန်မလား။</string>
-	<string name="challenge_chain_text">ချိန်းပြောင်းရန် ဂိမ်းမှ ထွက်ရပါမည်။</string>
-	<string name="challenge_keep_playing">ဆက်ကစားရန်</string>
-	<string name="challenge_gone_title">မူရင်း pack ကို မဖွင့်နိုင်ပါ</string>
-	<string name="challenge_gone_text">pack စာရင်းမှ အခြား pack တစ်ခုကို ရွေးပါ။</string>
-	<string name="challenge_go_to_list">pack စာရင်းသို့</string>
-	<string name="challenge_target_description">လက်ရှိပစ်မှတ်၊ အတန်း %1$d၊ ကော်လံ %2$d၊ %4$d ခုအနက် %3$d ခု ပြီး</string>
 	<string name="preview_name">အစမ်းနားထောင်ရန်</string>
 	<string name="preview_playing">ဖွင့်နေသည်</string>
 	<string name="preview_stopped">ရပ်ထားသည်</string>
@@ -460,4 +391,14 @@
 	<string name="first_play_store_net">pack များ ရယူရန် အင်တာနက် ချိတ်ဆက်မှု လိုအပ်ပါသည်။</string>
 	<string name="first_play_store_hide">အကြံပြုချက် ဖျောက်ရန်</string>
 	<string name="store_listfail_title">pack စာရင်းကို ဖွင့်၍ မရပါ</string>
+
+	<string name="empty_title">ပက်ဒ်များကို နှိပ်၍ သီချင်းတီးပါ</string>
+	<string name="empty_body">စတိုးမှ ပက်ကေ့ချ်ကို ရယူပြီး ချက်ချင်းတီးနိုင်ပါသည်။ Launchpad မလိုပါ။</string>
+	<string name="empty_primary">ပက်ကေ့ချ် ရယူရန်</string>
+	<string name="empty_file">ဖိုင်ဖွင့်ရန်</string>
+	<string name="empty_guide">လမ်းညွှန်</string>
+	<string name="offline_notice">အင်တာနက် မချိတ်ဆက်ထားပါ။ ပက်ကေ့ချ်ရယူရန် အင်တာနက်ချိတ်ဆက်ပါ။</string>
+	<string name="set_restore_title">ပက်ကေ့ချ်များ ပြန်ယူရန်</string>
+	<string name="set_restore_desc">ပက်ကေ့ချ်များ ပြန်ယူရန် အရန်ဖိုင်တွဲ (Documents/Unipad) ကို ချိတ်ဆက်ပါ</string>
+	<string name="restore_continue">ဆက်ရန်</string>
 </resources>

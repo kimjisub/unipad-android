@@ -31,10 +31,13 @@ import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import com.kimjisub.design.view.PadView
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
+import com.kimjisub.launchpad.DisplaySettings
 import com.kimjisub.launchpad.R
+import com.kimjisub.launchpad.SystemWindowState
 import com.kimjisub.launchpad.TestCaptures
 import com.kimjisub.launchpad.TestUniPack
 import com.kimjisub.launchpad.activity.MainActivity
@@ -57,6 +60,8 @@ class FeatureScreen {
     val workspace = File(context.getExternalFilesDir(null), "UniPack")
     val repo: UnipackRepository = GlobalContext.get().get()
     private val scenarios = mutableListOf<ActivityScenario<out Activity>>()
+    /** The rotation lock this test began with, put back when it closes ([close]). */
+    private val lockedRotationAtStart = DisplaySettings.readLockedRotation(device)
 
     /** The string as the app's screens show it: below Android 13 [context] keeps the device language. */
     fun text(id: Int) = AppLanguage.localized(context).getString(id)
@@ -208,6 +213,35 @@ class FeatureScreen {
         capture("missing-click-node-${SystemClock.uptimeMillis()}")
         throw AssertionError("Could not click $selector")
     }
+    /** A panel can expose its controls before its transition places them at their final coordinates. */
+    fun clickWhenStationary(selector: BySelector) = withResponsiveInput {
+        val deadline = SystemClock.elapsedRealtime() + 10000
+        var previous: Rect? = null
+        var stationarySince = 0L
+        do {
+            try {
+                val button = freshNode(selector)
+                val current = button?.visibleBounds
+                val now = SystemClock.elapsedRealtime()
+                if (button == null || !button.isEnabled || current == null || current.isEmpty) {
+                    previous = null
+                } else if (current != previous) {
+                    previous = Rect(current)
+                    stationarySince = now
+                } else if (now - stationarySince >= 250) {
+                    println("stationary_click $selector bounds=$current stable_ms=${now - stationarySince}")
+                    button.click()
+                    return@withResponsiveInput
+                }
+            } catch (_: StaleObjectException) {
+                // A replaced node must establish its position again before a touch is injected.
+                previous = null
+            }
+            SystemClock.sleep(25)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        capture("moving-click-node-${SystemClock.uptimeMillis()}")
+        throw AssertionError("Could not click stationary $selector (last bounds $previous)")
+    }
     /** Reacquire stale nodes only before ACTION_CLICK; after acceptance no node is read again. */
     fun accessibilityClick(selector: BySelector, label: String) = withResponsiveInput {
         try {
@@ -233,6 +267,19 @@ class FeatureScreen {
                 .onFailure(failure::addSuppressed)
             throw failure
         }
+    }
+    /** Back first goes up a folder; leave only while the system document picker is still in front. */
+    fun dismissDocumentPicker(maxBackPresses: Int = 6, disappearanceTimeoutMs: Long = 1000) {
+        val picker = By.pkg(Pattern.compile(".*documentsui"))
+        repeat(maxBackPresses) { pressed ->
+            if (!has(picker)) return
+            device.pressBack()
+            if (device.wait(Until.gone(picker), disappearanceTimeoutMs)) {
+                println("Document picker closed after ${pressed + 1} Back presses")
+                return
+            }
+        }
+        assertFalse("Document picker stayed open after $maxBackPresses Back presses", has(picker))
     }
     /** Whether [selector] is on screen now; unlike [UiDevice.hasObject] it waits at most 0.5 s for idle and reads a fresh tree. */
     fun has(selector: BySelector): Boolean = freshNode(selector) != null
@@ -282,6 +329,33 @@ class FeatureScreen {
     }
     fun clickText(id: Int) = click(By.text(text(id)))
     /**
+     * Chooses a category in Settings. The category list is the leftmost scrolling part of Settings, and
+     * in a short window (a phone on its side) its last categories are below its edge: the category is
+     * scrolled into view first, down and then up, as a user would, and only then tapped.
+     */
+    fun clickSettingsCategory(id: Int) {
+        val category = By.text(text(id))
+        for (direction in listOf(Direction.DOWN, Direction.UP)) {
+            var canScroll = true
+            var gestures = 0
+            while (canScroll && gestures++ < 10 && freshNode(category) == null) {
+                canScroll = try {
+                    val list = withResponsiveInput {
+                        clearNodeCache()
+                        device.findObjects(By.pkg(context.packageName).scrollable(true)).minByOrNull { it.visibleBounds.left }
+                    } ?: break
+                    list.scroll(direction, 0.8f)
+                } catch (_: StaleObjectException) {
+                    // The screen was replaced during this gesture; look at the new one again.
+                    true
+                }
+            }
+            if (freshNode(category) != null) break
+        }
+        // Fails, with a capture of the screen, when the category is in neither direction.
+        click(category)
+    }
+    /**
      * On the skin screen, selecting the applied skin [applied] must not offer Apply. Tapping the skin
      * already selected changes nothing on screen, so the tap is proven handled by first selecting
      * [other], whose Apply must appear, and then waiting for the applied skin to take that Apply away.
@@ -293,7 +367,17 @@ class FeatureScreen {
         node(By.text(applied)).click()
         await(message) { !has(apply) }
     }
-    fun clickDescription(id: Int) = click(By.desc(text(id)))
+    /** Menu keeps its name while appending the current problem count for screen readers. */
+    private fun descriptionSelector(id: Int): BySelector = if (id == R.string.menu)
+        By.desc(Pattern.compile(Pattern.quote(text(id)) + "(,.*)?")) else By.desc(text(id))
+    fun clickDescription(id: Int) = click(descriptionSelector(id))
+    /**
+     * The download button of the store pack panel. While the panel cross-fades in from the store
+     * summary, the summary's downloaded-pack count is still on screen, and in Korean its description
+     * is "다운로드 " too; a tap at its place lands on an empty part of the pack panel. The button's
+     * description is on a node inside the one tagged `store_action`, at the same bounds.
+     */
+    fun storeDownloadButton(): BySelector = By.desc(text(R.string.download)).hasAncestor(By.res("store_action"))
     fun awaitActivity(type: Class<out Activity>, language: String? = null) {
         ActivityReadiness.await(context, device, 10000, type, language)
     }
@@ -401,7 +485,7 @@ class FeatureScreen {
     fun openPlay(folder: File = pack()): ActivityScenario<PlayActivity> {
         val scenario = launch(PlayActivity::class.java) { putExtra("path", folder.path) }
         await("Pack/audio loading did not finish") { onMain { !vm().unipackLoading && !vm().soundLoadingActive && vm().uiLoaded } }
-        node(By.desc(text(R.string.menu)))
+        node(descriptionSelector(R.string.menu))
         return scenario
     }
     /** Package visibility can hide Home from the target app and make UiDevice resolve Settings instead. */
@@ -583,6 +667,33 @@ class FeatureScreen {
         clickText(id)
         await("Options remained on screen") { !has(By.text(text(id))) }
     }
+    /**
+     * Waits until the screen shows more than black. After a navigation overlay change and a rotation,
+     * System UI on an Android 12 One UI phone took up to 35 seconds to lay out its navigation bar
+     * again. Until it did, every screenshot was black and a tap on the app was lost, while the app's
+     * own window already read as laid out, focused and holding its new insets. Checks of what the
+     * screen shows wait this out before reading or pressing anything.
+     */
+    fun awaitScreenDrawn(name: String) {
+        val started = SystemClock.elapsedRealtime()
+        var screenshots = 0
+        val drawn = within(SCREEN_DRAWN_WAIT_MS) {
+            screenshots++
+            val shot = automation().takeScreenshot() ?: return@within false
+            try {
+                !isBlack(shot)
+            } finally {
+                shot.recycle()
+            }
+        }
+        val waited = SystemClock.elapsedRealtime() - started
+        if (!drawn) {
+            capture("missing-drawn-$name-${SystemClock.uptimeMillis()}")
+            throw AssertionError("Screen stayed black for ${waited}ms before $name" + SystemWindowState.describeNotResponding(device))
+        }
+        if (screenshots > 1) println("screen_drawn $name after $screenshots screenshots, $waited ms")
+    }
+
     fun capture(name: String) {
         val folder = CAPTURES
         assertTrue("Screenshot was not saved", TestCaptures.screenshot(device, "$folder/$name.png"))
@@ -646,10 +757,32 @@ class FeatureScreen {
             }
         }
         instrumentation.waitForIdleSync()
-        cleanPacks()
+        // The next test's process saves the rotation the display shows when it starts (see there).
+        // A failed restore still fails the test, but must not leave this test's packs for the next one.
+        try {
+            DisplaySettings.restoreLockedRotation(device, context, lockedRotationAtStart)
+        } finally {
+            cleanPacks()
+        }
     }
     companion object {
         const val PACK_ID = "basefeatures-pack"
+        private const val SCREEN_DRAWN_WAIT_MS = 60000L
+        private const val BLACK_CHANNEL_MAX = 8
+        private const val BLACK_SAMPLE_STEP = 16
+
+        /** Whether every sampled pixel of [shot] is black. */
+        internal fun isBlack(shot: Bitmap): Boolean {
+            val row = IntArray(shot.width)
+            for (y in 0 until shot.height step BLACK_SAMPLE_STEP) {
+                shot.getPixels(row, 0, shot.width, 0, y, shot.width, 1)
+                for (x in row.indices step BLACK_SAMPLE_STEP) {
+                    val pixel = row[x]
+                    if (maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) > BLACK_CHANNEL_MAX) return false
+                }
+            }
+            return true
+        }
         private const val CAPTURES = "basefeatures-captures"
         // Allows rounding of a colour channel in the screenshot; the default theme's pressed and dark pads differ by 16 or more.
         private const val PIXEL_TOLERANCE = 3

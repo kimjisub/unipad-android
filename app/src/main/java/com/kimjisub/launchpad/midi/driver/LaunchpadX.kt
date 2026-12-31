@@ -53,11 +53,14 @@ open class LaunchpadX : DriverRef() {
 	}
 
 	override fun getSignal(cmd: Int, sig: Int, note: Int, velocity: Int) {
-		if (cmd == 25) {
+		// Cable 1: 25 is a note-on, 24 a note-off.
+		if (cmd == 25 || cmd == 24) {
+			// A note-off releases like a note-on with velocity 0, whatever its release velocity.
+			val down = cmd == 25 && velocity != 0
 			val x = 9 - note / 10
 			val y = note % 10
 			if (x in 1..8 && y in 1..8)
-				onPadTouch(x - 1, y - 1, velocity != 0, velocity)
+				onPadTouch(x - 1, y - 1, down, if (down) velocity else 0)
 		} else if (cmd == 27 && sig == -80) {
 			if (note in 91..98) {
 				onFunctionKeyTouch(note - 91, velocity != 0)

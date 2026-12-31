@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="audio_load_retry">再試行</string>
-    <string name="audio_load_reason_limit">長すぎるか大きすぎる音</string>
+    <string name="audio_load_reason_limit">長すぎるか、ファイルが大きすぎる</string>
     <string name="audio_load_reason_unreadable">ファイルを読み取れません</string>
     <string name="audio_load_reason_decode">音を再生できません</string>
     <string name="audio_load_reason_memory">端末のメモリ不足</string>

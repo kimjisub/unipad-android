@@ -24,11 +24,11 @@ class KeyLedDirectoryTest : PlaybackScreenTest() {
         screen.launch(PlayActivity::class.java) { putExtra("path", root.path) }
         screen.await("Pack did not load") { screen.ready() }
         if (screen.onMain { screen.vm().unipack.errorDetail != null }) {
-            screen.node(By.text(screen.text(R.string.accept)))
+            screen.node(By.res("play_indicator_problem"))
         }
         screen.capture("keyled-directory-$label-open")
         assertNull(screen.onMain { screen.vm().unipack.errorDetail })
-        assertFalse(screen.has(By.text(screen.text(R.string.accept))))
+        assertFalse(screen.has(By.res("play_indicator_problem")))
         assertEquals(1, screen.onMain { screen.vm().unipack.ledTableCount })
         assertNull(screen.onMain { screen.vm().unipack.ledGet(0, 1, 1) })
         assertNull(screen.onMain { screen.vm().unipack.ledGet(0, 2, 2) })

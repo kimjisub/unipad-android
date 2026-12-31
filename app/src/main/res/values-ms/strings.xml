@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Terima</string>
 	<string name="cancel">Batal</string>
 	<string name="warning">Amaran</string>
 	<string name="error">RALAT</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Sunting</string>
 	<string name="ignore">Abaikan</string>
 	<string name="apply">Guna</string>
-	<string name="restart">Mulakan Semula</string>
 	<string name="using">Sedang Digunakan</string>
 	<string name="path">Laluan</string>
 	<string name="quit">Keluar</string>
@@ -36,7 +34,6 @@
 	<string name="general">Umum</string>
 	<string name="notice">Notis</string>
 	<string name="newUniPack">UniPack Baharu</string>
-	<string name="exceptionOccurred">Pengecualian Berlaku</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">Sambungkan peranti MIDI</string>
@@ -124,12 +121,6 @@
 	<string name="openSettings">Buka tetapan</string>
 	<string name="guide_download_new">Muat turun pack baru</string>
 	<string name="guide_import_external">Import pack yang dimuat turun</string>
-	<string name="guide_restore_packs">Pulihkan pack yang hilang</string>
-	<string name="guide_empty_title">Mainkan UniPack pertama anda</string>
-	<string name="guide_empty_step_get">Dapatkan pack: ketik %1$s untuk menggunakan Kedai, atau %2$s untuk fail .zip yang sudah anda miliki.</string>
-	<string name="guide_empty_step_play">Ketik pack dalam senarai, kemudian ketik %1$s.</string>
-	<string name="guide_empty_step_pads">Tiada Launchpad? Ketik sahaja pad pada skrin.</string>
-	<string name="guide_empty_link">Panduan bermula</string>
 	<string name="unipack_play">Main</string>
 	<string name="deletePackTitle">Padam \"%1$s\"</string>
 	<string name="deleteFailed">Tidak dapat memadam</string>
@@ -139,15 +130,12 @@
 	<string name="import_not_zip">Bukan fail zip</string>
 	<string name="import_not_unipack">Bukan UniPack</string>
 	<string name="import_cannot_open">Fail ini tidak dapat dibuka</string>
+	<string name="import_multiple_packs">Mengandungi lebih daripada satu UniPack</string>
 	<string name="import_pick_another">Pilih fail lain</string>
 	<string name="import_pack_structure">Struktur pek</string>
 	<string name="close">Tutup</string>
 	<string name="copied">Disalin ke papan keratan.</string>
-	<string name="skinMemoryErr">Gagal menggunakan skin.\nMulakan semula aplikasi.</string>
-	<string name="skinErr">Gagal menggunakan skin.\nReset skin.</string>
 
-	<string name="outOfMemory">Kehabisan memori..\nKosongkan memori dan cuba lagi.</string>
-	<string name="outOfCPU">Tidak dapat memulakan pack\nkerana spesifikasi telefon…\nCuba lagi.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Buka</string>
@@ -158,7 +146,6 @@
 
 	<!--Theme-->
 	<string name="theme">Tema</string>
-	<string name="doYouWantToRestartApp">Adakah anda mahu mulakan semula aplikasi?</string>
 
 	<string name="theme_import_success">Tema berjaya diimport.</string>
 	<string name="theme_import_failed">Gagal mengimport tema.</string>
@@ -400,62 +387,6 @@
 	<string name="first_play_menu_help_desc">Jika tiada bunyi</string>
 	<string name="first_play_set_title">Tunjukkan semula tip main kali pertama</string>
 
-	<!-- Section challenge -->
-	<string name="challenge_menu">Cabaran satu bahagian</string>
-	<string name="challenge_section_name">Bahagian %1$d</string>
-	<string name="challenge_select_title">Satu bahagian mengikut rentak anda</string>
-	<string name="challenge_select_detail">%1$s · %2$s · Mudah</string>
-	<string name="challenge_select_text">Kami menunggu sehingga anda menekan pad yang betul.</string>
-	<string name="challenge_prepare">Sediakan</string>
-	<string name="challenge_back_to_free_play">Kembali ke main bebas</string>
-	<string name="challenge_back_short">Kembali</string>
-	<string name="challenge_preparing_title">Menyediakan bunyi</string>
-	<string name="challenge_preparing_text">Anda boleh menekan “Mula” apabila persediaan selesai.</string>
-	<string name="challenge_start">Mula</string>
-	<string name="challenge_ready_title">Sedia untuk bermula</string>
-	<string name="challenge_ready_text">Nombor 1 di dalam garis penuh ialah sasaran semasa, dan nombor 2 di dalam garis putus-putus ialah sasaran seterusnya. Nombor ini bukan kedudukan pad atau nombor rantai. Tiada had masa dan skor.</string>
-	<string name="challenge_progress">%1$d / %2$d selesai</string>
-	<string name="challenge_progress_short">%1$d/%2$d selesai</string>
-	<string name="challenge_current_target">Sasaran semasa:</string>
-	<string name="challenge_press_text">Tekan 1 di dalam garis penuh.</string>
-	<string name="challenge_pause">Jeda dahulu</string>
-	<string name="challenge_target_short_before">Sasaran</string>
-	<string name="challenge_target_short_after">· garis penuh</string>
-	<string name="challenge_pause_short">Jeda</string>
-	<string name="challenge_paused_title">Dijeda</string>
-	<string name="challenge_paused_text">Tekan “Teruskan” untuk menunggu di sasaran seterusnya.</string>
-	<string name="challenge_continue">Teruskan</string>
-	<string name="challenge_start_over">Ulang dari awal</string>
-	<string name="challenge_lost_title">Dijeda kerana persediaan terputus</string>
-	<string name="challenge_lost_text">Semak semula bunyi dan data bahagian.</string>
-	<string name="challenge_prepare_again">Sediakan semula</string>
-	<string name="challenge_preparing_again_text">Permainan tidak akan bermula secara automatik apabila persediaan selesai.</string>
-	<string name="challenge_ready_again_title">Anda boleh bermula semula</string>
-	<string name="challenge_ready_again_text">Percubaan sebelum ini terhenti kerana persediaan terputus.</string>
-	<string name="challenge_start_from_beginning">Mula dari awal</string>
-	<string name="challenge_failed_title">Permainan tidak dapat disediakan</string>
-	<string name="challenge_failed_text">Sediakan semula atau kembali ke main bebas.</string>
-	<string name="challenge_failed_retry">Cuba lagi</string>
-	<string name="challenge_damaged_title">Data permainan rosak dan tidak dapat disediakan</string>
-	<string name="challenge_damaged_text">Anda masih boleh bermain bebas dengan pack yang boleh dibuka.</string>
-	<string name="challenge_none_title">Tiada permainan yang disediakan untuk pack ini</string>
-	<string name="challenge_none_text">Anda boleh bermain bebas.</string>
-	<string name="challenge_unconfirmed_title">Bunyi tidak dapat disahkan</string>
-	<string name="challenge_unconfirmed_text">Sila sediakan semula.</string>
-	<string name="challenge_completed_title">Satu bahagian selesai</string>
-	<plurals name="challenge_completed_text">
-		<item quantity="other">Anda telah memainkan semua %1$d sasaran mengikut rentak anda.</item>
-	</plurals>
-	<string name="challenge_try_again">Cuba lagi</string>
-	<string name="challenge_retry_title">Bersedia untuk mencuba lagi</string>
-	<string name="challenge_retry_text">Mainkan bahagian yang sama dari awal.</string>
-	<string name="challenge_chain_title">Kembali ke main bebas?</string>
-	<string name="challenge_chain_text">Untuk menukar rantai, anda perlu keluar daripada permainan.</string>
-	<string name="challenge_keep_playing">Terus bermain</string>
-	<string name="challenge_gone_title">Pack asal tidak dapat dibuka</string>
-	<string name="challenge_gone_text">Pilih pack lain daripada senarai pack.</string>
-	<string name="challenge_go_to_list">Pergi ke senarai pack</string>
-	<string name="challenge_target_description">Sasaran semasa, baris %1$d, lajur %2$d, %3$d daripada %4$d selesai</string>
 	<string name="preview_name">Pratonton</string>
 	<string name="preview_playing">Sedang dimainkan</string>
 	<string name="preview_stopped">Berhenti</string>
@@ -468,4 +399,14 @@
 	<string name="first_play_store_net">Sambungan internet diperlukan untuk mendapatkan pack.</string>
 	<string name="first_play_store_hide">Sembunyikan petua</string>
 	<string name="store_listfail_title">Tidak dapat memuatkan senarai pack</string>
+
+	<string name="empty_title">Mainkan lagu dengan mengetik pad</string>
+	<string name="empty_body">Dapatkan pek dari Kedai dan terus bermain. Tidak perlu Launchpad.</string>
+	<string name="empty_primary">Dapatkan pek</string>
+	<string name="empty_file">Buka fail</string>
+	<string name="empty_guide">Panduan</string>
+	<string name="offline_notice">Anda di luar talian. Sambung ke internet untuk mendapatkan pek.</string>
+	<string name="set_restore_title">Pulihkan pek</string>
+	<string name="set_restore_desc">Sambungkan folder sandaran (Documents/Unipad) untuk memulihkan pek</string>
+	<string name="restore_continue">Teruskan</string>
 </resources>

@@ -87,6 +87,38 @@ class PackArchiveTest {
 		return tmp.newFile().apply { writeBytes(bytes) }
 	}
 
+	@Test fun siblingPacksAtDifferentDepthsHaveAnExplicitReason() {
+		for (entries in listOf(
+			mapOf("One/info" to "title=One", "Two/info" to "title=Two"),
+			mapOf("Wrapper/One/info" to "title=One", "Wrapper/Two/Deep/INFO" to "title=Two"),
+		)) {
+			assertThrows(PackArchive.MultiplePacksException::class.java) { extracted(zip(Charsets.UTF_8, entries)) }
+		}
+	}
+
+	@Test fun rootPackTakesPrecedenceOverItsNestedCopy() {
+		val entries = packFiles + mapOf("Wrapper/Two/INFO" to "title=Backup")
+		val dir = extracted(zip(Charsets.UTF_8, entries))
+		FileManager.removeDoubleFolder(dir.path)
+		assertKoreanSoundFound(dir)
+		assertEquals("title=Backup", File(dir, "Wrapper/Two/INFO").readText())
+	}
+
+	@Test fun wrappedPackTakesPrecedenceOverItsNestedCopy() {
+		val entries = packFiles.mapKeys { (name, _) -> "Wrapper/$name" } +
+			mapOf("Wrapper/Backup/INFO" to "title=Backup")
+		val dir = extracted(zip(Charsets.UTF_8, entries))
+		FileManager.removeDoubleFolder(dir.path)
+		assertKoreanSoundFound(dir)
+		assertEquals("title=Backup", File(dir, "Backup/INFO").readText())
+	}
+
+	@Test fun packTakesPrecedenceOverStrayMetadataInItsSoundFolder() {
+		val dir = extracted(zip(Charsets.UTF_8, packFiles + mapOf("sounds/unused/info" to "title=Unused")))
+		FileManager.removeDoubleFolder(dir.path)
+		assertKoreanSoundFound(dir)
+	}
+
 	@Test
 	fun collidingSoundNames_keepBothBytesAfterUnwrapMoveDeleteAndReimport() {
 		val pairs = listOf("end.wav" to "END.wav", "café.wav" to "cafe\u0301.wav",
@@ -252,12 +284,11 @@ class PackArchiveTest {
 
 	@Test
 	fun collidingPackDirectories_areNotMistakenForOneWrappedPack() {
-		val dir = extracted(zip(Charsets.UTF_8, linkedMapOf(
+		val archive = zip(Charsets.UTF_8, linkedMapOf(
 			"Pack/info" to packFiles.getValue("info"), "Pack/keySound" to "",
-			"pack/info" to packFiles.getValue("info"), "pack/keySound" to "")))
-		FileManager.removeDoubleFolder(dir.path)
-		assertEquals(2, dir.listFiles()!!.count { it.isDirectory })
-		assertEquals(true, UniPackFolder(dir).load().criticalError)
+			"pack/info" to packFiles.getValue("info"), "pack/keySound" to ""))
+		// Two packs whose folder names differ only in case are still two packs.
+		assertThrows(PackArchive.MultiplePacksException::class.java) { extracted(archive) }
 	}
 
 	@Test

@@ -54,6 +54,70 @@ class UsbPeripheralConnectionTest {
         assertEquals(0,connection.lights.snapshot()[0])
     }
 
+    @Test fun identityRequestIsAnsweredOnTheSameSendQueueBetweenLights() {
+        val (connection, peer) = connection()
+        open(connection)
+        assertTrue(connection.sendCurrent(PadChange(0,true)))
+        // A light, the question split over two reads, then another light, all from the computer.
+        peer.receive!!(byteArrayOf(0x90.toByte(),81,5,0xf0.toByte(),0x7e,0x7f),0,6)
+        peer.receive!!(byteArrayOf(0x06,0x01,0xf7.toByte(),0x90.toByte(),82,9),0,6)
+        await { peer.sent.size == 2 }
+        assertEquals(listOf(listOf(0x90,81,127), MK2_IDENTITY), peer.sent.toList())
+        assertEquals(5,connection.lights.snapshot()[0])
+        assertEquals(9,connection.lights.snapshot()[1])
+        // The reply looped back is not a question, so it is never answered.
+        peer.receive!!(MK2_IDENTITY.map { it.toByte() }.toByteArray(),0,MK2_IDENTITY.size)
+        assertTrue(connection.sendCurrent(PadChange(0,false)))
+        await { peer.sent.size == 3 }
+        assertEquals(listOf(0x80,81,0), peer.sent[2])
+        connection.disconnect()
+        await { connection.state.value == UsbPeripheralConnection.State.Idle }
+        assertEquals(3,peer.sent.size)
+    }
+
+    @Test fun aComputerAskingTooOftenCannotTakeTheQueueFromPresses() {
+        val (connection, peer) = connection()
+        peer.blockSend = true
+        open(connection)
+        assertTrue(connection.sendCurrent(PadChange(0,true)))
+        assertTrue(peer.entered.await(10,TimeUnit.SECONDS))
+        val questions = ByteArray(IDENTITY_REQUEST.size * 2000) { IDENTITY_REQUEST[it % IDENTITY_REQUEST.size] }
+        peer.receive!!(questions,0,questions.size)
+        repeat(512) { assertTrue("Press $it", connection.sendCurrent(PadChange(1,it % 2 == 0))) }
+        assertTrue(connection.state.value is UsbPeripheralConnection.State.Open)
+        peer.blockSend = false
+        peer.unblock.countDown()
+        await { peer.sent.size == 1 + 512 + 512 }
+        assertEquals(MK2_IDENTITY, peer.sent[1])
+        assertEquals(listOf(0x90,82,127), peer.sent[513])
+        assertTrue(connection.state.value is UsbPeripheralConnection.State.Open)
+    }
+
+    @Test fun identityRequestAfterDisconnectOrFromAnOldSessionIsNotAnswered() {
+        val (connection, peer) = connection()
+        open(connection)
+        val old = peer.receive!!
+        connection.disconnect()
+        await { connection.state.value == UsbPeripheralConnection.State.Idle }
+        old(IDENTITY_REQUEST,0,IDENTITY_REQUEST.size)
+        open(connection)
+        old(IDENTITY_REQUEST,0,IDENTITY_REQUEST.size)
+        Thread.sleep(100)
+        assertTrue(peer.sent.isEmpty())
+        peer.receive!!(IDENTITY_REQUEST,0,IDENTITY_REQUEST.size)
+        await { peer.sent.size == 1 }
+        assertEquals(MK2_IDENTITY, peer.sent[0])
+    }
+
+    @Test fun identityRequestBeforeThePortsAreReadyIsDroppedWithoutFailing() {
+        val (connection, peer) = connection()
+        peer.receiveWhileOpening = IDENTITY_REQUEST
+        open(connection)
+        Thread.sleep(100)
+        assertTrue(connection.state.value is UsbPeripheralConnection.State.Open)
+        assertTrue(peer.sent.isEmpty())
+    }
+
     @Test fun cancelPendingThenOpenClosesLateResultAndAllowsFreshAttempt() {
         val (connection, peer) = connection()
         peer.defer = true
@@ -389,6 +453,11 @@ class UsbPeripheralConnectionTest {
         assertNull(connection.discoveryFailure.value)
     }
 
+    private companion object {
+        val IDENTITY_REQUEST = byteArrayOf(0xf0.toByte(),0x7e,0x7f,0x06,0x01,0xf7.toByte())
+        val MK2_IDENTITY = listOf(0xf0,0x7e,0x00,0x06,0x02,0x00,0x20,0x29,0x69,0x00,0x00,0x00,0x00,0x01,0x03,0x08,0xf7)
+    }
+
     private fun UsbPeripheralConnection.State.failedWith(reason: UsbPeripheralConnection.Failure) =
         (this as? UsbPeripheralConnection.State.Failed)?.reason == reason
 
@@ -424,6 +493,8 @@ class UsbPeripheralConnectionTest {
         val listEntered = CountDownLatch(1)
         val listCalls = AtomicInteger()
         @Volatile var receive: ((ByteArray,Int,Int) -> Unit)? = null
+        /** Delivered while the session is still opening its ports, before it accepts sends. */
+        @Volatile var receiveWhileOpening: ByteArray? = null
         @Volatile var defer = false
         @Volatile var closeThrows = false
         @Volatile var noInput = false
@@ -502,6 +573,7 @@ class UsbPeripheralConnectionTest {
                 if (outputThrows) throw IOException("output")
                 if (noOutput) return null
                 this@FakeAccess.receive = receive
+                receiveWhileOpening?.let { receive(it, 0, it.size) }
                 return AutoCloseable { outputClosed = true; if (closeThrows) throw IOException("close") }
             }
             override fun close() { deviceClosed = true }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="audio_load_retry">重试</string>
-    <string name="audio_load_reason_limit">声音过长或过大</string>
+    <string name="audio_load_reason_limit">声音过长或文件过大</string>
     <string name="audio_load_reason_unreadable">无法读取文件</string>
     <string name="audio_load_reason_decode">无法播放声音</string>
     <string name="audio_load_reason_memory">设备内存不足</string>

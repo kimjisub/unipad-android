@@ -100,12 +100,9 @@ class EmulatorOutputScreenTest {
                     check(SystemClock.elapsedRealtime() < loadDeadline) { "Pack did not finish loading within $PACK_LOAD_LIMIT_MS ms" }
                     SystemClock.sleep(50)
                 }
-                // A pack with a non-blocking problem (a malformed LED line) shows a warning over the
-                // pads; close it as a person would before any measured press.
+                // Non-blocking pack problems share the status mark and never cover measured pads.
                 if (screen.onMain { screen.vm().unipack.errorDetail != null }) {
-                    val accept = By.text(screen.text(R.string.accept))
-                    screen.node(accept).click()
-                    screen.await("The pack warning stayed open") { !screen.has(accept) }
+                    screen.node(By.res("play_indicator_problem"))
                 }
                 // Sounds that did not load are part of the result: keep their list with every event.
                 // Nothing opens over the pads for them. With none loaded, stop here.

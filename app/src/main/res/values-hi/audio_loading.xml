@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="audio_load_retry">फिर कोशिश करें</string>
-    <string name="audio_load_reason_limit">बहुत लंबी या बड़ी आवाज़</string>
+    <string name="audio_load_reason_limit">बहुत लंबी या बड़ी फ़ाइल</string>
     <string name="audio_load_reason_unreadable">फ़ाइल पढ़ी नहीं जा सकती</string>
     <string name="audio_load_reason_decode">आवाज़ चलाई नहीं जा सकती</string>
     <string name="audio_load_reason_memory">डिवाइस की मेमोरी कम है</string>

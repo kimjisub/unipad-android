@@ -15,7 +15,9 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,23 +35,27 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
@@ -61,6 +68,7 @@ import com.kimjisub.launchpad.tool.splitties.browse
 import com.kimjisub.launchpad.ui.compose.MainBrowseLayout
 import com.kimjisub.launchpad.ui.compose.MainPackRow
 import com.kimjisub.launchpad.ui.compose.MainRowShape
+import com.kimjisub.launchpad.ui.compose.PackProblemAction
 import com.kimjisub.launchpad.ui.compose.RowStatus
 import com.kimjisub.launchpad.ui.compose.StoreGuideTipContent
 import com.kimjisub.launchpad.ui.compose.StoreWholeWordText
@@ -107,6 +115,7 @@ class FBStoreActivity : BaseActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		turnWithDeviceOnCoverScreen()
 		// StoreScreen keeps itself clear of the system bars from the insets, so the window must be
 		// edge-to-edge on every device instead of relying on API 35 enforcing it. The store is always
 		// dark, so the navigation bar stays transparent over it instead of taking the light system scrim.
@@ -127,7 +136,7 @@ class FBStoreActivity : BaseActivity() {
 					}
 				}
 				BackHandler(onBack = onBack)
-				StoreContent(store, onBackClick = onBack, onDownloadStarted = notificationPermission::askIfUnanswered)
+				StoreContent(store, onBackClick = onBack, onDownloadStarted = notificationPermission::askIfUnanswered, modifier = Modifier.belowCoverScreenCamera())
 			}
 		}
 	}
@@ -176,6 +185,8 @@ internal fun StoreContent(
 	val barsAndCutout = WindowInsets.barsAndCutout
 	val safeBottom = barsAndCutout.only(WindowInsetsSides.Bottom)
 	val loaded = store.catalogState == CatalogState.LOADED || store.storeItems.isNotEmpty()
+	// Upright on a cover screen the counts alone would take two fifths of the height from the packs.
+	val coverScreen = onUprightCoverScreen()
 	Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
 		if (onBackClick != null) Row(
 			Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)).padding(start = 4.dp, top = 4.dp),
@@ -189,6 +200,7 @@ internal fun StoreContent(
 		MainBrowseLayout(
 			bottomInsets = safeBottom,
 			searchKeyboardOpen = false,
+			panelStepsAside = coverScreen && selected == null && guideVisit?.tipVisible != true,
 			modifier = Modifier.weight(1f).then(
 				if (onBackClick != null) Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)) else Modifier,
 			),
@@ -232,7 +244,7 @@ internal fun StoreContent(
 			list = { listModifier, reachesBottom, _ ->
 				val bottom = if (reachesBottom) safeBottom.asPaddingValues().calculateBottomPadding() else 0.dp
 				when {
-					loaded -> StoreList(store, scrollTopKey, bottom, listModifier, guideVisit)
+					loaded -> StoreList(store, scrollTopKey, bottom, listModifier, guideVisit, keepChosenInSight = coverScreen)
 					store.catalogState == CatalogState.FAILED -> StoreUnreachable(store::retry, onImportClick, listModifier)
 					else -> StoreListLoading(listModifier)
 				}
@@ -248,13 +260,28 @@ private fun StoreItemState.action(): StorePackAction = when {
 	else -> StorePackAction.DOWNLOAD
 }
 
+/** With [keepChosenInSight] the chosen row scrolls clear of the panel that comes up under the list with it. */
 @Composable
-private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier, guideVisit: StoreGuideVisit?) {
+private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier, guideVisit: StoreGuideVisit?, keepChosenInSight: Boolean) {
 	val downloadedText = stringResource(R.string.downloaded)
 	val failedText = stringResource(R.string.failed)
 	val error = MaterialTheme.colorScheme.error
+	val listState = rememberResizeLazyListState(scrollTopKey)
+	if (keepChosenInSight) {
+		val chosen = store.storeItems.indexOfFirst { it.isToggle }
+		LaunchedEffect(chosen) {
+			if (chosen < 0) return@LaunchedEffect
+			// Wait until the list has been measured with the panel under it.
+			withFrameNanos {}
+			val layout = listState.layoutInfo
+			val rowEnd = layout.visibleItemsInfo.firstOrNull { it.index == chosen }?.let { it.offset + it.size }
+			val listEnd = layout.viewportEndOffset - layout.afterContentPadding
+			val rowSize = layout.visibleItemsInfo.firstOrNull()?.size ?: 0
+			if (rowEnd == null || rowEnd > listEnd) listState.animateScrollToItem(chosen, rowSize - listEnd)
+		}
+	}
 	LazyColumn(
-		state = rememberResizeLazyListState(scrollTopKey),
+		state = listState,
 		modifier = modifier.padding(start = 4.dp, end = 8.dp).testTag("store_list"),
 		contentPadding = PaddingValues(top = 12.dp, bottom = 12.dp + bottom),
 		verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -303,23 +330,56 @@ private fun StoreListLoading(modifier: Modifier) {
 	}
 }
 
+/**
+ * The list's place when the catalogue could not be read: what happened, then trying again and, when
+ * the screen can import, opening a pack file instead. Where the list's place is short (a small phone
+ * with the panel under the list) the icon steps aside and the two actions sit side by side, so both
+ * stay on screen; anything still too tall scrolls.
+ */
 @Composable
 internal fun StoreUnreachable(onRetry: () -> Unit, onImport: (() -> Unit)?, modifier: Modifier) {
-	Column(
-		modifier.fillMaxSize().padding(16.dp).testTag("store_unreachable"),
-		horizontalAlignment = Alignment.CenterHorizontally,
-		verticalArrangement = Arrangement.Center,
-	) {
-		Icon(
-			painterResource(R.drawable.ic_error),
-			contentDescription = null,
-			modifier = Modifier.size(56.dp),
-			tint = MaterialTheme.colorScheme.onSurfaceVariant,
-		)
-		Spacer(Modifier.height(8.dp))
-		StoreWholeWordText(stringResource(R.string.store_listfail_title), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = MaterialTheme.typography.bodyLarge.fontSize)
-		Spacer(Modifier.height(8.dp))
-		TextButton(onClick = onRetry) { Text(stringResource(R.string.update_retry)) }
-		if (onImport != null) TextButton(onClick = onImport, modifier = Modifier.testTag("store_import")) { Text(stringResource(R.string.import_unipack)) }
+	BoxWithConstraints(modifier.fillMaxSize().testTag("store_unreachable")) {
+		val compact = maxHeight < StoreUnreachableCompactBelow
+		Column(
+			Modifier
+				.fillMaxWidth()
+				.verticalScroll(rememberScrollState())
+				.heightIn(min = maxHeight)
+				.padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp),
+			horizontalAlignment = Alignment.CenterHorizontally,
+			verticalArrangement = Arrangement.Center,
+		) {
+			if (!compact) {
+				Icon(
+					painterResource(R.drawable.ic_error),
+					contentDescription = null,
+					modifier = Modifier.size(56.dp),
+					tint = MaterialTheme.colorScheme.onSurfaceVariant,
+				)
+				Spacer(Modifier.height(8.dp))
+			}
+			StoreWholeWordText(
+				stringResource(R.string.store_listfail_title),
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+				textAlign = TextAlign.Center,
+			)
+			Spacer(Modifier.height(if (compact) 12.dp else 16.dp))
+			FlowRow(
+				horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+				verticalArrangement = Arrangement.spacedBy(8.dp),
+				itemVerticalAlignment = Alignment.CenterVertically,
+				maxItemsInEachRow = if (compact) Int.MAX_VALUE else 1,
+			) {
+				PackProblemAction(R.string.update_retry, primary = true, onClick = onRetry, tag = "store_retry")
+				if (onImport != null) PackProblemAction(R.string.import_unipack, primary = false, onClick = onImport, tag = "store_import")
+			}
+		}
 	}
 }
+
+/**
+ * Below this height the failure's icon, title and two actions do not fit one above the other: 56 dp
+ * icon, a two-line title at the 1.3 text cap and two 48 dp actions with their gaps come to about 270 dp.
+ */
+private val StoreUnreachableCompactBelow = 300.dp

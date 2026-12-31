@@ -196,9 +196,20 @@ class AudioEngineOwnershipTest {
 		}, ownership, stream, lengthMs = 10_000)
 		preview.start()
 		assertTrue(heard.await(5, TimeUnit.SECONDS))
+		// The first sound can play before the second (read five seconds ahead) is prepared; a stop in
+		// between rightly drops the second unloaded, so the callers' "both released" needs it loaded first.
+		awaitEvent(engine, "load 1.wav")
 		preview.stop(packPath)
 		awaitStream()
 		assertTrue(engine.open)
+	}
+
+	private fun awaitEvent(engine: PackPreviewTest.PreviewEngine, event: String) {
+		val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+		while (event !in engine.events) {
+			assertTrue("$event never came: ${engine.events}", System.nanoTime() < deadline)
+			Thread.sleep(1)
+		}
 	}
 
 	@Test
@@ -248,5 +259,89 @@ class AudioEngineOwnershipTest {
 		r.destroy()
 		awaitStream()
 		assertFalse(engine.open)
+	}
+
+	@Test
+	fun aPlayScreenThatFailsWhileOpeningGivesTheEngineBackToTheNextPreview() {
+		val engine = PackPreviewTest.PreviewEngine()
+		val ownership = AudioEngineOwnership()
+		handedOverPreview(engine, ownership)
+		val broken = mockk<UniPack>(relaxed = true).also {
+			every { it.chain } returns 1
+			every { it.buttonX } returns 8
+			every { it.buttonY } returns 8
+			every { it.soundTable } throws IllegalStateException("sound table read failed")
+			every { it.getPathString() } returns "/pack"
+		}
+		val failure = runCatching { runner(engine, ownership, broken) }.exceptionOrNull()
+		assertTrue(failure is IllegalStateException)
+		awaitStream()
+		// What the preview handed to it is released, and so is the output it left open.
+		assertEquals(listOf(0, 1), engine.unloaded.sorted())
+		assertFalse(engine.open)
+		// A later preview is not left waiting for a play screen that never came.
+		val heard = firstSoundLatch()
+		val next = PackPreview(PreviewTimeline.of(pack(listOf(on(0))), 10_000), engine, object : PackPreview.Listener {
+			override fun onFirstSound() = heard.countDown()
+			override fun onFinished() {}
+		}, ownership, stream, lengthMs = 10_000)
+		next.start()
+		assertTrue("the preview waited for a play screen that failed to open", heard.await(5, TimeUnit.SECONDS))
+		next.stop(null)
+		awaitStream()
+	}
+
+	@Test
+	fun aLateReleaseOfOnePacksPlayScreenKeepsWhatWasHandedToTheNextPack() {
+		val engine = PackPreviewTest.PreviewEngine()
+		val ownership = AudioEngineOwnership()
+		// Play screen A was left while loading; on the main screen B was chosen and played, and only then
+		// does A's screen release what was left for it.
+		handedOverPreview(engine, ownership, packPath = "/b")
+		ownership.releaseUnclaimed(engine, stream, forPack = "/a")
+		awaitStream()
+		assertTrue("B's output was closed", engine.open)
+		assertTrue(engine.unloaded.isEmpty())
+		assertEquals("/b", ownership.takeHandover()?.packPath)
+	}
+
+	@Test
+	fun aLateReleaseStillLetsGoOfWhatWasHandedToItsOwnPack() {
+		val engine = PackPreviewTest.PreviewEngine()
+		val ownership = AudioEngineOwnership()
+		handedOverPreview(engine, ownership, packPath = "/a")
+		ownership.releaseUnclaimed(engine, stream, forPack = "/a")
+		awaitStream()
+		assertFalse(engine.open)
+		assertEquals(listOf(0, 1), engine.unloaded.sorted())
+		assertEquals(null, ownership.takeHandover())
+	}
+
+	@Test
+	fun aClosingPlayScreenOfAnotherPackKeepsTheHandoverForTheNextPack() {
+		val engine = PackPreviewTest.PreviewEngine()
+		val ownership = AudioEngineOwnership()
+		// Play screen A never opened its output; it is destroyed late, after B was chosen and played.
+		engine.startRefused = true
+		val pathA = mockk<UniPack>(relaxed = true).also {
+			every { it.chain } returns 1
+			every { it.buttonX } returns 8
+			every { it.buttonY } returns 8
+			every { it.soundTable } returns Array(1) { Array(8) { arrayOfNulls<ArrayDeque<Sound>>(8) } }
+			every { it.getPathString() } returns "/a"
+		}
+		val done = CountDownLatch(1)
+		val a = runner(engine, ownership, pathA, done)
+		assertTrue(done.await(5, TimeUnit.SECONDS))
+		engine.startRefused = false
+		awaitStream()
+		val gate = CountDownLatch(1)
+		stream.execute { gate.await() }
+		a.destroy()
+		ownership.handOver("/b", mapOf("/b/sounds/0.wav" to 7))
+		gate.countDown()
+		awaitStream()
+		assertTrue(engine.unloaded.toString(), 7 !in engine.unloaded)
+		assertEquals("/b", ownership.takeHandover()?.packPath)
 	}
 }

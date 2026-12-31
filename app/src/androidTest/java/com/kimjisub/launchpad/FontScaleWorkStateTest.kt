@@ -62,6 +62,7 @@ class FontScaleWorkStateTest {
     private val cleanup = mutableListOf<File>()
 
     @Before fun before() {
+        ActivityReadiness.wakeForTest(device)
         originalScale = device.executeShellCommand("settings get system font_scale").trim()
         scale(1f)
     }
@@ -124,6 +125,7 @@ class FontScaleWorkStateTest {
                     }
                     "warning" -> {
                         assertTrue("Expected warning, got $result", result is ImportResult.Warning)
+                        assertFalse("Parser diagnostics must not enter the import screen", (result as ImportResult.Warning).message.contains("info :"))
                         awaitText(context.getString(R.string.warning), "import_${hold}_${outcome}")
                     }
                     "error" -> {

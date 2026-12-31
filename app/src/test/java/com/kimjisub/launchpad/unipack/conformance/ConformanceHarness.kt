@@ -424,7 +424,7 @@ private class ScenarioRun(
 
 		override fun updateTraceLogOverlay() {}
 		override fun showToast(resId: Int) {}
-		override fun finishWithNotice(resId: Int) { finished = true }
+		override fun showStartFailure(resId: Int) { finished = true }
 		override fun copyToClipboard(text: String) {}
 		override fun setChainViewVisibility(index: Int, visibility: Int) {}
 		override fun startGuideAnimation(x: Int, y: Int, targetWallTimeMs: Long) {}

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">이 팩을 열 수 없어요</string>
+    <string name="pack_problem_list">팩 목록</string>
+    <string name="pack_problem_memory">메모리가 부족해요</string>
+    <string name="pack_problem_start">이 팩을 시작하지 못했어요</string>
+    <string name="pack_problem_audio">소리를 켤 수 없어요</string>
+    <string name="pack_problem_open_again">다시 열기</string>
+    <string name="pack_problem_restart">앱 다시 시작</string>
+    <string name="pack_issue_format">%1$s 형식이 다른 줄</string>
+    <string name="pack_issue_missing_sound">없는 소리 파일</string>
+    <string name="pack_issue_missing_file">없는 파일</string>
+    <string name="pack_issue_missing_value">없는 값</string>
+    <string name="pack_issue_guide">유니팩 만드는 법</string>
+    <string name="pack_issue_line_number">%1$d번 줄</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="other">읽지 못한 줄 %1$d</item>
+    </plurals>
+</resources>

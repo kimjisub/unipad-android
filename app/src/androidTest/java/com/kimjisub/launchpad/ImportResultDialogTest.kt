@@ -57,6 +57,7 @@ class ImportResultDialogTest {
 			ImportFailure.NOT_ZIP to R.string.import_not_zip,
 			ImportFailure.NOT_UNIPACK to R.string.import_not_unipack,
 			ImportFailure.CANNOT_OPEN to R.string.import_cannot_open,
+			ImportFailure.MULTIPLE_PACKS to R.string.import_multiple_packs,
 			ImportFailure.OTHER to null,
 		)
 		for ((failure, cause) in causes) {

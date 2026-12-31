@@ -1,7 +1,9 @@
 package com.kimjisub.launchpad
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
@@ -83,6 +86,62 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
             prefs.restore(PreferenceManager::downloadStoragePath, oldPath)
         }
         workspace.listFiles().orEmpty().filter { it.name.startsWith(id) }.forEach { it.deleteRecursively() }
+    }
+
+    /** The real picker callback imports a saved pack without leaving or reopening the store tab. */
+    @Test fun fileImportMarksTheOpenStoreEntry() = importIntoOpenStore(warning = false)
+
+    @Test fun warningImportMarksTheOpenStoreEntry() = importIntoOpenStore(warning = true)
+
+    private fun importIntoOpenStore(warning: Boolean) {
+        val uri = Uri.parse("content://com.kimjisub.launchpad.dev.test.fontimport/pack")
+        // This provider's display name determines the imported folder and therefore its store code.
+        val code = "font-scale-import"
+        val outcome = if (warning) "warning" else "success"
+        val folder = File(workspace, code)
+        assertTrue("fixture folder already exists", !folder.exists())
+        val files = linkedMapOf(
+            "info" to ("title=$TITLE\n" + (if (warning) "" else "producerName=Device test\n") +
+                "buttonX=8\nbuttonY=8\nchain=1\n").toByteArray(),
+            "keySound" to "1 1 1 silence.wav\n".toByteArray(),
+            "sounds/silence.wav" to TestUniPack.silentWav(),
+        )
+        val bytes = ByteArrayOutputStream().apply {
+            ZipOutputStream(this).use { zip -> files.forEach { (name, data) ->
+                zip.putNextEntry(ZipEntry(name)); zip.write(data); zip.closeEntry()
+            } }
+        }.toByteArray()
+        context.contentResolver.call(uri, "prepare", "input", Bundle().apply { putByteArray("archive", bytes) })
+        try {
+            openStoreWith(PackServer(packZip(), failAfterRelease = false), code)
+            val boundsBefore = compose.onNodeWithTag("store_pack_$code").fetchSemanticsNode().boundsInWindow
+            println("file import $outcome: row before=$boundsBefore")
+            capture("file-import-$outcome-before")
+            main!!.onActivity { activity ->
+                MainActivity::class.java.getDeclaredMethod("importUniPack", Uri::class.java)
+                    .apply { isAccessible = true }.invoke(activity, uri)
+            }
+            await("import did not open the document", 10000) {
+                context.contentResolver.call(uri, "status", null, null)!!.getBoolean("waiting")
+            }
+            context.contentResolver.call(uri, "release", null, null)
+            compose.waitUntil(15000) { exists(hasText(str(if (warning) R.string.warning else R.string.importPlayNow))) }
+            assertEquals(TITLE, UniPackFolder(folder).load().title)
+            compose.onNodeWithText(str(android.R.string.ok)).performClick()
+            compose.waitForIdle()
+            val boundsAfter = compose.onNodeWithTag("store_pack_$code").fetchSemanticsNode().boundsInWindow
+            println("file import $outcome: row after=$boundsAfter")
+            assertEquals("import moved the store row", boundsBefore, boundsAfter)
+            capture("file-import-$outcome-after")
+            assertTrue("import changed the selected tab", exists(hasTestTag("main_tab_store") and isSelected()))
+            compose.waitUntil(5000) { rowSays(str(R.string.downloaded), code) }
+            capture("file-import-$outcome-downloaded")
+        } finally {
+            context.contentResolver.call(uri, "release", null, null)
+            main?.close()
+            main = null
+            folder.deleteRecursively()
+        }
     }
 
     /** Leaving the store tab mid-download keeps it going; the rail shows it and the library gets the pack. */
@@ -209,12 +268,12 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
         capture("store-after-failure")
     }
 
-    private fun openStoreWith(packServer: PackServer) {
+    private fun openStoreWith(packServer: PackServer, packCode: String = id) {
         server = packServer
         val http = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build().also { client = it }
         val service = Retrofit.Builder().baseUrl(packServer.url).client(http).build().create(FileApi.FileService::class.java)
         // Inside a Koin definition `id` would name the Koin scope.
-        val code = id
+        val code = packCode
         oldCount = prefs.prevStoreCount
         oldPath = prefs.downloadStoragePath
         override = module {
@@ -241,8 +300,8 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
         compose.waitUntil(MAIN_WAIT) { exists(hasTestTag("main_tab_store")) }
 
         openTab("store")
-        compose.waitUntil(10000) { exists(hasTestTag("store_pack_$id")) }
-        compose.onNodeWithTag("store_pack_$id").performClick()
+        compose.waitUntil(10000) { exists(hasTestTag("store_pack_$code")) }
+        compose.onNodeWithTag("store_pack_$code").performClick()
         compose.waitUntil(10000) { exists(hasTestTag("store_detail")) }
     }
 
@@ -276,9 +335,12 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
         takeScreenshot("store_tab_$name")
     }
 
-    /** The row of the store pack shows [text] on its second line. */
-    private fun rowSays(text: String): Boolean =
-        compose.onAllNodes(hasTestTag("store_pack_$id") and hasText(text, substring = true))
+    /**
+     * The row of the store pack [code] shows [text] on its second line. The text belongs to a child
+     * of the tagged row, so this reads the merged tree, unlike [exists].
+     */
+    private fun rowSays(text: String, code: String = id): Boolean =
+        compose.onAllNodes(hasTestTag("store_pack_$code") and hasText(text, substring = true))
             .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
 
     /** The store tab ring's share, or null without a ring or while it spins (the pack is being unpacked). */

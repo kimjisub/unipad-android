@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad.unipack.runner
 
+import com.kimjisub.launchpad.tool.Log
 import java.util.concurrent.Executor
 
 /**
@@ -13,6 +14,8 @@ import java.util.concurrent.Executor
  */
 class PackPreviewController(
 	private val platform: Platform,
+	// Throws when the pack could not be read this time; a pack read without a sound to hear returns a
+	// timeline that is not audible, or null.
 	private val read: (path: String) -> PreviewTimeline?,
 	private val background: Executor,
 	private val main: Main,
@@ -107,8 +110,12 @@ class PackPreviewController(
 		background.execute {
 			val timeline = try {
 				read(path)
-			} catch (_: Exception) {
-				null
+			} catch (e: Exception) {
+				// A read that failed this time (storage busy, a file being replaced) may succeed on the next
+				// press, so the control stays.
+				Log.err("Preview could not read the pack", e)
+				main.post { if (mine == serial) stop() }
+				return@execute
 			}
 			main.post { if (mine == serial) play(path, timeline, mine) }
 		}

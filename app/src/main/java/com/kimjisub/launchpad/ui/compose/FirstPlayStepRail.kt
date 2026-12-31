@@ -71,8 +71,6 @@ data class StepRailColors(
 	}
 }
 
-private val labelStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
-private val currentLabelStyle = labelStyle.copy(fontWeight = FontWeight.Bold)
 private val DOT_TEXT = 18.sp
 private val NUMBER_TEXT = 11.sp
 private val LABEL_GAP = 4.dp
@@ -85,15 +83,17 @@ private val CONNECTOR = 12.dp
  * row wraps rather than cutting a name.
  */
 @Composable
-fun FirstPlayStepRail(current: FirstPlayStep, colors: StepRailColors, modifier: Modifier = Modifier) {
+fun FirstPlayStepRail(current: FirstPlayStep, colors: StepRailColors, modifier: Modifier = Modifier, textScale: Float = 1f) {
+	val labelStyle = TextStyle(fontSize = (12 * textScale).sp, lineHeight = (16 * textScale).sp)
+	val currentLabelStyle = labelStyle.copy(fontWeight = FontWeight.Bold)
 	BoxWithConstraints(modifier) {
 		val labels = FirstPlayStep.entries.map { stringResource(it.label) }
 		val measurer = rememberTextMeasurer()
 		val density = LocalDensity.current
 		val width = constraints.maxWidth
-		val namesOnlyForCurrent = remember(labels, width, density, current) {
+		val namesOnlyForCurrent = remember(labels, width, density, current, textScale) {
 			with(density) {
-				val dots = (DOT_TEXT.toDp() + LABEL_GAP) * FirstPlayStep.entries.size
+				val dots = ((DOT_TEXT * textScale).toDp() + LABEL_GAP) * FirstPlayStep.entries.size
 				val connectors = (CONNECTOR + ITEM_GAP * 2) * (FirstPlayStep.entries.size - 1)
 				val names = labels.withIndex().sumOf { (index, label) ->
 					val style = if (index == current.ordinal) currentLabelStyle else labelStyle
@@ -111,7 +111,7 @@ fun FirstPlayStepRail(current: FirstPlayStep, colors: StepRailColors, modifier: 
 				if (step.ordinal > 0) Box(Modifier.width(CONNECTOR).height(1.5.dp).background(colors.label))
 				val named = !namesOnlyForCurrent || step == current
 				Row(verticalAlignment = Alignment.CenterVertically) {
-					StepMark(step, current, colors, with(LocalDensity.current) { DOT_TEXT.toDp() })
+					StepMark(step, current, colors, with(LocalDensity.current) { (DOT_TEXT * textScale).toDp() }, textScale)
 					if (named) Text(
 						text = labels[step.ordinal],
 						style = if (step == current) currentLabelStyle else labelStyle,
@@ -125,7 +125,7 @@ fun FirstPlayStepRail(current: FirstPlayStep, colors: StepRailColors, modifier: 
 }
 
 @Composable
-private fun StepMark(step: FirstPlayStep, current: FirstPlayStep, colors: StepRailColors, size: Dp) {
+private fun StepMark(step: FirstPlayStep, current: FirstPlayStep, colors: StepRailColors, size: Dp, textScale: Float) {
 	val number = (step.ordinal + 1).toString()
 	when {
 		step.ordinal < current.ordinal -> Box(
@@ -135,10 +135,10 @@ private fun StepMark(step: FirstPlayStep, current: FirstPlayStep, colors: StepRa
 			Icon(Icons.Filled.Check, contentDescription = null, tint = colors.mark, modifier = Modifier.size(size * 0.62f))
 		}
 		step == current -> Box(Modifier.size(size).background(colors.mark, CircleShape), contentAlignment = Alignment.Center) {
-			Text(number, color = colors.onMark, fontSize = NUMBER_TEXT, lineHeight = NUMBER_TEXT, fontWeight = FontWeight.Bold)
+			Text(number, color = colors.onMark, fontSize = NUMBER_TEXT * textScale, lineHeight = NUMBER_TEXT * textScale, fontWeight = FontWeight.Bold)
 		}
 		else -> Box(Modifier.size(size).border(1.dp, colors.pending, CircleShape), contentAlignment = Alignment.Center) {
-			Text(number, color = colors.pending, fontSize = NUMBER_TEXT, lineHeight = NUMBER_TEXT)
+			Text(number, color = colors.pending, fontSize = NUMBER_TEXT * textScale, lineHeight = NUMBER_TEXT * textScale)
 		}
 	}
 }

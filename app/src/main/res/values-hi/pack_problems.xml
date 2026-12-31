@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pack_problem_cannot_open">यह पैक नहीं खुल सका</string>
+    <string name="pack_problem_list">पैक की सूची</string>
+    <string name="pack_problem_memory">मेमोरी कम है</string>
+    <string name="pack_problem_start">यह पैक शुरू नहीं हो सका</string>
+    <string name="pack_problem_audio">आवाज़ चालू नहीं हो सकी</string>
+    <string name="pack_problem_open_again">फिर खोलें</string>
+    <string name="pack_problem_restart">ऐप फिर शुरू करें</string>
+    <string name="pack_issue_format">%1$s की गलत फ़ॉर्मैट वाली पंक्तियाँ</string>
+    <string name="pack_issue_missing_sound">साउंड फ़ाइल नहीं मिली</string>
+    <string name="pack_issue_missing_file">फ़ाइल नहीं मिली</string>
+    <string name="pack_issue_missing_value">मान नहीं मिला</string>
+    <string name="pack_issue_guide">UniPack बनाने का तरीका</string>
+    <string name="pack_issue_line_number">पंक्ति %1$d</string>
+    <plurals name="pack_issue_lines">
+        <item quantity="one">%1$d पंक्ति नहीं पढ़ी गई</item>
+        <item quantity="other">%1$d पंक्तियाँ नहीं पढ़ी गईं</item>
+    </plurals>
+</resources>

@@ -1,0 +1,29 @@
+// Use the worker version belonging to this plugin, so a downgrade also runs the regression check.
+def worker = configurations.create('utpDeviceTrackingCheck') {
+    canBeConsumed = false
+    canBeResolved = true
+}
+def toolsVersion = rootProject.buildscript.classLoader.loadClass('com.android.Version')
+        .getField('ANDROID_TOOLS_BASE_VERSION').get(null)
+dependencies.add(worker.name, "com.android.tools.utp:gradle-work-action:$toolsVersion")
+dependencies.add(worker.name, "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version")
+dependencies.add(worker.name, 'org.apiguardian:apiguardian-api:1.1.2')
+
+tasks.register('checkUtpDeviceTracking', Exec) {
+    group = 'verification'
+    description = 'Checks that the Android test worker retains success and failure for wireless adb serials.'
+    inputs.file('scripts/UtpDeviceTrackingCheck.java')
+    inputs.files(worker)
+    // Java source-file mode runs this small host check without an Android device or another build plugin.
+    doFirst {
+        commandLine "${System.getProperty('java.home')}/bin/java", '--class-path', worker.asPath,
+                file('scripts/UtpDeviceTrackingCheck.java').absolutePath
+    }
+}
+
+// Keep the worker regression in the existing unit-test check, without needing a device.
+subprojects {
+    tasks.withType(org.gradle.api.tasks.testing.Test).configureEach {
+        dependsOn rootProject.tasks.named('checkUtpDeviceTracking')
+    }
+}

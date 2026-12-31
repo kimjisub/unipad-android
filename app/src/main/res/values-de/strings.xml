@@ -5,7 +5,6 @@
 	<string name="app_name">UniPad</string>
 
 	<!--Word-->
-	<string name="accept">Akzeptieren</string>
 	<string name="cancel">Abbrechen</string>
 	<string name="warning">Warnung</string>
 	<string name="error">FEHLER</string>
@@ -25,7 +24,6 @@
 	<string name="edit">Bearbeiten</string>
 	<string name="ignore">Ignorieren</string>
 	<string name="apply">Anwenden</string>
-	<string name="restart">Neustart</string>
 	<string name="using">In Verwendung</string>
 	<string name="path">Pfad</string>
 	<string name="quit">Beenden</string>
@@ -36,7 +34,6 @@
 	<string name="general">Allgemein</string>
 	<string name="notice">Hinweis</string>
 	<string name="newUniPack">Neues UniPack</string>
-	<string name="exceptionOccurred">Ausnahme aufgetreten</string>
 
 	<!--Menu-->
 	<string name="midi_connect_title">MIDI-Gerät verbinden</string>
@@ -125,12 +122,6 @@
 	<string name="openSettings">Einstellungen öffnen</string>
 	<string name="guide_download_new">Neue Packs herunterladen</string>
 	<string name="guide_import_external">Heruntergeladene Packs importieren</string>
-	<string name="guide_restore_packs">Fehlende Packs wiederherstellen</string>
-	<string name="guide_empty_title">Spielen Sie Ihr erstes UniPack</string>
-	<string name="guide_empty_step_get">Pack holen: Tippen Sie auf %1$s, um den Store zu nutzen, oder auf %2$s für eine vorhandene .zip-Datei.</string>
-	<string name="guide_empty_step_play">Tippen Sie in der Liste auf das Pack und dann auf %1$s.</string>
-	<string name="guide_empty_step_pads">Kein Launchpad? Tippen Sie einfach auf die Pads auf dem Bildschirm.</string>
-	<string name="guide_empty_link">Erste Schritte</string>
 	<string name="unipack_play">Spielen</string>
 	<string name="deletePackTitle">„%1$s“ löschen</string>
 	<string name="deleteFailed">Löschen fehlgeschlagen</string>
@@ -140,15 +131,12 @@
 	<string name="import_not_zip">Keine ZIP-Datei</string>
 	<string name="import_not_unipack">Kein UniPack</string>
 	<string name="import_cannot_open">Datei lässt sich nicht öffnen</string>
+	<string name="import_multiple_packs">Enthält mehr als ein UniPack</string>
 	<string name="import_pick_another">Andere Datei wählen</string>
 	<string name="import_pack_structure">Pack-Aufbau</string>
 	<string name="close">Schließen</string>
 	<string name="copied">In die Zwischenablage kopiert.</string>
-	<string name="skinMemoryErr">Skin konnte nicht angewendet werden.\nApp neu starten.</string>
-	<string name="skinErr">Skin konnte nicht angewendet werden.\nSkin zurücksetzen.</string>
 
-	<string name="outOfMemory">Nicht genügend Speicher..\nSpeicher freigeben und erneut versuchen.</string>
-	<string name="outOfCPU">Pack konnte nicht gestartet werden\naufgrund der Telefonspezifikationen…\nErneut versuchen.</string>
 
 	<!--Launchpad Connection-->
 	<string name="midi_open_panel">Öffnen</string>
@@ -159,7 +147,6 @@
 
 	<!--Theme-->
 	<string name="theme">Design</string>
-	<string name="doYouWantToRestartApp">Möchten Sie die App neu starten?</string>
 
 	<string name="theme_import_success">Design erfolgreich importiert.</string>
 	<string name="theme_import_failed">Design-Import fehlgeschlagen.</string>
@@ -401,63 +388,6 @@
 	<string name="first_play_menu_help_desc">Wenn kein Ton zu hören ist</string>
 	<string name="first_play_set_title">Tipps zum ersten Spielen erneut zeigen</string>
 
-	<!-- Section challenge -->
-	<string name="challenge_menu">Abschnitts-Challenge</string>
-	<string name="challenge_section_name">Abschnitt %1$d</string>
-	<string name="challenge_select_title">Ein Abschnitt in Ihrem Tempo</string>
-	<string name="challenge_select_detail">%1$s · %2$s · Leicht</string>
-	<string name="challenge_select_text">Das Spiel wartet, bis Sie das richtige Pad drücken.</string>
-	<string name="challenge_prepare">Vorbereiten</string>
-	<string name="challenge_back_to_free_play">Zurück zum freien Spiel</string>
-	<string name="challenge_back_short">Zurück</string>
-	<string name="challenge_preparing_title">Klänge werden vorbereitet</string>
-	<string name="challenge_preparing_text">Nach der Vorbereitung können Sie „Starten“ wählen.</string>
-	<string name="challenge_start">Starten</string>
-	<string name="challenge_ready_title">Bereit zum Starten</string>
-	<string name="challenge_ready_text">Die 1 in der durchgezogenen Umrandung ist das aktuelle Ziel, die 2 in der gestrichelten Umrandung das nächste. Das sind keine Pad-Positionen oder Kettennummern. Es gibt kein Zeitlimit und keine Punkte.</string>
-	<string name="challenge_progress">%1$d / %2$d geschafft</string>
-	<string name="challenge_progress_short">%1$d/%2$d geschafft</string>
-	<string name="challenge_current_target">Aktuelles Ziel:</string>
-	<string name="challenge_press_text">Drücken Sie die 1 in der durchgezogenen Umrandung.</string>
-	<string name="challenge_pause">Pausieren</string>
-	<string name="challenge_target_short_before">Ziel</string>
-	<string name="challenge_target_short_after">· durchgezogen</string>
-	<string name="challenge_pause_short">Pause</string>
-	<string name="challenge_paused_title">Pausiert</string>
-	<string name="challenge_paused_text">Mit „Fortsetzen“ geht es beim nächsten Ziel weiter.</string>
-	<string name="challenge_continue">Fortsetzen</string>
-	<string name="challenge_start_over">Von vorn</string>
-	<string name="challenge_lost_title">Pausiert, weil die Vorbereitung verloren ging</string>
-	<string name="challenge_lost_text">Prüfen Sie die Klänge und Abschnittsdaten erneut.</string>
-	<string name="challenge_prepare_again">Erneut vorbereiten</string>
-	<string name="challenge_preparing_again_text">Das Spiel startet nach der Vorbereitung nicht automatisch.</string>
-	<string name="challenge_ready_again_title">Bereit für einen Neustart</string>
-	<string name="challenge_ready_again_text">Der letzte Versuch endete, weil die Vorbereitung verloren ging.</string>
-	<string name="challenge_start_from_beginning">Von Anfang an starten</string>
-	<string name="challenge_failed_title">Spiel konnte nicht vorbereitet werden</string>
-	<string name="challenge_failed_text">Bereiten Sie es erneut vor oder kehren Sie zum freien Spiel zurück.</string>
-	<string name="challenge_failed_retry">Erneut versuchen</string>
-	<string name="challenge_damaged_title">Beschädigte Spieldaten konnten nicht vorbereitet werden</string>
-	<string name="challenge_damaged_text">Mit einem Pack, das sich öffnen lässt, können Sie weiterhin frei spielen.</string>
-	<string name="challenge_none_title">Für dieses Pack gibt es kein vorbereitetes Spiel</string>
-	<string name="challenge_none_text">Sie können frei spielen.</string>
-	<string name="challenge_unconfirmed_title">Ton konnte nicht bestätigt werden</string>
-	<string name="challenge_unconfirmed_text">Bitte bereiten Sie es erneut vor.</string>
-	<string name="challenge_completed_title">Abschnitt geschafft</string>
-	<plurals name="challenge_completed_text">
-		<item quantity="one">Sie haben %1$d Ziel in Ihrem Tempo gespielt.</item>
-		<item quantity="other">Sie haben alle %1$d Ziele in Ihrem Tempo gespielt.</item>
-	</plurals>
-	<string name="challenge_try_again">Noch einmal</string>
-	<string name="challenge_retry_title">Für einen neuen Versuch vorbereiten</string>
-	<string name="challenge_retry_text">Spielen Sie denselben Abschnitt von Anfang an.</string>
-	<string name="challenge_chain_title">Zurück zum freien Spiel?</string>
-	<string name="challenge_chain_text">Um die Kette zu wechseln, müssen Sie das Spiel verlassen.</string>
-	<string name="challenge_keep_playing">Weiterspielen</string>
-	<string name="challenge_gone_title">Das ursprüngliche Pack konnte nicht geöffnet werden</string>
-	<string name="challenge_gone_text">Wählen Sie ein anderes Pack aus der Pack-Liste.</string>
-	<string name="challenge_go_to_list">Zur Pack-Liste</string>
-	<string name="challenge_target_description">Aktuelles Ziel, Zeile %1$d, Spalte %2$d, %3$d von %4$d geschafft</string>
 	<string name="preview_name">Vorhören</string>
 	<string name="preview_playing">Wird abgespielt</string>
 	<string name="preview_stopped">Angehalten</string>
@@ -470,4 +400,14 @@
 	<string name="first_play_store_net">Zum Laden von Packs ist eine Internetverbindung nötig.</string>
 	<string name="first_play_store_hide">Tipp ausblenden</string>
 	<string name="store_listfail_title">Packliste konnte nicht geladen werden</string>
+
+	<string name="empty_title">Spiele Songs durch Tippen auf die Pads</string>
+	<string name="empty_body">Lade ein Pack aus dem Store und spiele es sofort. Kein Launchpad nötig.</string>
+	<string name="empty_primary">Pack holen</string>
+	<string name="empty_file">Datei öffnen</string>
+	<string name="empty_guide">Anleitung</string>
+	<string name="offline_notice">Du bist offline. Verbinde dich mit dem Internet, um Packs zu laden.</string>
+	<string name="set_restore_title">Packs wiederherstellen</string>
+	<string name="set_restore_desc">Verbinde deinen Sicherungsordner (Documents/Unipad), um Packs wiederherzustellen</string>
+	<string name="restore_continue">Weiter</string>
 </resources>
