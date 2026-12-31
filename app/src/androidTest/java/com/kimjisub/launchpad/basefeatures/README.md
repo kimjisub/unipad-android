@@ -746,7 +746,11 @@ python3 devices.py down
 second instrumentation entry targeting the **test APK itself**, not UniPad. Its process survives
 `am kill com.kimjisub.launchpad.dev`, so it can press Recents, select the retained task and verify
 cold application startup and restoration without starting another target instrumentation.
-Run on a borrowed, offline API 33+ phone in English, with no screen-lock PIN.
+Run on a borrowed API 33+ phone with no screen-lock PIN. The driver itself does not need airplane mode, so
+a phone connected by wireless ADB can run it with the focused commands below: debug builds send no
+Firebase reports and the pack is prepared on the device. The result records `airplane_mode`.
+`run-base-features.sh` still requires airplane mode for the whole preflight. The card is found by the
+task's name in the recent apps of the Pixel launcher and of Samsung's.
 
 `ProcessRecoverySetup` first prepares the existing `TestUniPack` silent fixture in normal target
 instrumentation. The independent driver is Java using platform accessibility/input APIs only:
