@@ -31,10 +31,14 @@ object UsageParam {
 	const val SCREEN_SHORT_SIDE = "screen_short_side"
 	const val WINDOW_MODE = "window_mode"
 	const val INPUT_SOURCE = "input_source"
+	const val EDITION = "edition"
+	const val RECEIVE_BUCKET = "receive_bucket"
+	const val DECODE_BUCKET = "decode_bucket"
 
 	val allowed: Set<String> = setOf(
 		RESULT, IMPORT_SOURCE, ERROR_TYPE, DURATION_BUCKET, TRIGGER,
 		ORIENTATION, SCREEN_SHORT_SIDE, WINDOW_MODE, INPUT_SOURCE,
+		EDITION, RECEIVE_BUCKET, DECODE_BUCKET,
 	)
 }
 
@@ -48,6 +52,18 @@ enum class UsageResult(val value: String) {
 enum class PackImportSource(val value: String) {
 	FILE("file"),
 	STORE("store"),
+}
+
+/** Which form of a store pack was received and installed. */
+enum class PackEdition(val value: String) {
+	/** The smaller edition, its MP3 sounds decoded to WAVE files. */
+	MP3("mp3"),
+
+	/** The original, because the pack has no smaller edition. */
+	ORIGINAL("original"),
+
+	/** The original, after a smaller edition that could not be received, decoded, stored or read. */
+	ORIGINAL_AFTER_MP3("original_after_mp3"),
 }
 
 /**

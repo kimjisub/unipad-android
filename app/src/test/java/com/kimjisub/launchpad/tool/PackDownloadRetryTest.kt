@@ -126,6 +126,8 @@ class PackDownloadRetryTest {
 			UsageParam.RESULT to result,
 			UsageParam.IMPORT_SOURCE to "store",
 			error?.let { UsageParam.ERROR_TYPE to it },
+			(UsageParam.EDITION to "original").takeIf { result == "success" },
+			(UsageParam.RECEIVE_BUCKET to "lt_1s").takeIf { result == "success" },
 		).toTypedArray(),
 	)
 

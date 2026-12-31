@@ -34,7 +34,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -48,6 +47,7 @@ import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
@@ -69,6 +69,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -320,9 +321,10 @@ enum class StorePackAction { DOWNLOAD, DOWNLOADING, PLAY, RETRY }
 
 /**
  * A store pack: its title, what it has and how often it was received, and at the bottom right one
- * orange button that changes with the pack's state: download, a progress ring while it comes in,
- * Play once it is in the library, download again after a failure. [status] is the word for the
- * state ("42%", "Downloaded", "Failed").
+ * orange button that changes with the pack's state: download, the same button dimmed while the pack
+ * comes in, Play once it is in the library, download again after a failure. [status] is the word for
+ * how the download ended ("Downloaded", "Failed"). Progress is drawn only in the pack's list row; here
+ * a screen reader hears [percent] as the dimmed button's value.
  */
 @Composable
 fun StorePackInfoPanel(
@@ -332,7 +334,7 @@ fun StorePackInfoPanel(
 	hasAutoPlay: Boolean,
 	downloadCount: String,
 	action: StorePackAction,
-	progress: Float?,
+	percent: Int?,
 	status: String,
 	onAction: () -> Unit,
 	onYoutubeClick: () -> Unit,
@@ -386,16 +388,17 @@ fun StorePackInfoPanel(
 				else -> {}
 			}
 			Spacer(Modifier.weight(1f))
-			StoreActionButton(action, progress, status, onAction)
+			StoreActionButton(action, percent, onAction)
 		}
 	}
 }
 
 @Composable
-private fun StoreActionButton(action: StorePackAction, progress: Float?, status: String, onClick: () -> Unit) {
+private fun StoreActionButton(action: StorePackAction, percent: Int?, onClick: () -> Unit) {
+	val downloading = action == StorePackAction.DOWNLOADING
 	val name = when (action) {
 		StorePackAction.PLAY -> stringResource(R.string.unipack_play)
-		StorePackAction.DOWNLOADING -> status
+		StorePackAction.DOWNLOADING -> stringResource(R.string.importing)
 		else -> stringResource(R.string.download)
 	}
 	Box(
@@ -403,20 +406,17 @@ private fun StoreActionButton(action: StorePackAction, progress: Float?, status:
 			.size(MainPlaySize)
 			.focusRing(CircleShape)
 			.clip(CircleShape)
-			.then(if (action == StorePackAction.DOWNLOADING) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
-			.semantics { contentDescription = name }
+			.alpha(if (downloading) DisabledAlpha else 1f)
+			.clickable(enabled = !downloading, role = Role.Button, onClick = onClick)
+			.semantics {
+				contentDescription = name
+				if (downloading && percent != null) stateDescription = "$percent%"
+			}
 			.testTag("store_action"),
 		contentAlignment = Alignment.Center,
 	) {
-		when (action) {
-			StorePackAction.DOWNLOADING -> {
-				val ring = Modifier.size(MainPlaySize - 8.dp)
-				if (progress == null) CircularProgressIndicator(ring, color = PadCyan, strokeWidth = 4.dp)
-				else CircularProgressIndicator({ progress }, ring, color = PadCyan, strokeWidth = 4.dp, trackColor = MaterialTheme.colorScheme.surfaceVariant)
-			}
-			StorePackAction.PLAY -> PlayCircle(MainPlaySize, 36.dp)
-			else -> OrangeCircle(R.drawable.sym_download, MainPlaySize, 32.dp)
-		}
+		if (action == StorePackAction.PLAY) PlayCircle(MainPlaySize, 36.dp)
+		else OrangeCircle(R.drawable.sym_download, MainPlaySize, 32.dp)
 	}
 }
 

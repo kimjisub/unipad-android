@@ -112,6 +112,13 @@ class UsageAnalyticsTest {
 		ScreenShortSide.entries.mapTo(values) { it.value }
 		WindowMode.entries.mapTo(values) { it.value }
 		InputSource.entries.mapTo(values) { it.value }
+		PackEdition.entries.mapTo(values) { it.value }
+
+		sink.analytics.packImport(PackImportSource.STORE).succeeded(PackEdition.MP3, receiveNanos = 2_000_000_000L, decodeNanos = 12_345_678_901L)
+		assertEquals(
+			mapOf("result" to "success", "import_source" to "store", "edition" to "mp3", "receive_bucket" to "1s_3s", "decode_bucket" to "10s_30s"),
+			sink.events.single().parameters,
+		)
 
 		sink.analytics.packImport(PackImportSource.STORE).failed(UsageErrorType.NOT_FOUND)
 		for (source in InputSource.entries) {
@@ -123,12 +130,13 @@ class UsageAnalyticsTest {
 
 		for (event in sink.events) {
 			assertTrue("$event", event.parameters.keys.all { it in UsageParam.allowed })
-			event.parameters.filterKeys { it != UsageParam.DURATION_BUCKET }.values.forEach { assertTrue("$it in $event", it in values) }
+			event.parameters.filterKeys { !it.endsWith("_bucket") }.values.forEach { assertTrue("$it in $event", it in values) }
 		}
 		assertEquals(
 			setOf(
 				"result", "import_source", "error_type", "duration_bucket", "trigger",
 				"orientation", "screen_short_side", "window_mode", "input_source",
+				"edition", "receive_bucket", "decode_bucket",
 			),
 			UsageParam.allowed,
 		)

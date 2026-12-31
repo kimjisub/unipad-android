@@ -268,7 +268,6 @@
 	<string name="restore_title">Ripristino</string>
 
 	<!--Format-->
-	<string name="download_progress_format">%1$d%%\n%2$s / %3$s MB</string>
 
 	<!--Backup-->
 	<string name="backup_section">Backup</string>

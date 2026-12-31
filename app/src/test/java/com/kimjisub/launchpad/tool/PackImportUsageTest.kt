@@ -55,6 +55,8 @@ class PackImportUsageTest {
 			UsageParam.RESULT to result,
 			UsageParam.IMPORT_SOURCE to source,
 			error?.let { UsageParam.ERROR_TYPE to it },
+			(UsageParam.EDITION to "original").takeIf { source == "store" && result == "success" },
+			(UsageParam.RECEIVE_BUCKET to "lt_1s").takeIf { source == "store" && result == "success" },
 		).toTypedArray(),
 	)
 

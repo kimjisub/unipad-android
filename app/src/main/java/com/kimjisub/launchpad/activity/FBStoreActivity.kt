@@ -94,11 +94,23 @@ class StoreItemState(
 	var downloaded by mutableStateOf(downloaded)
 	var downloading by mutableStateOf(false)
 	var isToggle by mutableStateOf(false)
+	/** How the last download of this pack ended ("Downloaded", "Failed"); empty while one runs. */
 	var playText by mutableStateOf("")
-	/** Share of the pack received; null while its size is unknown or it is being unpacked. */
+	/** Share of the pack received, or of its sounds decoded while [importing]; null while neither is known. */
 	var downloadFraction by mutableStateOf<Float?>(0f)
+	/** The pack is received and is being unpacked or its sounds decoded. */
+	var importing by mutableStateOf(false)
 	/** The last download of this pack failed; cleared when it is tried again. */
 	var failed by mutableStateOf(false)
+
+	/** [downloadFraction] in whole percent. */
+	val percent: Int? get() = downloadFraction?.let { (it * 100).toInt() }
+
+	/** The row's one short text while the pack comes in: "42%", then "Importing 66%"; [importingText] alone while the share is unknown. */
+	fun progressText(importingText: String): String {
+		val share = percent?.let { "$it%" } ?: return importingText
+		return if (importing) "$importingText $share" else share
+	}
 }
 
 /** The store on its own screen. The main screen shows the same store as one of its tabs. */
@@ -222,7 +234,7 @@ internal fun StoreContent(
 						hasAutoPlay = item.storeVO.isAutoPlay,
 						downloadCount = NumberFormat.getInstance().format(item.storeVO.downloadCount.toLong()),
 						action = item.action(),
-						progress = item.downloadFraction,
+						percent = item.percent,
 						status = item.playText,
 						onAction = {
 							val code = item.storeVO.code
@@ -260,25 +272,29 @@ private fun StoreItemState.action(): StorePackAction = when {
 	else -> StorePackAction.DOWNLOAD
 }
 
-/** With [keepChosenInSight] the chosen row scrolls clear of the panel that comes up under the list with it. */
+/**
+ * A chosen row whose download starts scrolls wholly into sight, since only the row shows its progress.
+ * With [keepChosenInSight] it does so as soon as it is chosen, clear of the panel that comes up under the list with it.
+ */
 @Composable
 private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier, guideVisit: StoreGuideVisit?, keepChosenInSight: Boolean) {
 	val downloadedText = stringResource(R.string.downloaded)
+	val importingText = stringResource(R.string.importing)
 	val failedText = stringResource(R.string.failed)
 	val error = MaterialTheme.colorScheme.error
 	val listState = rememberResizeLazyListState(scrollTopKey)
-	if (keepChosenInSight) {
-		val chosen = store.storeItems.indexOfFirst { it.isToggle }
-		LaunchedEffect(chosen) {
-			if (chosen < 0) return@LaunchedEffect
-			// Wait until the list has been measured with the panel under it.
-			withFrameNanos {}
-			val layout = listState.layoutInfo
-			val rowEnd = layout.visibleItemsInfo.firstOrNull { it.index == chosen }?.let { it.offset + it.size }
-			val listEnd = layout.viewportEndOffset - layout.afterContentPadding
-			val rowSize = layout.visibleItemsInfo.firstOrNull()?.size ?: 0
-			if (rowEnd == null || rowEnd > listEnd) listState.animateScrollToItem(chosen, rowSize - listEnd)
-		}
+	val chosen = store.storeItems.indexOfFirst { it.isToggle }
+	val chosenDownloads = store.storeItems.getOrNull(chosen)?.downloading == true
+	LaunchedEffect(chosen, chosenDownloads, keepChosenInSight) {
+		if (chosen < 0 || !(keepChosenInSight || chosenDownloads)) return@LaunchedEffect
+		// Wait until the list has been measured with the panel under it and the row with its bar.
+		withFrameNanos {}
+		val layout = listState.layoutInfo
+		val row = layout.visibleItemsInfo.firstOrNull { it.index == chosen }
+		val listEnd = layout.viewportEndOffset - layout.afterContentPadding
+		val rowSize = (row ?: layout.visibleItemsInfo.firstOrNull())?.size ?: 0
+		if (row != null && row.offset < layout.viewportStartOffset) listState.animateScrollToItem(chosen)
+		else if (row == null || row.offset + row.size > listEnd) listState.animateScrollToItem(chosen, rowSize - listEnd)
 	}
 	LazyColumn(
 		state = listState,
@@ -299,7 +315,7 @@ private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: android
 				onClick = { guideVisit?.onPackPicked(); store.toggle(item) },
 				status = when {
 					item.downloading -> RowStatus(
-						text = item.downloadFraction?.let { "${(it * 100).toInt()}%" } ?: item.playText,
+						text = item.progressText(importingText),
 						progress = RowStatus.Progress(item.downloadFraction),
 					)
 					item.downloaded -> RowStatus(downloadedText, icon = R.drawable.sym_check)
