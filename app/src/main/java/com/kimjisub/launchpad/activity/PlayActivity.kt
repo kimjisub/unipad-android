@@ -1448,7 +1448,7 @@ class PlayActivity : BaseActivity() {
 		val bubble = step?.text != null && step.targets.isNotEmpty()
 		SideEffect { tourBubbleShown = bubble }
 		DisposableEffect(Unit) { onDispose { tourBubbleShown = false } }
-		GuideOverlay(step, onClose = tour::close, onNext = vm::nextTourStep)
+		GuideOverlay(step, onClose = tour::close, comingUp = inMenu && !inSight, onNext = vm::nextTourStep)
 	}
 
 	/** The part of the chain column right of the pads that shows buttons: a pack with fewer chains leaves the rest empty. */

@@ -197,18 +197,20 @@ data class GuideNext(val progress: String, val label: String)
 
 /**
  * Draws [step] over the whole window it fills. It steps aside while the window is not the one in use, so
- * it never shows behind a permission question or a dialog. [onShown] hears that the sentence is on screen.
+ * it never shows behind a permission question or a dialog. With [comingUp] the screen stays dimmed while the
+ * next step scrolls into sight, so it does not flash up in between. [onShown] hears that the sentence is on screen.
  */
 @Composable
 fun GuideOverlay(
-	step: GuideStep?, onClose: () -> Unit, modifier: Modifier = Modifier, onNext: () -> Unit = {}, onShown: () -> Unit = {},
+	step: GuideStep?, onClose: () -> Unit, modifier: Modifier = Modifier, comingUp: Boolean = false, onNext: () -> Unit = {}, onShown: () -> Unit = {},
 ) = GuideScale {
 	val inUse = LocalWindowInfo.current.isWindowFocused
 	val shown = step?.takeIf { inUse && it.targets.isNotEmpty() }
 	// The scrim fades out around the place it had; the bubble leaves at once.
 	var dimmed by remember { mutableStateOf<GuideStep?>(null) }
 	SideEffect { if (shown?.text != null) dimmed = shown }
-	val dim by animateFloatAsState(if (shown?.text != null) 1f else 0f, tween(GUIDE_FADE_MS), label = "guide")
+	val between = comingUp && inUse && shown == null
+	val dim by animateFloatAsState(if (shown?.text != null || between) 1f else 0f, tween(GUIDE_FADE_MS), label = "guide")
 	BoxWithConstraints(modifier.fillMaxSize()) {
 		val density = LocalDensity.current
 		val window = IntSize(constraints.maxWidth, constraints.maxHeight)
@@ -221,7 +223,7 @@ fun GuideOverlay(
 				val around = Path().apply {
 					fillType = PathFillType.EvenOdd
 					addRect(Rect(0f, 0f, size.width, size.height))
-					scrim.targets.forEach { addRoundRect(guideRing(it, scrim.round, window, density)) }
+					if (!between) scrim.targets.forEach { addRoundRect(guideRing(it, scrim.round, window, density)) }
 				}
 				drawPath(around, PlayPalette.guideScrim, alpha = dim)
 			}

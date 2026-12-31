@@ -301,7 +301,8 @@ internal fun StoreGuide(step: StoreGuideStep?, targets: StoreGuideTargets, onClo
 @Composable
 internal fun MainTour(step: FeatureStep?, targets: StoreGuideTargets, onNext: () -> Unit, onClose: () -> Unit) {
 	val tab = targets.tabs.getValue(if (step == FeatureStep.SETTINGS) MainTab.SETTINGS else MainTab.LIBRARY)
-	val bounds = if (guideTargetsInSight(step, listOf(tab))) tab.bounds else null
+	val inSight = guideTargetsInSight(step, listOf(tab))
+	val bounds = if (inSight) tab.bounds else null
 	BackHandler(enabled = bounds != null, onBack = onClose)
 	GuideOverlay(
 		step = if (step == null || bounds == null) null else GuideStep(
@@ -315,6 +316,7 @@ internal fun MainTour(step: FeatureStep?, targets: StoreGuideTargets, onNext: ()
 			},
 		),
 		onClose = onClose,
+		comingUp = step != null && !inSight,
 		onNext = onNext,
 	)
 }
