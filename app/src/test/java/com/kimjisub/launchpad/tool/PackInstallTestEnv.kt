@@ -177,6 +177,7 @@ class PackInstallTestEnv {
 		resolveUrl: suspend (String) -> String = { it },
 		smallerEdition: (String) -> String? = { null },
 		expandEdition: (File, () -> Boolean, (Int, Int) -> Unit) -> Unit = { _, _, _ -> },
+		onPlaced: (File) -> Unit = {},
 		// Still by default, so a busy machine does not change the reported duration bucket.
 		nanoTime: () -> Long = { 0L },
 	): CoroutineScope {
@@ -194,6 +195,7 @@ class PackInstallTestEnv {
 			resolveUrl = resolveUrl,
 			smallerEdition = smallerEdition,
 			expandEdition = expandEdition,
+			onPlaced = onPlaced,
 			nanoTime = nanoTime,
 		)
 		return scope

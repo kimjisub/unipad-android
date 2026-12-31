@@ -21,6 +21,7 @@ import com.kimjisub.launchpad.activity.FBStoreActivity
 import com.kimjisub.launchpad.activity.StoreItemState
 import com.kimjisub.launchpad.api.file.FileApi
 import com.kimjisub.launchpad.audio.readPcm16Wave
+import com.kimjisub.launchpad.folders.PackFolderStore
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.accounting.DownloadAccounting
@@ -29,8 +30,10 @@ import com.kimjisub.launchpad.network.accounting.DownloadReceipt
 import com.kimjisub.launchpad.network.accounting.FilePendingDownloadStore
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
 import com.kimjisub.launchpad.network.fb.StoreVO
+import com.kimjisub.launchpad.tool.SafMigrationHelper
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import com.kimjisub.launchpad.viewmodel.StoreViewModel
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
 import org.junit.After
@@ -43,6 +46,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.loadKoinModules
 import org.koin.core.context.unloadKoinModules
 import org.koin.core.module.Module
@@ -77,6 +81,10 @@ class StoreMp3EditionDeviceTest {
     private val device = UiDevice.getInstance(instrumentation)
     private val id = "store-edition-${UUID.randomUUID()}"
     private val workspace = File(context.getExternalFilesDir(null), "UniPack").apply { mkdirs() }
+    /** The app's own storage, listed as a workspace while it holds a pack. */
+    private val internalWorkspace = File(context.filesDir, "UniPack")
+    private val folders: PackFolderStore by lazy { GlobalContext.get().get() }
+    private val folderName = "Edition ${id.takeLast(8)}"
     private val accountingFile = File(context.noBackupFilesDir, "$id.json")
     private val counted = CopyOnWriteArrayList<String>()
     private val prefs = PreferenceManager(context)
@@ -149,7 +157,8 @@ class StoreMp3EditionDeviceTest {
         unloadKoinModules(override)
         prefs.restore(PreferenceManager::prevStoreCount, oldCount)
         prefs.restore(PreferenceManager::downloadStoragePath, oldPath)
-        installed().forEach { check(it.deleteRecursively()) }
+        (installed() + File(internalWorkspace, id)).forEach { check(it.deleteRecursively()); folders.removed(it) }
+        organization().let { now -> now.folders.firstOrNull { it.name == folderName }?.let { folders.delete(it, now.members(it.id)) } }
         val notifications = context.getSystemService(NotificationManager::class.java)
         notifications.activeNotifications
             .filter { it.notification.extras.getString(android.app.Notification.EXTRA_TITLE) == TITLE }
@@ -214,6 +223,45 @@ class StoreMp3EditionDeviceTest {
         assertEquals(emptyList<File>(), installed())
         assertEquals(listOf("/variants/mp3-192k/$id.zip"), server.requests.map { it.path })
         assertTrue(counted.isEmpty())
+        assertTrue("the folder record names the pack", organization().installs.none { id in it.path })
+    }
+
+    @Test
+    fun anEditionStartsUnfiledAndStaysDownloadedWhereverItIsMoved() {
+        server.edition = zip(wav = false, sounds = SOUNDS)
+        download()
+        val downloaded = context.getString(R.string.downloaded)
+        await("the row did not say it is downloaded") { rowSays(downloaded) }
+        val pack = installed().single()
+        val install = organization().installAt(pack.path)!!
+        assertNull(install.folderId)
+        assertFalse(install.lostFolder)
+
+        val folder = (folders.create(folderName) as PackFolderStore.Outcome.Done).value
+        assertEquals(1, (folders.move(listOf(install), folder.id) as PackFolderStore.Outcome.Done).value.count)
+        reopenStore()
+        await("the filed pack is not shown as downloaded") { rowSays(downloaded) }
+        assertEquals(folder.id, organization().installAt(pack.path)!!.folderId)
+
+        val moved = runBlocking {
+            SafMigrationHelper(context, packFolders = folders).transferFileToFile(listOf(pack), internalWorkspace, deleteSource = true) { _, _, _ -> }
+        }
+        assertEquals("${moved.errors}", 1, moved.transferred)
+        reopenStore()
+        await("the pack on the other storage is not shown as downloaded") { rowSays(downloaded) }
+        assertEquals(folder.id, organization().installAt(File(internalWorkspace, id).path)!!.folderId)
+        assertEquals(listOf("/variants/mp3-192k/$id.zip"), server.requests.map { it.path })
+        assertCountedOnce()
+    }
+
+    private fun organization() = folders.run {
+        sync(emptyList())
+        (state.value as PackFolderStore.State.Ready).organization
+    }
+
+    private fun reopenStore() {
+        screen!!.close()
+        openStore()
     }
 
     private fun assertOriginalInstalled() {
@@ -235,12 +283,17 @@ class StoreMp3EditionDeviceTest {
 
     private fun installed(): List<File> = workspace.listFiles().orEmpty().filter { it.name.startsWith(id) }
 
-    /** Presses Download in the store and notes in [statuses] each text the pack's row is given while it downloads. */
-    private fun download() {
+    private fun openStore(): ActivityScenario<FBStoreActivity> {
         val activity = ActivityScenario.launch<FBStoreActivity>(Intent(context, FBStoreActivity::class.java)).also { screen = it }
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("store_pack_$id").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
+        return activity
+    }
+
+    /** Presses Download in the store and notes in [statuses] each text the pack's row is given while it downloads. */
+    private fun download() {
+        val activity = openStore()
         compose.onNodeWithTag("store_pack_$id").performClick()
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("store_detail").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
