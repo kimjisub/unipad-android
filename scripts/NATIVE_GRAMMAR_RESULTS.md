@@ -31,6 +31,10 @@ of the discovered results. Every listed test must occur exactly once and pass.
 Missing, skipped, duplicate or failed tests cannot verify an item. The shared
 conformance reporter is unchanged; this is an independent native evidence input.
 
+With `PREBUILT_TESTS=1` it uses APKs and unit test results from
+`prebuilt_tests.py build --native-grammar` instead of building; see
+[PREBUILT_TESTS.md](PREBUILT_TESTS.md).
+
 To include real external output, lease an audio-enabled emulator, then add:
 
 ```sh

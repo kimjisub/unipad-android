@@ -3,18 +3,27 @@ set -euo pipefail
 
 # Usage: ci-connected-tests.sh [CLASS[#METHOD]...]
 # With no arguments every test of both modules runs; otherwise only the named classes or methods.
+# PREBUILT_TESTS=1 tests the APKs already in the build folders instead of building (see PREBUILT_TESTS.md).
 RESULTS="${CI_RESULTS_DIR:-.ci-results}"
 # Where TestCaptures keeps screenshots on the device (TestCaptures.DIRECTORY).
 CAPTURES_ON_DEVICE=/data/local/tmp/unipad_tests
 # Only the exit handler writes these, so a run that stops before it leaves none, not an earlier verdict.
-rm -f "$RESULTS"/ui-status.txt "$RESULTS"/ui-check.txt "$RESULTS"/logcat.txt "$RESULTS"/captures-pull.txt
+rm -f "$RESULTS"/ui-status.txt "$RESULTS"/ui-check.txt "$RESULTS"/logcat.txt "$RESULTS"/captures-pull.txt "$RESULTS"/prebuilt.txt
 rm -rf "$RESULTS"/captures
 # Use only the device (phone or emulator) named by ANDROID_SERIAL: a local one or the hosted runner's.
 : "${ANDROID_SERIAL:?Set ANDROID_SERIAL to the serial of the device (phone or emulator) from adb devices}"
 MODULES=(app design)
-CHECKER="$(dirname "${BASH_SOURCE[0]}")/check_connected_results.py"
+SCRIPTS="$(dirname "${BASH_SOURCE[0]}")"
+CHECKER="$SCRIPTS/check_connected_results.py"
 SELECTION=()
 RUNNER_ARGS=()
+# The same choices for a build that is already made.
+PREBUILT_ARGS=()
+case "${PREBUILT_TESTS:-}" in
+  "") tool=Gradle ;;
+  1) tool="the test runner" ;;
+  *) echo "PREBUILT_TESTS must be 1 or unset, not '$PREBUILT_TESTS'." >&2; exit 2 ;;
+esac
 # Keep the anchored selection, but exclude aggregate suites before APK discovery:
 # their children otherwise run again as individually discovered classes.
 for test in "$@"; do SELECTION+=(--test "$test"); done
@@ -24,18 +33,32 @@ if ! plan="$(python3 "$CHECKER" --plan ${SELECTION[@]+"${SELECTION[@]}"} "${MODU
 fi
 read -r -a MODULES <<< "$(sed -n 's/^modules=//p' <<< "$plan")"
 if (( $# )); then
-  RUNNER_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.tests_regex=$(sed -n 's/^tests_regex=//p' <<< "$plan")")
+  tests_regex="$(sed -n 's/^tests_regex=//p' <<< "$plan")"
+  RUNNER_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.tests_regex=$tests_regex")
+  PREBUILT_ARGS+=(--tests-regex "$tests_regex")
 fi
 not_class="$(sed -n 's/^not_class=//p' <<< "$plan")"
 if [[ -n "$not_class" ]]; then
   # AGP quotes runner values for the device shell; extra quotes would become literal data.
   RUNNER_ARGS+=("-Pandroid.testInstrumentationRunnerArguments.notClass=$not_class")
+  PREBUILT_ARGS+=(--not-class "$not_class")
 fi
 mkdir -p "$RESULTS"
-for output in gradle-ui.txt test-starts.txt preflight-build.txt device-settings-app.txt; do
+if [[ -n "${PREBUILT_TESTS:-}" ]]; then
+  # A missing or older build stops here, before any device is touched.
+  if ! python3 "$SCRIPTS/prebuilt_tests.py" check > "$RESULTS"/prebuilt.txt; then
+    rm -f "$RESULTS"/prebuilt.txt
+    exit 2
+  fi
+  cat "$RESULTS"/prebuilt.txt
+fi
+for output in gradle-ui.txt instrumentation.txt test-starts.txt preflight-build.txt device-settings-app.txt; do
   : > "$RESULTS/$output"
 done
-SETTINGS="$(dirname "${BASH_SOURCE[0]}")/prepare_device_settings.py"
+# What the connected tests print: Gradle's console, or the instrumentation's own output.
+connected_output=gradle-ui.txt
+if [[ -n "${PREBUILT_TESTS:-}" ]]; then connected_output=instrumentation.txt; fi
+SETTINGS="$SCRIPTS/prepare_device_settings.py"
 device_settings() {
   python3 "$SETTINGS" "$1" --serial "$ANDROID_SERIAL" --results "$RESULTS"
 }
@@ -52,11 +75,11 @@ stage=device_preparation
 step="recording and resetting the device settings"
 failure=""
 interrupted=""
-# The connected Gradle invocation's own exit code; not_run until it starts, unfinished until the
-# script has read it (a signal handled while Gradle ran leaves it unfinished even if Gradle had ended).
-connected_gradle_exit_code=not_run
-# Set when gradle-ui.txt could not be fully written, so a cause read from it is marked as possibly cut short.
-gradle_output_failure=""
+# The connected tests' own exit code, Gradle's or the prebuilt runner's; not_run until they start, unfinished
+# until the script has read it (a signal handled while they ran leaves it unfinished even if they had ended).
+connected_exit_code=not_run
+# Set when their output could not be fully written, so a cause read from it is marked as possibly cut short.
+connected_output_failure=""
 cleanup_failures=()
 # Prints present or absent; when adb itself fails, prints what adb reported instead.
 # adb's own notices (such as a restarted server) go to stderr and are ignored while adb succeeds.
@@ -103,8 +126,8 @@ one_line() {
   local text="${1//$'\r'/}"
   printf '%s' "${text//$'\n'/ }"
 }
-# The first failure Gradle describes under "* What went wrong:", on one line; empty when it describes none.
-gradle_error() {
+# The first failure described under "* What went wrong:", on one line; empty when none is described.
+connected_error() {
   awk '/^\* What went wrong:/ { found = 1; next }
        found && /^\* / { exit }
        found && NF { sub(/^> /, ""); printf "%s%s", separator, $0; separator = " "; if (++lines == 2) exit }' \
@@ -139,9 +162,9 @@ entry_failure() {
     echo "interrupted: $interrupted (exit $result) during $stage ($step)"
   elif [[ -n "$failure" ]]; then
     echo "$stage: $failure"
-  elif [[ "$stage" == connected_tests && "$connected_gradle_exit_code" =~ ^[0-9]+$ \
-          && "$connected_gradle_exit_code" -ne 0 ]]; then
-    echo "connected_tests: Gradle exited $connected_gradle_exit_code"
+  elif [[ "$stage" == connected_tests && "$connected_exit_code" =~ ^[0-9]+$ \
+          && "$connected_exit_code" -ne 0 ]]; then
+    echo "connected_tests: $tool exited $connected_exit_code"
   else
     echo "$stage: $step exited $result"
   fi
@@ -157,7 +180,7 @@ finish() {
   trap - EXIT
   trap 'late_signal SIGINT' INT
   trap 'late_signal SIGTERM' TERM
-  local first_failure="" check_reason gradle_reason
+  local first_failure="" check_reason reported
   if [[ "$result" -ne 0 ]]; then first_failure="$(entry_failure)"; fi
   # A run cut short ends on the computer, but the tests it started keep running on the device and
   # could still write settings after they are restored: stop them before anything else is read.
@@ -173,12 +196,12 @@ finish() {
   copy_captures
   # Gradle can succeed without installing the app, so the reports decide; a Gradle failure keeps its code.
   check=0
-  python3 "$CHECKER" --gradle-output "$RESULTS"/gradle-ui.txt --test-starts "$RESULTS"/test-starts.txt ${SELECTION[@]+"${SELECTION[@]}"} "${MODULES[@]}" \
+  python3 "$CHECKER" --gradle-output "$RESULTS/$connected_output" --test-starts "$RESULTS"/test-starts.txt ${SELECTION[@]+"${SELECTION[@]}"} "${MODULES[@]}" \
     > "$RESULTS"/ui-check.txt 2>&1 || check=$?
   if [[ "$result" -eq 0 && "$check" -ne 0 ]]; then result=1; fi
   # verdict= stays the checker's; test_verdict says the same, or not_run when the connected tests never started.
   test_verdict="$(awk '/^verdict=/ { value = substr($0, 9) } END { print value }' "$RESULTS"/ui-check.txt)"
-  if [[ "$connected_gradle_exit_code" == not_run ]]; then
+  if [[ "$connected_exit_code" == not_run ]]; then
     test_verdict=not_run
   elif [[ -z "$test_verdict" ]]; then
     test_verdict=fail
@@ -187,16 +210,16 @@ finish() {
   # one reason per test, so read the first match without a pipe that could end early (SIGPIPE under pipefail).
   check_reason="$(awk '/^reason=install failure: / { sub(/^reason=/, ""); print; exit }' "$RESULTS"/ui-check.txt)"
   check_reason="${check_reason:-$(awk '/^reason=/ { sub(/^reason=/, ""); print; exit }' "$RESULTS"/ui-check.txt)}"
-  if [[ "$first_failure" == "connected_tests: Gradle exited "* ]]; then
-    # Gradle's exit code is kept as found: a passing test check is reported, not taken as the cause.
+  if [[ "$first_failure" == "connected_tests: $tool exited "* ]]; then
+    # The exit code is kept as found: a passing test check is reported, not taken as the cause.
     if [[ "$test_verdict" == pass ]]; then
       first_failure+="; test check passed"
     else
       first_failure+="; test check failed${check_reason:+: $check_reason}"
     fi
-    gradle_reason="$(gradle_error "$RESULTS"/gradle-ui.txt)"
-    first_failure+="${gradle_reason:+; Gradle reported: $gradle_reason}"
-    first_failure+="${gradle_output_failure:+; $gradle_output_failure, so gradle-ui.txt may be incomplete}"
+    reported="$(connected_error "$RESULTS/$connected_output")"
+    first_failure+="${reported:+; $tool reported: $reported}"
+    first_failure+="${connected_output_failure:+; $connected_output_failure, so $connected_output may be incomplete}"
   elif [[ -z "$first_failure" && "$check" -ne 0 ]]; then
     first_failure="test_check: ${check_reason:-the checker exited $check}"
   fi
@@ -208,13 +231,18 @@ finish() {
   cat "$RESULTS"/device-settings-summary.txt > "$RESULTS"/ui-status.txt
   {
     printf 'exit_code=%s\nelapsed_seconds=%s\n' "$result" "$SECONDS"
-    printf 'run_verdict=%s\ntest_verdict=%s\nconnected_gradle_exit_code=%s\n' \
-      "$run_verdict" "$test_verdict" "$connected_gradle_exit_code"
+    printf 'run_verdict=%s\ntest_verdict=%s\n' "$run_verdict" "$test_verdict"
+    if [[ -n "${PREBUILT_TESTS:-}" ]]; then
+      printf 'connected_instrumentation_exit_code=%s\n' "$connected_exit_code"
+    else
+      printf 'connected_gradle_exit_code=%s\n' "$connected_exit_code"
+    fi
     printf 'first_failure=%s\n' "$(one_line "${first_failure:-none}")"
     for cleanup_failure in ${cleanup_failures[@]+"${cleanup_failures[@]}"}; do
       printf 'cleanup_failure=%s\n' "$cleanup_failure"
     done
   } >> "$RESULTS"/ui-status.txt
+  if [[ -n "${PREBUILT_TESTS:-}" ]]; then cat "$RESULTS"/prebuilt.txt >> "$RESULTS"/ui-status.txt; fi
   cat "$RESULTS"/ui-check.txt >> "$RESULTS"/ui-status.txt
   rm -f "$RESULTS"/ui-check.txt
   cat "$RESULTS"/ui-status.txt
@@ -239,9 +267,11 @@ captures_cleared=1
 for package in com.kimjisub.launchpad.dev com.kimjisub.launchpad.dev.test com.kimjisub.design.test; do
   adb -s "$ANDROID_SERIAL" uninstall "$package" > /dev/null 2>&1 || true
 done
-stage=preflight_build
-step="the Gradle build of the app and test APKs"
-./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain 2>&1 | tee "$RESULTS"/preflight-build.txt
+if [[ -z "${PREBUILT_TESTS:-}" ]]; then
+  stage=preflight_build
+  step="the Gradle build of the app and test APKs"
+  ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --console=plain 2>&1 | tee "$RESULTS"/preflight-build.txt
+fi
 stage=device_preparation
 probe_installed=1
 step="installing the app APK for preparation"
@@ -250,7 +280,7 @@ step="installing the test APK for preparation"
 adb -s "$ANDROID_SERIAL" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 step="the app-side settings check (DeviceSettingsProbe)"
 device_settings verify
-# Preparation starts the app and creates data; Gradle must still install it fresh.
+# Preparation starts the app and creates data; the tests must still install it fresh.
 step="removing the preparation APKs"
 remove_probe_packages
 probe_installed=0
@@ -259,22 +289,29 @@ adb -s "$ANDROID_SERIAL" logcat -c
 # Stream throughout the run: the device's ring buffer can drop the first starts.
 adb -s "$ANDROID_SERIAL" logcat -v threadtime TestRunner:I AndroidTestOrchestrator:I '*:S' > "$RESULTS"/test-starts.txt 2>&1 &
 log_pid=$!
-tasks=()
-for module in "${MODULES[@]}"; do tasks+=(":$module:connectedDebugAndroidTest"); done
+if [[ -n "${PREBUILT_TESTS:-}" ]]; then
+  # Unbuffered, so each test shows up as it ends.
+  connected=(python3 -u "$SCRIPTS/connected_instrumentation.py" --serial "$ANDROID_SERIAL"
+    ${PREBUILT_ARGS[@]+"${PREBUILT_ARGS[@]}"} "${MODULES[@]}")
+else
+  connected=(./gradlew)
+  for module in "${MODULES[@]}"; do connected+=(":$module:connectedDebugAndroidTest"); done
+  connected+=(--no-daemon --console=plain ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"})
+fi
 stage=connected_tests
-step="the connected tests (Gradle)"
-connected_gradle_exit_code=unfinished
-# Read Gradle's own code: the exit handler reports it next to the checker's verdict.
+step="the connected tests ($tool)"
+connected_exit_code=unfinished
+# Read the tests' own code: the exit handler reports it next to the checker's verdict.
 set +e
-./gradlew "${tasks[@]}" --no-daemon --console=plain ${RUNNER_ARGS[@]+"${RUNNER_ARGS[@]}"} 2>&1 | tee "$RESULTS"/gradle-ui.txt
+"${connected[@]}" 2>&1 | tee "$RESULTS/$connected_output"
 pipeline=("${PIPESTATUS[@]}")
 set -e
-connected_gradle_exit_code="${pipeline[0]}"
+connected_exit_code="${pipeline[0]}"
 if [[ "${pipeline[1]}" -ne 0 ]]; then
-  gradle_output_failure="saving the Gradle output to gradle-ui.txt exited ${pipeline[1]}"
+  connected_output_failure="saving the $tool output to $connected_output exited ${pipeline[1]}"
 fi
 if [[ "${pipeline[0]}" -ne 0 ]]; then exit "${pipeline[0]}"; fi
-if [[ -n "$gradle_output_failure" ]]; then
-  failure="$gradle_output_failure"
+if [[ -n "$connected_output_failure" ]]; then
+  failure="$connected_output_failure"
   exit "${pipeline[1]}"
 fi

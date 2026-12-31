@@ -82,6 +82,9 @@ When several builds run on one machine at once (agents or CI jobs in separate wo
 ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
   com.kimjisub.launchpad.AppLaunchTest com.kimjisub.launchpad.StoreTest#testStoreActivityNavigation
 
+# Test APKs built on another computer, without building here (see scripts/PREBUILT_TESTS.md)
+PREBUILT_TESTS=1 ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh
+
 # Run all tests (unit + UI)
 ./gradlew testDebugUnitTest connectedDebugAndroidTest
 ```
