@@ -77,6 +77,8 @@ fun MainPackRow(
 	preview: PackPreviewController.State? = null,
 	onPreviewClick: () -> Unit = {},
 	status: RowStatus? = null,
+	/** Where the pack is filed, said after the producer where packs of several folders are listed together. */
+	folder: String? = null,
 ) {
 	val colors = MaterialTheme.colorScheme
 	Row(
@@ -120,15 +122,7 @@ fun MainPackRow(
 				overflow = TextOverflow.Ellipsis,
 			)
 			Row(verticalAlignment = Alignment.CenterVertically) {
-				Text(
-					text = producer,
-					fontSize = 12.sp,
-					lineHeight = 16.sp,
-					color = colors.onSurfaceVariant,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-					modifier = Modifier.weight(1f, fill = false),
-				)
+				ProducerAndFolder(producer, folder, Modifier.weight(1f, fill = false))
 				if (status != null) {
 					Spacer(Modifier.width(8.dp))
 					if (status.icon != null) Icon(

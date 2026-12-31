@@ -7,6 +7,8 @@ import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PackStaging
+import com.kimjisub.launchpad.folders.PackEvidence
+import com.kimjisub.launchpad.folders.PackFolderStore
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import java.util.zip.ZipEntry
@@ -145,7 +147,7 @@ class SafMigrationDeletionTest(private val route: String) {
         every { resolver.openInputStream(any()) } answers { File(firstArg<Uri>().path!!).inputStream() }
         val pauses = mutableListOf<Pair<Boolean, Boolean>>()
 
-        val result = SafMigrationHelper(context) { pauses += File(target, "backup").exists() to archive.exists() }
+        val result = SafMigrationHelper(context, awaitResume = { pauses += File(target, "backup").exists() to archive.exists() })
             .transferSafZipToFile(listOf(DocumentFile.fromFile(archive)), target, true) { _, _, _ -> }
 
         assertEquals(SafMigrationHelper.TransferResult(1, 1, 0, 0, emptyList<String>()), result)
@@ -257,6 +259,37 @@ class SafMigrationDeletionTest(private val route: String) {
         assertTrue("the next start's cleanup does not find the remains",
             leftovers.any { leftover -> leftover.walkTopDown().any { it.name == "s0.wav" } })
         assertCopiedInfo()
+    }
+
+    @Test fun aMovedPackKeepsItsFolderAndACopyIsANewPack() = runBlocking {
+        assumeTrue(route == "file")
+        val store = PackFolderStore({ File(cache, "organization.json") }, { PackEvidence(it.path.hashCode().toLong(), 1) })
+        store.sync(listOf(source.path))
+        val folder = (store.create("Practice") as PackFolderStore.Outcome.Done).value
+        fun installs() = (store.state.value as PackFolderStore.State.Ready).organization.installs
+        store.move(installs(), folder.id)
+        val before = installs().single()
+
+        val copies = File(target, "copies").apply { mkdir() }
+        SafMigrationHelper(context, packFolders = store).transferFileToFile(listOf(source), copies, false) { _, _, _ -> }
+        assertEquals(listOf(folder.id, null), installs().map { it.folderId })
+
+        SafMigrationHelper(context, packFolders = store).transferFileToFile(listOf(source), target, true) { _, _, _ -> }
+        val moved = installs().single { it.path == File(target, source.name).path }
+        assertEquals(before.id to folder.id, moved.id to moved.folderId)
+        assertEquals("the old place is not kept", 2, installs().size)
+    }
+
+    @Test fun aPackMovedToABackupLeavesItsFolder() = runBlocking {
+        assumeTrue(route != "file")
+        val store = PackFolderStore({ File(cache, "organization.json") }, { PackEvidence(1, 1) })
+        store.sync(listOf(source.path))
+        val helper = SafMigrationHelper(context, packFolders = store)
+        val backup = DocumentFile.fromFile(target)
+        val result = if (route == "zip") helper.transferFileToSafZip(listOf(source), backup, true) { _, _, _ -> }
+            else helper.transferFileToSaf(listOf(source), backup, true) { _, _, _ -> }
+        assertEquals(1, result.transferred)
+        assertEquals(emptyList<Any>(), (store.state.value as PackFolderStore.State.Ready).organization.installs)
     }
 
     @Test fun aSourceThatCannotBeSetAsideIsKeptWhole() = runBlocking {

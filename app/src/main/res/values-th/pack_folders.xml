@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">แพ็ค</string>
+	<string name="folders_all">แพ็คทั้งหมด</string>
+	<string name="folders_unfiled">ยังไม่จัดกลุ่ม</string>
+	<string name="folders_section">โฟลเดอร์</string>
+	<string name="folders_create">สร้างโฟลเดอร์</string>
+	<string name="folders_back">รายการโฟลเดอร์</string>
+	<string name="folders_empty">ยังไม่มีแพ็ค</string>
+	<string name="folders_choose_packs">เลือกแพ็ค</string>
+	<string name="folders_select_packs">เลือกหลายแพ็ค</string>
+	<string name="folders_menu">เมนูโฟลเดอร์</string>
+	<string name="folders_move">ย้ายไปโฟลเดอร์</string>
+	<string name="folders_rename">เปลี่ยนชื่อ</string>
+	<string name="folders_delete_only">ลบเฉพาะโฟลเดอร์</string>
+	<string name="folders_name">ชื่อโฟลเดอร์</string>
+	<string name="folders_save">บันทึก</string>
+	<string name="folders_create_confirm">สร้าง</string>
+	<string name="folders_name_taken">ชื่อนี้ถูกใช้แล้ว โปรดใช้ชื่ออื่น</string>
+	<string name="folders_current">ตำแหน่งปัจจุบัน</string>
+	<string name="folders_move_confirm">ย้าย</string>
+	<string name="folders_undo">เลิกทำ</string>
+	<string name="folders_dismiss">ปิด</string>
+	<string name="folders_packs_kept">แพ็คของคุณยังอยู่</string>
+	<string name="folders_write_failed">บันทึกการเปลี่ยนแปลงโฟลเดอร์ไม่ได้</string>
+	<string name="folders_write_failed_text">แพ็คและการจัดกลุ่มปัจจุบันไม่เปลี่ยนแปลง</string>
+	<string name="folders_read_failed">อ่านข้อมูลโฟลเดอร์ไม่ได้</string>
+	<string name="folders_read_failed_text">ยังเปิดแพ็คได้จากแพ็คทั้งหมด</string>
+	<string name="folders_show_all">แสดงแพ็คทั้งหมด</string>
+	<string name="folders_changed">รายการเปลี่ยนไปแล้ว</string>
+	<string name="folders_changed_text">โปรดเลือกแพ็คและโฟลเดอร์อีกครั้ง</string>
+	<string name="folders_select_again">เลือกใหม่</string>
+	<string name="folders_show_unfiled">แสดงที่ยังไม่จัดกลุ่ม</string>
+	<string name="folders_read_again">อ่านข้อมูลโฟลเดอร์อีกครั้ง</string>
+	<string name="folders_imported">นำเข้า %1$s แล้ว</string>
+	<string name="pack_files_deleted">ไฟล์แพ็คจะถูกลบ</string>
+	<string name="folders_deleted_empty">ลบโฟลเดอร์แล้ว</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="other">%1$d แพ็ค</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="other">%1$d แพ็ค</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="other">เลือก %1$d รายการ</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="other">แพ็คที่เลือก %1$d รายการ</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="other">ย้าย %1$d แพ็คไปที่ %2$s แล้ว</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="other">ลบโฟลเดอร์แล้ว · %1$d แพ็คอยู่ในยังไม่จัดกลุ่ม</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="other">กู้คืน %1$d แพ็คแล้ว</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="other">%1$d แพ็คที่ย้ายแยกยังอยู่ในโฟลเดอร์ปัจจุบัน</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="other">โปรดเลือกโฟลเดอร์ให้ %1$d แพ็คอีกครั้ง</item>
+	</plurals>
+</resources>

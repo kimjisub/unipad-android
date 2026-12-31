@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">Pack</string>
+	<string name="folders_all">Tất cả pack</string>
+	<string name="folders_unfiled">Chưa phân loại</string>
+	<string name="folders_section">Thư mục</string>
+	<string name="folders_create">Tạo thư mục</string>
+	<string name="folders_back">Danh sách thư mục</string>
+	<string name="folders_empty">Chưa có pack nào</string>
+	<string name="folders_choose_packs">Chọn pack</string>
+	<string name="folders_select_packs">Chọn nhiều pack</string>
+	<string name="folders_menu">Menu thư mục</string>
+	<string name="folders_move">Chuyển vào thư mục</string>
+	<string name="folders_rename">Đổi tên</string>
+	<string name="folders_delete_only">Chỉ xóa thư mục</string>
+	<string name="folders_name">Tên thư mục</string>
+	<string name="folders_save">Lưu</string>
+	<string name="folders_create_confirm">Tạo</string>
+	<string name="folders_name_taken">Tên này đã được dùng. Hãy chọn tên khác.</string>
+	<string name="folders_current">Vị trí hiện tại</string>
+	<string name="folders_move_confirm">Chuyển</string>
+	<string name="folders_undo">Hoàn tác</string>
+	<string name="folders_dismiss">Đóng</string>
+	<string name="folders_packs_kept">Các pack vẫn được giữ lại</string>
+	<string name="folders_write_failed">Không lưu được thay đổi thư mục</string>
+	<string name="folders_write_failed_text">Pack và cách sắp xếp hiện tại không thay đổi.</string>
+	<string name="folders_read_failed">Không đọc được thông tin thư mục</string>
+	<string name="folders_read_failed_text">Bạn vẫn mở được pack từ Tất cả pack.</string>
+	<string name="folders_show_all">Hiện tất cả pack</string>
+	<string name="folders_changed">Danh sách đã thay đổi</string>
+	<string name="folders_changed_text">Hãy chọn lại pack và thư mục.</string>
+	<string name="folders_select_again">Chọn lại</string>
+	<string name="folders_show_unfiled">Hiện Chưa phân loại</string>
+	<string name="folders_read_again">Đọc lại thông tin thư mục</string>
+	<string name="folders_imported">Đã nhập %1$s</string>
+	<string name="pack_files_deleted">Các tệp của pack sẽ bị xóa</string>
+	<string name="folders_deleted_empty">Đã xóa thư mục</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="other">%1$d pack</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="other">%1$d pack</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="other">Đã chọn %1$d</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="other">%1$d pack đã chọn</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="other">Đã chuyển %1$d pack vào %2$s</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="other">Đã xóa thư mục · %1$d pack nằm trong Chưa phân loại</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="other">Đã khôi phục %1$d pack</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="other">%1$d pack đã chuyển riêng vẫn ở thư mục hiện tại</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="other">Hãy chọn lại thư mục cho %1$d pack</item>
+	</plurals>
+</resources>

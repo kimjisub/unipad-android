@@ -27,6 +27,8 @@ class UniPackImporter(
 	private var onEventListener: OnEventListener,
 	private val usage: PackImportReport,
 	scope: CoroutineScope,
+	/** Told of the new pack's folder as soon as it is in place, on the import's IO thread. */
+	onPlaced: (File) -> Unit = {},
 ) {
 	private var fileName: String? = null
 
@@ -77,6 +79,7 @@ class UniPackImporter(
 
 				val targetFolder = FileManager.moveToNextFolder(stagedFolder, targetWorkspace, zipNameWithoutExt)
 				claimedFolder = targetFolder
+				onPlaced(targetFolder)
 				val unipack = UniPackFolder(targetFolder).load()
 
 				val byteSize = if (unipack.errorDetail == null) unipack.getByteSize() else 0L

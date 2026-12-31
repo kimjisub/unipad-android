@@ -226,8 +226,8 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Website</string>
 	<string name="cd_bookmark">Bookmark</string>
-	<string name="cd_more">More options</string>
-	<string name="cd_delete">Delete</string>
+	<string name="cd_more">Pack menu</string>
+	<string name="cd_delete">Delete pack</string>
 	<string name="cd_logo">UniPad Logo</string>
 	<string name="cd_autoplay_prev">Previous</string>
 	<string name="cd_autoplay_play">Play</string>

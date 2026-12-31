@@ -7,6 +7,8 @@ import android.os.Environment
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.db.dao.UnipackDao
 import com.kimjisub.launchpad.db.repository.UnipackRepository
+import com.kimjisub.launchpad.folders.PackEvidence
+import com.kimjisub.launchpad.folders.PackFolderStore
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import io.mockk.*
 import kotlinx.coroutines.runBlocking
@@ -27,6 +29,7 @@ class WorkspaceManagerTest {
 	private lateinit var mockEditor: SharedPreferences.Editor
 	private lateinit var mockRepo: UnipackRepository
 	private lateinit var tempDir: File
+	private val folders by lazy { PackFolderStore({ File(tempDir, "folders/organization.json") }, { PackEvidence(1, 1) }) }
 
 	@Before
 	fun setUp() {
@@ -65,6 +68,7 @@ class WorkspaceManagerTest {
 		startKoin {
 			modules(module {
 				single { mockRepo }
+				single { folders }
 			})
 		}
 	}
@@ -480,6 +484,25 @@ class WorkspaceManagerTest {
 		assertEquals(WorkspaceManager.DeleteResult.DELETED, result)
 		assertFalse(pack.exists())
 		verify(exactly = 1) { mockRepo.delete("pack") }
+	}
+
+	@Test
+	fun deleteUnipack_forgetsWhichFolderThePackWasIn() {
+		val manager = managerWithExternalDirs()
+		val pack = writePack(appWorkspace())
+		every { mockRepo.delete("pack") } returns true
+		folders.sync(listOf(pack.path))
+		val folder = (folders.create("Practice") as PackFolderStore.Outcome.Done).value
+		fun installs() = (folders.state.value as PackFolderStore.State.Ready).organization.installs
+		folders.move(installs(), folder.id)
+
+		manager.deleteUnipack(UniPackFolder(pack))
+		assertTrue(installs().isEmpty())
+		// The storage even gives the new pack the old one's numbers.
+		writePack(appWorkspace())
+		folders.sync(listOf(pack.path))
+		assertNull(installs().single().folderId)
+		assertFalse(installs().single().lostFolder)
 	}
 
 	@Test

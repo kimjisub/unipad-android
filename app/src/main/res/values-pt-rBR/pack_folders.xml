@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">Packs</string>
+	<string name="folders_all">Todos os packs</string>
+	<string name="folders_unfiled">Sem pasta</string>
+	<string name="folders_section">Pastas</string>
+	<string name="folders_create">Criar pasta</string>
+	<string name="folders_back">Lista de pastas</string>
+	<string name="folders_empty">Ainda não há packs</string>
+	<string name="folders_choose_packs">Escolher packs</string>
+	<string name="folders_select_packs">Selecionar packs</string>
+	<string name="folders_menu">Menu da pasta</string>
+	<string name="folders_move">Mover para pasta</string>
+	<string name="folders_rename">Renomear</string>
+	<string name="folders_delete_only">Excluir só a pasta</string>
+	<string name="folders_name">Nome da pasta</string>
+	<string name="folders_save">Salvar</string>
+	<string name="folders_create_confirm">Criar</string>
+	<string name="folders_name_taken">Este nome já existe. Escolha outro.</string>
+	<string name="folders_current">Local atual</string>
+	<string name="folders_move_confirm">Mover</string>
+	<string name="folders_undo">Desfazer</string>
+	<string name="folders_dismiss">Fechar</string>
+	<string name="folders_packs_kept">Seus packs continuam aqui</string>
+	<string name="folders_write_failed">As mudanças de pastas não foram salvas</string>
+	<string name="folders_write_failed_text">Seus packs e a organização atual não mudaram.</string>
+	<string name="folders_read_failed">Não foi possível ler as pastas</string>
+	<string name="folders_read_failed_text">Você ainda pode abrir packs em Todos os packs.</string>
+	<string name="folders_show_all">Mostrar todos os packs</string>
+	<string name="folders_changed">A lista mudou</string>
+	<string name="folders_changed_text">Escolha de novo os packs e a pasta.</string>
+	<string name="folders_select_again">Escolher de novo</string>
+	<string name="folders_show_unfiled">Mostrar sem pasta</string>
+	<string name="folders_read_again">Ler as pastas de novo</string>
+	<string name="folders_imported">%1$s importado</string>
+	<string name="pack_files_deleted">Os arquivos do pack serão excluídos</string>
+	<string name="folders_deleted_empty">Pasta excluída</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="many">%1$d packs</item>
+		<item quantity="other">%1$d packs</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="many">%1$d packs</item>
+		<item quantity="other">%1$d packs</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="one">%1$d selecionado</item>
+		<item quantity="many">%1$d selecionados</item>
+		<item quantity="other">%1$d selecionados</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="one">%1$d pack selecionado</item>
+		<item quantity="many">%1$d packs selecionados</item>
+		<item quantity="other">%1$d packs selecionados</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="one">%1$d pack movido para %2$s</item>
+		<item quantity="many">%1$d packs movidos para %2$s</item>
+		<item quantity="other">%1$d packs movidos para %2$s</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="one">Pasta excluída · %1$d pack ficou sem pasta</item>
+		<item quantity="many">Pasta excluída · %1$d packs ficaram sem pasta</item>
+		<item quantity="other">Pasta excluída · %1$d packs ficaram sem pasta</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="one">%1$d pack restaurado</item>
+		<item quantity="many">%1$d packs restaurados</item>
+		<item quantity="other">%1$d packs restaurados</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="one">%1$d pack movido continua na pasta atual</item>
+		<item quantity="many">%1$d packs movidos continuam na pasta atual</item>
+		<item quantity="other">%1$d packs movidos continuam na pasta atual</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="one">Escolha de novo a pasta de %1$d pack</item>
+		<item quantity="many">Escolha de novo a pasta de %1$d packs</item>
+		<item quantity="other">Escolha de novo a pasta de %1$d packs</item>
+	</plurals>
+</resources>

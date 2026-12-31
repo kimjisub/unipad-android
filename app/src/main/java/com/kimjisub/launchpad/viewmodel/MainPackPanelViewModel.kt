@@ -43,9 +43,6 @@ class MainPackPanelViewModel(
 
 	val unipackEnt = repo.find(unipack.id)
 
-	var deleteRequested by mutableStateOf(false)
-		private set
-
 	init {
 		viewModelScope.launch(Dispatchers.IO) {
 			repo.getOrCreate(unipack.id)
@@ -112,14 +109,6 @@ class MainPackPanelViewModel(
 
 	fun youtubeClick() {
 		app.browse("https://www.youtube.com/results?search_query=" + android.net.Uri.encode("UniPad ${unipack.title} ${unipack.producerName}"))
-	}
-
-	fun delete() {
-		deleteRequested = true
-	}
-
-	fun clearDeleteRequest() {
-		deleteRequested = false
 	}
 
 	companion object {
