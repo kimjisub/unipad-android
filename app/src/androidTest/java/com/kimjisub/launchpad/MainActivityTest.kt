@@ -346,10 +346,13 @@ class MainActivityTest : BaseUITest() {
         assertNotNull("The chosen row has no preview control", control)
         val name = By.text(str(R.string.preview_name))
         assertFalse("The name shows before the long press", device.hasObject(name))
-        control!!.longClick()
-        // The name stays up for a moment only, so it is captured as soon as it appears.
-        assertTrue("A long press did not show the control's name", device.wait(Until.hasObject(name), 3000L))
-        takeScreenshot("preview_name_on_long_press")
+        // The name stays up for a moment only, and the playing preview keeps the screen from settling,
+        // so it is looked for at once while the finger is still down.
+        whilePressing(control!!.visibleCenter) {
+            val shown = withShortIdleWait(0L) { waitUntil(3000L) { device.hasObject(name) } }
+            if (shown) takeScreenshot("preview_name_on_long_press")
+            assertTrue("A long press did not show the control's name", shown)
+        }
     }
 
     /** A preview playing in the library ends when another tab opens, and stays ended on coming back. */
