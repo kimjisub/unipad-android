@@ -28,7 +28,8 @@ import javax.net.ssl.SSLPeerUnverifiedException
 /**
  * Receives one pack archive into [archive]. A broken connection is tried again after a short wait,
  * at most [MAX_RETRIES] times in total, from the byte it stopped at when the server supports it and
- * the file there is still the same one, otherwise from the start. Same rules as iOS.
+ * the file there is still the same one, otherwise from the start. A connection the system cut because
+ * the app is in the background does not count. Same rules as iOS.
  *
  * Runs on an IO thread; cancelling it closes the socket or ends the wait at once.
  */
@@ -37,6 +38,8 @@ internal class PackDownload(
 	private val archive: File,
 	private val contentResolver: ContentResolver,
 	private val waitBeforeRetry: suspend (Long) -> Unit,
+	/** Asked when the connection broke. When the system had cut the app off the network, waits until it no longer does and returns true. */
+	private val waitWhileCutOff: suspend () -> Boolean,
 	private val listener: Listener,
 ) {
 	interface Listener {
@@ -64,8 +67,14 @@ internal class PackDownload(
 	private var stage = FailureStage.FILE
 	private var receivingBody = false
 
+	/** Whether the connection has delivered anything since it last broke. */
+	private var delivered = false
+
 	suspend fun receive() {
 		var retries = 0
+		// As many as before the connection last stopped delivering: the system may say only after
+		// a few tries that it had cut the app off.
+		var retriesBeforeBreak = 0
 		var resume = false
 		while (true) {
 			try {
@@ -73,10 +82,17 @@ internal class PackDownload(
 				resume = false
 			} catch (e: IOException) {
 				currentCoroutineContext().ensureActive()
-				if (stage != FailureStage.NETWORK || !isConnectionFailure(e) || retries == MAX_RETRIES) throw e
-				val wait = FIRST_RETRY_WAIT_MS shl retries++
-				Log.err("Download interrupted at $received of $contentLength bytes, retry $retries in $wait ms", e)
-				waitBeforeRetry(wait)
+				if (stage != FailureStage.NETWORK || !isConnectionFailure(e, receivingBody)) throw e
+				if (delivered) retriesBeforeBreak = retries
+				delivered = false
+				if (waitWhileCutOff()) {
+					retries = retriesBeforeBreak
+				} else {
+					if (retries == MAX_RETRIES) throw e
+					val wait = FIRST_RETRY_WAIT_MS shl retries++
+					Log.err("Download interrupted at $received of $contentLength bytes, retry $retries in $wait ms", e)
+					waitBeforeRetry(wait)
+				}
 				resume = canResume()
 			}
 		}
@@ -148,6 +164,7 @@ internal class PackDownload(
 						if (n == -1) break
 						output.write(buf, 0, n)
 						received += n
+						delivered = true
 						listener.onReceived(received, contentLength)
 						if (waited >= NETWORK_WAIT_NS) listener.onCaughtUp()
 					}
@@ -202,14 +219,6 @@ internal class PackDownload(
 	private fun isUnencoded(headers: Headers): Boolean =
 		headers["Content-Encoding"].let { it == null || it.equals("identity", ignoreCase = true) }
 
-	/** Whether the connection failed, as opposed to a server that answered or is not the one asked for. */
-	private fun isConnectionFailure(error: IOException): Boolean = when (error) {
-		is HttpStatusException, is SSLPeerUnverifiedException, is UnknownServiceException -> false
-		// Before the body this is an answer that makes no sense, such as too many redirects; in the body it is cut short.
-		is ProtocolException -> receivingBody
-		else -> generateSequence<Throwable>(error) { it.cause }.take(MAX_CAUSE_DEPTH).none { it is CertificateException }
-	}
-
 	private companion object {
 		const val BUFFER_SIZE = 8 * 1024
 
@@ -220,7 +229,16 @@ internal class PackDownload(
 		const val UNKNOWN_LENGTH = -1L
 		const val HTTP_PARTIAL = 206
 		const val HTTP_RANGE_NOT_SATISFIABLE = 416
-		const val MAX_CAUSE_DEPTH = 5
 		val CONTENT_RANGE = Regex("""bytes (\d+)-(\d+)/(\d+)""")
 	}
+}
+
+private const val MAX_CAUSE_DEPTH = 5
+
+/** Whether the connection failed, as opposed to a server that answered or is not the one asked for. */
+internal fun isConnectionFailure(error: IOException, receivingBody: Boolean = false): Boolean = when (error) {
+	is HttpStatusException, is SSLPeerUnverifiedException, is UnknownServiceException -> false
+	// Before the body this is an answer that makes no sense, such as too many redirects; in the body it is cut short.
+	is ProtocolException -> receivingBody
+	else -> generateSequence<Throwable>(error) { it.cause }.take(MAX_CAUSE_DEPTH).none { it is CertificateException }
 }

@@ -14,14 +14,18 @@ import com.kimjisub.launchpad.manager.PackStaging
 import com.kimjisub.launchpad.unipack.UniPack
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -63,7 +67,9 @@ class UniPackDownloader(
 	onPlaced: (File) -> Unit = {},
 	private val nanoTime: () -> Long = System::nanoTime,
 	downloads: StoreDownloadRecorder? = null,
-	appVisible: StateFlow<Boolean> = AppVisibility.process.visible,
+	private val appVisible: StateFlow<Boolean> = AppVisibility.process.visible,
+	/** Null where the system never cuts an app in the background off the network. */
+	private val backgroundTransfer: BackgroundTransfer? = null,
 ) {
 	companion object {
 		private const val PROGRESS_UPDATE_INTERVAL_MS = 20L
@@ -82,6 +88,12 @@ class UniPackDownloader(
 		 * calmed down long before the limit gets low.
 		 */
 		private const val HIDDEN_FULL_SPEED_MS = 3 * 60_000L
+
+		/**
+		 * How long a download in the background waits, after its connection broke, for word that the system
+		 * no longer lets it use the network: the two happen at about the same time, in either order.
+		 */
+		private const val CUT_OFF_NOTICE_MS = 2_000L
 
 		/** Each update costs the phone work it needs for decoding: four a second made a 10 s import 2 s longer on a Galaxy S8+. */
 		private const val DECODE_NOTIFICATION_INTERVAL_MS = 1_000L
@@ -111,6 +123,9 @@ class UniPackDownloader(
 	private val notification = PackInstallNotification(context)
 	private var decodeNotifiedAt = 0L
 
+	/** When the download noticed that no screen of the app shows; kept when it starts over with the original. */
+	@Volatile private var hiddenSince: Long? = null
+
 	val contentResolver: android.content.ContentResolver = context.contentResolver
 
 
@@ -128,11 +143,12 @@ class UniPackDownloader(
 			var stage = FailureStage.FILE
 			var receiveNanos = 0L
 			var decodeNanos: Long? = null
-			// When the download noticed that no screen of the app shows; kept when it starts over with the original.
-			var hiddenSince: Long? = null
+			var returns: Job? = null
 			downloads?.started()
 			try {
 				withContext(Dispatchers.Main) { onInstallStart() }
+				beginBackgroundTransfer()
+				returns = launch(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) { watchReturns() }
 
 				val workspace = workspace()
 
@@ -203,18 +219,24 @@ class UniPackDownloader(
 							contentLength.coerceAtLeast(preKnownFileSize).coerceAtLeast(0L)
 					}
 					val receiveStart = nanoTime()
+					var cutOffNanos = 0L
 					try {
 						// A scope of its own, so a screen that fails to show the progress fails the download.
 						coroutineScope {
 							// Back on screen, the progress is current at once, also while no more bytes arrive.
 							val returning = launch(Dispatchers.Main) {
-								appVisible.drop(1).collect { visible -> if (visible) progress.show() }
+								appVisible.drop(1).collect { visible ->
+									if (visible) progress.show()
+								}
 							}
-							PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, progress).receive()
+							PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, {
+								val start = nanoTime()
+								waitWhileCutOff().also { if (it) cutOffNanos += nanoTime() - start }
+							}, progress).receive()
 							returning.cancel()
 						}
 					} finally {
-						receiveNanos += nanoTime() - receiveStart
+						receiveNanos += nanoTime() - receiveStart - cutOffNanos
 					}
 
 					withContext(Dispatchers.Main) { onImportStart(unipackFile) }
@@ -261,7 +283,18 @@ class UniPackDownloader(
 					Unit
 				}
 
-				val original = resolveUrl(url)
+				suspend fun resolve(): String {
+					while (true) {
+						try {
+							return resolveUrl(url)
+						} catch (e: IOException) {
+							ensureActive()
+							if (!isConnectionFailure(e) || !waitWhileCutOff()) throw e
+						}
+					}
+				}
+
+				val original = resolve()
 				var edition = PackEdition.ORIGINAL
 				val stagedFolder = smallerEdition(original)?.let { smaller ->
 					fun giveUp(e: Throwable): File? {
@@ -319,7 +352,11 @@ class UniPackDownloader(
 				withContext(Dispatchers.Main) { onException(e) }
 			} finally {
 				downloads?.ended()
+				// A return must not ask for the background transfer again once it has ended.
+				withContext(NonCancellable) { returns?.cancelAndJoin() }
 				notification.cancelProgress()
+				// The system keeps the progress notification until its job ends.
+				backgroundTransfer?.end()
 				// No suspending callbacks here: cancellation or a failing listener cannot skip
 				// cleanup. Successful installation already released its folder above.
 				claimedFolder?.let(FileManager::deleteDirectory)
@@ -327,6 +364,34 @@ class UniPackDownloader(
 				download?.let(PackStaging::discard)
 			}
 		}
+	}
+
+	/** Whatever the download is doing, a return to the app asks again for a background transfer that was taken away or refused. */
+	private suspend fun watchReturns() {
+		appVisible.drop(1).collect { visible ->
+			if (!visible) return@collect
+			// Also when no byte arrives during the visit: leaving again starts the time anew.
+			hiddenSince = null
+			if (backgroundTransfer?.running?.value == false) beginBackgroundTransfer()
+		}
+	}
+
+	private fun beginBackgroundTransfer() {
+		backgroundTransfer?.begin(notification.progressId) { notification.latestProgress }
+	}
+
+	/**
+	 * Called when the connection broke. When the system does not let the app use the network, waits until a
+	 * screen of the app shows or the background transfer runs again, and returns true; otherwise false.
+	 */
+	private suspend fun waitWhileCutOff(): Boolean {
+		val transfer = backgroundTransfer ?: return false
+		if (appVisible.value) return false
+		val allowed = combine(appVisible, transfer.running) { visible, running -> visible || running }
+		withTimeoutOrNull(CUT_OFF_NOTICE_MS) { allowed.first { !it } } ?: return false
+		Log.download("Download waits until it may use the network again")
+		allowed.first { it }
+		return true
 	}
 
 	private fun onInstallStart() {

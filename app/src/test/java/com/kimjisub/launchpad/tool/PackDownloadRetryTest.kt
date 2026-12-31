@@ -6,16 +6,21 @@ import com.kimjisub.launchpad.analytics.UsageEvent
 import com.kimjisub.launchpad.analytics.UsageParam
 import com.kimjisub.launchpad.api.BaseApiService
 import com.kimjisub.launchpad.api.file.FileApi
+import com.kimjisub.launchpad.network.accounting.FirebaseNetworkRule
+import com.kimjisub.launchpad.network.accounting.StoreDownloadSource
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.contentHashes
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.packFiles
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.packZip
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.sha256
 import com.kimjisub.launchpad.unipack.UniPack
+import com.kimjisub.launchpad.tool.PackInstallTestEnv.FakeBackgroundTransfer
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Recorder
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -29,18 +34,23 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import retrofit2.Call
 import java.io.File
+import java.net.UnknownHostException
 import java.security.cert.CertificateException
 import java.util.Collections
 import java.util.Random
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLHandshakeException
+import kotlin.concurrent.thread
 
 /** A connection that breaks while a pack is downloaded, over real HTTP. */
 class PackDownloadRetryTest {
+	@get:Rule val firebaseNetwork = FirebaseNetworkRule()
 	private val env = PackInstallTestEnv()
 	private val sink = RecordingUsageSink()
 	private val server = MockWebServer()
@@ -389,6 +399,217 @@ class PackDownloadRetryTest {
 		assertFailedOnce(download(), "corrupt_archive")
 
 		assertEquals(emptyList<Long>(), waits)
+	}
+
+	/** Starts a store download that the system lets into the background only as [transfer] says. */
+	private fun downloadInBackground(
+		visible: MutableStateFlow<Boolean>,
+		transfer: FakeBackgroundTransfer,
+		result: Recorder,
+		resolveUrl: suspend (String) -> String = { it },
+		onWait: () -> Unit = {},
+	) = env.download(server.url("/pack.zip").toString(), result, usage = sink.analytics.packImport(PackImportSource.STORE),
+		waitBeforeRetry = { waits += it; onWait() }, resolveUrl = resolveUrl, appVisible = visible, backgroundTransfer = transfer)
+
+	private fun awaitRequest(): RecordedRequest = requireNotNull(server.takeRequest(10, TimeUnit.SECONDS)) { "no request" }
+
+	private fun assertNoRequestFor(millis: Long) = assertNull(server.takeRequest(millis, TimeUnit.MILLISECONDS))
+
+	@Test
+	fun aDownloadCutOffInTheBackgroundWaitsForTheAppAndContinues() {
+		val visible = MutableStateFlow(false)
+		serve(cutWhole(RANGES, ETAG), rest(ETAG))
+		val result = Recorder()
+		val transfer = FakeBackgroundTransfer()
+		val scope = downloadInBackground(visible, transfer, result)
+
+		awaitRequest()
+		assertNoRequestFor(500)
+		assertNull(result.error)
+		visible.value = true
+		env.finish(scope)
+
+		assertInstalled(result)
+		assertEquals("not asked for again on the return", listOf("begin", "begin", "end"), transfer.calls)
+		assertNotNull(awaitRequest().rangeStart())
+		assertEquals("retries spent on what the system did", emptyList<Long>(), waits)
+	}
+
+	@Test
+	fun aDownloadContinuesInTheBackgroundOnceItsJobRunsAgain() {
+		val transfer = FakeBackgroundTransfer(running = true)
+		// The connection breaks before the system says that it stopped the job.
+		serve({ request -> cutWhole(RANGES, ETAG)(request).also { thread { Thread.sleep(500); transfer.running.value = false } } }, rest(ETAG))
+		val result = Recorder()
+		val scope = downloadInBackground(MutableStateFlow(false), transfer, result)
+
+		awaitRequest()
+		assertNoRequestFor(3_000)
+		transfer.running.value = true
+		env.finish(scope)
+
+		assertInstalled(result)
+		assertEquals(emptyList<Long>(), waits)
+	}
+
+	@Test
+	fun retriesSpentBeforeTheSystemSaidItCutTheAppOffAreGivenBack() {
+		val transfer = FakeBackgroundTransfer(running = true)
+		serve(cutWhole(RANGES, ETAG), dropped, dropped, rest(ETAG, cut = true), rest(ETAG))
+		val result = Recorder()
+		val scope = downloadInBackground(MutableStateFlow(false), transfer, result, onWait = { if (waits.size == 2) transfer.running.value = false })
+
+		repeat(3) { awaitRequest() }
+		assertNoRequestFor(500)
+		transfer.running.value = true
+		env.finish(scope)
+
+		assertInstalled(result)
+		assertEquals(listOf(1_000L, 2_000L, 1_000L), waits)
+	}
+
+	@Test
+	fun aCutOffWithNoRetryLeftIsNotAFailure() {
+		val visible = MutableStateFlow(true)
+		serve(cutWhole(RANGES, ETAG), rest(ETAG, cut = true), rest(ETAG, cut = true),
+			{ request -> visible.value = false; rest(ETAG, cut = true)(request) }, rest(ETAG))
+		val result = Recorder()
+		val scope = downloadInBackground(visible, FakeBackgroundTransfer(), result)
+
+		repeat(4) { awaitRequest() }
+		assertNoRequestFor(500)
+		assertNull(result.error)
+		visible.value = true
+		env.finish(scope)
+
+		assertInstalled(result)
+		assertEquals(listOf(1_000L, 2_000L, 4_000L), waits)
+	}
+
+	@Test
+	fun anAddressThatCouldNotBeResolvedWhileCutOffIsResolvedAgain() {
+		val visible = MutableStateFlow(false)
+		serve(whole())
+		val asked = CountDownLatch(1)
+		val tries = AtomicInteger()
+		val result = Recorder()
+		val scope = downloadInBackground(visible, FakeBackgroundTransfer(), result, resolveUrl = {
+			asked.countDown()
+			if (tries.incrementAndGet() == 1) throw UnknownHostException("cut off")
+			it
+		})
+
+		assertTrue(asked.await(10, TimeUnit.SECONDS))
+		assertNoRequestFor(300)
+		visible.value = true
+		env.finish(scope)
+
+		assertInstalled(result)
+		assertEquals(2, tries.get())
+	}
+
+	@Test
+	fun aServerAnswerWithoutAnAddressIsAFailureAlsoInTheBackground() {
+		for ((status, error) in listOf(404 to "not_found", 500 to "server", 302 to "server")) {
+			val events = RecordingUsageSink()
+			val result = Recorder()
+			serve({ response(status, ByteArray(0)) })
+			env.finish(env.download(server.url("/downloadUniPackLegacy?code=pack").toString(), result,
+				usage = events.analytics.packImport(PackImportSource.STORE), resolveUrl = StoreDownloadSource(legacyHost = server.hostName)::resolve,
+				appVisible = MutableStateFlow(false), backgroundTransfer = FakeBackgroundTransfer()))
+
+			assertEquals(status, (result.error as UniPackDownloader.HttpStatusException).status)
+			assertEquals(listOf(event("failure", error)), events.events)
+		}
+	}
+
+	@Test
+	fun aReturnWhileTheAddressIsResolvedAsksForTheJobAgain() {
+		val visible = MutableStateFlow(false)
+		serve(whole())
+		val asked = CountDownLatch(1)
+		val answer = CompletableDeferred<Unit>()
+		val transfer = FakeBackgroundTransfer()
+		val result = Recorder()
+		val scope = downloadInBackground(visible, transfer, result, resolveUrl = { asked.countDown(); answer.await(); it })
+
+		assertTrue(asked.await(10, TimeUnit.SECONDS))
+		assertEquals(listOf("begin"), transfer.calls)
+		visible.value = true
+		transfer.awaitCalls(2)
+		// Left again before the file is asked for.
+		visible.value = false
+		transfer.running.value = true
+		answer.complete(Unit)
+		env.finish(scope)
+
+		assertInstalled(result)
+		assertEquals(listOf("begin", "begin", "end"), transfer.calls)
+	}
+
+	@Test
+	fun aReturnWhileTheJobRunsDoesNotAskForItAgain() {
+		val visible = MutableStateFlow(false)
+		serve(whole())
+		val transfer = FakeBackgroundTransfer(running = true)
+		val result = Recorder()
+		env.finish(downloadInBackground(visible, transfer, result, resolveUrl = { visible.value = true; it }))
+
+		assertInstalled(result)
+		assertEquals(listOf("begin", "end"), transfer.calls)
+	}
+
+	@Test
+	fun anAddressThatCannotBeResolvedOnScreenIsAFailure() {
+		val transfer = FakeBackgroundTransfer()
+		val result = Recorder()
+		env.finish(downloadInBackground(MutableStateFlow(true), transfer, result, resolveUrl = { throw UnknownHostException("offline") }))
+
+		assertTrue("${result.error}", result.error is UnknownHostException)
+		assertEquals(listOf("begin", "end"), transfer.calls)
+	}
+
+	@Test
+	fun cancellingADownloadThatIsCutOffEndsIt() {
+		val transfer = FakeBackgroundTransfer()
+		serve(cutWhole(RANGES, ETAG), rest(ETAG))
+		val result = Recorder()
+		val scope = downloadInBackground(MutableStateFlow(false), transfer, result)
+		awaitRequest()
+		assertNoRequestFor(300)
+
+		scope.cancel()
+		env.finish(scope)
+
+		assertNull(result.error)
+		assertEquals(emptyList<String>(), env.workspaceContents())
+		assertEquals(listOf(event("cancelled")), sink.events)
+		assertEquals(listOf("begin", "end"), transfer.calls)
+	}
+
+	@Test
+	fun aDownloadInTheBackgroundWithoutSuchALimitFailsAsBefore() {
+		serve(dropped, dropped, dropped, dropped)
+		val result = Recorder()
+		env.finish(env.download(server.url("/pack.zip").toString(), result, usage = sink.analytics.packImport(PackImportSource.STORE),
+			waitBeforeRetry = { waits += it }, appVisible = MutableStateFlow(false)))
+
+		assertFailedOnce(result, "network")
+		assertEquals(listOf(1_000L, 2_000L, 4_000L), waits)
+	}
+
+	@Test
+	fun theSystemShowsTheDownloadsOwnProgressNotification() {
+		val transfer = FakeBackgroundTransfer()
+		serve(whole())
+		val result = Recorder()
+		env.finish(downloadInBackground(MutableStateFlow(true), transfer, result))
+
+		assertInstalled(result)
+		assertEquals(listOf("begin", "end"), transfer.calls)
+		val updates = env.notifyLog.filter { (id, _) -> id == transfer.notificationId }
+		assertTrue("$updates", updates.isNotEmpty() && updates.all { (_, shown) -> shown.ongoing })
+		assertEquals("the latest update", updates.last().second, env.shown(transfer.notification()))
 	}
 
 	@Test
