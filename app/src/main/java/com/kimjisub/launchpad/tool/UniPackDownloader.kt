@@ -6,6 +6,8 @@ import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.analytics.FailureStage
 import com.kimjisub.launchpad.analytics.PackEdition
 import com.kimjisub.launchpad.analytics.PackImportReport
+import com.kimjisub.launchpad.diagnostics.StoreDownloadRecorder
+import com.kimjisub.launchpad.manager.AppVisibility
 import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PackArchive
 import com.kimjisub.launchpad.manager.PackStaging
@@ -19,11 +21,15 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 
@@ -56,9 +62,18 @@ class UniPackDownloader(
 	/** Told of the new pack's folder as soon as it is in place, on the download's IO thread. */
 	onPlaced: (File) -> Unit = {},
 	private val nanoTime: () -> Long = System::nanoTime,
+	downloads: StoreDownloadRecorder? = null,
+	appVisible: StateFlow<Boolean> = AppVisibility.process.visible,
 ) {
 	companion object {
-		private const val PROGRESS_UPDATE_INTERVAL_MS = 20
+		private const val PROGRESS_UPDATE_INTERVAL_MS = 20L
+
+		/**
+		 * How often a download works while no screen of the app shows. Android ends an app that keeps using
+		 * more than 2% of a CPU core some 15 minutes after it left the screen, and the download with it; what
+		 * costs is not the bytes but waking up for each piece of them.
+		 */
+		private const val HIDDEN_INTERVAL_MS = 1_000L
 
 		/** Each update costs the phone work it needs for decoding: four a second made a 10 s import 2 s longer on a Galaxy S8+. */
 		private const val DECODE_NOTIFICATION_INTERVAL_MS = 1_000L
@@ -105,6 +120,7 @@ class UniPackDownloader(
 			var stage = FailureStage.FILE
 			var receiveNanos = 0L
 			var decodeNanos: Long? = null
+			downloads?.started()
 			try {
 				withContext(Dispatchers.Main) { onInstallStart() }
 
@@ -119,44 +135,67 @@ class UniPackDownloader(
 					val unipackFile = File(downloadFolder, ARCHIVE_NAME)
 
 					stage = FailureStage.NETWORK
-					val archive = PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, object : PackDownload.Listener {
-						private var prevPercent = -1
+					val progress = object : PackDownload.Listener {
+						@Volatile private var prevPercent = -1
 						private var prevMillis = 0L
+						@Volatile private var received = 0L
+						@Volatile private var fileSize = 0L
 
 						override fun onStage(newStage: FailureStage) {
 							stage = newStage
 						}
 
 						override suspend fun onStart(contentLength: Long) {
-							withContext(Dispatchers.Main) {
-								onGetFileSize(fileSize(contentLength), contentLength, preKnownFileSize)
-							}
+							received = 0
+							fileSize = fileSize(contentLength)
+							withContext(Dispatchers.Main) { onGetFileSize(fileSize, contentLength, preKnownFileSize) }
 							prevMillis = SystemClock.elapsedRealtime()
 						}
 
 						override suspend fun onReceived(received: Long, contentLength: Long) {
+							this.received = received
+							fileSize = fileSize(contentLength)
+							// While hidden only the notification shows progress, and only a new percent.
+							if (!appVisible.value && percent() == prevPercent) return
 							val millis = SystemClock.elapsedRealtime()
-							if (millis - prevMillis <= PROGRESS_UPDATE_INTERVAL_MS) return
-							val fileSize = fileSize(contentLength)
-							val percent = fraction(received, fileSize)?.let { (it * PERCENT_MULTIPLIER).toInt() } ?: -1
-							withContext(Dispatchers.Main) { onDownloadProgress(percent, received, fileSize) }
+							if (millis - prevMillis <= if (appVisible.value) PROGRESS_UPDATE_INTERVAL_MS else HIDDEN_INTERVAL_MS) return
 							prevMillis = millis
+							withContext(Dispatchers.Main) { show() }
+						}
 
+						override suspend fun onCaughtUp() {
+							if (appVisible.value) return
+							withTimeoutOrNull(HIDDEN_INTERVAL_MS) { appVisible.first { it } }
+						}
+
+						/** Shows what has arrived by now. On the main thread. */
+						fun show() {
+							val received = received
+							if (received == 0L) return
+							val percent = percent()
+							if (appVisible.value) onDownloadProgress(percent, received, fileSize)
 							if (prevPercent != percent) {
-								withContext(Dispatchers.Main) { onDownloadProgressPercent(percent, received, fileSize) }
+								onDownloadProgressPercent(percent, received, fileSize)
 								prevPercent = percent
 							}
 						}
 
+						private fun percent() = fraction(received, fileSize)?.let { (it * PERCENT_MULTIPLIER).toInt() } ?: -1
+
 						// -1 (chunked) or 0 with no pre-known size gave Infinity%
 						private fun fileSize(contentLength: Long) =
 							contentLength.coerceAtLeast(preKnownFileSize).coerceAtLeast(0L)
-					})
+					}
+					// Back on screen, the progress is current at once, also while no more bytes arrive.
+					val returning = launch(Dispatchers.Main) {
+						appVisible.drop(1).collect { visible -> if (visible) progress.show() }
+					}
 					val receiveStart = nanoTime()
 					try {
-						archive.receive()
+						PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, progress).receive()
 					} finally {
 						receiveNanos += nanoTime() - receiveStart
+						returning.cancel()
 					}
 
 					withContext(Dispatchers.Main) { onImportStart(unipackFile) }
@@ -260,6 +299,7 @@ class UniPackDownloader(
 				usage.failed(e, stage)
 				withContext(Dispatchers.Main) { onException(e) }
 			} finally {
+				downloads?.ended()
 				notification.cancelProgress()
 				// No suspending callbacks here: cancellation or a failing listener cannot skip
 				// cleanup. Successful installation already released its folder above.

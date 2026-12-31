@@ -15,6 +15,7 @@ import com.kimjisub.launchpad.activity.StoreItemState
 import com.kimjisub.launchpad.adapter.UniPackItem
 import com.kimjisub.launchpad.analytics.PackImportSource
 import com.kimjisub.launchpad.analytics.UsageAnalytics
+import com.kimjisub.launchpad.diagnostics.StoreDownloadRecorder
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.network.StoreCatalog
@@ -44,6 +45,7 @@ class StoreViewModel(
 	private val ws: WorkspaceManager,
 	private val p: PreferenceManager,
 	private val usageAnalytics: UsageAnalytics,
+	private val downloads: StoreDownloadRecorder,
 ) : AndroidViewModel(application) {
 	companion object {
 		private const val DOWNLOAD_BASE_URL = "https://us-central1-unipad-e41ab.cloudfunctions.net/downloadUniPackLegacy"
@@ -238,6 +240,7 @@ class StoreViewModel(
 			resolveUrl = downloadSource::resolve,
 			smallerEdition = downloadSource::smallerEdition,
 			expandEdition = { folder, interrupted, progress -> Mp3EditionExpander().expand(folder, interrupted, progress) },
+			downloads = downloads,
 			onPlaced = { ws.packFolders.installed(it) },
 		)
 		return true
@@ -260,9 +263,10 @@ class StoreViewModel(
 		private val ws: WorkspaceManager,
 		private val p: PreferenceManager,
 		private val usageAnalytics: UsageAnalytics,
+		private val downloads: StoreDownloadRecorder,
 	) : ViewModelProvider.Factory {
 		@Suppress("UNCHECKED_CAST")
 		override fun <T : ViewModel> create(modelClass: Class<T>): T =
-			StoreViewModel(application, catalog, accounting, ws, p, usageAnalytics) as T
+			StoreViewModel(application, catalog, accounting, ws, p, usageAnalytics, downloads) as T
 	}
 }

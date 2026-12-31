@@ -48,6 +48,9 @@ internal class PackDownload(
 
 		/** [received] counts from the start of the archive, also after resuming. */
 		suspend fun onReceived(received: Long, contentLength: Long)
+
+		/** Everything the network had delivered is read; the next read waits for it. Returning later lets more pile up. */
+		suspend fun onCaughtUp() {}
 	}
 
 	/** Where requests go: a redirect replaces it, so it is followed only once. */
@@ -137,13 +140,16 @@ internal class PackDownload(
 						currentCoroutineContext().ensureActive()
 						enter(FailureStage.NETWORK)
 						receivingBody = true
+						val asked = System.nanoTime()
 						val n = input.read(buf)
+						val waited = System.nanoTime() - asked
 						currentCoroutineContext().ensureActive()
 						enter(FailureStage.FILE)
 						if (n == -1) break
 						output.write(buf, 0, n)
 						received += n
 						listener.onReceived(received, contentLength)
+						if (waited >= NETWORK_WAIT_NS) listener.onCaughtUp()
 					}
 				}
 			}
@@ -205,7 +211,10 @@ internal class PackDownload(
 	}
 
 	private companion object {
-		const val BUFFER_SIZE = 1024
+		const val BUFFER_SIZE = 8 * 1024
+
+		/** A read that takes this long waited for the network; one served from what had already arrived does not. */
+		const val NETWORK_WAIT_NS = 5_000_000L
 		const val MAX_RETRIES = 3
 		const val FIRST_RETRY_WAIT_MS = 1_000L
 		const val UNKNOWN_LENGTH = -1L

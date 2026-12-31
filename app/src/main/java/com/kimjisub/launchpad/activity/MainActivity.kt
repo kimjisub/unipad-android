@@ -9,6 +9,7 @@ import com.kimjisub.launchpad.ui.compose.mainTabTransition
 import com.kimjisub.launchpad.viewmodel.StoreGuideVisit
 import com.kimjisub.launchpad.viewmodel.StoreViewModel
 import com.kimjisub.launchpad.network.StoreCatalog
+import com.kimjisub.launchpad.diagnostics.StoreDownloadRecorder
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
 import org.koin.android.ext.android.inject
 import android.net.Uri
@@ -291,9 +292,10 @@ class MainActivity : BaseActivity() {
 	private lateinit var totalPanelVM: MainTotalPanelViewModel
 	private val catalog: StoreCatalog by inject()
 	private val accounting: StoreDownloadAccounting by inject()
+	private val downloads: StoreDownloadRecorder by inject()
 	// Held by this screen, not by the store tab, so downloads go on in the other tabs and while playing.
 	private val store: StoreViewModel by lazy {
-		ViewModelProvider(this, StoreViewModel.Factory(application, catalog, accounting, ws, p, usageAnalytics))[StoreViewModel::class.java]
+		ViewModelProvider(this, StoreViewModel.Factory(application, catalog, accounting, ws, p, usageAnalytics, downloads))[StoreViewModel::class.java]
 	}
 	private val notificationPermission = NotificationPermissionAsker(this)
 
