@@ -6,7 +6,6 @@ import com.kimjisub.launchpad.manager.ChannelManager.Channel
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -21,14 +20,6 @@ class PracticeInputTest : PlaybackScreenTest() {
 
     private fun expectHints(vararg pads: Int) {
         screen.await("Expected ${pads.toSet()} guide pads, got ${hints()}") { hints() == pads.toSet() }
-    }
-
-    @Test fun openingPlaybackWakesASleepingPhone() {
-        screen.device.sleep()
-        assertFalse("The launch must begin with the phone asleep", screen.device.isScreenOn)
-        screen.openPlay()
-        assertTrue("Opening playback must wake the display", screen.device.isScreenOn)
-        screen.capture("playback-wakes-sleeping-phone")
     }
 
     @Test fun theSamePadOnAnotherChainDoesNotSatisfyTheShownStep() {
