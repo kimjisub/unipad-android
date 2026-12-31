@@ -20,6 +20,7 @@ class FirstPlayGuideTest {
 		override var ended = true
 		override var playTipShown = false
 		override var directPressRequestedSound = false
+		override var tour: String? = null
 	}
 
 	private class BrokenStore : FirstPlayGuide.Store {
@@ -31,6 +32,7 @@ class FirstPlayGuideTest {
 			set(_) = Unit
 		override var playTipShown = false
 		override var directPressRequestedSound = false
+		override var tour: String? = null
 	}
 
 	private val store = MemoryStore()
@@ -136,6 +138,39 @@ class FirstPlayGuideTest {
 		assertTrue(guide.playTipDue)
 		guide.end()
 		assertFalse("Closing it again ends it again", guide.playTipDue)
+	}
+
+	@Test fun theTourFollowsTheFirstPlayAndIsKeptUntilTheGuideIsClosed() {
+		val guide = newInstall()
+		assertEquals(null, guide.tour)
+		guide.directPressRequestedSound()
+		assertEquals(FeatureStep.PRACTICE, guide.tour)
+		guide.tour = FeatureStep.TRACE
+		assertEquals(FeatureStep.TRACE, relaunched().tour)
+		guide.end()
+		assertEquals(null, relaunched().tour)
+	}
+
+	@Test fun goingOnWithoutTheFirstPlayLeadsToTheTourWithoutCountingAPress() {
+		val guide = newInstall()
+		guide.firstPlayOver()
+		assertFalse(guide.running)
+		assertFalse(guide.directPressCounted)
+		assertEquals(FeatureStep.PRACTICE, guide.tour)
+	}
+
+	@Test fun anExistingUserGetsNoTourUntilAskingForTheGuide() {
+		assertEquals(null, relaunched().tour)
+		store.tour = "A_STEP_OF_ANOTHER_VERSION"
+		assertEquals(null, guide().tour)
+	}
+
+	@Test fun showAgainStartsOverFromTheFirstPlay() {
+		val guide = newInstall()
+		guide.directPressRequestedSound()
+		guide.showAgain()
+		assertTrue(guide.playTipDue)
+		assertEquals(null, guide.tour)
 	}
 
 	@Test fun aReinstallStartsFromAnEmptyStateAsANewInstall() {

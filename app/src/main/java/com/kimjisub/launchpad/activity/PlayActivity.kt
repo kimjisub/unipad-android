@@ -174,6 +174,7 @@ import com.kimjisub.launchpad.audio.AudioFocusController
 import com.kimjisub.launchpad.audio.AudioOutputReceiver
 import com.kimjisub.launchpad.manager.ChannelManager
 import com.kimjisub.launchpad.manager.ChannelManager.Channel
+import com.kimjisub.launchpad.manager.FeatureStep
 import com.kimjisub.launchpad.manager.IThemeResources
 import com.kimjisub.launchpad.manager.DefaultThemeResources
 import com.kimjisub.launchpad.manager.loadTheme
@@ -191,6 +192,7 @@ import com.kimjisub.launchpad.ui.compose.LogoLedImage
 import com.kimjisub.launchpad.ui.compose.AppAlertDialog
 import com.kimjisub.launchpad.ui.compose.FirstPhraseDone
 import com.kimjisub.launchpad.ui.compose.FirstPhraseProgress
+import com.kimjisub.launchpad.ui.compose.GuideNext
 import com.kimjisub.launchpad.ui.compose.GuideOverlay
 import com.kimjisub.launchpad.ui.compose.GuideStep
 import com.kimjisub.launchpad.ui.compose.GuideTarget
@@ -216,6 +218,8 @@ import com.kimjisub.launchpad.ui.compose.WithoutRipple
 import com.kimjisub.launchpad.ui.compose.focusRing
 import com.kimjisub.launchpad.ui.compose.gridCell
 import com.kimjisub.launchpad.ui.compose.guideTarget
+import com.kimjisub.launchpad.ui.compose.guideTargetsInSight
+import com.kimjisub.launchpad.ui.compose.union
 import com.kimjisub.launchpad.ui.theme.PlayPalette
 import com.kimjisub.launchpad.ui.theme.Red
 import com.kimjisub.launchpad.ui.theme.White
@@ -229,6 +233,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
+import com.kimjisub.launchpad.viewmodel.FeatureTour.Point
 import com.kimjisub.launchpad.viewmodel.FirstPhrase
 import com.kimjisub.launchpad.viewmodel.FirstPlayTip
 import com.kimjisub.launchpad.viewmodel.PlayActivityViewModel
@@ -298,6 +303,11 @@ class PlayActivity : BaseActivity() {
 	/** The first phrase lies in a row above the pads: the space beside them is too narrow for it. */
 	private var phraseAbove by mutableStateOf(false)
 	private val padsTarget = GuideTarget()
+	private val chainsTarget = GuideTarget()
+	private val menuButtonTarget = GuideTarget()
+	private val menuTargets = PlayMenuTargets()
+	/** The open menu has come to rest, so what the guide points at in it stays where it is. */
+	private var menuAtRest by mutableStateOf(false)
 	/**
 	 * The play indicator's box is drawn. Where it fits neither beside nor above the pads it is not, and
 	 * the menu button's "!" alone tells a failure or a lost output. Written while the play screen is measured.
@@ -576,7 +586,9 @@ class PlayActivity : BaseActivity() {
 					if (vm.packFailureTitle != null) {
 						finish()
 					} else if (!vm.isOptionWindowVisible && vm.firstPhrase.onScreen) {
-						vm.closeFirstPhrase()
+						if (vm.firstPhrase.playing) vm.closeFirstPhrase() else vm.skipTourAfterPhrase()
+					} else if (tourBubbleShown) {
+						vm.tour.close()
 					} else if (!vm.isOptionWindowVisible && vm.firstPlayTipOnScreen) {
 						vm.firstPlayTip.close()
 					} else if (vm.isOptionWindowVisible) {
@@ -1101,7 +1113,7 @@ class PlayActivity : BaseActivity() {
 									orientation = LinearLayout.VERTICAL
 									layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
 								}.also { chainsRightContainer = it } },
-								modifier = Modifier.wrapContentSize().chainTouchInput { chainsRightContainer }
+								modifier = Modifier.wrapContentSize().guideTarget(chainsTarget).chainTouchInput { chainsRightContainer }
 							)
 							AndroidView(
 								factory = { ctx -> LinearLayout(ctx).apply {
@@ -1276,7 +1288,6 @@ class PlayActivity : BaseActivity() {
 						}
 					}
 				}
-				PlayGuide()
 				AnimatedVisibility(visible = vm.isOptionWindowVisible, enter = fadeIn(tween(200)), exit = fadeOut(tween(300))) {
 					// While the scrim fades out of a closed window, a pad pressed under it plays.
 					Box(
@@ -1293,8 +1304,12 @@ class PlayActivity : BaseActivity() {
 					exit = slideOutHorizontally(tween(250)) { it },
 					modifier = Modifier.align(Alignment.CenterEnd),
 				) {
+					val atRest = !transition.isRunning && vm.isOptionWindowVisible
+					SideEffect { menuAtRest = atRest }
 					OptionPanel()
 				}
+				// Over the menu too: the tour points at its entries.
+				PlayGuide()
 			}
 
 			// Loading overlay while the pack itself is read. Once its pads and sounds are mapped the pads are
@@ -1312,8 +1327,8 @@ class PlayActivity : BaseActivity() {
 	}
 
 	/**
-	 * The first-play guide over the pads: the first phrase, or the first-pad tip for any other pack. The
-	 * scrim goes with the phrase's first press, so the pack's lights show; the next pad keeps its ring.
+	 * The guide over the play screen: the first phrase, or the first-pad tip for any other pack, then the
+	 * tour. The scrim goes with the first press, so the pack's lights show; the next pad keeps its ring.
 	 * A composable of its own, so a press redraws this and not the play screen.
 	 */
 	@Composable
@@ -1327,12 +1342,18 @@ class PlayActivity : BaseActivity() {
 				due = true
 			}
 			if (due && !menuOpen && LocalWindowInfo.current.isWindowFocused) FirstPhraseDone(
-				onKeep = vm::closeFirstPhrase,
+				onPractice = vm::startTourAfterPhrase,
+				onKeep = vm::skipTourAfterPhrase,
 				onFindSongs = {
+					vm.skipTourAfterPhrase()
 					setResult(RESULT_FIND_SONGS)
 					finish()
 				},
 			)
+			return
+		}
+		if (!phrase.onScreen && !vm.firstPlayTip.visible) {
+			TourGuide()
 			return
 		}
 		val grid = padsTarget.bounds
@@ -1359,6 +1380,81 @@ class PlayActivity : BaseActivity() {
 			onClose = { if (phrase.onScreen) vm.closeFirstPhrase() else vm.firstPlayTip.close() },
 			onShown = vm::firstPlayTipTextDrawn,
 		)
+	}
+
+	/** The tour's bubble is on the screen, so Back closes it. */
+	private var tourBubbleShown by mutableStateOf(false)
+
+	/** The tour after the first play: step practice, then the menu's other entries and the chain buttons. */
+	@Composable
+	private fun TourGuide() {
+		val tour = vm.tour
+		val point = vm.tourPoint
+		val inMenu = point == Point.CHOOSE_PRACTICE || point == Point.STOP_PRACTICE || point == Point.FEATURE && tour.step != FeatureStep.CHAINS
+		val menuEntries = if (point == Point.FEATURE) menuTargets.of(tour.step) else listOf(menuTargets.stepPractice)
+		val inSight = guideTargetsInSight(if (inMenu) point to tour.step else null, menuEntries, ready = menuAtRest)
+		val step = when (point) {
+			null -> null
+			Point.OPEN_FOR_PRACTICE, Point.OPEN_TO_STOP, Point.OPEN_FOR_FEATURES -> menuButtonTarget.bounds?.let {
+				GuideStep(
+					targets = listOf(it),
+					text = stringResource(
+						when (point) {
+							Point.OPEN_FOR_PRACTICE -> string.first_play_tour_open_practice
+							Point.OPEN_TO_STOP -> string.first_play_tour_open_stop
+							else -> string.first_play_tour_open_more
+						}
+					),
+					round = true,
+				)
+			}
+			Point.PRESS -> padsTarget.bounds?.let { grid ->
+				GuideStep(
+					targets = vm.firstPhrase.next.map { grid.gridCell(it.x, it.y, vm.unipack.buttonX, vm.unipack.buttonY) },
+					text = stringResource(string.first_play_tour_press).takeIf { tour.played == 0 },
+					keepClear = grid,
+				)
+			}
+			Point.CHOOSE_PRACTICE, Point.STOP_PRACTICE -> menuTargets.stepPractice.bounds?.takeIf { inSight }?.let {
+				GuideStep(
+					targets = listOf(it),
+					text = stringResource(
+						if (point == Point.CHOOSE_PRACTICE) string.first_play_tour_practice else string.first_play_tour_stop,
+						stringResource(string.stepPractice),
+					),
+					beside = menuTargets.modes.bounds ?: it,
+				)
+			}
+			Point.FEATURE -> {
+				val bounds = if (tour.step == FeatureStep.CHAINS) listOfNotNull(chainsTarget.bounds?.shownChains())
+				else if (inSight) menuEntries.mapNotNull { it.bounds } else emptyList()
+				if (bounds.isEmpty()) null else GuideStep(
+					targets = bounds,
+					text = when (tour.step) {
+						FeatureStep.MODES -> stringResource(string.first_play_tour_modes, stringResource(string.autoPlay), stringResource(string.guidePlay))
+						FeatureStep.LIGHTS -> stringResource(string.first_play_tour_lights)
+						FeatureStep.HIDE_UI -> stringResource(string.first_play_tour_hide_ui)
+						FeatureStep.TRACE -> stringResource(string.first_play_tour_trace)
+						FeatureStep.RECORD -> stringResource(string.first_play_tour_record)
+						else -> stringResource(string.first_play_tour_chains)
+					},
+					beside = if (tour.step == FeatureStep.MODES) menuTargets.modes.bounds else bounds.reduce { all, one -> all.union(one) },
+					next = tour.position.let { (at, of) ->
+						GuideNext("$at/$of", stringResource(if (tour.isLast) string.transfer_done else string.first_play_tour_next))
+					},
+				)
+			}
+		}
+		val bubble = step?.text != null && step.targets.isNotEmpty()
+		SideEffect { tourBubbleShown = bubble }
+		DisposableEffect(Unit) { onDispose { tourBubbleShown = false } }
+		GuideOverlay(step, onClose = tour::close, onNext = vm::nextTourStep)
+	}
+
+	/** The part of the chain column right of the pads that shows buttons: a pack with fewer chains leaves the rest empty. */
+	private fun IntRect.shownChains(): IntRect {
+		val shown = if (vm.scbProLightMode.checked) PlayLayout.CHAINS_PER_SIDE else minOf(vm.unipack.chain, PlayLayout.CHAINS_PER_SIDE)
+		return IntRect(left, top, right, top + height * shown / PlayLayout.CHAINS_PER_SIDE)
 	}
 
 	/**
@@ -1432,7 +1528,10 @@ class PlayActivity : BaseActivity() {
 			val failed = vm.soundLoadReport?.failures?.size ?: 0
 			val unread = vm.unipack.issueLineCount
 			val outputLostState = stringResource(string.sound_output_unavailable_state)
-			PressOverlayIconButton(onClick = { vm.toggleOptionWindow(true) }, modifier = Modifier.focusRing(CircleShape).size(36.dp)) {
+			PressOverlayIconButton(
+				onClick = { vm.toggleOptionWindow(true) },
+				modifier = Modifier.guideTarget(menuButtonTarget).focusRing(CircleShape).size(36.dp),
+			) {
 				Box {
 					Icon(
 						imageVector = Icons.Default.Menu,
@@ -1716,24 +1815,24 @@ class PlayActivity : BaseActivity() {
 				}
 
 				SectionTitle(string.play_section_performance, sectionColor)
-				OptionSwitch(vm.scbFeedbackLight, string.feedbackLight, textColor, tint, accentColor)
-				OptionSwitch(vm.scbLed, string.led, textColor, tint, accentColor)
+				OptionSwitch(vm.scbFeedbackLight, string.feedbackLight, textColor, tint, accentColor, menuTargets.feedbackLight)
+				OptionSwitch(vm.scbLed, string.led, textColor, tint, accentColor, menuTargets.led)
 				// NOTE: AutoPlay transport controls intentionally removed here — the chrome column
 				// is now the single surface for Prev/Play/Next and progress while playing.
 
 				Spacer(modifier = Modifier.height(16.dp))
 
 				SectionTitle(string.play_section_display, sectionColor)
-				OptionSwitch(vm.scbHideUI, string.hideUI, textColor, tint, accentColor)
+				OptionSwitch(vm.scbHideUI, string.hideUI, textColor, tint, accentColor, menuTargets.hideUi)
 				OptionSwitch(vm.scbWatermark, string.watermark, textColor, tint, accentColor)
 				OptionSwitch(vm.scbProLightMode, string.proLightMode, textColor, tint, accentColor)
 
 				Spacer(modifier = Modifier.height(16.dp))
 
 				SectionTitle(string.play_section_tools, sectionColor)
-				OptionSwitch(vm.scbTraceLog, string.traceLog, textColor, tint, accentColor, hasLongClick = true)
+				OptionSwitch(vm.scbTraceLog, string.traceLog, textColor, tint, accentColor, menuTargets.traceLog, hasLongClick = true)
 				if (vm.scbTraceLog.visible) TraceOptions(textColor, tint, accentColor)
-				OptionSwitch(vm.scbRecord, string.record, textColor, tint, accentColor)
+				OptionSwitch(vm.scbRecord, string.record, textColor, tint, accentColor, menuTargets.record)
 
 				Spacer(modifier = Modifier.weight(1f))
 				// Footer Quit removed — header icon is the single Quit entry point.
@@ -2025,14 +2124,17 @@ class PlayActivity : BaseActivity() {
 				PlayModeOption(
 					stringResource(labelRes), color, selected = selected,
 					unavailableReason = unavailable.takeIf { outputLost && !selected },
+					modifier = Modifier.guideTarget(menuTargets.mode(mode)),
 				) {
+					// Turned off for the tour, the menu stays: the tour goes on with its other entries.
+					val tourGoesOn = mode == PlayMode.StepPractice && vm.tourPoint == Point.STOP_PRACTICE
 					vm.switchPlayMode(mode)
-					vm.toggleOptionWindow(false)
+					if (!tourGoesOn) vm.toggleOptionWindow(false)
 				}
 			},
 			textColor = textColor,
 			fillColor = fillColor,
-			modifier = Modifier.padding(horizontal = 24.dp),
+			modifier = Modifier.padding(horizontal = 24.dp).guideTarget(menuTargets.modes),
 		)
 	}
 
@@ -2094,11 +2196,12 @@ class PlayActivity : BaseActivity() {
 
 	@OptIn(ExperimentalFoundationApi::class)
 	@Composable
-	private fun OptionSwitch(state: CheckBoxState, textResId: Int, textColor: Color, tint: Color, accentColor: Color, hasLongClick: Boolean = false) {
+	private fun OptionSwitch(state: CheckBoxState, textResId: Int, textColor: Color, tint: Color, accentColor: Color, target: GuideTarget? = null, hasLongClick: Boolean = false) {
 		if (!state.visible) return
 		val alpha = if (state.locked) LOCKED_ALPHA else 1f
 		Row(
 			modifier = Modifier.testTag("play_option_$textResId")
+				.then(if (target != null) Modifier.guideTarget(target) else Modifier)
 				.fillMaxWidth()
 				.alpha(alpha)
 				.focusRing()
@@ -2552,6 +2655,36 @@ private val LOGO_WIDTH = 90.dp
 private val LOGO_INSET = 16.dp
 private val LOGO_MARGIN = 4.dp
 private val LOGO_MIN_WIDTH = 24.dp
+
+/** The menu entries the tour points at. Each is marked where it is built, so the tour follows it wherever the menu puts it. */
+private class PlayMenuTargets {
+	/** The mode names together, which a sentence about one of them must not cover. */
+	val modes = GuideTarget()
+	val autoPlay = GuideTarget()
+	val guidePlay = GuideTarget()
+	val stepPractice = GuideTarget()
+	val feedbackLight = GuideTarget()
+	val led = GuideTarget()
+	val hideUi = GuideTarget()
+	val traceLog = GuideTarget()
+	val record = GuideTarget()
+
+	fun mode(mode: PlayMode) = when (mode) {
+		PlayMode.AutoPlay -> autoPlay
+		PlayMode.GuidePlay -> guidePlay
+		else -> stepPractice
+	}
+
+	fun of(step: FeatureStep?): List<GuideTarget> = when (step) {
+		FeatureStep.PRACTICE -> listOf(stepPractice)
+		FeatureStep.MODES -> listOf(autoPlay, guidePlay)
+		FeatureStep.LIGHTS -> listOf(feedbackLight, led)
+		FeatureStep.HIDE_UI -> listOf(hideUi)
+		FeatureStep.TRACE -> listOf(traceLog)
+		FeatureStep.RECORD -> listOf(record)
+		else -> emptyList()
+	}
+}
 
 /** Auto Mapping row colours, each kept readable on the option panel. */
 private data class AutoMappingColors(val label: Color, val arrow: Color, val progress: Color)

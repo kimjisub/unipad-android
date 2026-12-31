@@ -10,8 +10,8 @@ import com.kimjisub.launchpad.unipack.struct.AutoPlay
 
 /**
  * The first phrase of a new player's first pack: step practice lights the next pad, and this counts the
- * lit pads they pressed until the phrase is over. It takes the place of the first-pad tip, so finishing
- * or closing it ends [guide].
+ * lit pads they pressed until the phrase is over. It takes the place of the first-pad tip: after it, or when
+ * the person goes on without it, the tour is next, and closing it ends [guide].
  */
 class FirstPhrase(private val guide: FirstPlayGuide?) {
 	enum class Stage { OFF, PLAYING, DONE }
@@ -59,14 +59,22 @@ class FirstPhrase(private val guide: FirstPlayGuide?) {
 
 	/** Practice was turned off (null) or a mode was chosen by hand: the person went on without the phrase. */
 	fun modeChanged(mode: PlayMode?) {
-		if (playing || mode != null && onScreen) close()
+		if (playing || mode != null && onScreen) leave()
 	}
 
-	fun close() {
-		if (onScreen) {
-			if (played > 0) guide?.directPressRequestedSound() else guide?.end()
+	/** The phrase goes without being closed: the person did something else, or left the screen. */
+	fun leave() {
+		if (playing) {
+			if (played > 0) guide?.directPressRequestedSound() else guide?.firstPlayOver()
 		}
 		stage = Stage.OFF
+	}
+
+	/** The close button and Back: the whole guide ends. */
+	fun close() {
+		val shown = onScreen
+		leave()
+		if (shown) guide?.end()
 	}
 
 	companion object {

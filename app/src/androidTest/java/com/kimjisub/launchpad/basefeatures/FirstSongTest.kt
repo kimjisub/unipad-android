@@ -255,7 +255,7 @@ class FirstSongTest {
                     screen.node(By.res("phrase_done"))
                     SystemClock.sleep(400)
                     screen.capture("first-song-$case-done")
-                    assertWhole(case, "phrase_done", "phrase_keep", "phrase_more")
+                    assertWhole(case, "phrase_done", "phrase_practice", "phrase_keep", "phrase_more")
                     screen.close()
                 }
             }

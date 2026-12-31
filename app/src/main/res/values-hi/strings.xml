@@ -384,6 +384,7 @@
 	<string name="first_play_menu_help">बजाने में मदद</string>
 	<string name="first_play_menu_help_desc">जब आवाज़ न आए</string>
 	<string name="first_play_set_title">पहली बार बजाने के सुझाव फिर से दिखाएँ</string>
+	<string name="first_play_set_desc">अगली बार गाना खोलने पर शुरू होगा</string>
 
 	<string name="preview_name">प्रीव्यू</string>
 	<string name="preview_playing">चल रहा है</string>
@@ -398,6 +399,22 @@
 	<string name="first_play_phrase_done">बहुत बढ़िया!</string>
 	<string name="first_play_phrase_keep">बजाते रहें</string>
 	<string name="first_play_phrase_more">दूसरा गाना खोजें</string>
+	<string name="first_play_phrase_practice">अभ्यास मोड आज़माएँ</string>
+	<string name="first_play_tour_open_practice">अभ्यास चालू करने के लिए मेनू खोलें</string>
+	<string name="first_play_tour_practice">“%1$s” टैप करें, यह अभ्यास मोड सही पैड का इंतज़ार करता है</string>
+	<string name="first_play_tour_press">आगे बढ़ने के लिए चमकता हुआ पैड टैप करें</string>
+	<string name="first_play_tour_open_stop">अभ्यास रोकने के लिए मेनू फिर से खोलें</string>
+	<string name="first_play_tour_stop">अभ्यास बंद करने के लिए “%1$s” फिर से टैप करें</string>
+	<string name="first_play_tour_open_more">मेनू खोलकर बाकी सुविधाएँ देखें</string>
+	<string name="first_play_tour_modes">“%1$s” आपके लिए गाना बजाता है और “%2$s” सही समय पर पैड चमकाता है</string>
+	<string name="first_play_tour_lights">पैड की लाइटें यहाँ चालू या बंद करें</string>
+	<string name="first_play_tour_hide_ui">मेनू बटन छिपाता है; ‘वापस’ दबाने से मेनू खुलता है</string>
+	<string name="first_play_tour_trace">दिखाता है कि आपने पैड किस क्रम में दबाए</string>
+	<string name="first_play_tour_record">आपके टैप और उनका समय टेक्स्ट में कॉपी करता है, आवाज़ नहीं</string>
+	<string name="first_play_tour_chains">ये बटन पैड की आवाज़ें बदलते हैं</string>
+	<string name="first_play_tour_library">आपके गाने यहाँ हैं, इन्हें फ़ोल्डर में रख सकते हैं</string>
+	<string name="first_play_tour_settings">Launchpad जोड़ना और थीम बदलना सेटिंग में है</string>
+	<string name="first_play_tour_next">आगे</string>
 	<string name="store_listfail_title">पैक सूची लोड नहीं हो सकी</string>
 
 	<string name="set_restore_title">पैक वापस लाएँ</string>

@@ -383,6 +383,7 @@
 	<string name="first_play_menu_help">Bantuan bermain</string>
 	<string name="first_play_menu_help_desc">Jika tidak ada suara</string>
 	<string name="first_play_set_title">Tampilkan lagi tips bermain pertama</string>
+	<string name="first_play_set_desc">Dimulai saat Anda membuka lagu berikutnya</string>
 
 	<string name="preview_name">Pratinjau</string>
 	<string name="preview_playing">Sedang diputar</string>
@@ -397,6 +398,22 @@
 	<string name="first_play_phrase_done">Permainan bagus!</string>
 	<string name="first_play_phrase_keep">Lanjut bermain</string>
 	<string name="first_play_phrase_more">Cari lagu lain</string>
+	<string name="first_play_phrase_practice">Coba mode latihan</string>
+	<string name="first_play_tour_open_practice">Buka menu untuk menyalakan latihan</string>
+	<string name="first_play_tour_practice">Ketuk “%1$s”, mode latihan yang menunggu pad yang benar</string>
+	<string name="first_play_tour_press">Ketuk pad yang menyala untuk lanjut</string>
+	<string name="first_play_tour_open_stop">Untuk berhenti berlatih, buka menu lagi</string>
+	<string name="first_play_tour_stop">Ketuk “%1$s” lagi untuk mematikan latihan</string>
+	<string name="first_play_tour_open_more">Buka menu untuk melihat fitur lainnya</string>
+	<string name="first_play_tour_modes">“%1$s” memainkan lagu untuk Anda, “%2$s” menyalakan pad saat harus ditekan</string>
+	<string name="first_play_tour_lights">Nyalakan atau matikan lampu pad di sini</string>
+	<string name="first_play_tour_hide_ui">Menyembunyikan tombol menu; tombol Kembali membuka menu</string>
+	<string name="first_play_tour_trace">Menampilkan urutan pad yang Anda tekan</string>
+	<string name="first_play_tour_record">Menyalin ketukan dan jedanya sebagai teks, tanpa suara</string>
+	<string name="first_play_tour_chains">Tombol ini mengganti suara pad</string>
+	<string name="first_play_tour_library">Lagu Anda ada di sini dan bisa ditata dalam folder</string>
+	<string name="first_play_tour_settings">Hubungkan Launchpad atau ganti tema di Pengaturan</string>
+	<string name="first_play_tour_next">Lanjut</string>
 	<string name="store_listfail_title">Tidak dapat memuat daftar pack</string>
 
 	<string name="set_restore_title">Pulihkan paket</string>

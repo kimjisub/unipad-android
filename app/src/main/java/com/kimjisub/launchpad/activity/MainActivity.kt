@@ -150,6 +150,7 @@ import com.kimjisub.launchpad.midi.MidiConnection.removeController
 import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.network.Networks.FirebaseManager
 import com.kimjisub.launchpad.manager.AppUpdatePrompter
+import com.kimjisub.launchpad.manager.FeatureStep
 import com.kimjisub.launchpad.manager.AppUpdateSchedule
 import com.kimjisub.launchpad.manager.AppUpdateSource
 import com.kimjisub.launchpad.manager.OtherScreens
@@ -205,6 +206,10 @@ class MainActivity : BaseActivity() {
 	// The first-play guide is still owed; read again wherever something may have ended it or asked for it.
 	private var guideDue by mutableStateOf(false)
 	private val storeGuideTargets = StoreGuideTargets()
+	// The tour's step on this screen, once the play screen has shown its part.
+	private var mainTour by mutableStateOf<FeatureStep?>(null)
+	// They asked for another song, so the tour lets them look for one first.
+	private var findingSongs by mutableStateOf(false)
 	private val unipackList = mutableStateListOf<UniPackItem>()
 	private var selectedItem by mutableStateOf<UniPackItem?>(null)
 	private var lastPlayPath by mutableStateOf<String?>(null)
@@ -300,7 +305,10 @@ class MainActivity : BaseActivity() {
 
 	// Opened for a result: after the first phrase the person may ask for the store.
 	private val playScreen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-		if (it.resultCode == PlayActivity.RESULT_FIND_SONGS) openStore()
+		if (it.resultCode == PlayActivity.RESULT_FIND_SONGS) {
+			openStore()
+			findingSongs = true
+		}
 	}
 
 	// Firebase
@@ -589,6 +597,7 @@ class MainActivity : BaseActivity() {
 	private fun playUniPack(path: String) {
 		if (playOpening) return
 		playOpening = true
+		findingSongs = false
 		preview?.handOver(path)
 		playScreen.launch(Intent(this, PlayActivity::class.java).apply { putExtra("path", path) })
 	}
@@ -603,6 +612,12 @@ class MainActivity : BaseActivity() {
 
 	private fun readGuide() {
 		guideDue = firstPlayGuide.playTipDue
+		mainTour = firstPlayGuide.tour?.takeIf { it.onMainScreen }
+	}
+
+	private fun nextTourStep() {
+		firstPlayGuide.tour = FeatureStep.mainScreen.firstOrNull { it > (mainTour ?: return) }
+		readGuide()
 	}
 
 	/** Closing it at any step ends the whole guide, the play screen's part too. A running download goes on. */
@@ -640,6 +655,7 @@ class MainActivity : BaseActivity() {
 			folders.leave()
 		}
 		mainTab = tab
+		findingSongs = false
 		// The settings offer to show the guide again.
 		readGuide()
 		// The settings may have moved the pack folder, as they could when they were a screen of their own.
@@ -979,7 +995,7 @@ class MainActivity : BaseActivity() {
 				) else null,
 				store = storeRail,
 				locked = transferScreen == true,
-				storeTarget = storeGuideTargets.tab,
+				tabTargets = storeGuideTargets.tabs,
 				modifier = Modifier.windowInsetsPadding(barsAndCutout.union(WindowInsets.ime).only(WindowInsetsSides.Bottom)),
 			)
 			AnimatedContent(
@@ -1027,6 +1043,14 @@ class MainActivity : BaseActivity() {
 				libraryEmpty = unipackList.isEmpty(),
 			),
 			targets = storeGuideTargets,
+			onClose = ::closeGuide,
+		)
+		// The settings are a step of their own; a search, folders being filled and a download are left alone.
+		val tourInWay = !listLoaded || findingSongs || searchOpen || folders.picking != null || store.downloading
+		MainTour(
+			step = mainTour.takeIf { mainTab != MainTab.SETTINGS && !tourInWay },
+			targets = storeGuideTargets,
+			onNext = ::nextTourStep,
 			onClose = ::closeGuide,
 		)
 	}

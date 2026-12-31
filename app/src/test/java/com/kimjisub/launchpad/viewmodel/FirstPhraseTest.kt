@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad.viewmodel
 
+import com.kimjisub.launchpad.manager.FeatureStep
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import com.kimjisub.launchpad.viewmodel.FirstPhrase.Stage
@@ -15,6 +16,7 @@ class FirstPhraseTest {
 		override var ended = false
 		override var playTipShown = false
 		override var directPressRequestedSound = false
+		override var tour: String? = null
 	}
 
 	private val guide = FirstPlayGuide(MemoryStore())
@@ -60,6 +62,15 @@ class FirstPhraseTest {
 		playing().padPlayed()
 		phrase.close()
 		assertTrue(guide.directPressCounted)
+	}
+
+	@Test fun closingLeavesNoTourAndGoingOnWithoutItDoes() {
+		playing().close()
+		assertEquals(null, guide.tour)
+		guide.showAgain()
+		playing().leave()
+		assertFalse(guide.directPressCounted)
+		assertEquals(FeatureStep.PRACTICE, guide.tour)
 	}
 
 	@Test fun aPhraseThatNeverBeganLeavesTheGuideItsTip() {

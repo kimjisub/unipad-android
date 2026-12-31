@@ -385,6 +385,7 @@
 	<string name="first_play_menu_help">Aiuto per suonare</string>
 	<string name="first_play_menu_help_desc">Se non senti alcun suono</string>
 	<string name="first_play_set_title">Mostra di nuovo i suggerimenti iniziali</string>
+	<string name="first_play_set_desc">Inizia la prossima volta che apri un brano</string>
 
 	<string name="preview_name">Anteprima</string>
 	<string name="preview_playing">In riproduzione</string>
@@ -399,6 +400,22 @@
 	<string name="first_play_phrase_done">Ben suonato!</string>
 	<string name="first_play_phrase_keep">Continua a suonare</string>
 	<string name="first_play_phrase_more">Trova un altro brano</string>
+	<string name="first_play_phrase_practice">Prova la modalità di esercizio</string>
+	<string name="first_play_tour_open_practice">Apri il menu per attivare l\'esercizio</string>
+	<string name="first_play_tour_practice">Tocca “%1$s”, la modalità di esercizio che aspetta il pad giusto</string>
+	<string name="first_play_tour_press">Tocca il pad illuminato per andare avanti</string>
+	<string name="first_play_tour_open_stop">Per smettere, apri di nuovo il menu</string>
+	<string name="first_play_tour_stop">Tocca ancora “%1$s” per disattivare l\'esercizio</string>
+	<string name="first_play_tour_open_more">Apri il menu per scoprire cos\'altro puoi fare</string>
+	<string name="first_play_tour_modes">“%1$s” suona il brano per te, “%2$s” accende ogni pad al momento giusto</string>
+	<string name="first_play_tour_lights">Accendi o spegni qui le luci dei pad</string>
+	<string name="first_play_tour_hide_ui">Nasconde il pulsante del menu; Indietro apre il menu</string>
+	<string name="first_play_tour_trace">Mostra l\'ordine in cui hai premuto i pad</string>
+	<string name="first_play_tour_record">Copia i tocchi e i tempi come testo, senza suono</string>
+	<string name="first_play_tour_chains">Questi pulsanti cambiano i suoni dei pad</string>
+	<string name="first_play_tour_library">I tuoi brani sono qui e puoi ordinarli in cartelle</string>
+	<string name="first_play_tour_settings">Collega un Launchpad o cambia tema nelle Impostazioni</string>
+	<string name="first_play_tour_next">Avanti</string>
 	<string name="store_listfail_title">Impossibile caricare l\'elenco dei pack</string>
 
 	<string name="set_restore_title">Recupera pacchetti</string>

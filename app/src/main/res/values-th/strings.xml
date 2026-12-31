@@ -383,6 +383,7 @@
 	<string name="first_play_menu_help">วิธีใช้ขณะเล่น</string>
 	<string name="first_play_menu_help_desc">เมื่อไม่มีเสียง</string>
 	<string name="first_play_set_title">แสดงคำแนะนำการเล่นครั้งแรกอีกครั้ง</string>
+	<string name="first_play_set_desc">จะเริ่มเมื่อคุณเปิดเพลงครั้งถัดไป</string>
 
 	<string name="preview_name">ฟังตัวอย่าง</string>
 	<string name="preview_playing">กำลังเล่น</string>
@@ -397,6 +398,22 @@
 	<string name="first_play_phrase_done">เล่นได้ดีมาก!</string>
 	<string name="first_play_phrase_keep">เล่นต่อ</string>
 	<string name="first_play_phrase_more">หาเพลงอื่น</string>
+	<string name="first_play_phrase_practice">ลองโหมดฝึก</string>
+	<string name="first_play_tour_open_practice">เปิดเมนูเพื่อเริ่มฝึก</string>
+	<string name="first_play_tour_practice">แตะ “%1$s” โหมดฝึกที่รอจนกว่าจะกดแพดถูก</string>
+	<string name="first_play_tour_press">แตะแพดที่ไฟติดเพื่อไปต่อ</string>
+	<string name="first_play_tour_open_stop">ถ้าจะหยุดฝึก ให้เปิดเมนูอีกครั้ง</string>
+	<string name="first_play_tour_stop">แตะ “%1$s” อีกครั้งเพื่อปิดการฝึก</string>
+	<string name="first_play_tour_open_more">เปิดเมนูเพื่อดูว่าทำอะไรได้อีก</string>
+	<string name="first_play_tour_modes">“%1$s” เล่นเพลงให้คุณ ส่วน “%2$s” เปิดไฟแพดเมื่อถึงเวลากด</string>
+	<string name="first_play_tour_lights">เปิดหรือปิดไฟแพดได้ที่นี่</string>
+	<string name="first_play_tour_hide_ui">ซ่อนปุ่มเมนู กดย้อนกลับเพื่อเปิดเมนู</string>
+	<string name="first_play_tour_trace">แสดงลำดับแพดที่คุณกด</string>
+	<string name="first_play_tour_record">คัดลอกการกดและจังหวะเป็นข้อความ ไม่มีเสียง</string>
+	<string name="first_play_tour_chains">ปุ่มเหล่านี้เปลี่ยนเสียงของแพด</string>
+	<string name="first_play_tour_library">เพลงของคุณอยู่ที่นี่ และจัดเป็นโฟลเดอร์ได้</string>
+	<string name="first_play_tour_settings">เชื่อมต่อ Launchpad หรือเปลี่ยนธีมได้ในตั้งค่า</string>
+	<string name="first_play_tour_next">ต่อไป</string>
 	<string name="store_listfail_title">โหลดรายการแพ็คไม่ได้</string>
 
 	<string name="set_restore_title">กู้คืนแพ็ก</string>

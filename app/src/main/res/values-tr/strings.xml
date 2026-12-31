@@ -384,6 +384,7 @@
 	<string name="first_play_menu_help">Çalma yardımı</string>
 	<string name="first_play_menu_help_desc">Ses gelmezse</string>
 	<string name="first_play_set_title">İlk çalma ipuçlarını yeniden göster</string>
+	<string name="first_play_set_desc">Bir sonraki şarkıyı açtığınızda başlar</string>
 
 	<string name="preview_name">Ön dinleme</string>
 	<string name="preview_playing">Çalıyor</string>
@@ -398,6 +399,22 @@
 	<string name="first_play_phrase_done">Harika çaldınız!</string>
 	<string name="first_play_phrase_keep">Çalmaya devam et</string>
 	<string name="first_play_phrase_more">Başka şarkı bul</string>
+	<string name="first_play_phrase_practice">Alıştırma modunu dene</string>
+	<string name="first_play_tour_open_practice">Alıştırmayı açmak için menüyü açın</string>
+	<string name="first_play_tour_practice">“%1$s” seçeneğine dokunun; bu alıştırma modu doğru pad\'i bekler</string>
+	<string name="first_play_tour_press">İlerlemek için yanan pad\'e dokunun</string>
+	<string name="first_play_tour_open_stop">Alıştırmayı bitirmek için menüyü yeniden açın</string>
+	<string name="first_play_tour_stop">Alıştırmayı kapatmak için “%1$s” seçeneğine yeniden dokunun</string>
+	<string name="first_play_tour_open_more">Diğer özellikleri görmek için menüyü açın</string>
+	<string name="first_play_tour_modes">“%1$s” şarkıyı sizin için çalar, “%2$s” basma zamanı gelen pad\'i yakar</string>
+	<string name="first_play_tour_lights">Pad ışıklarını buradan açıp kapatın</string>
+	<string name="first_play_tour_hide_ui">Menü düğmesini gizler; Geri tuşu menüyü açar</string>
+	<string name="first_play_tour_trace">Pad\'lere hangi sırayla bastığınızı gösterir</string>
+	<string name="first_play_tour_record">Basışlarınızı ve aralıklarını metin olarak kopyalar, ses içermez</string>
+	<string name="first_play_tour_chains">Bu düğmeler pad\'lerin seslerini değiştirir</string>
+	<string name="first_play_tour_library">Şarkılarınız burada; klasörlere ayırabilirsiniz</string>
+	<string name="first_play_tour_settings">Launchpad bağlamak ve temayı değiştirmek için Ayarlar\'a gidin</string>
+	<string name="first_play_tour_next">İleri</string>
 	<string name="store_listfail_title">Paket listesi yüklenemedi</string>
 
 	<string name="set_restore_title">Paketleri kurtar</string>

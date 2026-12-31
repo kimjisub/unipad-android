@@ -7,23 +7,32 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -92,12 +101,41 @@ import kotlin.math.ceil
 @Stable
 class GuideTarget {
 	internal var owner: Any? = null
+	internal var size = IntSize.Zero
+	internal val requester = BringIntoViewRequester()
 	var bounds by mutableStateOf<IntRect?>(null)
 		internal set
 }
 
 /** Tells [target] where this element is, for a [GuideOverlay] that fills the same window. */
-fun Modifier.guideTarget(target: GuideTarget): Modifier = this then GuideTargetElement(target)
+fun Modifier.guideTarget(target: GuideTarget): Modifier =
+	this.bringIntoViewRequester(target.requester) then GuideTargetElement(target)
+
+/**
+ * Scrolls [targets] into sight for [step], and again after the window's size changed. True once they are
+ * where they stay, so the guide does not follow a moving list; [ready] holds it back while a panel opens.
+ */
+@Composable
+fun guideTargetsInSight(step: Any?, targets: List<GuideTarget>, ready: Boolean = true): Boolean {
+	val window = LocalWindowInfo.current.containerSize
+	val room = with(LocalDensity.current) { GUIDE_SCROLL_ROOM.toPx() }
+	var shown by remember { mutableStateOf<Any?>(null) }
+	LaunchedEffect(step, window, ready) {
+		if (step == null || !ready) {
+			shown = null
+			return@LaunchedEffect
+		}
+		try {
+			for (target in targets.asReversed()) {
+				target.requester.bringIntoView(Rect(-room, -room, target.size.width + room, target.size.height + room))
+			}
+		} finally {
+			// A finger on the list ends the scrolling; the step is shown where the list then is.
+			shown = step
+		}
+	}
+	return shown != null && shown == step
+}
 
 private data class GuideTargetElement(val target: GuideTarget) : ModifierNodeElement<GuideTargetNode>() {
 	override fun create() = GuideTargetNode(target)
@@ -116,6 +154,7 @@ private data class GuideTargetElement(val target: GuideTarget) : ModifierNodeEle
 private class GuideTargetNode(var target: GuideTarget) : Modifier.Node(), GlobalPositionAwareModifierNode {
 	override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
 		target.owner = this
+		target.size = coordinates.size
 		target.bounds = coordinates.boundsInRoot().roundToIntRect().takeIf { it.width > 0 && it.height > 0 }
 	}
 
@@ -129,6 +168,9 @@ private class GuideTargetNode(var target: GuideTarget) : Modifier.Node(), Global
 	}
 }
 
+/** The smallest rectangle around this one and [other]. */
+internal fun IntRect.union(other: IntRect) = IntRect(minOf(left, other.left), minOf(top, other.top), maxOf(right, other.right), maxOf(bottom, other.bottom))
+
 /** The cell at [row], [column] of a grid that fills this rectangle. */
 internal fun IntRect.gridCell(row: Int, column: Int, rows: Int, columns: Int) = IntRect(
 	left + width * column / columns, top + height * row / rows,
@@ -138,20 +180,29 @@ internal fun IntRect.gridCell(row: Int, column: Int, rows: Int, columns: Int) = 
 /**
  * What the guide points at now. Without [text] only the rings are drawn, over the undimmed screen.
  * [round] rings a circular button; [keepClear] is what the bubble avoids covering when it has a choice.
+ * The bubble stands beside [beside], the first target unless something wider around it is to stay clear.
+ * With [next] there is nothing to press but the bubble's own button.
  */
 data class GuideStep(
 	val targets: List<IntRect>,
 	val text: String?,
 	val round: Boolean = false,
 	val keepClear: IntRect? = null,
+	val beside: IntRect? = targets.firstOrNull(),
+	val next: GuideNext? = null,
 )
+
+/** The second row of a bubble that only explains: how far the explanations are, and the button to the next. */
+data class GuideNext(val progress: String, val label: String)
 
 /**
  * Draws [step] over the whole window it fills. It steps aside while the window is not the one in use, so
  * it never shows behind a permission question or a dialog. [onShown] hears that the sentence is on screen.
  */
 @Composable
-fun GuideOverlay(step: GuideStep?, onClose: () -> Unit, modifier: Modifier = Modifier, onShown: () -> Unit = {}) = GuideScale {
+fun GuideOverlay(
+	step: GuideStep?, onClose: () -> Unit, modifier: Modifier = Modifier, onNext: () -> Unit = {}, onShown: () -> Unit = {},
+) = GuideScale {
 	val inUse = LocalWindowInfo.current.isWindowFocused
 	val shown = step?.takeIf { inUse && it.targets.isNotEmpty() }
 	// The scrim fades out around the place it had; the bubble leaves at once.
@@ -161,7 +212,8 @@ fun GuideOverlay(step: GuideStep?, onClose: () -> Unit, modifier: Modifier = Mod
 	BoxWithConstraints(modifier.fillMaxSize()) {
 		val density = LocalDensity.current
 		val window = IntSize(constraints.maxWidth, constraints.maxHeight)
-		val bubble = if (shown?.text != null) guideBubble(shown.text, shown.targets.first(), shown.keepClear, window) else null
+		val beside = shown?.let { it.beside ?: it.targets.first() }
+		val bubble = if (shown?.text != null) guideBubble(shown.text, shown.next, beside!!, shown.keepClear, window) else null
 		if (bubble != null) SideEffect(onShown)
 		Canvas(Modifier.fillMaxSize()) {
 			val scrim = shown?.takeIf { it.text != null } ?: dimmed
@@ -178,17 +230,17 @@ fun GuideOverlay(step: GuideStep?, onClose: () -> Unit, modifier: Modifier = Mod
 				drawPath(ring, PlayPalette.firstPlayGuide, style = Stroke(GUIDE_RING.toPx()))
 			}
 			bubble?.place?.let { place ->
-				place.side?.let { drawPath(guideTail(place.bounds, shown!!.targets.first(), it, density), PlayPalette.firstPlayGuide) }
+				place.side?.let { drawPath(guideTail(place.bounds, beside!!, it, density), PlayPalette.firstPlayGuide) }
 			}
 		}
-		if (bubble != null) GuideBubble(shown!!.text!!, bubble, onClose)
+		if (bubble != null) GuideBubble(shown!!.text!!, shown.next, bubble, onClose, onNext)
 	}
 }
 
 @Composable
-private fun GuideBubble(sentence: String, bubble: GuideBubbleContent, onClose: () -> Unit) {
+private fun GuideBubble(sentence: String, next: GuideNext?, bubble: GuideBubbleContent, onClose: () -> Unit, onNext: () -> Unit) {
 	val density = LocalDensity.current
-	Row(
+	Column(
 		Modifier
 			.absoluteOffset { bubble.place.bounds.topLeft }
 			.requiredSize(with(density) { bubble.place.bounds.width.toDp() }, with(density) { bubble.place.bounds.height.toDp() })
@@ -201,22 +253,40 @@ private fun GuideBubble(sentence: String, bubble: GuideBubbleContent, onClose: (
 				traversalIndex = -1f
 			}
 			.background(PlayPalette.firstPlayGuide, RoundedCornerShape(BUBBLE_CORNER))
-			.takeTouches()
-			.padding(start = BUBBLE_START),
-		verticalAlignment = Alignment.CenterVertically,
+			.takeTouches(),
 	) {
-		// Drawn from the layout it was measured with, so its lines break where the bubble was sized for.
-		Box(
-			Modifier
-				.size(with(density) { bubble.textWidth.toDp() }, with(density) { bubble.text.size.height.toDp() })
-				.semantics { text = AnnotatedString(sentence) }
-				.drawBehind { drawText(bubble.text) },
-		)
-		Box(
-			Modifier.size(BUBBLE_CLOSE).focusRing(CircleShape).clickable(role = Role.Button, onClick = onClose).testTag("guide_close"),
-			contentAlignment = Alignment.Center,
+		Row(Modifier.weight(1f).fillMaxWidth().padding(start = BUBBLE_START), verticalAlignment = Alignment.CenterVertically) {
+			// Drawn from the layout it was measured with, so its lines break where the bubble was sized for.
+			Box(
+				Modifier
+					.size(with(density) { bubble.textWidth.toDp() }, with(density) { bubble.text.size.height.toDp() })
+					.semantics { text = AnnotatedString(sentence) }
+					.drawBehind { drawText(bubble.text) },
+			)
+			Spacer(Modifier.weight(1f))
+			Box(
+				Modifier.requiredSize(BUBBLE_CLOSE).focusRing(CircleShape).clickable(role = Role.Button, onClick = onClose).testTag("guide_close"),
+				contentAlignment = Alignment.Center,
+			) {
+				Icon(Icons.Outlined.Close, stringResource(R.string.first_play_coach_close), Modifier.size(20.dp), tint = Background1)
+			}
+		}
+		if (next != null) Row(
+			Modifier.fillMaxWidth().height(BUBBLE_CLOSE).padding(start = BUBBLE_START, end = NEXT_END),
+			horizontalArrangement = Arrangement.SpaceBetween,
+			verticalAlignment = Alignment.CenterVertically,
 		) {
-			Icon(Icons.Outlined.Close, stringResource(R.string.first_play_coach_close), Modifier.size(20.dp), tint = Background1)
+			Text(next.progress, Modifier.testTag("guide_progress"), style = nextProgress, maxLines = 1, softWrap = false)
+			Box(
+				Modifier.height(BUBBLE_CLOSE).focusRing(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onNext).testTag("guide_next"),
+				contentAlignment = Alignment.Center,
+			) {
+				Text(
+					next.label,
+					Modifier.background(Background1, RoundedCornerShape(8.dp)).padding(horizontal = NEXT_PADDING, vertical = 7.dp),
+					style = nextLabel, maxLines = 1, softWrap = false,
+				)
+			}
 		}
 	}
 }
@@ -282,7 +352,7 @@ private class GuideBubbleContent(val text: TextLayoutResult, val textWidth: Int,
 
 /** The bubble for [sentence], smaller only where it would otherwise fit on no side, and over the target only when nothing else holds it. */
 @Composable
-private fun guideBubble(sentence: String, target: IntRect, keepClear: IntRect?, window: IntSize): GuideBubbleContent {
+private fun guideBubble(sentence: String, next: GuideNext?, target: IntRect, keepClear: IntRect?, window: IntSize): GuideBubbleContent {
 	val density = LocalDensity.current
 	val direction = LocalLayoutDirection.current
 	val insets = WindowInsets.safeDrawing
@@ -293,7 +363,7 @@ private fun guideBubble(sentence: String, target: IntRect, keepClear: IntRect?, 
 		insets.getLeft(density, direction) + margin, insets.getTop(density) + margin,
 		window.width - insets.getRight(density, direction) - margin, window.height - insets.getBottom(density) - margin,
 	)
-	return remember(sentence, target, keepClear, area, density, locale, measurer) {
+	return remember(sentence, next, target, keepClear, area, density, locale, measurer) {
 		val gap = with(density) { BUBBLE_GAP.roundToPx() }
 		val maxWidth = with(density) { BUBBLE_MAX_WIDTH.roundToPx() }
 		val tailReach = with(density) { (BUBBLE_CORNER + GUIDE_TAIL_HALF).roundToPx() }
@@ -302,10 +372,18 @@ private fun guideBubble(sentence: String, target: IntRect, keepClear: IntRect?, 
 		val padding = with(density) { BUBBLE_VERTICAL.roundToPx() * 2 }
 		fun words(scale: Float, width: Int) = measureSentence(measurer, sentence, locale, scale, width - around)
 		val measured = mutableMapOf<IntSize, TextLayoutResult>()
-		fun sizeOf(text: TextLayoutResult) =
-			IntSize(text.usedWidth() + around, maxOf(minHeight, text.size.height + padding)).also { measured[it] = text }
+		fun lineWidth(text: String, style: TextStyle) = measurer.measure(text, style, softWrap = false, maxLines = 1).size.width
+		val nextWidth = if (next == null) 0 else with(density) {
+			lineWidth(next.progress, nextProgress) + lineWidth(next.label, nextLabel) + (BUBBLE_START * 2 + NEXT_PADDING * 2 + NEXT_END).roundToPx()
+		}
+		val nextHeight = if (next == null) 0 else minHeight
+		fun sizeOf(text: TextLayoutResult) = IntSize(
+			maxOf(text.usedWidth() + around, nextWidth), maxOf(minHeight, text.size.height + padding) + nextHeight,
+		).also { measured[it] = text }
 		for (scale in BUBBLE_TEXT_SCALES) {
-			val place = placeGuideBubble(area, target, keepClear, gap, maxWidth, tailReach) { words(scale, it)?.let(::sizeOf) } ?: continue
+			val place = placeGuideBubble(area, target, keepClear, gap, maxWidth, tailReach) { width ->
+				words(scale, width)?.let(::sizeOf)?.takeIf { it.width <= width }
+			} ?: continue
 			val text = measured.getValue(place.bounds.size)
 			return@remember GuideBubbleContent(text, text.usedWidth(), place)
 		}
@@ -385,6 +463,8 @@ private fun guideTail(bubble: IntRect, target: IntRect, side: GuideSide, density
 private val bubbleText = TextStyle(
 	color = Background1, fontSize = 16.sp, fontWeight = FontWeight.Bold, lineHeight = 1.3.em, lineBreak = phraseLineBreak,
 )
+private val nextProgress = TextStyle(color = Background1, fontSize = 13.sp)
+private val nextLabel = TextStyle(color = PlayPalette.firstPlayGuide, fontSize = 14.sp, fontWeight = FontWeight.Bold)
 private val BUBBLE_TEXT_SCALES = listOf(1f, 0.85f, 0.7f, 0.55f)
 private val BUBBLE_MAX_WIDTH = 320.dp
 private val BUBBLE_MARGIN = 8.dp
@@ -393,6 +473,10 @@ private val BUBBLE_START = 16.dp
 private val BUBBLE_VERTICAL = 10.dp
 private val BUBBLE_CORNER = 12.dp
 private val BUBBLE_CLOSE: Dp = 48.dp
+private val NEXT_PADDING = 14.dp
+private val NEXT_END = 10.dp
+/** Kept in sight around a target, for its ring. */
+private val GUIDE_SCROLL_ROOM = 12.dp
 private val GUIDE_RING = 3.dp
 private val GUIDE_TAIL_HALF = 8.dp
 private val GUIDE_ROUND_OUTSET = 4.dp

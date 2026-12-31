@@ -462,6 +462,7 @@
 	<string name="first_play_menu_help">연주 도움말</string>
 	<string name="first_play_menu_help_desc">소리가 안 날 때</string>
 	<string name="first_play_set_title">첫 연주 안내 다시 보기</string>
+	<string name="first_play_set_desc">다음에 곡을 열면 시작해요</string>
 
 	<string name="preview_name">미리듣기</string>
 	<string name="preview_playing">듣는 중</string>
@@ -476,6 +477,22 @@
 	<string name="first_play_phrase_done">잘했어요!</string>
 	<string name="first_play_phrase_keep">계속 연주</string>
 	<string name="first_play_phrase_more">다른 곡 찾기</string>
+	<string name="first_play_phrase_practice">연습 모드 알아보기</string>
+	<string name="first_play_tour_open_practice">메뉴를 열어 연습을 켜 보세요</string>
+	<string name="first_play_tour_practice">‘%1$s’을 눌러 보세요. 맞는 패드를 누를 때까지 기다려 주는 연습 모드예요</string>
+	<string name="first_play_tour_press">불이 켜진 패드를 누르면 다음으로 넘어가요</string>
+	<string name="first_play_tour_open_stop">연습을 끄려면 메뉴를 다시 여세요</string>
+	<string name="first_play_tour_stop">‘%1$s’을 한 번 더 누르면 연습이 꺼져요</string>
+	<string name="first_play_tour_open_more">메뉴에서 다른 기능도 살펴보세요</string>
+	<string name="first_play_tour_modes">‘%1$s’은 앱이 연주하고, ‘%2$s’는 누를 때에 맞춰 불을 켜 줘요</string>
+	<string name="first_play_tour_lights">패드 불빛을 켜고 꺼요</string>
+	<string name="first_play_tour_hide_ui">메뉴 버튼을 숨겨요. 뒤로 가기를 누르면 메뉴가 열려요</string>
+	<string name="first_play_tour_trace">누른 순서를 패드 위에 보여 줘요</string>
+	<string name="first_play_tour_record">누른 패드와 간격을 글로 복사해요. 소리는 담기지 않아요</string>
+	<string name="first_play_tour_chains">이 버튼을 누르면 패드 소리가 바뀌어요</string>
+	<string name="first_play_tour_library">받은 곡은 여기 있어요. 폴더로 나눠 담을 수도 있어요</string>
+	<string name="first_play_tour_settings">런치패드 연결과 테마는 설정에 있어요</string>
+	<string name="first_play_tour_next">다음</string>
 	<string name="store_listfail_title">팩 목록을 불러오지 못했어요</string>
 
 	<string name="set_restore_title">예전 팩 복구</string>

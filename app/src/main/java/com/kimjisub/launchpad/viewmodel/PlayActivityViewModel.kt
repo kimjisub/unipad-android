@@ -20,6 +20,7 @@ import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.diagnostics.PlayCrashKeys
 import com.kimjisub.launchpad.manager.ChannelManager
 import com.kimjisub.launchpad.manager.AppVisibility
+import com.kimjisub.launchpad.manager.FeatureStep
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.ChannelManager.Channel
@@ -113,6 +114,7 @@ class PlayActivityViewModel(
 		/** The top-row key that changes the play mode. */
 		const val MODE_KEY = 2
 		const val MODE_KEY_REFUSAL_MS = 500L
+		const val TOUR_AFTER_TIP_MS = 1_500L
 		const val VOLUME_LEVELS = 7
 
 		const val LOCKED_ALPHA = 0.3f
@@ -214,6 +216,14 @@ class PlayActivityViewModel(
 	/** How a new player starts a pack whose auto play opens simply enough; any other pack gets [firstPlayTip]. */
 	val firstPhrase = FirstPhrase(firstPlayGuide)
 
+	/** What follows the first phrase or tip. */
+	val tour = FeatureTour(firstPlayGuide)
+
+	/** What the tour points at now, or null for nothing. */
+	val tourPoint: FeatureTour.Point?
+		get() = if (autoMappingActive || firstPhrase.onScreen || firstPlayTip.visible) null
+		else tour.point(menuPage.takeIf { isOptionWindowVisible }, playMode, audioOutputLost)
+
 	/** The sounds are ready and the guide has not started yet. */
 	private var guideWaiting = false
 
@@ -224,6 +234,8 @@ class PlayActivityViewModel(
 	 */
 	private fun startFirstPlayGuide() {
 		if (!guideWaiting) return
+		// The first-pad tip was shown in an earlier session and left unpressed: the tour is what is left.
+		if (firstPlayGuide?.running == true && !firstPlayGuide.playTipDue) firstPlayGuide.firstPlayOver()
 		val presses = if (firstPlayGuide?.playTipDue != true || playMode != PlayMode.None) 0
 		else FirstPhrase.openingPresses(unipack.autoPlayTable?.elements.orEmpty(), chain.value, ::soundReady)
 		if (presses >= FirstPhrase.MIN_PRESSES) {
@@ -233,21 +245,57 @@ class PlayActivityViewModel(
 		guideWaiting = false
 		if (presses >= FirstPhrase.MIN_PRESSES && playMode == PlayMode.StepPractice) firstPhrase.begin(presses)
 		else firstPlayTip.start(::readySoundPad)
+		startTour()
+	}
+
+	/** Goes on with the tour once the first phrase or tip has left the screen. */
+	private fun startTour() {
+		if (guideWaiting || firstPhrase.onScreen || firstPlayTip.visible) return
+		tour.start(FeatureStep.entries.filter {
+			when (it) {
+				FeatureStep.PRACTICE, FeatureStep.MODES -> scbAutoPlay.visible && !scbAutoPlay.locked
+				FeatureStep.LIGHTS -> scbFeedbackLight.visible
+				FeatureStep.HIDE_UI -> true
+				FeatureStep.TRACE -> scbTraceLog.visible
+				FeatureStep.RECORD -> scbRecord.visible
+				FeatureStep.CHAINS -> unipack.chain > 1
+				FeatureStep.LIBRARY, FeatureStep.SETTINGS -> false
+			}
+		})
+	}
+
+	/** The tour's "next"; the last menu entry's leads back to the pads, where the chain buttons are. */
+	fun nextTourStep() {
+		tour.next()
+		if (tour.step == null || tour.step == FeatureStep.CHAINS) toggleOptionWindow(false)
 	}
 
 	/**
-	 * Step practice makes no sound by itself, so the phrase goes on where it was once the screen has the
+	 * Step practice makes no sound by itself, so the guided one goes on where it was once the screen has the
 	 * audio again: a screen reader takes it for every sentence it speaks.
 	 */
-	private fun resumeFirstPhrase() {
-		if (!firstPhrase.playing || interruptedMode != PlayMode.StepPractice || !screenVisible || audioOutputLost) return
+	private fun resumeGuidedPractice() {
+		if (!firstPhrase.playing && !tour.inPractice || interruptedMode != PlayMode.StepPractice || !screenVisible || audioOutputLost) return
 		interruptedMode = null
 		autoPlayRunner?.resumeAfterInterruption()
 	}
 
-	/** The phrase's close button and "keep playing": free play, with practice and its lights off. */
+	/** The phrase's close button: free play, with practice and its lights off, and no more of the guide. */
 	fun closeFirstPhrase() {
-		if (firstPhrase.playing) switchPlayMode(PlayMode.None) else firstPhrase.close()
+		firstPhrase.close()
+		switchPlayMode(PlayMode.None)
+	}
+
+	/** From the finished phrase's card on to the tour. */
+	fun startTourAfterPhrase() {
+		firstPhrase.leave()
+		startTour()
+	}
+
+	/** The finished phrase's other ways on: the tour's part on this screen is not shown. */
+	fun skipTourAfterPhrase() {
+		firstPhrase.leave()
+		tour.skip()
 	}
 
 	/**
@@ -488,7 +536,7 @@ class PlayActivityViewModel(
 	val audioFocusPolicy = AudioFocusPolicy(object : AudioFocusPolicy.Target {
 		override fun onFocusGained() {
 			audioFocusDenied = false
-			resumeFirstPhrase()
+			resumeGuidedPractice()
 		}
 		override fun pauseAutoPlay() {
 			suspendAutoPlay()
@@ -992,7 +1040,7 @@ class PlayActivityViewModel(
 				// A person's new press can request output; automatic input must stay suspended.
 				if (!audioFocusPolicy.hasFocus &&
 					(pressedBy != PlayTrigger.PAD || !acquirePlaybackAudio())) return
-				if (pressedBy == PlayTrigger.PAD) resumeFirstPhrase()
+				if (pressedBy == PlayTrigger.PAD) resumeGuidedPractice()
 				heldPads.getOrPut(x to y) { mutableSetOf() }.add(input)
 				playSession.playTriggered(pressedBy, source)
 				if (autoPlayRunner?.stepMode == true && interruptedMode == null) {
@@ -1002,6 +1050,7 @@ class PlayActivityViewModel(
 				if (pressedBy == PlayTrigger.PAD) notePressBeforeSound(x to y, input)
 				soundRunner?.soundOn(x, y, followWormhole = pressedBy != PlayTrigger.AUTOPLAY, owner = input)
 				if (pressedBy == PlayTrigger.PAD) firstPlayTip.padPressed(requestsSound)
+				if (requestsSound) startTourAfterTip()
 				if (scbRecord.isChecked()) {
 					val currTime = SystemClock.elapsedRealtime()
 					addLog("d ${currTime - recPrevEventMs}")
@@ -1034,6 +1083,14 @@ class PlayActivityViewModel(
 			Log.err("padTouch ArrayIndexOutOfBounds", e)
 		} catch (e: NullPointerException) {
 			Log.err("padTouch NullPointerException", e)
+		}
+	}
+
+	/** The tour lets the pressed pad's sound and lights play first. */
+	private fun startTourAfterTip() {
+		viewModelScope.launch {
+			delay(TOUR_AFTER_TIP_MS)
+			startTour()
 		}
 	}
 
@@ -1156,7 +1213,7 @@ class PlayActivityViewModel(
 		if (!bool) menuPage = MenuPage.MAIN
 		isOptionWindowVisible = bool
 		if (opening) {
-			if (firstPhrase.stage == FirstPhrase.Stage.DONE) firstPhrase.close()
+			if (firstPhrase.stage == FirstPhrase.Stage.DONE) startTourAfterPhrase()
 			// Cancel the gesture as well as its output so a held finger cannot slide onto another pad.
 			uiCallback?.cancelPadTouches()
 			controllerCancelledPads += controllerHeldPads
@@ -1226,9 +1283,11 @@ class PlayActivityViewModel(
 		}
 
 		firstPhrase.modeChanged(mode.takeIf { it != PlayMode.None })
+		tour.modeChanged(mode)
 		userPausedTimedPlayback = false
 		if (mode == PlayMode.None) {
 			stopPlayMode(runner)
+			startTour()
 			return
 		}
 
@@ -1247,6 +1306,7 @@ class PlayActivityViewModel(
 		}
 		// Only auto play ends the first-pad tip; in the practice modes the person still presses the pads.
 		if (mode == PlayMode.AutoPlay) firstPlayTip.autoPlayStarted()
+		startTour()
 		refreshWatermark()
 	}
 
@@ -1517,7 +1577,9 @@ class PlayActivityViewModel(
 				override fun onStepPadPlayed(x: Int, y: Int) {
 					viewModelScope.launch {
 						val runner = created
-						if (runner != null && runner === autoPlayRunner && firstPhrase.padPlayed()) stopPlayMode(runner, keepPressedLights = true)
+						if (runner == null || runner !== autoPlayRunner) return@launch
+						tour.padPlayed()
+						if (firstPhrase.padPlayed()) stopPlayMode(runner, keepPressedLights = true)
 					}
 				}
 
@@ -1550,6 +1612,8 @@ class PlayActivityViewModel(
 						// Completion may have been queued before the same runner was restarted.
 						if (runner !== autoPlayRunner || runGeneration != runner.runGeneration) return@launch
 						firstPhrase.modeChanged(null)
+						tour.modeChanged(PlayMode.None)
+						startTour()
 						releaseAutoPlayPads()
 						interruptedMode = null
 						userPausedTimedPlayback = false
@@ -1624,7 +1688,7 @@ class PlayActivityViewModel(
 	}
 
 	override fun onCleared() {
-		firstPhrase.close()
+		firstPhrase.leave()
 		playSession.ended()
 		autoPlayRunner?.stop()
 		ledRunner?.stop()

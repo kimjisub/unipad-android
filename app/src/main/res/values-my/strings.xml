@@ -375,6 +375,7 @@
 	<string name="first_play_menu_help">တီးခတ်ခြင်း အကူအညီ</string>
 	<string name="first_play_menu_help_desc">အသံမထွက်သည့်အခါ</string>
 	<string name="first_play_set_title">ပထမဆုံး တီးခတ်ခြင်း လမ်းညွှန်ကို ထပ်ပြရန်</string>
+	<string name="first_play_set_desc">နောက်တစ်ကြိမ် သီချင်းဖွင့်လျှင် စတင်မည်</string>
 
 	<string name="preview_name">အစမ်းနားထောင်ရန်</string>
 	<string name="preview_playing">ဖွင့်နေသည်</string>
@@ -389,6 +390,22 @@
 	<string name="first_play_phrase_done">တော်ပါတယ်!</string>
 	<string name="first_play_phrase_keep">ဆက်တီးရန်</string>
 	<string name="first_play_phrase_more">အခြားသီချင်း ရှာရန်</string>
+	<string name="first_play_phrase_practice">လေ့ကျင့်မုဒ် စမ်းကြည့်ရန်</string>
+	<string name="first_play_tour_open_practice">လေ့ကျင့်ရန် မီနူးကို ဖွင့်ပါ</string>
+	<string name="first_play_tour_practice">“%1$s” ကို နှိပ်ပါ။ မှန်သော ပက်ဒ်ကို စောင့်ပေးသည့် လေ့ကျင့်မုဒ် ဖြစ်သည်</string>
+	<string name="first_play_tour_press">ရှေ့ဆက်ရန် မီးလင်းနေသော ပက်ဒ်ကို နှိပ်ပါ</string>
+	<string name="first_play_tour_open_stop">လေ့ကျင့်ခြင်း ရပ်ရန် မီနူးကို ထပ်ဖွင့်ပါ</string>
+	<string name="first_play_tour_stop">လေ့ကျင့်ခြင်း ပိတ်ရန် “%1$s” ကို ထပ်နှိပ်ပါ</string>
+	<string name="first_play_tour_open_more">အခြားလုပ်ဆောင်ချက်များကို မီနူးတွင် ကြည့်ပါ</string>
+	<string name="first_play_tour_modes">“%1$s” က သီချင်းကို တီးပေးပြီး “%2$s” က နှိပ်ရမည့်အချိန်တွင် မီးလင်းပေးသည်</string>
+	<string name="first_play_tour_lights">ပက်ဒ်မီးများကို ဖွင့် သို့မဟုတ် ပိတ်ပါ</string>
+	<string name="first_play_tour_hide_ui">မီနူးခလုတ်ကို ဖျောက်သည်။ နောက်သို့ နှိပ်လျှင် မီနူး ပွင့်သည်</string>
+	<string name="first_play_tour_trace">နှိပ်ခဲ့သော အစဉ်ကို ပက်ဒ်ပေါ်တွင် ပြသည်</string>
+	<string name="first_play_tour_record">နှိပ်ချက်နှင့် အချိန်ကို စာသားအဖြစ် ကူးယူသည်။ အသံ မပါပါ</string>
+	<string name="first_play_tour_chains">ဤခလုတ်များက ပက်ဒ်အသံများကို ပြောင်းပေးသည်</string>
+	<string name="first_play_tour_library">သင့်သီချင်းများ ဤနေရာတွင် ရှိပြီး ဖိုင်တွဲခွဲနိုင်သည်</string>
+	<string name="first_play_tour_settings">Launchpad ချိတ်ရန်နှင့် အပြင်အဆင် ပြောင်းရန် ဆက်တင်သို့ သွားပါ</string>
+	<string name="first_play_tour_next">ရှေ့သို့</string>
 	<string name="store_listfail_title">pack စာရင်းကို ဖွင့်၍ မရပါ</string>
 
 	<string name="set_restore_title">ပက်ကေ့ချ်များ ပြန်ယူရန်</string>

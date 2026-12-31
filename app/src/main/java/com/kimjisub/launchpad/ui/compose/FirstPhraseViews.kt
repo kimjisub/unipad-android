@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -89,9 +90,12 @@ fun FirstPhraseProgress(phrase: FirstPhrase, wide: Boolean, onClose: () -> Unit)
 	else Column(shape.widthIn(min = 48.dp).padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
 }
 
-/** The end of the phrase, a card over the dimmed play screen: two ways on. The pads around it can still be played. */
+/**
+ * The end of the phrase, a card over the dimmed play screen: on to practice mode, or straight to playing or
+ * the store. The pads around it can still be played.
+ */
 @Composable
-fun FirstPhraseDone(onKeep: () -> Unit, onFindSongs: () -> Unit) = GuideScale {
+fun FirstPhraseDone(onPractice: () -> Unit, onKeep: () -> Unit, onFindSongs: () -> Unit) = GuideScale {
 	val dim = remember { Animatable(0f) }
 	LaunchedEffect(Unit) { dim.animateTo(1f, tween(GUIDE_FADE_MS)) }
 	Box(
@@ -122,10 +126,13 @@ fun FirstPhraseDone(onKeep: () -> Unit, onFindSongs: () -> Unit) = GuideScale {
 				Icon(painterResource(R.drawable.sym_check), null, tint = PlayPalette.firstPlayStep, modifier = Modifier.size(28.dp))
 				WholeWordsText(title, textModifier = Modifier.semantics { heading() }, style = phraseTitle)
 			}
-			Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-				val half = Modifier.weight(1f).fillMaxHeight()
-				PhraseAction(R.string.first_play_phrase_keep, BrandOrange, OnBrandOrange, "phrase_keep", onKeep, half)
-				PhraseAction(R.string.first_play_phrase_more, DarkSurfaceHighest, Color.White, "phrase_more", onFindSongs, half)
+			Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+				PhraseAction(R.string.first_play_phrase_practice, BrandOrange, OnBrandOrange, "phrase_practice", onPractice, Modifier.fillMaxWidth())
+				Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+					val half = Modifier.weight(1f).fillMaxHeight()
+					PhraseAction(R.string.first_play_phrase_keep, DarkSurfaceHighest, Color.White, "phrase_keep", onKeep, half)
+					PhraseAction(R.string.first_play_phrase_more, DarkSurfaceHighest, Color.White, "phrase_more", onFindSongs, half)
+				}
 			}
 		}
 	}

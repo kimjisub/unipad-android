@@ -383,6 +383,7 @@
 	<string name="first_play_menu_help">Trợ giúp khi chơi</string>
 	<string name="first_play_menu_help_desc">Khi không có âm thanh</string>
 	<string name="first_play_set_title">Hiện lại mẹo chơi lần đầu</string>
+	<string name="first_play_set_desc">Bắt đầu khi bạn mở bài tiếp theo</string>
 
 	<string name="preview_name">Nghe thử</string>
 	<string name="preview_playing">Đang phát</string>
@@ -397,6 +398,22 @@
 	<string name="first_play_phrase_done">Chơi hay lắm!</string>
 	<string name="first_play_phrase_keep">Chơi tiếp</string>
 	<string name="first_play_phrase_more">Tìm bài khác</string>
+	<string name="first_play_phrase_practice">Thử chế độ luyện tập</string>
+	<string name="first_play_tour_open_practice">Mở menu để bật luyện tập</string>
+	<string name="first_play_tour_practice">Chạm “%1$s”, chế độ luyện tập chờ bạn bấm đúng pad</string>
+	<string name="first_play_tour_press">Chạm vào pad đang sáng để đi tiếp</string>
+	<string name="first_play_tour_open_stop">Muốn dừng luyện tập, hãy mở lại menu</string>
+	<string name="first_play_tour_stop">Chạm “%1$s” lần nữa để tắt luyện tập</string>
+	<string name="first_play_tour_open_more">Mở menu để xem các tính năng khác</string>
+	<string name="first_play_tour_modes">“%1$s” chơi bài thay bạn, còn “%2$s” bật sáng pad khi đến lúc bấm</string>
+	<string name="first_play_tour_lights">Bật hoặc tắt đèn của pad tại đây</string>
+	<string name="first_play_tour_hide_ui">Ẩn nút menu; bấm Quay lại để mở menu</string>
+	<string name="first_play_tour_trace">Hiện thứ tự các pad bạn đã bấm</string>
+	<string name="first_play_tour_record">Sao chép các lần bấm và nhịp thành văn bản, không có âm thanh</string>
+	<string name="first_play_tour_chains">Các nút này đổi âm thanh của pad</string>
+	<string name="first_play_tour_library">Bài của bạn ở đây và có thể xếp vào thư mục</string>
+	<string name="first_play_tour_settings">Kết nối Launchpad hoặc đổi giao diện trong Cài đặt</string>
+	<string name="first_play_tour_next">Tiếp</string>
 	<string name="store_listfail_title">Không tải được danh sách pack</string>
 
 	<string name="set_restore_title">Khôi phục gói</string>

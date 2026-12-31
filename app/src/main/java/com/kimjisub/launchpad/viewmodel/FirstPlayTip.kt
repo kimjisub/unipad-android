@@ -52,7 +52,7 @@ class FirstPlayTip(private val guide: FirstPlayGuide?) {
 
 	/**
 	 * A person pressed a pad on the screen or the controller. Only a press that [requestedSound]
-	 * folds the tip, ends the guide and counts as a direct press; a pad without a sound leaves it all as it was.
+	 * folds the tip and counts as a direct press, which ends the first play; a pad without a sound leaves it all as it was.
 	 */
 	fun padPressed(requestedSound: Boolean) {
 		if (!visible || !requestedSound) return
@@ -60,10 +60,10 @@ class FirstPlayTip(private val guide: FirstPlayGuide?) {
 		fold()
 	}
 
-	/** Auto play was turned on: the tip folds and the guide ends, without counting a direct press. */
+	/** Auto play was turned on: the tip folds and the first play is over, without counting a direct press. */
 	fun autoPlayStarted() {
 		if (!visible) return
-		guide?.end()
+		guide?.firstPlayOver()
 		fold()
 	}
 

@@ -8,9 +8,11 @@ import com.kimjisub.launchpad.audio.AudioInspection
 import com.kimjisub.launchpad.audio.OboeAudioEngine
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.manager.ChannelManager.Channel
+import com.kimjisub.launchpad.manager.FeatureStep
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
+import com.kimjisub.launchpad.viewmodel.FeatureTour.Point
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -56,6 +58,7 @@ class PlayActivityViewModelFirstPhraseTest {
 		override var ended = false
 		override var playTipShown = false
 		override var directPressRequestedSound = false
+		override var tour: String? = null
 	}
 
 	/** A pack whose auto play presses [pads] (row, column from 1), [together] at a time, 200 ms apart. */
@@ -75,6 +78,7 @@ class PlayActivityViewModelFirstPhraseTest {
 		vm = PlayActivityViewModel(mockk<UnipackRepository>(relaxed = true), UsageAnalytics { _, _ -> }, Engine(), firstPlayGuide = guide)
 		vm.unipack = UniPackFolder(folder).load().loadDetail()
 		vm.initState()
+		vm.setupCheckBoxVisibility()
 		vm.setupCheckBoxListeners()
 		vm.screenVisible = visible
 		vm.initPlayback()
@@ -141,8 +145,111 @@ class PlayActivityViewModelFirstPhraseTest {
 		until("the phrase did not end") { vm.firstPhrase.stage == FirstPhrase.Stage.DONE }
 		assertFreePlay()
 		assertTrue(guide.directPressCounted)
-		vm.closeFirstPhrase()
+		vm.skipTourAfterPhrase()
 		assertFalse(vm.firstPhrase.onScreen)
+		assertEquals(null, vm.tourPoint)
+		assertEquals("The main screen's part is left", FeatureStep.LIBRARY, guide.tour)
+	}
+
+	private fun finishPhrase(presses: Int = 12) {
+		song.take(presses).forEach { awaitLit(it); press(it) }
+		until("the phrase did not end") { vm.firstPhrase.stage == FirstPhrase.Stage.DONE }
+	}
+
+	@Test fun theTourTurnsPracticeOnFromTheMenuAndOffAgain() {
+		open(song)
+		finishPhrase()
+		assertEquals("The card stands over the tour", null, vm.tourPoint)
+		vm.startTourAfterPhrase()
+		assertEquals(Point.OPEN_FOR_PRACTICE, vm.tourPoint)
+		vm.toggleOptionWindow(true)
+		assertEquals(Point.CHOOSE_PRACTICE, vm.tourPoint)
+		vm.switchPlayMode(PlayMode.StepPractice)
+		vm.toggleOptionWindow(false)
+		repeat(FeatureTour.PRACTICE_PRESSES) { step ->
+			awaitLit(song[step])
+			assertEquals(Point.PRESS, vm.tourPoint)
+			press(song[step])
+		}
+		until("the way to turn it off did not follow") { vm.tourPoint == Point.OPEN_TO_STOP }
+		assertFalse("The finished phrase came back", vm.firstPhrase.onScreen)
+		vm.toggleOptionWindow(true)
+		assertEquals(Point.STOP_PRACTICE, vm.tourPoint)
+		vm.switchPlayMode(PlayMode.StepPractice)
+		assertFreePlay()
+		assertEquals(Point.FEATURE, vm.tourPoint)
+		val before = listOf(vm.scbFeedbackLight, vm.scbLed, vm.scbHideUI, vm.scbTraceLog, vm.scbRecord).map { it.checked }
+		repeat(vm.tour.position.second) { assertEquals(it + 1, vm.tour.position.first); vm.nextTourStep() }
+		assertEquals("Reading about them switched something", before,
+			listOf(vm.scbFeedbackLight, vm.scbLed, vm.scbHideUI, vm.scbTraceLog, vm.scbRecord).map { it.checked })
+		assertFalse(vm.isOptionWindowVisible)
+		assertEquals(null, vm.tourPoint)
+		assertEquals(FeatureStep.LIBRARY, guide.tour)
+	}
+
+	@Test fun theMenuOpenedOverTheFinishedPhraseLeadsToPractice() {
+		open(song)
+		finishPhrase()
+		vm.toggleOptionWindow(true)
+		assertFalse(vm.firstPhrase.onScreen)
+		assertEquals(Point.CHOOSE_PRACTICE, vm.tourPoint)
+	}
+
+	@Test fun aSongThatEndsWhilePractisingGoesOnToTheOtherEntries() {
+		open(song.take(4))
+		finishPhrase(presses = 4)
+		vm.startTourAfterPhrase()
+		vm.switchPlayMode(PlayMode.StepPractice)
+		song.take(4).forEach { awaitLit(it); press(it) }
+		until("practice did not end with the song") { vm.playMode == PlayMode.None }
+		assertEquals(Point.OPEN_FOR_FEATURES, vm.tourPoint)
+	}
+
+	@Test fun thePractisedPadStaysTheNextOneThroughAnInterruption() {
+		open(song)
+		finishPhrase()
+		vm.startTourAfterPhrase()
+		vm.switchPlayMode(PlayMode.StepPractice)
+		awaitLit(song[0])
+		vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+		main.runAll()
+		assertEquals(Point.PRESS, vm.tourPoint)
+		vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+		awaitLit(song[0])
+	}
+
+	@Test fun closingTheTourLeavesThePractisingAlone() {
+		open(song)
+		finishPhrase()
+		vm.startTourAfterPhrase()
+		vm.switchPlayMode(PlayMode.StepPractice)
+		vm.tour.close()
+		assertEquals(null, vm.tourPoint)
+		assertEquals(PlayMode.StepPractice, vm.playMode)
+		assertEquals(null, guide.tour)
+	}
+
+	@Test fun closingThePhraseEndsTheTourTooButChoosingAModeDoesNot() {
+		open(song)
+		awaitLit(song[0])
+		vm.closeFirstPhrase()
+		assertEquals(null, guide.tour)
+		guide.showAgain()
+		open(song)
+		awaitLit(song[0])
+		vm.switchPlayMode(PlayMode.StepPractice)
+		main.runAll()
+		assertEquals(Point.OPEN_FOR_PRACTICE, vm.tourPoint)
+	}
+
+	@Test fun aPackThatGetsTheFirstPadTipGoesOnToTheTourAfterItsPress() {
+		open(emptyList())
+		assertEquals(null, vm.tourPoint)
+		press(8 to 8)
+		assertFalse(vm.firstPlayTip.visible)
+		assertEquals("The tour cut into the press", null, vm.tourPoint)
+		until("the tour did not follow the tip") { vm.tourPoint == Point.OPEN_FOR_FEATURES }
+		assertEquals("The pack has no auto play", FeatureStep.LIGHTS, vm.tour.step)
 	}
 
 	@Test fun aWrongPadDoesNotMoveThePhrase() {
@@ -179,6 +286,8 @@ class PlayActivityViewModelFirstPhraseTest {
 		assertFalse(vm.firstPhrase.onScreen)
 		assertEquals(PlayMode.AutoPlay, vm.playMode)
 		assertFalse(guide.running)
+		assertEquals("The tour waits for the song", null, vm.tourPoint)
+		assertEquals(FeatureStep.PRACTICE, vm.tour.step)
 	}
 
 	@Test fun afterAnInterruptionItGoesOnFromTheSamePad() {

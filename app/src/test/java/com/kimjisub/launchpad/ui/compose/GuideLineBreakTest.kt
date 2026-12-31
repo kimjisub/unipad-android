@@ -62,6 +62,9 @@ class GuideLineBreakTest {
 			"first_play_store_title",
 			"first_play_store_get",
 			"first_play_store_play",
+			"first_play_tour_press",
+			"first_play_tour_trace",
+			"first_play_tour_library",
 		)
 	}
 }

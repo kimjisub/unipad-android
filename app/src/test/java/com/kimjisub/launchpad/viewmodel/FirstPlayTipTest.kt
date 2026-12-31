@@ -15,6 +15,7 @@ class FirstPlayTipTest {
 		override var ended = true
 		override var playTipShown = false
 		override var directPressRequestedSound = false
+		override var tour: String? = null
 	}
 
 	private val store = MemoryStore()

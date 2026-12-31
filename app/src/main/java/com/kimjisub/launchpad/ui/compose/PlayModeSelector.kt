@@ -41,6 +41,7 @@ class PlayModeOption(
 	val color: Color,
 	val selected: Boolean,
 	val unavailableReason: String? = null,
+	val modifier: Modifier = Modifier,
 	val onSelect: () -> Unit,
 )
 
@@ -95,6 +96,7 @@ fun PlayModeSelector(options: List<PlayModeOption>, textColor: Color, fillColor:
 private fun Option(option: PlayModeOption, textColor: Color, modifier: Modifier, maxLines: Int, labelStyle: TextStyle) {
 	Box(
 		modifier = modifier
+			.then(option.modifier)
 			.background(if (option.selected) option.color else Color.Transparent, RoundedCornerShape(8.dp))
 			.focusRing()
 			.selectable(selected = option.selected, enabled = option.unavailableReason == null, role = Role.Button, onClick = option.onSelect)

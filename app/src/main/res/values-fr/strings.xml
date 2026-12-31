@@ -385,6 +385,7 @@
 	<string name="first_play_menu_help">Aide pour jouer</string>
 	<string name="first_play_menu_help_desc">En l\'absence de son</string>
 	<string name="first_play_set_title">Revoir les conseils de première utilisation</string>
+	<string name="first_play_set_desc">Commence à la prochaine ouverture d\'un morceau</string>
 
 	<string name="preview_name">Aperçu</string>
 	<string name="preview_playing">Lecture en cours</string>
@@ -399,6 +400,22 @@
 	<string name="first_play_phrase_done">Bien joué !</string>
 	<string name="first_play_phrase_keep">Continuer à jouer</string>
 	<string name="first_play_phrase_more">Trouver un autre morceau</string>
+	<string name="first_play_phrase_practice">Essayer le mode d\'entraînement</string>
+	<string name="first_play_tour_open_practice">Ouvrez le menu pour activer l\'entraînement</string>
+	<string name="first_play_tour_practice">Touchez « %1$s », le mode d\'entraînement qui attend le bon pad</string>
+	<string name="first_play_tour_press">Touchez le pad allumé pour avancer</string>
+	<string name="first_play_tour_open_stop">Pour arrêter, ouvrez à nouveau le menu</string>
+	<string name="first_play_tour_stop">Touchez encore « %1$s » pour arrêter l\'entraînement</string>
+	<string name="first_play_tour_open_more">Ouvrez le menu pour découvrir le reste</string>
+	<string name="first_play_tour_modes">« %1$s » joue le morceau pour vous, « %2$s » allume chaque pad au bon moment</string>
+	<string name="first_play_tour_lights">Allume ou éteint les lumières des pads</string>
+	<string name="first_play_tour_hide_ui">Masque le bouton du menu ; Retour ouvre le menu</string>
+	<string name="first_play_tour_trace">Montre l\'ordre dans lequel vous avez joué</string>
+	<string name="first_play_tour_record">Copie vos frappes et leur rythme en texte, sans le son</string>
+	<string name="first_play_tour_chains">Ces boutons changent les sons des pads</string>
+	<string name="first_play_tour_library">Vos morceaux sont ici ; vous pouvez les classer en dossiers</string>
+	<string name="first_play_tour_settings">Connectez un Launchpad ou changez de thème dans les Paramètres</string>
+	<string name="first_play_tour_next">Suivant</string>
 	<string name="store_listfail_title">Impossible de charger la liste des packs</string>
 
 	<string name="set_restore_title">Récupérer des packs</string>

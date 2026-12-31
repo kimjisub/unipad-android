@@ -383,6 +383,7 @@
 	<string name="first_play_menu_help">Bantuan bermain</string>
 	<string name="first_play_menu_help_desc">Jika tiada bunyi</string>
 	<string name="first_play_set_title">Tunjukkan semula tip main kali pertama</string>
+	<string name="first_play_set_desc">Bermula apabila anda membuka lagu seterusnya</string>
 
 	<string name="preview_name">Pratonton</string>
 	<string name="preview_playing">Sedang dimainkan</string>
@@ -397,6 +398,22 @@
 	<string name="first_play_phrase_done">Permainan hebat!</string>
 	<string name="first_play_phrase_keep">Terus bermain</string>
 	<string name="first_play_phrase_more">Cari lagu lain</string>
+	<string name="first_play_phrase_practice">Cuba mod latihan</string>
+	<string name="first_play_tour_open_practice">Buka menu untuk menghidupkan latihan</string>
+	<string name="first_play_tour_practice">Ketik “%1$s”, mod latihan yang menunggu pad yang betul</string>
+	<string name="first_play_tour_press">Ketik pad yang menyala untuk teruskan</string>
+	<string name="first_play_tour_open_stop">Untuk berhenti berlatih, buka menu semula</string>
+	<string name="first_play_tour_stop">Ketik “%1$s” sekali lagi untuk mematikan latihan</string>
+	<string name="first_play_tour_open_more">Buka menu untuk melihat ciri lain</string>
+	<string name="first_play_tour_modes">“%1$s” memainkan lagu untuk anda, “%2$s” menyalakan pad apabila tiba masa menekan</string>
+	<string name="first_play_tour_lights">Hidupkan atau matikan lampu pad di sini</string>
+	<string name="first_play_tour_hide_ui">Menyembunyikan butang menu; butang Kembali membuka menu</string>
+	<string name="first_play_tour_trace">Menunjukkan urutan pad yang anda tekan</string>
+	<string name="first_play_tour_record">Menyalin tekanan dan jaraknya sebagai teks, tanpa bunyi</string>
+	<string name="first_play_tour_chains">Butang ini menukar bunyi pad</string>
+	<string name="first_play_tour_library">Lagu anda ada di sini dan boleh disusun dalam folder</string>
+	<string name="first_play_tour_settings">Sambungkan Launchpad atau tukar tema dalam Tetapan</string>
+	<string name="first_play_tour_next">Seterusnya</string>
 	<string name="store_listfail_title">Tidak dapat memuatkan senarai pack</string>
 
 	<string name="set_restore_title">Pulihkan pek</string>

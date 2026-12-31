@@ -64,6 +64,8 @@ import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
 import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.tool.splitties.browse
+import com.kimjisub.launchpad.manager.FeatureStep
+import com.kimjisub.launchpad.ui.compose.GuideNext
 import com.kimjisub.launchpad.ui.compose.GuideOverlay
 import com.kimjisub.launchpad.ui.compose.GuideStep
 import com.kimjisub.launchpad.ui.compose.GuideTarget
@@ -77,7 +79,9 @@ import com.kimjisub.launchpad.ui.compose.StorePackAction
 import com.kimjisub.launchpad.ui.compose.StorePackInfoPanel
 import com.kimjisub.launchpad.ui.compose.StoreSummaryPanel
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
+import com.kimjisub.launchpad.ui.compose.MainTab
 import com.kimjisub.launchpad.ui.compose.guideTarget
+import com.kimjisub.launchpad.ui.compose.guideTargetsInSight
 import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
 import com.kimjisub.launchpad.viewmodel.StoreGuideStep
@@ -258,7 +262,8 @@ internal fun StoreContent(
 
 /** What [StoreGuide] points at, and the two actions under an empty library's list, which it keeps clear. */
 internal class StoreGuideTargets {
-	val tab = GuideTarget()
+	val tabs = MainTab.entries.associateWith { GuideTarget() }
+	val tab = tabs.getValue(MainTab.STORE)
 	val footer = GuideTarget()
 	val list = GuideTarget()
 	val action = GuideTarget()
@@ -289,6 +294,28 @@ internal fun StoreGuide(step: StoreGuideStep?, targets: StoreGuideTargets, onClo
 			keepClear = targets.footer.bounds.takeIf { step == StoreGuideStep.OPEN },
 		),
 		onClose = onClose,
+	)
+}
+
+/** The tour's last steps, on the rail's tabs: what the app does outside the play screen. */
+@Composable
+internal fun MainTour(step: FeatureStep?, targets: StoreGuideTargets, onNext: () -> Unit, onClose: () -> Unit) {
+	val tab = targets.tabs.getValue(if (step == FeatureStep.SETTINGS) MainTab.SETTINGS else MainTab.LIBRARY)
+	val bounds = if (guideTargetsInSight(step, listOf(tab))) tab.bounds else null
+	BackHandler(enabled = bounds != null, onBack = onClose)
+	GuideOverlay(
+		step = if (step == null || bounds == null) null else GuideStep(
+			targets = listOf(bounds),
+			text = stringResource(if (step == FeatureStep.SETTINGS) R.string.first_play_tour_settings else R.string.first_play_tour_library),
+			next = FeatureStep.mainScreen.let { all ->
+				GuideNext(
+					"${all.indexOf(step) + 1}/${all.size}",
+					stringResource(if (step == all.last()) R.string.transfer_done else R.string.first_play_tour_next),
+				)
+			},
+		),
+		onClose = onClose,
+		onNext = onNext,
 	)
 }
 

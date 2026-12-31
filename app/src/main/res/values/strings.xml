@@ -475,6 +475,7 @@
 	<string name="first_play_menu_help">Playing help</string>
 	<string name="first_play_menu_help_desc">If there\'s no sound</string>
 	<string name="first_play_set_title">Show first-play tips again</string>
+	<string name="first_play_set_desc">Starts when you next open a song</string>
 
 	<string name="preview_name">Preview</string>
 	<string name="preview_playing">Playing</string>
@@ -489,6 +490,22 @@
 	<string name="first_play_phrase_done">Nice playing!</string>
 	<string name="first_play_phrase_keep">Keep playing</string>
 	<string name="first_play_phrase_more">Find another song</string>
+	<string name="first_play_phrase_practice">Try practice mode</string>
+	<string name="first_play_tour_open_practice">Open the menu to turn on practice</string>
+	<string name="first_play_tour_practice">Tap “%1$s”, the practice mode that waits for the right pad</string>
+	<string name="first_play_tour_press">Tap the glowing pad to move on</string>
+	<string name="first_play_tour_open_stop">To stop practicing, open the menu again</string>
+	<string name="first_play_tour_stop">Tap “%1$s” again to turn practice off</string>
+	<string name="first_play_tour_open_more">Open the menu to see what else you can do</string>
+	<string name="first_play_tour_modes">“%1$s” plays the song for you, and “%2$s” lights each pad when it’s time to press</string>
+	<string name="first_play_tour_lights">Turn the pad lights on or off here</string>
+	<string name="first_play_tour_hide_ui">Hides the menu button, and Back opens the menu</string>
+	<string name="first_play_tour_trace">Shows the order you pressed the pads in</string>
+	<string name="first_play_tour_record">Copies your presses and timing as text, without sound</string>
+	<string name="first_play_tour_chains">These buttons switch the pads to another set of sounds</string>
+	<string name="first_play_tour_library">Your songs are here, and you can sort them into folders</string>
+	<string name="first_play_tour_settings">Connect a Launchpad or change the theme in Settings</string>
+	<string name="first_play_tour_next">Next</string>
 	<string name="store_listfail_title">Couldn\'t load the pack list</string>
 
 	<string name="set_restore_title">Recover packs</string>

@@ -383,6 +383,7 @@
 	<string name="first_play_menu_help">演奏のヘルプ</string>
 	<string name="first_play_menu_help_desc">音が出ないとき</string>
 	<string name="first_play_set_title">初めての演奏ガイドをもう一度表示</string>
+	<string name="first_play_set_desc">次に曲を開くと始まります</string>
 
 	<string name="preview_name">試聴</string>
 	<string name="preview_playing">再生中</string>
@@ -397,6 +398,22 @@
 	<string name="first_play_phrase_done">いい演奏です！</string>
 	<string name="first_play_phrase_keep">演奏を続ける</string>
 	<string name="first_play_phrase_more">ほかの曲を探す</string>
+	<string name="first_play_phrase_practice">練習モードを試す</string>
+	<string name="first_play_tour_open_practice">メニューを開いて練習をオンにしましょう</string>
+	<string name="first_play_tour_practice">「%1$s」をタップ。正しいパッドを押すまで待つ練習モードです</string>
+	<string name="first_play_tour_press">光っているパッドを押すと次へ進みます</string>
+	<string name="first_play_tour_open_stop">練習をやめるには、もう一度メニューを開きます</string>
+	<string name="first_play_tour_stop">「%1$s」をもう一度タップすると練習が終わります</string>
+	<string name="first_play_tour_open_more">メニューでほかの機能も見てみましょう</string>
+	<string name="first_play_tour_modes">「%1$s」はアプリが演奏し、「%2$s」は押すタイミングで光ります</string>
+	<string name="first_play_tour_lights">パッドの光をオン・オフします</string>
+	<string name="first_play_tour_hide_ui">メニューボタンを隠します。戻る操作でメニューが開きます</string>
+	<string name="first_play_tour_trace">押した順番をパッドに表示します</string>
+	<string name="first_play_tour_record">押したパッドと間隔を文字でコピーします。音は入りません</string>
+	<string name="first_play_tour_chains">このボタンでパッドの音が切り替わります</string>
+	<string name="first_play_tour_library">曲はここにあります。フォルダーに分けられます</string>
+	<string name="first_play_tour_settings">Launchpadの接続とテーマは設定にあります</string>
+	<string name="first_play_tour_next">次へ</string>
 	<string name="store_listfail_title">パックの一覧を読み込めませんでした</string>
 
 	<string name="set_restore_title">以前のパックを復元</string>

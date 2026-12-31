@@ -373,6 +373,7 @@
 	<string name="first_play_menu_help">Tulong sa pagtugtog</string>
 	<string name="first_play_menu_help_desc">Kapag walang tunog</string>
 	<string name="first_play_set_title">Ipakita muli ang mga tip sa unang pagtugtog</string>
+	<string name="first_play_set_desc">Magsisimula sa susunod na magbukas ka ng kanta</string>
 
 	<string name="preview_name">Silipin</string>
 	<string name="preview_playing">Tumutugtog</string>
@@ -387,6 +388,22 @@
 	<string name="first_play_phrase_done">Ang galing!</string>
 	<string name="first_play_phrase_keep">Tumugtog pa</string>
 	<string name="first_play_phrase_more">Humanap ng ibang kanta</string>
+	<string name="first_play_phrase_practice">Subukan ang pagsasanay</string>
+	<string name="first_play_tour_open_practice">Buksan ang menu para simulan ang pagsasanay</string>
+	<string name="first_play_tour_practice">I-tap ang “%1$s”, ang pagsasanay na naghihintay sa tamang pad</string>
+	<string name="first_play_tour_press">I-tap ang umiilaw na pad para magpatuloy</string>
+	<string name="first_play_tour_open_stop">Para itigil ang pagsasanay, buksan ulit ang menu</string>
+	<string name="first_play_tour_stop">I-tap ulit ang “%1$s” para itigil ang pagsasanay</string>
+	<string name="first_play_tour_open_more">Buksan ang menu para makita ang iba pang magagawa</string>
+	<string name="first_play_tour_modes">Ang “%1$s” ang tutugtog para sa iyo; pinapailaw ng “%2$s” ang pad kapag oras nang pindutin</string>
+	<string name="first_play_tour_lights">Buksan o patayin dito ang mga ilaw ng pad</string>
+	<string name="first_play_tour_hide_ui">Itinatago ang button ng menu; Back ang magbubukas ng menu</string>
+	<string name="first_play_tour_trace">Ipinapakita kung alin ang inuna mong pindutin</string>
+	<string name="first_play_tour_record">Kinokopya bilang text ang mga pindot at pagitan, walang tunog</string>
+	<string name="first_play_tour_chains">Pinapalitan ng mga button na ito ang tunog ng mga pad</string>
+	<string name="first_play_tour_library">Nandito ang mga kanta mo, at puwedeng ayusin sa mga folder</string>
+	<string name="first_play_tour_settings">Ikonekta ang Launchpad o palitan ang tema sa Setting</string>
+	<string name="first_play_tour_next">Susunod</string>
 	<string name="store_listfail_title">Hindi ma-load ang listahan ng packs</string>
 
 	<string name="set_restore_title">Ibalik ang mga pack</string>
