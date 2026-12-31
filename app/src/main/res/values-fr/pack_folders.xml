@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">Packs</string>
+	<string name="folders_all">Tous les packs</string>
+	<string name="folders_unfiled">Sans dossier</string>
+	<string name="folders_section">Dossiers</string>
+	<string name="folders_create">Créer un dossier</string>
+	<string name="folders_back">Liste des dossiers</string>
+	<string name="folders_empty">Aucun pack pour le moment</string>
+	<string name="folders_choose_packs">Choisir des packs</string>
+	<string name="folders_select_packs">Sélectionner des packs</string>
+	<string name="folders_menu">Menu du dossier</string>
+	<string name="folders_move">Déplacer vers un dossier</string>
+	<string name="folders_rename">Renommer</string>
+	<string name="folders_delete_only">Supprimer le dossier seul</string>
+	<string name="folders_name">Nom du dossier</string>
+	<string name="folders_save">Enregistrer</string>
+	<string name="folders_create_confirm">Créer</string>
+	<string name="folders_name_taken">Ce nom est déjà pris. Choisissez-en un autre.</string>
+	<string name="folders_current">Emplacement actuel</string>
+	<string name="folders_move_confirm">Déplacer</string>
+	<string name="folders_undo">Annuler l\'action</string>
+	<string name="folders_dismiss">Fermer</string>
+	<string name="folders_packs_kept">Vos packs sont conservés</string>
+	<string name="folders_write_failed">Modifications des dossiers non enregistrées</string>
+	<string name="folders_write_failed_text">Vos packs et leur classement actuel sont inchangés.</string>
+	<string name="folders_read_failed">Impossible de lire les dossiers</string>
+	<string name="folders_read_failed_text">Vous pouvez toujours ouvrir les packs depuis Tous les packs.</string>
+	<string name="folders_show_all">Afficher tous les packs</string>
+	<string name="folders_changed">La liste a changé</string>
+	<string name="folders_changed_text">Choisissez de nouveau les packs et le dossier.</string>
+	<string name="folders_select_again">Choisir de nouveau</string>
+	<string name="folders_show_unfiled">Afficher sans dossier</string>
+	<string name="folders_read_again">Relire les dossiers</string>
+	<string name="folders_imported">%1$s importé</string>
+	<string name="pack_files_deleted">Les fichiers du pack seront supprimés</string>
+	<string name="folders_deleted_empty">Dossier supprimé</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="many">%1$d packs</item>
+		<item quantity="other">%1$d packs</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="many">%1$d packs</item>
+		<item quantity="other">%1$d packs</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="one">%1$d sélectionné</item>
+		<item quantity="many">%1$d sélectionnés</item>
+		<item quantity="other">%1$d sélectionnés</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="one">%1$d pack sélectionné</item>
+		<item quantity="many">%1$d packs sélectionnés</item>
+		<item quantity="other">%1$d packs sélectionnés</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="one">%1$d pack déplacé vers %2$s</item>
+		<item quantity="many">%1$d packs déplacés vers %2$s</item>
+		<item quantity="other">%1$d packs déplacés vers %2$s</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="one">Dossier supprimé · %1$d pack est sans dossier</item>
+		<item quantity="many">Dossier supprimé · %1$d packs sont sans dossier</item>
+		<item quantity="other">Dossier supprimé · %1$d packs sont sans dossier</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="one">%1$d pack restauré</item>
+		<item quantity="many">%1$d packs restaurés</item>
+		<item quantity="other">%1$d packs restaurés</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="one">%1$d pack déplacé reste dans son dossier actuel</item>
+		<item quantity="many">%1$d packs déplacés restent dans leur dossier actuel</item>
+		<item quantity="other">%1$d packs déplacés restent dans leur dossier actuel</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="one">Choisissez de nouveau un dossier pour %1$d pack</item>
+		<item quantity="many">Choisissez de nouveau un dossier pour %1$d packs</item>
+		<item quantity="other">Choisissez de nouveau un dossier pour %1$d packs</item>
+	</plurals>
+</resources>

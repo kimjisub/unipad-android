@@ -1,0 +1,243 @@
+{
+ "unicode": "15.1",
+ "compare": "NFC(casefold(NFC(trimmed))) - full case folding, no locale",
+ "names": [
+  {
+   "name": "plain",
+   "input": "Practice",
+   "valid": true,
+   "stored": "Practice",
+   "graphemes": 8
+  },
+  {
+   "name": "trim",
+   "input": "  연습  ",
+   "valid": true,
+   "stored": "연습",
+   "graphemes": 2
+  },
+  {
+   "name": "decomposed hangul",
+   "input": "연습",
+   "valid": true,
+   "stored": "연습",
+   "graphemes": 2
+  },
+  {
+   "name": "decomposed latin",
+   "input": "Café",
+   "valid": true,
+   "stored": "Café",
+   "graphemes": 4
+  },
+  {
+   "name": "emoji family is one",
+   "input": "👨‍👩‍👧",
+   "valid": true,
+   "stored": "👨‍👩‍👧",
+   "graphemes": 1
+  },
+  {
+   "name": "flag is one",
+   "input": "🇰🇷",
+   "valid": true,
+   "stored": "🇰🇷",
+   "graphemes": 1
+  },
+  {
+   "name": "40 letters",
+   "input": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "valid": true,
+   "stored": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "graphemes": 40
+  },
+  {
+   "name": "40 families",
+   "input": "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧",
+   "valid": true,
+   "stored": "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧",
+   "graphemes": 40
+  },
+  {
+   "name": "40 after trim",
+   "input": " aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa ",
+   "valid": true,
+   "stored": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "graphemes": 40
+  },
+  {
+   "name": "inner space kept",
+   "input": "Live  set",
+   "valid": true,
+   "stored": "Live  set",
+   "graphemes": 9
+  },
+  {
+   "name": "empty",
+   "input": "",
+   "valid": false,
+   "reason": "empty"
+  },
+  {
+   "name": "spaces only",
+   "input": "   ",
+   "valid": false,
+   "reason": "empty"
+  },
+  {
+   "name": "41 letters",
+   "input": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "valid": false,
+   "reason": "too_long"
+  },
+  {
+   "name": "newline inside",
+   "input": "a\nb",
+   "valid": false,
+   "reason": "control"
+  },
+  {
+   "name": "tab inside",
+   "input": "a\tb",
+   "valid": false,
+   "reason": "control"
+  },
+  {
+   "name": "nul",
+   "input": "a\u0000b",
+   "valid": false,
+   "reason": "control"
+  },
+  {
+   "name": "reserved 전체",
+   "input": "전체",
+   "valid": false,
+   "reason": "reserved"
+  },
+  {
+   "name": "reserved 미분류",
+   "input": "미분류",
+   "valid": false,
+   "reason": "reserved"
+  },
+  {
+   "name": "reserved All packs",
+   "input": "All packs",
+   "valid": false,
+   "reason": "reserved"
+  },
+  {
+   "name": "reserved ALL PACKS",
+   "input": "ALL PACKS",
+   "valid": false,
+   "reason": "reserved"
+  },
+  {
+   "name": "reserved Unfiled",
+   "input": "Unfiled",
+   "valid": false,
+   "reason": "reserved"
+  },
+  {
+   "name": "reserved unfiled",
+   "input": "unfiled",
+   "valid": false,
+   "reason": "reserved"
+  }
+ ],
+ "sameName": [
+  {
+   "a": "Practice",
+   "b": "PRACTICE",
+   "same": true
+  },
+  {
+   "a": "Straße",
+   "b": "STRASSE",
+   "same": true
+  },
+  {
+   "a": "Σίσυφος",
+   "b": "ΣΊΣΥΦΟΣ",
+   "same": true
+  },
+  {
+   "a": "Café",
+   "b": "Café",
+   "same": true
+  },
+  {
+   "a": "연습",
+   "b": "연습",
+   "same": true
+  },
+  {
+   "a": "İ",
+   "b": "i",
+   "same": false
+  },
+  {
+   "a": "ı",
+   "b": "I",
+   "same": false
+  },
+  {
+   "a": "Live",
+   "b": "Live ",
+   "same": true
+  },
+  {
+   "a": "Live",
+   "b": "Live 2",
+   "same": false
+  },
+  {
+   "a": "ﬁ",
+   "b": "fi",
+   "same": true
+  }
+ ],
+ "undoName": [
+  {
+   "original": "연습",
+   "taken": [
+    "연습"
+   ],
+   "restored": "연습 (2)"
+  },
+  {
+   "original": "연습",
+   "taken": [
+    "연습",
+    "연습 (2)"
+   ],
+   "restored": "연습 (3)"
+  },
+  {
+   "original": "Live",
+   "taken": [
+    "LIVE"
+   ],
+   "restored": "Live (2)"
+  },
+  {
+   "original": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가",
+   "taken": [
+    "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가"
+   ],
+   "restored": "가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가 (2)"
+  },
+  {
+   "original": "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧",
+   "taken": [
+    "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧"
+   ],
+   "restored": "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧 (2)"
+  },
+  {
+   "original": "연습",
+   "taken": [],
+   "restored": "연습"
+  }
+ ]
+}

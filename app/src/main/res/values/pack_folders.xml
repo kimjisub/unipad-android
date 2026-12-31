@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<!-- Folders of the pack library. The Korean and English words are the agreed design's. -->
+	<string name="folders_title">Packs</string>
+	<string name="folders_all">All packs</string>
+	<string name="folders_unfiled">Unfiled</string>
+	<string name="folders_section">Folders</string>
+	<string name="folders_create">Create folder</string>
+	<string name="folders_back">Folders</string>
+	<string name="folders_empty">No packs yet</string>
+	<string name="folders_choose_packs">Choose packs</string>
+	<string name="folders_select_packs">Select packs</string>
+	<string name="folders_menu">Folder menu</string>
+	<string name="folders_move">Move to folder</string>
+	<string name="folders_rename">Rename folder</string>
+	<string name="folders_delete_only">Delete folder only</string>
+	<string name="folders_name">Folder name</string>
+	<string name="folders_save">Save</string>
+	<string name="folders_create_confirm">Create</string>
+	<string name="folders_name_taken">This name is taken. Choose another name.</string>
+	<string name="folders_current">Current folder</string>
+	<string name="folders_move_confirm">Move</string>
+	<string name="folders_undo">Undo</string>
+	<string name="folders_dismiss">Dismiss</string>
+	<string name="folders_packs_kept">Your packs are kept</string>
+	<string name="folders_write_failed">Couldn\'t save folder changes</string>
+	<string name="folders_write_failed_text">Your packs and current organization are unchanged.</string>
+	<string name="folders_read_failed">Can\'t read folder organization</string>
+	<string name="folders_read_failed_text">You can still open packs from All packs.</string>
+	<string name="folders_show_all">Show all packs</string>
+	<string name="folders_changed">The list has changed</string>
+	<string name="folders_changed_text">Choose the packs and folder again.</string>
+	<string name="folders_select_again">Select again</string>
+	<string name="folders_show_unfiled">Show Unfiled</string>
+	<string name="folders_read_again">Retry folder organization</string>
+	<string name="folders_imported">Imported %1$s</string>
+	<string name="pack_files_deleted">The pack files will be deleted</string>
+	<string name="folders_deleted_empty">Folder deleted</string>
+	<!-- Where packs were moved, put into folders_moved. Korean adds a different ending after a final consonant. -->
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="other">%1$d packs</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="other">%1$d packs</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="one">%1$d selected</item>
+		<item quantity="other">%1$d selected</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="one">%1$d selected pack</item>
+		<item quantity="other">%1$d selected packs</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="one">Moved %1$d pack to %2$s</item>
+		<item quantity="other">Moved %1$d packs to %2$s</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="one">Folder deleted · %1$d pack kept in Unfiled</item>
+		<item quantity="other">Folder deleted · %1$d packs kept in Unfiled</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="one">Restored %1$d pack</item>
+		<item quantity="other">Restored %1$d packs</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="one">%1$d moved pack kept in its current folder</item>
+		<item quantity="other">%1$d moved packs kept in their current folders</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="one">Choose folders again for %1$d pack</item>
+		<item quantity="other">Choose folders again for %1$d packs</item>
+	</plurals>
+</resources>
