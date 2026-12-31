@@ -165,7 +165,7 @@ class SettingsTest : BaseUITest() {
     }
 
     /**
-     * Settings › Play's first row turns both first-play tips back on. Tapping it opens nothing, leaves
+     * Settings › Play's first row turns the first-play guide back on. Tapping it opens nothing, leaves
      * the screen where it was and changes no other setting.
      */
     @Test
@@ -179,7 +179,6 @@ class SettingsTest : BaseUITest() {
                 guidePrefs.edit().clear()
                     .putString("install", FirstPlayGuide.INSTALL_EXISTING)
                     .putBoolean("ended", true)
-                    .putBoolean("store_tip_shown", true)
                     .putBoolean("play_tip_shown", true)
                     .commit()
             )
@@ -197,7 +196,6 @@ class SettingsTest : BaseUITest() {
             takeScreenshot("settings_first_play_tips_again")
 
             assertTrue("The play tip did not come back", waitUntil { guide.playTipDue })
-            assertTrue("The Store tip did not come back for an empty library", guide.storeTipDue(0))
             assertTrue("A direct press was counted by the Settings row", !guide.directPressCounted)
             assertEquals("Tapping the row opened another screen", settingsActivity, resumedActivity())
             assertNotNull("The row left the screen", device.findObject(By.textStartsWith(str(R.string.first_play_set_title))))

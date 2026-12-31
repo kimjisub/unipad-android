@@ -241,9 +241,12 @@ internal data class GuidePlace(val bounds: IntRect, val side: GuideSide?)
 /**
  * Where a bubble goes beside [target] inside [area]: the side it fits on whole, and of those the one that
  * covers least of [keepClear]. [sizeIn] gives its size when at most that wide, or null when a word would not
- * fit. Null when no side holds it.
+ * fit. Beside the target it moves down past [keepClear] when its tail, [tailReach] below its top at least,
+ * still points at the target. Null when no side holds it.
  */
-internal fun placeGuideBubble(area: IntRect, target: IntRect, keepClear: IntRect?, gap: Int, maxWidth: Int, sizeIn: (Int) -> IntSize?): GuidePlace? =
+internal fun placeGuideBubble(
+	area: IntRect, target: IntRect, keepClear: IntRect?, gap: Int, maxWidth: Int, tailReach: Int, sizeIn: (Int) -> IntSize?,
+): GuidePlace? =
 	GuideSide.entries.mapNotNull { side ->
 		val room = when (side) {
 			GuideSide.RIGHT -> area.right - target.right - gap
@@ -257,7 +260,11 @@ internal fun placeGuideBubble(area: IntRect, target: IntRect, keepClear: IntRect
 			GuideSide.BELOW -> IntOffset(target.center.x - size.width / 2, target.bottom + gap)
 			GuideSide.ABOVE -> IntOffset(target.center.x - size.width / 2, target.top - gap - size.height)
 		}
-		val bounds = IntRect(clampInto(area, at, size), size)
+		val centred = IntRect(clampInto(area, at, size), size)
+		val lowered = keepClear?.takeIf { (side == GuideSide.RIGHT || side == GuideSide.LEFT) && centred.overlaps(it) }
+			?.let { IntRect(IntOffset(centred.left, it.bottom + 1), size) }
+			?.takeIf { it.top + tailReach <= target.bottom && it.isInside(area) }
+		val bounds = lowered ?: centred
 		GuidePlace(bounds, side).takeIf { bounds.isInside(area) && !bounds.overlaps(target.inflate(gap - 1)) }
 	}.minByOrNull { it.bounds.sharedArea(keepClear) }
 
@@ -289,6 +296,7 @@ private fun guideBubble(sentence: String, target: IntRect, keepClear: IntRect?, 
 	return remember(sentence, target, keepClear, area, density, locale, measurer) {
 		val gap = with(density) { BUBBLE_GAP.roundToPx() }
 		val maxWidth = with(density) { BUBBLE_MAX_WIDTH.roundToPx() }
+		val tailReach = with(density) { (BUBBLE_CORNER + GUIDE_TAIL_HALF).roundToPx() }
 		val around = with(density) { (BUBBLE_START + BUBBLE_CLOSE).roundToPx() }
 		val minHeight = with(density) { BUBBLE_CLOSE.roundToPx() }
 		val padding = with(density) { BUBBLE_VERTICAL.roundToPx() * 2 }
@@ -297,7 +305,7 @@ private fun guideBubble(sentence: String, target: IntRect, keepClear: IntRect?, 
 		fun sizeOf(text: TextLayoutResult) =
 			IntSize(text.usedWidth() + around, maxOf(minHeight, text.size.height + padding)).also { measured[it] = text }
 		for (scale in BUBBLE_TEXT_SCALES) {
-			val place = placeGuideBubble(area, target, keepClear, gap, maxWidth) { words(scale, it)?.let(::sizeOf) } ?: continue
+			val place = placeGuideBubble(area, target, keepClear, gap, maxWidth, tailReach) { words(scale, it)?.let(::sizeOf) } ?: continue
 			val text = measured.getValue(place.bounds.size)
 			return@remember GuideBubbleContent(text, text.usedWidth(), place)
 		}
@@ -355,7 +363,7 @@ private fun guideRing(target: IntRect, round: Boolean, window: IntSize, density:
 }
 
 private fun guideTail(bubble: IntRect, target: IntRect, side: GuideSide, density: Density): Path = with(density) {
-	val half = 8.dp.toPx()
+	val half = GUIDE_TAIL_HALF.toPx()
 	val length = (BUBBLE_GAP - GUIDE_RING - 1.dp).toPx()
 	val corner = BUBBLE_CORNER.toPx() + half
 	fun along(centre: Int, from: Int, to: Int) = centre.toFloat().coerceAtMost(to - corner).coerceAtLeast(from + corner)
@@ -386,6 +394,7 @@ private val BUBBLE_VERTICAL = 10.dp
 private val BUBBLE_CORNER = 12.dp
 private val BUBBLE_CLOSE: Dp = 48.dp
 private val GUIDE_RING = 3.dp
+private val GUIDE_TAIL_HALF = 8.dp
 private val GUIDE_ROUND_OUTSET = 4.dp
 private const val GUIDE_CORNER_SHARE = 0.18f
 internal const val GUIDE_FADE_MS = 180

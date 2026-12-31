@@ -390,18 +390,16 @@
 	<string name="preview_stopped">Angehalten</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">Laden Sie einen Song im Store</string>
 	<string name="first_play_store_title">Wählen Sie einen Song, der Ihnen gefällt</string>
 	<string name="first_play_store_get">Laden Sie diesen Song</string>
 	<string name="first_play_store_play">Spielen Sie ihn jetzt</string>
-	<string name="first_play_phrase_hint">Tippe auf das leuchtende Pad</string>
+	<string name="first_play_phrase_hint">Tippen Sie auf das leuchtende Pad</string>
 	<string name="first_play_phrase_done">Gut gespielt!</string>
 	<string name="first_play_phrase_keep">Weiterspielen</string>
 	<string name="first_play_phrase_more">Anderen Song finden</string>
 	<string name="store_listfail_title">Packliste konnte nicht geladen werden</string>
 
-	<string name="empty_preparing">Wird vorbereitet</string>
-	<string name="empty_failed">Der Song konnte nicht geladen werden.</string>
-	<string name="offline_notice">Du bist offline. Verbinde dich mit dem Internet, um Packs zu laden.</string>
 	<string name="set_restore_title">Packs wiederherstellen</string>
 	<string name="set_restore_desc">Verbinde deinen Sicherungsordner (Documents/Unipad), um Packs wiederherzustellen</string>
 	<string name="restore_continue">Weiter</string>

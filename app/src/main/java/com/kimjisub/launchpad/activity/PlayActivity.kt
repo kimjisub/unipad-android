@@ -254,9 +254,6 @@ import org.koin.android.ext.android.getKoin
 class PlayActivity : BaseActivity() {
 
 	companion object {
-		/** Opens the pack with its first phrase lit pad by pad; only "Play now" on the empty library asks for it. */
-		const val EXTRA_FIRST_PHRASE = "first_phrase"
-
 		/** The person wants another song after the phrase: the main screen shows its store. */
 		const val RESULT_FIND_SONGS = RESULT_FIRST_USER
 	}
@@ -572,9 +569,6 @@ class PlayActivity : BaseActivity() {
 			finish()
 			return
 		}
-		// Asked for once: neither a recreated screen nor opening the pack again to retry its sounds starts it over.
-		if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_FIRST_PHRASE, false)) vm.firstPhrase.request()
-		intent.removeExtra(EXTRA_FIRST_PHRASE)
 
 		setContent {
 			PlayTheme {
@@ -1783,7 +1777,8 @@ class PlayActivity : BaseActivity() {
 		// Release synchronously before a fresh activity starts its engine. Re-read the original pack so
 		// the retry repeats selection rather than recycling reservations.
 		vm.prepareSoundRetry()
-		startActivity(intent)
+		// The main screen waits for a result, now from the new screen.
+		startActivity(Intent(intent).addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT))
 		finish()
 	}
 
@@ -2487,8 +2482,7 @@ class PlayActivity : BaseActivity() {
 			inputHold.onFocusChanged(hasFocus)
 			// A covering window can swallow the finger's release, even if focus returns quickly.
 			if (!hasFocus) padTouch.cancel()
-			else if (audioFocus.request()) vm.resumeFirstPhrase()
-			else vm.interruptPlayback()
+			else if (!audioFocus.request()) vm.interruptPlayback()
 		}
 	}
 

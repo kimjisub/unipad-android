@@ -389,6 +389,7 @@
 	<string name="preview_stopped">Đã dừng</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">Tải một bài từ Cửa hàng</string>
 	<string name="first_play_store_title">Chọn bài bạn thích</string>
 	<string name="first_play_store_get">Tải bài này</string>
 	<string name="first_play_store_play">Giờ hãy chơi thử</string>
@@ -398,9 +399,6 @@
 	<string name="first_play_phrase_more">Tìm bài khác</string>
 	<string name="store_listfail_title">Không tải được danh sách pack</string>
 
-	<string name="empty_preparing">Đang chuẩn bị</string>
-	<string name="empty_failed">Không tải được bài hát.</string>
-	<string name="offline_notice">Bạn đang ngoại tuyến. Kết nối internet để tải gói.</string>
 	<string name="set_restore_title">Khôi phục gói</string>
 	<string name="set_restore_desc">Kết nối thư mục sao lưu (Documents/Unipad) để lấy lại các gói</string>
 	<string name="restore_continue">Tiếp tục</string>

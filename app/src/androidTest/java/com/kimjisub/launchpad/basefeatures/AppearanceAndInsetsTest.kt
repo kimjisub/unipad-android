@@ -354,7 +354,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             if (legacyWindow) screen.launch(MainActivity::class.java)
             DisplayOverlays.with(screen.device, DisplayOverlays.GESTURAL_NAVIGATION) {
                 if (!legacyWindow) screen.launch(MainActivity::class.java)
-                screen.node(By.res("main_starter_pack"))
+                screen.node(By.res("main_get_packs"))
                 screen.await("Gesture navigation did not reach the window") {
                     screen.onMain {
                         val activity = screen.resumed()

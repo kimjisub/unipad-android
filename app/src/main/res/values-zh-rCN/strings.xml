@@ -391,6 +391,7 @@
 	<string name="preview_stopped">已停止</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">去商店下载一首歌</string>
 	<string name="first_play_store_title">选一首你喜欢的歌</string>
 	<string name="first_play_store_get">下载这首歌</string>
 	<string name="first_play_store_play">现在来演奏吧</string>
@@ -400,9 +401,6 @@
 	<string name="first_play_phrase_more">找别的歌</string>
 	<string name="store_listfail_title">无法加载包列表</string>
 
-	<string name="empty_preparing">正在准备</string>
-	<string name="empty_failed">无法下载歌曲。</string>
-	<string name="offline_notice">当前处于离线状态。连接互联网后即可获取包。</string>
 	<string name="set_restore_title">恢复以前的包</string>
 	<string name="set_restore_desc">连接备份文件夹（Documents/Unipad）以恢复包</string>
 	<string name="restore_continue">继续</string>

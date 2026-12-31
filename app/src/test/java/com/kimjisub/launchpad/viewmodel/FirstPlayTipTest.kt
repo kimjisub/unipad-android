@@ -13,7 +13,6 @@ class FirstPlayTipTest {
 	private class MemoryStore : FirstPlayGuide.Store {
 		override var install: String? = null
 		override var ended = true
-		override var storeTipShown = false
 		override var playTipShown = false
 		override var directPressRequestedSound = false
 	}

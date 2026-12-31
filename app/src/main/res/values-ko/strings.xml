@@ -468,6 +468,7 @@
 	<string name="preview_stopped">멈춤</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">스토어에서 곡을 받아 보세요</string>
 	<string name="first_play_store_title">마음에 드는 곡을 골라요</string>
 	<string name="first_play_store_get">이 곡을 받아 보세요</string>
 	<string name="first_play_store_play">이제 연주해 보세요</string>
@@ -477,9 +478,6 @@
 	<string name="first_play_phrase_more">다른 곡 찾기</string>
 	<string name="store_listfail_title">팩 목록을 불러오지 못했어요</string>
 
-	<string name="empty_preparing">준비하고 있어요</string>
-	<string name="empty_failed">곡을 받지 못했어요.</string>
-	<string name="offline_notice">인터넷에 연결되어 있지 않아요. 연결하면 팩을 받을 수 있어요.</string>
 	<string name="set_restore_title">예전 팩 복구</string>
 	<string name="set_restore_desc">백업 폴더(Documents/Unipad)를 연결해 팩을 다시 가져와요</string>
 	<string name="restore_continue">계속</string>

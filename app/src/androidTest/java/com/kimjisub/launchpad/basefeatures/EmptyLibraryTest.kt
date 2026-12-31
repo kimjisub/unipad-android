@@ -5,20 +5,11 @@ import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -27,7 +18,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.unit.dp
 import androidx.test.uiautomator.By
 import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.AppLanguage
@@ -38,10 +28,6 @@ import com.kimjisub.launchpad.ScreenReaderOrder
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.PreferenceFirstPlayGuideStore
-import com.kimjisub.launchpad.ui.compose.StarterPackRow
-import com.kimjisub.launchpad.ui.theme.UniPadTheme
-import com.kimjisub.launchpad.viewmodel.FirstPlayPack
-import com.kimjisub.launchpad.viewmodel.PlayNow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,7 +36,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** A library without packs is the usual main screen, whose list offers one pack; a new player is pointed at it. */
+/** A library without packs is the usual main screen with the two ways to get some; a new player is pointed at the store tab. */
 class EmptyLibraryTest {
     @get:Rule val compose = createEmptyComposeRule()
     private val screen = FeatureScreen()
@@ -58,7 +44,7 @@ class EmptyLibraryTest {
     private val savedGuide = guidePrefs.all.toMap()
     private val guide = FirstPlayGuide(PreferenceFirstPlayGuideStore(screen.context))
 
-    private val starter = By.res("main_starter_pack")
+    private val storeTab = By.res("main_tab_store")
     private val bubble = By.res("guide_bubble")
 
     @Before fun emptyNewInstall() {
@@ -90,32 +76,30 @@ class EmptyLibraryTest {
         !screen.has(bubble)
     }
 
-    /** The rail, the list and the information panel are there, and the offered pack counts nowhere. */
+    /** The rail, the two actions under the empty list and the information panel are there, and nothing about folders. */
     private fun assertUsualMainScreen() {
         for (tab in listOf("library", "store", "settings")) compose.onNodeWithTag("main_tab_$tab").assertIsDisplayed()
         compose.onNodeWithTag("main_info_panel").assertIsDisplayed()
-        compose.onNodeWithTag("main_starter_pack").assertIsDisplayed()
-        compose.onNode(hasText(FirstPlayPack.title) and hasText("${FirstPlayPack.megabytes} ${screen.text(R.string.mb)}")).assertIsDisplayed()
         compose.onNodeWithTag("main_get_packs").assertIsDisplayed()
         compose.onNodeWithTag("main_open_file").assertIsDisplayed()
         compose.onNode(hasContentDescription(screen.text(R.string.MTP_count)) and hasText("0")).assertExists()
-        compose.onNodeWithTag("main_pack_${FirstPlayPack.code}").assertDoesNotExist()
-        // Nothing to search or sort.
+        // Nothing to search, sort or file.
+        compose.onNodeWithTag("folders_header").assertDoesNotExist()
         compose.onNode(hasContentDescription(screen.text(R.string.transfer_search))).assertDoesNotExist()
     }
 
-    @Test fun aNewPlayerIsPointedAtTheOfferedPackOnTheUsualMainScreen() {
+    @Test fun aNewPlayerIsPointedAtTheStoreTabOnTheUsualMainScreen() {
         screen.launch(MainActivity::class.java)
-        screen.node(By.text(screen.text(R.string.first_play_store_get)).hasAncestor(bubble))
+        screen.node(By.text(screen.text(R.string.first_play_store_open)).hasAncestor(bubble))
         assertUsualMainScreen()
         assertGuideWhole("start")
         screen.capture("empty-library-new-player")
     }
 
-    @Test fun anExistingUserWithoutPacksSeesOnlyTheOfferedPack() {
+    @Test fun anExistingUserWithoutPacksGetsNoGuide() {
         assertTrue(guidePrefs.edit().clear().putString("install", FirstPlayGuide.INSTALL_EXISTING).putBoolean("ended", true).commit())
         screen.launch(MainActivity::class.java)
-        screen.node(starter)
+        screen.node(By.res("main_get_packs"))
         assertFalse("an existing user got the guide", screen.within(1500) { screen.has(bubble) })
         assertUsualMainScreen()
         screen.capture("empty-library-existing-user")
@@ -133,7 +117,7 @@ class EmptyLibraryTest {
             assertUsualMainScreen()
             screen.close()
             screen.launch(MainActivity::class.java)
-            screen.node(starter)
+            screen.node(By.res("main_get_packs"))
             assertFalse("the guide came back", screen.within(1500) { screen.has(bubble) })
             screen.close()
         }
@@ -148,7 +132,7 @@ class EmptyLibraryTest {
         awaitGuideGone()
         screen.device.pressBack()
         screen.node(bubble)
-        screen.click(By.res("main_tab_store"))
+        screen.click(storeTab)
         screen.node(By.res("main_store"))
         screen.click(By.res("main_tab_library"))
         screen.node(bubble)
@@ -177,7 +161,7 @@ class EmptyLibraryTest {
             hold.countDown()
             MainActivity.firstReadHoldForTest = null
             com.kimjisub.launchpad.ActivityReadiness.awaitMainLibraryRead(10000)
-            compose.onNodeWithTag("main_starter_pack").assertDoesNotExist()
+            assertFalse("the guide showed over a library with packs", screen.has(bubble))
             assertTrue("The library read did not finish", screen.onMain { (screen.resumed() as MainActivity).libraryRead })
             compose.onNodeWithText(FeatureScreen.TITLE).assertIsDisplayed()
             val after = compose.onNodeWithTag("main_tab_library").fetchSemanticsNode().boundsInRoot
@@ -193,10 +177,9 @@ class EmptyLibraryTest {
     @Test fun aScreenReaderMeetsTheGuideThenTheUsualScreen() = ScreenReader.with(screen.device) {
         screen.launch(MainActivity::class.java)
         screen.node(bubble)
-        val row = "${FirstPlayPack.title}, ${FirstPlayPack.megabytes} ${screen.text(R.string.mb)}, ${screen.text(R.string.led)}, ${screen.text(R.string.download)}"
-        val expected = listOf(R.string.first_play_store_get, R.string.first_play_coach_close, R.string.main_tab_library, R.string.store,
-            R.string.import_unipack, R.string.setting).map(screen::text) + row +
-            listOf(R.string.guide_download_new, R.string.guide_import_external, R.string.cd_logo, R.string.update_check).map(screen::text)
+        val expected = listOf(R.string.first_play_store_open, R.string.first_play_coach_close, R.string.main_tab_library, R.string.store,
+            R.string.import_unipack, R.string.setting, R.string.guide_download_new, R.string.guide_import_external, R.string.cd_logo,
+            R.string.update_check).map(screen::text)
         var names = emptyList<String>()
         screen.await({ "The reading order $names differs from $expected" }) {
             names = ScreenReaderOrder.read(automation = ScreenReader.automation()).map { it.name }
@@ -246,57 +229,8 @@ class EmptyLibraryTest {
             screen.node(By.text(screen.text(R.string.set_restore_title)))
             assertEquals(null, prefs.backupSafUri)
             screen.device.pressBack()
-            compose.onNodeWithTag("main_starter_pack").assertIsDisplayed()
+            compose.onNodeWithTag("main_get_packs").assertIsDisplayed()
         } finally { prefs.backupSafUri = oldUri }
-    }
-
-    /** Receiving, a failure and being offline all show in the row itself, each with its way on. */
-    @Test fun theRowShowsItsProgressAndProblemsInPlace() {
-        var state by mutableStateOf<PlayNow.State>(PlayNow.State.Idle)
-        var offline by mutableStateOf(false)
-        val asked = mutableListOf<String>()
-        screen.launch(MainActivity::class.java)
-        screen.onMain {
-            (screen.resumed() as MainActivity).setContent {
-                UniPadTheme {
-                    Column(Modifier.safeDrawingPadding().width(320.dp)) {
-                        StarterPackRow(state, offline, onReceive = { asked += "receive" }, onCancel = { asked += "cancel" })
-                    }
-                }
-            }
-        }
-        val row = compose.onNodeWithTag("main_starter_pack")
-        fun says(id: Int) = compose.onNode(hasTestTag("main_starter_pack") and hasContentDescription(screen.text(id))).assertIsDisplayed()
-        fun reason(id: Int) = compose.onNode(hasTestTag("main_starter_pack") and hasText(screen.text(id))).assertIsDisplayed()
-        val offered = row.fetchSemanticsNode().boundsInRoot
-        says(R.string.download)
-        row.performClick()
-
-        screen.onMain { state = PlayNow.State.Receiving(null) }
-        reason(R.string.empty_preparing)
-        screen.onMain { state = PlayNow.State.Receiving(0.42f) }
-        compose.onNode(hasTestTag("main_starter_pack") and hasText("42%")).assertIsDisplayed()
-        assertEquals("The row moved while receiving", offered.topLeft, row.fetchSemanticsNode().boundsInRoot.topLeft)
-        assertFalse("The row can be pressed again while receiving", row.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
-        screen.capture("empty-library-row-receiving")
-        val cancel = compose.onNodeWithTag("main_starter_cancel")
-        val density = screen.onMain { screen.resumed().resources.displayMetrics.density }
-        assertTrue("Cancel is smaller than 48dp", cancel.fetchSemanticsNode().boundsInRoot.let { minOf(it.width, it.height) } >= 48 * density - 1)
-        cancel.performClick()
-
-        screen.onMain { state = PlayNow.State.Failed }
-        reason(R.string.empty_failed)
-        says(R.string.update_retry)
-        screen.capture("empty-library-row-failed")
-        row.performClick()
-
-        screen.onMain { offline = true }
-        reason(R.string.offline_notice)
-        compose.onNodeWithText(screen.text(R.string.empty_failed)).assertDoesNotExist()
-        says(R.string.update_retry)
-        screen.capture("empty-library-row-offline")
-        row.performClick()
-        assertEquals(listOf("receive", "cancel", "receive", "receive"), asked)
     }
 
     @Test fun theGuideAt914x411() = layouts("914x411", 1080 to 2400, 420)
@@ -337,7 +271,7 @@ class EmptyLibraryTest {
         }
     }
 
-    /** The bubble is whole, with a 48 dp close button, and covers neither the row, the other actions nor the rail. */
+    /** The bubble is whole, with a 48 dp close button, and covers neither the tabs nor the two actions. */
     private fun assertGuideWhole(case: String) {
         repeat(3) {
             SystemClock.sleep(200) // The scrim fades in and a turned window settles.
@@ -350,7 +284,10 @@ class EmptyLibraryTest {
         val close = screen.node(By.res("guide_close")).visibleBounds
         assertTrue("$case: the bubble $area leaves the window $window", window.contains(area))
         assertTrue("$case: the close button is cut to $close in $area", minOf(close.width(), close.height()) >= 48 * density - 1 && area.contains(close))
-        val always = listOf(starter, By.res("main_tab_store"), By.res("main_tab_settings"), By.desc(screen.text(R.string.import_unipack)))
+        val always = listOf(storeTab, By.res("main_tab_library"), By.res("main_tab_settings"))
+        // Where long labels leave no room beside the tab, the bubble lies over the rail's file button; its twin under the list stays clear.
+        assertTrue("$case: no way to open a file is in sight",
+            screen.has(By.res("main_open_file")) || screen.has(By.desc(screen.text(R.string.import_unipack))))
         // In a window both narrow and short the two actions are further down the list; the rail still has both.
         val inSight = listOf(By.res("main_get_packs"), By.res("main_open_file")).filter(screen::has)
         for (other in always + inSight) {

@@ -22,7 +22,7 @@ class GuidePlacementTest {
 	}
 
 	private fun place(area: IntRect, target: IntRect, keepClear: IntRect? = null) =
-		placeGuideBubble(area, target, keepClear, gap = 14, maxWidth = 320, sizeIn = ::size)
+		placeGuideBubble(area, target, keepClear, gap = 14, maxWidth = 320, tailReach = 20, sizeIn = ::size)
 
 	@Test fun aPadInTheFirstColumnGetsItsBubbleInTheFreeSpaceBesideThePads() {
 		val place = place(phone, grid.gridCell(3, 0, 8, 8), keepClear = grid)!!
@@ -55,6 +55,15 @@ class GuidePlacementTest {
 				assertTrue("$area: the bubble $bounds is cut off", bounds == bounds.intersect(area))
 			}
 		}
+	}
+
+	@Test fun theStoreTabsBubbleStandsBesideItAndBelowTheActionsUnderTheList() {
+		val tab = IntRect(8, 68, 56, 116)
+		val actions = IntRect(72, 12, 560, 71)
+		val place = place(phone, tab, keepClear = actions)!!
+		assertEquals(GuideSide.RIGHT, place.side)
+		assertFalse("${place.bounds} covers the actions", place.bounds.overlaps(actions))
+		assertTrue("the tail misses the tab", place.bounds.top + 20 <= tab.bottom)
 	}
 
 	@Test fun aTargetThatFillsTheScreenHasNoSide() {

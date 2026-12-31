@@ -1,6 +1,8 @@
 package com.kimjisub.launchpad.basefeatures
 
+import android.Manifest
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -16,7 +18,6 @@ import com.kimjisub.launchpad.manager.ChannelManager.Channel
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.PreferenceFirstPlayGuideStore
 import com.kimjisub.launchpad.viewmodel.FirstPhrase
-import com.kimjisub.launchpad.viewmodel.FirstPlayPack
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,11 +33,11 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * From the pack an empty library offers to free play, with real touches on the real screens; only the
- * store's catalogue and its file are supplied by the test.
+ * A new player's way from an empty library through the store to a first phrase and free play, with real
+ * touches on the real screens; only the store's catalogue and its file are supplied by the test.
  */
 @RunWith(AndroidJUnit4::class)
-class PlayRightAwayTest {
+class FirstSongTest {
     private val screen = FeatureScreen()
     private val guidePrefs = screen.context.getSharedPreferences("first_play_guide", 0)
     private val savedGuide = guidePrefs.all.toMap()
@@ -45,14 +46,21 @@ class PlayRightAwayTest {
 
     @Before fun newInstallWithAnEmptyLibrary() {
         ActivityReadiness.wakeForTest(screen.device)
+        // Starting a download asks for notifications on Android 13+, and that system window would cover the store.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            screen.instrumentation.uiAutomation.grantRuntimePermission(screen.context.packageName, Manifest.permission.POST_NOTIFICATIONS)
+        }
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
         screen.install()
-        network = FakeNetwork(screen.zip()).apply { catalog.code = FirstPlayPack.code }
+        network = FakeNetwork(screen.zip())
         screen.cleanPacks()
         loadKoinModules(network.module)
-        assertTrue(guidePrefs.edit().clear().putString("install", FirstPlayGuide.INSTALL_NEW).putBoolean("ended", false).commit())
+        newPlayer()
     }
+
+    private fun newPlayer() =
+        assertTrue(guidePrefs.edit().clear().putString("install", FirstPlayGuide.INSTALL_NEW).putBoolean("ended", false).commit())
 
     @After fun restore() {
         network.downloadRelease?.countDown()
@@ -68,7 +76,7 @@ class PlayRightAwayTest {
         }.commit()
     }
 
-    private val playNow = By.res("main_starter_pack")
+    private fun bubble(text: Int) = By.text(screen.text(text)).hasAncestor(By.res("guide_bubble"))
 
     private fun phrase() = screen.onMain { screen.vm().firstPhrase }
 
@@ -77,8 +85,16 @@ class PlayRightAwayTest {
         (0 until 64).filter { vm.channelManager.get(it / 8, it % 8)?.channel == Channel.GUIDE }
     }
 
+    /** Opens a pack that is already in the library, the way a file import leaves it. */
     private fun startPhrase() {
-        screen.click(playNow)
+        screen.install()
+        screen.launch(MainActivity::class.java)
+        screen.node(By.text(FeatureScreen.TITLE)).click()
+        screen.clickDescription(R.string.unipack_play)
+        awaitPhrase()
+    }
+
+    private fun awaitPhrase() {
         screen.awaitActivity(PlayActivity::class.java)
         screen.await("the phrase did not start by itself") { phrase().playing && litPads().size == 1 }
     }
@@ -104,33 +120,36 @@ class PlayRightAwayTest {
         assertFalse("the first-pad tip followed the phrase", screen.onMain { screen.vm().firstPlayTipOnScreen })
     }
 
-    @Test fun onePressReceivesThePackAndPlaysAPhraseThenFreePlay() {
+    @Test fun theGuideLeadsFromTheEmptyLibraryThroughTheStoreToAPhraseAndFreePlay() {
         network.downloadRelease = CountDownLatch(1)
         screen.launch(MainActivity::class.java)
-        screen.node(By.text(screen.text(R.string.first_play_store_get)).hasAncestor(By.res("guide_bubble")))
-        screen.capture("play-now-offered")
-        screen.click(playNow)
+        screen.node(bubble(R.string.first_play_store_open))
+        screen.click(By.res("main_tab_store"))
+        screen.node(bubble(R.string.first_play_store_title))
+        assertEquals("a pack was fetched before anyone asked", emptyList<String>(), network.requests.toList())
+        screen.node(By.text("Offline Store Fixture")).click()
+        screen.node(bubble(R.string.first_play_store_get))
+        screen.clickWhenStationary(screen.storeDownloadButton())
         assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
-        screen.node(By.res("main_starter_cancel"))
-        assertFalse("the guide covers the progress", screen.has(By.res("guide_bubble")))
-        for (part in listOf("main_tab_store", "main_info_panel", "main_open_file")) screen.node(By.res(part))
-        screen.capture("play-now-receiving")
+        screen.await("the guide covers the running download") { !screen.has(By.res("guide_bubble")) }
         network.downloadRelease!!.countDown()
-        screen.awaitActivity(PlayActivity::class.java)
-        screen.await("the phrase did not start by itself") { phrase().playing && litPads().size == 1 }
-        assertEquals(File(screen.workspace, FirstPlayPack.code).path, screen.onMain { screen.vm().unipack.getPathString() })
-        screen.node(By.text(screen.text(R.string.first_play_phrase_hint)))
-        screen.capture("play-now-phrase")
+        screen.node(bubble(R.string.first_play_store_play))
+        assertFalse("the play screen opened by itself", screen.within(1500) { screen.resumed() is PlayActivity })
+        screen.clickDescription(R.string.unipack_play)
+        awaitPhrase()
+        assertEquals(File(screen.workspace, FeatureScreen.STORE_ID).path, screen.onMain { screen.vm().unipack.getPathString() })
+        screen.node(bubble(R.string.first_play_phrase_hint))
+        screen.capture("first-song-phrase")
         screen.tapPad(litPads().single())
         screen.await("the dimmed guide stayed after the first press") { phrase().played == 1 && !screen.has(By.res("guide_bubble")) }
         screen.node(By.res("first_phrase"))
-        screen.capture("play-now-second-pad")
-        assertEquals(FirstPlayPack.phrasePresses - 1, playPhrase())
+        screen.capture("first-song-second-pad")
+        assertEquals(PRESSES - 1, playPhrase())
         screen.node(By.text(screen.text(R.string.first_play_phrase_done)))
         assertPracticeIsOff()
         screen.node(By.res("phrase_done"))
         SystemClock.sleep(400) // The card fades in.
-        screen.capture("play-now-done")
+        screen.capture("first-song-done")
         screen.click(By.res("phrase_keep"))
         screen.await("the finished phrase stayed") { !screen.has(By.res("first_phrase")) && !screen.has(By.res("phrase_done")) }
         screen.tapPad(0)
@@ -138,8 +157,7 @@ class PlayRightAwayTest {
         assertEquals(listOf("https://fixture.invalid/store.zip"), network.requests.toList())
     }
 
-    @Test fun anotherSongOpensTheStoreWithoutItsTip() {
-        screen.launch(MainActivity::class.java)
+    @Test fun anotherSongOpensTheStoreWithoutTheGuide() {
         startPhrase()
         playPhrase()
         screen.click(By.res("phrase_more"))
@@ -150,7 +168,6 @@ class PlayRightAwayTest {
     }
 
     @Test fun closingThePhraseMidwayLeavesFreePlay() {
-        screen.launch(MainActivity::class.java)
         startPhrase()
         screen.tapPad(litPads().single())
         screen.await("the press did not count") { phrase().played == 1 }
@@ -161,7 +178,6 @@ class PlayRightAwayTest {
     }
 
     @Test fun theDimmedGuideNeverTrapsThePlayScreen() {
-        screen.launch(MainActivity::class.java)
         startPhrase()
         screen.node(By.res("guide_bubble"))
         // The menu under the scrim opens as always, and the guide is not drawn behind it.
@@ -184,7 +200,6 @@ class PlayRightAwayTest {
     }
 
     @Test fun backEndsThePhraseAndStaysOnThePads() {
-        screen.launch(MainActivity::class.java)
         startPhrase()
         screen.node(By.res("guide_bubble"))
         screen.device.pressBack()
@@ -197,7 +212,6 @@ class PlayRightAwayTest {
     @Test fun aScreenReaderMeetsTheSentenceAndItsCloseButtonFirst() {
         // Compose links its items in reading order only while a screen reader runs.
         ScreenReader.with(screen.device) {
-            screen.launch(MainActivity::class.java)
             startPhrase()
             screen.node(By.res("guide_bubble"))
             val wanted = listOf(screen.text(R.string.first_play_phrase_hint), screen.text(R.string.first_play_coach_close))
@@ -206,65 +220,11 @@ class PlayRightAwayTest {
                 stops = ScreenReaderOrder.read(automation = ScreenReader.automation())
                 stops.map { it.name }.take(2) == wanted
             }
-            println("play_now reading order: $stops")
+            println("first_song reading order: $stops")
             assertTrue("the guide is not read first: $stops", inOrder)
             assertTrue("the close button is not offered as one: $stops", stops[1].actionable)
             screen.close()
         }
-    }
-
-    @Test fun cancellingReturnsToTheOfferAndInstallsNothing() {
-        network.downloadRelease = CountDownLatch(1)
-        screen.launch(MainActivity::class.java)
-        screen.click(playNow)
-        assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
-        screen.click(By.res("main_starter_cancel"))
-        screen.node(By.desc(screen.text(R.string.download)).hasAncestor(playNow))
-        assertFalse("the guide came back after its row was pressed", screen.within(1000) { screen.has(By.res("guide_bubble")) })
-        network.downloadRelease!!.countDown()
-        assertFalse("a cancelled pack opened", screen.within(3000) { screen.resumed() is PlayActivity })
-        assertFalse("a cancelled pack stayed", File(screen.workspace, FirstPlayPack.code).exists())
-        startPhrase()
-    }
-
-    @Test fun leavingWhileItIsReceivedNeverOpensThePlayScreen() {
-        network.downloadRelease = CountDownLatch(1)
-        screen.launch(MainActivity::class.java)
-        screen.click(playNow)
-        assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
-        val main = screen.resumed()
-        screen.goHome { screen.onMain { !main.hasWindowFocus() } }
-        network.downloadRelease!!.countDown()
-        screen.await("the pack was not installed in the background") { File(screen.workspace, "${FirstPlayPack.code}/info").isFile }
-        screen.bringToFront(main)
-        screen.node(By.res("main_pack_${FirstPlayPack.code}"))
-        assertFalse("the play screen opened on return", screen.within(2000) { screen.resumed() is PlayActivity })
-    }
-
-    @Test fun anotherTabKeepsReceivingAndNeverOpensThePlayScreen() {
-        network.downloadRelease = CountDownLatch(1)
-        screen.launch(MainActivity::class.java)
-        screen.click(playNow)
-        assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
-        screen.click(By.res("main_tab_settings"))
-        screen.node(By.res("main_settings"))
-        network.downloadRelease!!.countDown()
-        screen.await("the pack was not installed behind the settings") { File(screen.workspace, "${FirstPlayPack.code}/info").isFile }
-        assertFalse("the play screen opened over the settings", screen.within(2000) { screen.resumed() is PlayActivity })
-        screen.click(By.res("main_tab_library"))
-        screen.node(By.res("main_pack_${FirstPlayPack.code}"))
-        assertFalse("the offer stayed beside the pack", screen.has(playNow))
-        assertFalse("the play screen opened on return", screen.within(2000) { screen.resumed() is PlayActivity })
-    }
-
-    @Test fun aFailureIsToldInPlaceAndCanBeTriedAgain() {
-        network.invalidDownload = true
-        screen.launch(MainActivity::class.java)
-        screen.click(playNow)
-        screen.node(By.text(screen.text(R.string.empty_failed)))
-        screen.capture("play-now-failed")
-        network.invalidDownload = false
-        startPhrase()
     }
 
     /** Bubble, progress and end card are whole, and nothing covers the pad to press, also with large text. */
@@ -278,23 +238,23 @@ class PlayRightAwayTest {
                 screen.device.executeShellCommand("settings put system font_scale $scale")
                 DisplaySettings.withPhoneDisplay(screen.device, size, density) {
                     val case = "$name-$language-$scale"
-                    screen.launch(MainActivity::class.java)
+                    newPlayer()
                     startPhrase()
                     screen.node(By.res("guide_bubble"))
-                    screen.capture("play-now-$case-phrase")
+                    screen.capture("first-song-$case-phrase")
                     val lit = screen.padBounds()[litPads().single()]
                     assertWhole(case, "guide_bubble", "guide_close")
                     assertFalse("$case: the bubble covers the pad", Rect.intersects(lit, screen.node(By.res("guide_bubble")).visibleBounds))
                     screen.tapPad(litPads().single())
                     screen.await("$case: the first press did not count") { phrase().played == 1 }
                     assertWhole(case, "first_phrase", "phrase_close")
-                    screen.capture("play-now-$case-progress")
+                    screen.capture("first-song-$case-progress")
                     val progress = screen.node(By.res("first_phrase")).visibleBounds
                     assertTrue("$case: the progress $progress covers a pad", screen.padBounds().none { Rect.intersects(it, progress) })
                     playPhrase()
                     screen.node(By.res("phrase_done"))
                     SystemClock.sleep(400)
-                    screen.capture("play-now-$case-done")
+                    screen.capture("first-song-$case-done")
                     assertWhole(case, "phrase_done", "phrase_keep", "phrase_more")
                     screen.close()
                 }
@@ -317,6 +277,7 @@ class PlayRightAwayTest {
     }
 
     private companion object {
+        const val PRESSES = 12
         val SIZES = listOf(
             Triple("914x411", 1080 to 2400, 420), Triple("640x360", 720 to 1280, 320), Triple("1280x800", 1600 to 2560, 320),
         )

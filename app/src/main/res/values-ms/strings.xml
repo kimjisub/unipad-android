@@ -389,6 +389,7 @@
 	<string name="preview_stopped">Berhenti</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">Dapatkan lagu dari Kedai</string>
 	<string name="first_play_store_title">Pilih lagu yang anda suka</string>
 	<string name="first_play_store_get">Dapatkan lagu ini</string>
 	<string name="first_play_store_play">Sekarang mainkannya</string>
@@ -398,9 +399,6 @@
 	<string name="first_play_phrase_more">Cari lagu lain</string>
 	<string name="store_listfail_title">Tidak dapat memuatkan senarai pack</string>
 
-	<string name="empty_preparing">Menyediakan</string>
-	<string name="empty_failed">Lagu tidak dapat dimuat turun.</string>
-	<string name="offline_notice">Anda di luar talian. Sambung ke internet untuk mendapatkan pek.</string>
 	<string name="set_restore_title">Pulihkan pek</string>
 	<string name="set_restore_desc">Sambungkan folder sandaran (Documents/Unipad) untuk memulihkan pek</string>
 	<string name="restore_continue">Teruskan</string>

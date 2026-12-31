@@ -1,5 +1,7 @@
 package com.kimjisub.launchpad.activity
 
+import android.content.Intent
+import androidx.activity.result.ActivityResultLauncher
 import androidx.arch.core.executor.ArchTaskExecutor
 import androidx.arch.core.executor.TaskExecutor
 import androidx.lifecycle.lifecycleScope
@@ -221,13 +223,14 @@ class MainActivityListLedTest {
 
 	@Test
 	fun playPressedTwiceBeforeTheListLeaves_opensThePlayScreenOnce() {
-		every { activity.startActivity(any()) } just Runs
+		val playScreen = mockk<ActivityResultLauncher<Intent>>(relaxed = true)
+		field("playScreen").set(activity, playScreen)
 		val item = pack("one")
 
 		method("pressPlay", UniPackItem::class.java).invoke(activity, item)
 		method("pressPlay", UniPackItem::class.java).invoke(activity, item)
 
-		verify(exactly = 1) { activity.startActivity(any()) }
+		verify(exactly = 1) { playScreen.launch(any()) }
 	}
 
 	private fun tellPreview(item: UniPackItem) = method("tellPreview", UniPack::class.java).invoke(activity, item.unipack)

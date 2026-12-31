@@ -25,11 +25,8 @@ import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.UniPackDownloader
 import com.kimjisub.launchpad.unipack.UniPack
-import kotlinx.coroutines.CompletableJob
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,14 +60,6 @@ class StoreViewModel(
 	private var libraryReadRequest = 0
 	private var opened = false
 	private var timeout: Job? = null
-
-	/** The row offered in a library without packs: receives [FirstPlayPack] the way the store's own button does. */
-	val playNow = PlayNow()
-	private var playNowTimeout: Job? = null
-
-	/** What a running download needs to be stopped, by its entry's key. */
-	private class Running(val job: CompletableJob, val attempt: StoreDownloadAccounting.Attempt)
-	private val running = mutableMapOf<String, Running>()
 
 	/** Whether the catalogue is still being read, has arrived, or could not be read. */
 	var catalogState by mutableStateOf(CatalogState.LOADING)
@@ -124,7 +113,6 @@ class StoreViewModel(
 			val isDownloaded = downloadList.any { it.unipack.id == pack.code }
 			if (storeItems.any { it.key == key }) return
 			storeItems.add(0, StoreItemState(pack, isDownloaded, key))
-			if (pack.code == FirstPlayPack.code) receivePlayNow()
 		}
 
 		override fun onChanged(pack: StoreVO) {
@@ -138,57 +126,8 @@ class StoreViewModel(
 		}
 
 		override fun onFailed() {
-			if (storeItems.isEmpty()) {
-				catalogState = CatalogState.FAILED
-				playNow.failed()
-			}
+			if (storeItems.isEmpty()) catalogState = CatalogState.FAILED
 		}
-	}
-
-	/** Receives [FirstPlayPack]; the catalogue is read first when it has not arrived yet. */
-	fun startPlayNow(online: Boolean) {
-		if (!playNow.start(online)) return
-		playNowTimeout?.cancel()
-		playNowTimeout = viewModelScope.launch {
-			delay(CATALOG_TIMEOUT_MS)
-			playNow.failed()
-		}
-		if (!opened) open() else if (catalogState == CatalogState.FAILED) retry()
-		receivePlayNow()
-	}
-
-	private fun receivePlayNow() {
-		if (!playNow.receiving) return
-		val item = starterItem ?: return
-		playNowTimeout?.cancel()
-		if (item.downloading) playNow.progress(item.downloadFraction)
-		else if (!download(item)) {
-			// Marked as received although the library is empty: read the folders again for the next try.
-			readLibrary()
-			playNow.failed()
-		}
-	}
-
-	/** What the offered row shows: also a download of the same pack that was started in the store. */
-	val starterState: PlayNow.State
-		get() = starterItem?.takeIf { it.downloading && !playNow.receiving }?.let { PlayNow.State.Receiving(it.downloadFraction) } ?: playNow.state
-
-	private val starterItem: StoreItemState? get() = storeItems.firstOrNull { it.storeVO.code == FirstPlayPack.code }
-
-	fun cancelPlayNow() {
-		playNow.cancel()
-		playNowTimeout?.cancel()
-		starterItem?.let(::cancel)
-	}
-
-	/** Stops receiving [item]; the downloader removes what had arrived. */
-	private fun cancel(item: StoreItemState) {
-		val download = running.remove(item.key) ?: return
-		download.attempt.cancelled()
-		download.job.cancel()
-		item.downloading = false
-		item.downloadFraction = 0f
-		item.playText = ""
 	}
 
 	/**
@@ -247,10 +186,6 @@ class StoreViewModel(
 		item.downloading = true
 
 		val attempt = accounting.begin(itemCode)
-		// A scope of its own under this one, so one download can be stopped without the others.
-		val job = SupervisorJob(viewModelScope.coroutineContext[Job])
-		running[item.key] = Running(job, attempt)
-		val forPlayNow = itemCode == FirstPlayPack.code
 		UniPackDownloader(
 			context = context,
 			title = item.storeVO.title ?: "",
@@ -274,33 +209,27 @@ class StoreViewModel(
 				override fun onImportStart(zip: File) {
 					item.playText = context.getString(R.string.importing)
 					item.downloadFraction = null
-					if (forPlayNow) playNow.progress(null)
 				}
 
 				override fun onInstallComplete(folder: File, unipack: UniPack) {
 					item.playText = context.getString(R.string.downloaded)
 					item.downloading = false
 					item.downloaded = true
-					running.remove(item.key)?.job?.complete()
 					attempt.installed()
-					if (forPlayNow) playNow.installed(folder.path)
 					installedCount++
 				}
 
 				override fun onException(throwable: Throwable) {
-					running.remove(item.key)?.job?.complete()
 					attempt.cancelled()
 					Log.err("Store download failed", throwable)
 					item.playText = context.getString(R.string.failed)
 					item.failed = true
 					item.downloading = false
-					// "Play now" says it where it was pressed.
-					if (forPlayNow && playNow.receiving) playNow.failed()
-					else if (!visible) failedWhileAway = true
+					if (!visible) failedWhileAway = true
 				}
 			},
 			usage = usageAnalytics.packImport(PackImportSource.STORE),
-			scope = CoroutineScope(viewModelScope.coroutineContext + job),
+			scope = viewModelScope,
 			resolveUrl = downloadSource::resolve,
 			onPlaced = { ws.packFolders.installed(it) },
 		)
@@ -310,7 +239,6 @@ class StoreViewModel(
 	private fun showProgress(item: StoreItemState, percent: Int, downloadedSize: Long, fileSize: Long) {
 		val downloadedMB = FileManager.byteToMB(downloadedSize)
 		item.downloadFraction = UniPackDownloader.fraction(downloadedSize, fileSize)
-		if (item.storeVO.code == FirstPlayPack.code) playNow.progress(item.downloadFraction)
 		item.playText = if (fileSize > 0) {
 			getApplication<Application>().getString(
 				R.string.download_progress_format, percent, downloadedMB, FileManager.byteToMB(fileSize),

@@ -481,6 +481,7 @@
 	<string name="preview_stopped">Stopped</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">Get a song from the Store</string>
 	<string name="first_play_store_title">Pick a song you like</string>
 	<string name="first_play_store_get">Get this song</string>
 	<string name="first_play_store_play">Now play it</string>
@@ -490,9 +491,6 @@
 	<string name="first_play_phrase_more">Find another song</string>
 	<string name="store_listfail_title">Couldn\'t load the pack list</string>
 
-	<string name="empty_preparing">Getting it ready</string>
-	<string name="empty_failed">Couldn\'t get the song.</string>
-	<string name="offline_notice">You\'re offline. Connect to the internet to get packs.</string>
 	<string name="set_restore_title">Recover packs</string>
 	<string name="set_restore_desc">Connect your backup folder (Documents/Unipad) to bring packs back</string>
 	<string name="restore_continue">Continue</string>

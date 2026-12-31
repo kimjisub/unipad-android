@@ -80,9 +80,7 @@ import com.kimjisub.launchpad.ui.compose.barsAndCutout
 import com.kimjisub.launchpad.ui.compose.guideTarget
 import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
-import com.kimjisub.launchpad.viewmodel.StoreGuideVisit
-import com.kimjisub.launchpad.viewmodel.StoreGuideVisit.ChosenPack
-import com.kimjisub.launchpad.viewmodel.StoreGuideVisit.Step
+import com.kimjisub.launchpad.viewmodel.StoreGuideStep
 import com.kimjisub.launchpad.viewmodel.StoreViewModel
 import com.kimjisub.launchpad.viewmodel.StoreViewModel.CatalogState
 import org.koin.android.ext.android.inject
@@ -258,35 +256,39 @@ internal fun StoreContent(
 	}
 }
 
-/** Where the store's list and the chosen pack's round button are, for [StoreGuide]. */
+/** What [StoreGuide] points at, and the two actions under an empty library's list, which it keeps clear. */
 internal class StoreGuideTargets {
+	val tab = GuideTarget()
+	val footer = GuideTarget()
 	val list = GuideTarget()
 	val action = GuideTarget()
 }
 
-/** The first-play guide over the store tab: the list, then the chosen pack's download button, then its play button. */
+/** The first-play guide over the main screen, from the empty library to a received pack's play button. */
 @Composable
-internal fun StoreGuide(visit: StoreGuideVisit, store: StoreViewModel, targets: StoreGuideTargets, libraryEmpty: Boolean) {
-	val step = visit.step(
-		chosen = store.selectedItem?.let { ChosenPack(downloaded = it.downloaded, failed = it.failed) },
-		downloading = store.downloading,
-		libraryEmpty = libraryEmpty,
-	)
-	BackHandler(enabled = step != null, onBack = visit::close)
-	val bounds = (if (step == Step.PICK) targets.list else targets.action).bounds
+internal fun StoreGuide(step: StoreGuideStep?, targets: StoreGuideTargets, onClose: () -> Unit) {
+	val bounds = when (step) {
+		null -> null
+		StoreGuideStep.OPEN -> targets.tab.bounds
+		StoreGuideStep.PICK -> targets.list.bounds
+		StoreGuideStep.GET, StoreGuideStep.PLAY -> targets.action.bounds
+	}
+	BackHandler(enabled = bounds != null, onBack = onClose)
 	GuideOverlay(
 		step = if (step == null || bounds == null) null else GuideStep(
 			targets = listOf(bounds),
 			text = stringResource(
 				when (step) {
-					Step.PICK -> R.string.first_play_store_title
-					Step.GET -> R.string.first_play_store_get
-					Step.PLAY -> R.string.first_play_store_play
+					StoreGuideStep.OPEN -> R.string.first_play_store_open
+					StoreGuideStep.PICK -> R.string.first_play_store_title
+					StoreGuideStep.GET -> R.string.first_play_store_get
+					StoreGuideStep.PLAY -> R.string.first_play_store_play
 				}
 			),
-			round = step != Step.PICK,
+			round = step == StoreGuideStep.GET || step == StoreGuideStep.PLAY,
+			keepClear = targets.footer.bounds.takeIf { step == StoreGuideStep.OPEN },
 		),
-		onClose = visit::close,
+		onClose = onClose,
 	)
 }
 

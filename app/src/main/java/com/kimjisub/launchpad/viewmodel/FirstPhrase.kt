@@ -5,21 +5,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.kimjisub.launchpad.manager.FirstPlayGuide
+import com.kimjisub.launchpad.unipack.runner.AutoPlayRunner
+import com.kimjisub.launchpad.unipack.struct.AutoPlay
 
 /**
- * The first phrase a new player plays after "Play now": step practice lights the next pad, and this
- * counts the lit pads they pressed until the phrase is over. It takes the place of the first-pad tip,
- * so finishing or closing it ends [guide].
+ * The first phrase of a new player's first pack: step practice lights the next pad, and this counts the
+ * lit pads they pressed until the phrase is over. It takes the place of the first-pad tip, so finishing
+ * or closing it ends [guide].
  */
 class FirstPhrase(private val guide: FirstPlayGuide?) {
-	enum class Stage {
-		OFF,
-
-		/** Asked for; the pack's sounds are still being prepared. */
-		WAITING,
-		PLAYING,
-		DONE,
-	}
+	enum class Stage { OFF, PLAYING, DONE }
 
 	var stage by mutableStateOf(Stage.OFF)
 		private set
@@ -33,23 +28,14 @@ class FirstPhrase(private val guide: FirstPlayGuide?) {
 		private set
 
 	val playing: Boolean get() = stage == Stage.PLAYING
-	val onScreen: Boolean get() = playing || stage == Stage.DONE
+	val onScreen: Boolean get() = stage != Stage.OFF
 
-	fun request() {
-		if (stage == Stage.OFF) stage = Stage.WAITING
-	}
-
-	/** Step practice is on and the first pad is lit. */
+	/** Step practice is on and lights the first pad. */
 	fun begin(presses: Int) {
-		if (stage != Stage.WAITING) return
+		if (stage != Stage.OFF) return
 		played = 0
 		total = presses
 		stage = Stage.PLAYING
-	}
-
-	/** The phrase cannot be played after all; nothing was shown, so the guide keeps its own tip. */
-	fun skip() {
-		if (stage == Stage.WAITING) stage = Stage.OFF
 	}
 
 	/** A guide light went on or off at [pad]; a null pad is all of them going off. */
@@ -81,5 +67,39 @@ class FirstPhrase(private val guide: FirstPlayGuide?) {
 			if (played > 0) guide?.directPressRequestedSound() else guide?.end()
 		}
 		stage = Stage.OFF
+	}
+
+	companion object {
+		private const val MAX_PRESSES = 12
+
+		/** Fewer than this is no phrase; the pack gets the first-pad tip. */
+		const val MIN_PRESSES = 4
+
+		/**
+		 * How many presses [song] opens with, up to [MAX_PRESSES], that step practice asks for one pad at a
+		 * time, on [chain], each on a pad whose sound is [ready]. It stops before the first chord, chain
+		 * change or silent pad, so a phrase this long never asks for two pads or another button.
+		 */
+		fun openingPresses(song: List<AutoPlay.Element>, chain: Int, ready: (x: Int, y: Int) -> Boolean): Int {
+			var presses = 0
+			var last: FirstPlayTip.Pad? = null
+			var sinceLastMs = 0L
+			for (element in song) when (element) {
+				is AutoPlay.Element.Delay -> sinceLastMs += element.delay
+				is AutoPlay.Element.On -> {
+					val pad = FirstPlayTip.Pad(element.x, element.y)
+					if (last != null && sinceLastMs < AutoPlayRunner.STEP_GROUP_THRESHOLD_MS) {
+						if (pad != last) return presses - 1
+						continue
+					}
+					if (presses == MAX_PRESSES || element.currChain != chain || !ready(pad.x, pad.y)) return presses
+					presses++
+					last = pad
+					sinceLastMs = 0
+				}
+				is AutoPlay.Element.Off, is AutoPlay.Element.Chain -> {}
+			}
+			return presses
+		}
 	}
 }

@@ -37,7 +37,6 @@ import com.kimjisub.launchpad.unipack.runner.ChainObserver
 import com.kimjisub.launchpad.unipack.runner.LedChangeQueue
 import com.kimjisub.launchpad.unipack.runner.LedRunner
 import com.kimjisub.launchpad.unipack.runner.SoundRunner
-import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import com.kimjisub.launchpad.unipack.struct.LedAnimation
 import com.kimjisub.launchpad.unipack.struct.Sound
 import kotlinx.coroutines.CancellationException
@@ -69,7 +68,7 @@ class PlayActivityViewModel(
 	private val autoPlayFiles: AutoPlayFileReplacer = AutoPlayFileReplacer(),
 	private val crashKeys: PlayCrashKeys = PlayCrashKeys(FirebaseCrashContext),
 	private val appVisible: StateFlow<Boolean> = AppVisibility.process.visible,
-	firstPlayGuide: FirstPlayGuide? = null,
+	private val firstPlayGuide: FirstPlayGuide? = null,
 	// Decides between this screen and the main screen's pack preview; see AudioEngineOwnership.
 	private val audioOwnership: AudioEngineOwnership = AudioEngineOwnership.shared,
 ) : ViewModel() {
@@ -212,27 +211,38 @@ class PlayActivityViewModel(
 	var optionViewVisible by mutableStateOf(true)
 	val firstPlayTip = FirstPlayTip(firstPlayGuide)
 
-	/** The phrase "Play now" opens the pack with; off for every other way in. */
+	/** How a new player starts a pack whose auto play opens simply enough; any other pack gets [firstPlayTip]. */
 	val firstPhrase = FirstPhrase(firstPlayGuide)
 
+	/** The sounds are ready and the guide has not started yet. */
+	private var guideWaiting = false
+
 	/**
-	 * Turns step practice on for the phrase once the sounds are ready and the screen is showing. A pack
-	 * without a usable auto play, or a mode chosen meanwhile, leaves the pack to the first-pad tip.
+	 * Starts what the first-play guide owes in this pack: step practice over its first phrase, or the
+	 * first-pad tip where the phrase is not one lit pad after another or a mode was chosen meanwhile. The
+	 * phrase waits for a screen that is showing.
 	 */
-	private fun beginFirstPhrase() {
-		if (firstPhrase.stage != FirstPhrase.Stage.WAITING || soundRunner == null || !soundResultsSettled || !screenVisible) return
-		val presses = unipack.autoPlayTable?.elements.orEmpty().count { it is AutoPlay.Element.On && it.currChain in chain.range }
-		if (presses > 0 && playMode == PlayMode.None) {
+	private fun startFirstPlayGuide() {
+		if (!guideWaiting) return
+		val presses = if (firstPlayGuide?.playTipDue != true || playMode != PlayMode.None) 0
+		else FirstPhrase.openingPresses(unipack.autoPlayTable?.elements.orEmpty(), chain.value, ::soundReady)
+		if (presses >= FirstPhrase.MIN_PRESSES) {
+			if (!screenVisible) return
 			switchPlayMode(PlayMode.StepPractice)
-			if (playMode == PlayMode.StepPractice) return firstPhrase.begin(minOf(FirstPlayPack.phrasePresses, presses))
 		}
-		firstPhrase.skip()
-		firstPlayTip.start(::readySoundPad)
+		guideWaiting = false
+		if (presses >= FirstPhrase.MIN_PRESSES && playMode == PlayMode.StepPractice) firstPhrase.begin(presses)
+		else firstPlayTip.start(::readySoundPad)
 	}
 
-	/** Step practice makes no sound by itself, so the phrase goes on where it was once the screen has the audio again. */
-	fun resumeFirstPhrase() {
-		if (firstPhrase.playing && interruptedMode != null && screenVisible) autoPlayResume()
+	/**
+	 * Step practice makes no sound by itself, so the phrase goes on where it was once the screen has the
+	 * audio again: a screen reader takes it for every sentence it speaks.
+	 */
+	private fun resumeFirstPhrase() {
+		if (!firstPhrase.playing || interruptedMode != PlayMode.StepPractice || !screenVisible || audioOutputLost) return
+		interruptedMode = null
+		autoPlayRunner?.resumeAfterInterruption()
 	}
 
 	/** The phrase's close button and "keep playing": free play, with practice and its lights off. */
@@ -450,7 +460,7 @@ class PlayActivityViewModel(
 			if (!value) soundRunner?.cancelPendingWormholes()
 			syncLedRunner()
 			syncSoundStream()
-			beginFirstPhrase()
+			startFirstPlayGuide()
 		}
 
 	// Set while the screen is hidden but goes on playing a virtual MIDI app's input; the stream and
@@ -476,7 +486,10 @@ class PlayActivityViewModel(
 	var requestAudioFocus: (() -> Boolean)? = null
 
 	val audioFocusPolicy = AudioFocusPolicy(object : AudioFocusPolicy.Target {
-		override fun onFocusGained() { audioFocusDenied = false }
+		override fun onFocusGained() {
+			audioFocusDenied = false
+			resumeFirstPhrase()
+		}
 		override fun pauseAutoPlay() {
 			suspendAutoPlay()
 		}
@@ -757,9 +770,8 @@ class PlayActivityViewModel(
 						progress.applyNow()
 						soundLoadingActive = false
 						soundResultsSettled = true
-						if (!enable || soundLoadReport?.allFailed == true) firstPhrase.skip()
-						else if (firstPhrase.stage == FirstPhrase.Stage.WAITING) beginFirstPhrase()
-						else firstPlayTip.start(::readySoundPad)
+						guideWaiting = enable && soundLoadReport?.allFailed != true
+						startFirstPlayGuide()
 					}
 				}
 
@@ -1406,7 +1418,8 @@ class PlayActivityViewModel(
 
 	fun autoPlayRemoveGuide() {
 		log("autoPlayRemoveGuide")
-		firstPhrase.guideLight(null, on = false)
+		// An interruption only puts the light out: the same pad is still the next one.
+		if (interruptedMode == null) firstPhrase.guideLight(null, on = false)
 		if (!isChannelManagerInitialized) return
 		try {
 			for (i in 0 until unipack.buttonX) for (j in 0 until unipack.buttonY) {

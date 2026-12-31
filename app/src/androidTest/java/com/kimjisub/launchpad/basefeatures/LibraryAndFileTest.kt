@@ -47,7 +47,7 @@ class LibraryAndFileTest {
         screen.awaitActivity(MainActivity::class.java)
         screen.node(By.desc(screen.text(R.string.setting)))
         assertFalse(screen.device.hasObject(By.text(FeatureScreen.TITLE)))
-        screen.node(By.res("main_starter_pack"))
+        screen.node(By.res("main_get_packs"))
         screen.capture("empty-library")
         screen.clickDescription(R.string.setting)
         screen.node(By.text(screen.text(R.string.settings_storage)))
@@ -59,8 +59,8 @@ class LibraryAndFileTest {
         screen.capture("populated-library")
     }
 
-    /** Nothing is offered until the first read shows that the library is empty; the rail is there throughout. */
-    @Test fun emptyLibraryOffersAPackOnlyAfterItsFirstRead() {
+    /** The two ways to get packs wait until the first read shows that the library is empty; the rail is there throughout. */
+    @Test fun emptyLibraryShowsOnlyAfterItsFirstRead() {
         LegacyStorage.grant(screen.context)
         screen.assertEmptyLibrary()
         val hold = CountDownLatch(1)
@@ -74,10 +74,10 @@ class LibraryAndFileTest {
             screen.node(By.desc(screen.text(R.string.setting)))
             assertFalse("The pack information panel showed before the library was read",
                 screen.device.hasObject(By.res("main_info_panel")))
-            assertFalse("A pack was offered before the library was read",
-                screen.device.hasObject(By.res("main_starter_pack")))
+            assertFalse("The empty library showed before the library was read",
+                screen.device.hasObject(By.res("main_get_packs")))
             hold.countDown()
-            screen.node(By.res("main_starter_pack"))
+            screen.node(By.res("main_get_packs"))
             screen.node(By.res("main_info_panel"))
             assertFalse("An empty library offered to search",
                 screen.device.hasObject(By.desc(screen.text(R.string.transfer_search))))

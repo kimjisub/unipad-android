@@ -391,6 +391,7 @@
 	<string name="preview_stopped">Fermo</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">Scarica un brano dal Negozio</string>
 	<string name="first_play_store_title">Scegli un brano che ti piace</string>
 	<string name="first_play_store_get">Scarica questo brano</string>
 	<string name="first_play_store_play">Ora suonalo</string>
@@ -400,9 +401,6 @@
 	<string name="first_play_phrase_more">Trova un altro brano</string>
 	<string name="store_listfail_title">Impossibile caricare l\'elenco dei pack</string>
 
-	<string name="empty_preparing">Preparazione</string>
-	<string name="empty_failed">Impossibile scaricare il brano.</string>
-	<string name="offline_notice">Sei offline. Connettiti a Internet per scaricare pacchetti.</string>
 	<string name="set_restore_title">Recupera pacchetti</string>
 	<string name="set_restore_desc">Collega la cartella di backup (Documents/Unipad) per recuperare i pacchetti</string>
 	<string name="restore_continue">Continua</string>

@@ -391,6 +391,7 @@
 	<string name="preview_stopped">Parado</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">Baixe uma música na Loja</string>
 	<string name="first_play_store_title">Escolha uma música de que você goste</string>
 	<string name="first_play_store_get">Baixe esta música</string>
 	<string name="first_play_store_play">Agora é só tocar</string>
@@ -400,9 +401,6 @@
 	<string name="first_play_phrase_more">Buscar outra música</string>
 	<string name="store_listfail_title">Não foi possível carregar a lista de packs</string>
 
-	<string name="empty_preparing">Preparando</string>
-	<string name="empty_failed">Não foi possível baixar a música.</string>
-	<string name="offline_notice">Você está offline. Conecte-se à internet para baixar pacotes.</string>
 	<string name="set_restore_title">Recuperar pacotes</string>
 	<string name="set_restore_desc">Conecte sua pasta de backup (Documents/Unipad) para recuperar pacotes</string>
 	<string name="restore_continue">Continuar</string>

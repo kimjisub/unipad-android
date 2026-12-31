@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.viewmodel
 
 import com.kimjisub.launchpad.manager.FirstPlayGuide
+import com.kimjisub.launchpad.unipack.struct.AutoPlay
 import com.kimjisub.launchpad.viewmodel.FirstPhrase.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,7 +13,6 @@ class FirstPhraseTest {
 	private class MemoryStore : FirstPlayGuide.Store {
 		override var install: String? = FirstPlayGuide.INSTALL_NEW
 		override var ended = false
-		override var storeTipShown = false
 		override var playTipShown = false
 		override var directPressRequestedSound = false
 	}
@@ -20,7 +20,7 @@ class FirstPhraseTest {
 	private val guide = FirstPlayGuide(MemoryStore())
 	private val phrase = FirstPhrase(guide)
 
-	private fun playing(presses: Int = 3) = phrase.apply { request(); begin(presses) }
+	private fun playing(presses: Int = 3) = phrase.apply { begin(presses) }
 
 	@Test fun thePhraseIsDoneAtItsLastPressAndEndsTheGuide() {
 		playing()
@@ -49,12 +49,6 @@ class FirstPhraseTest {
 		assertEquals(emptyList<FirstPlayTip.Pad>(), phrase.next)
 	}
 
-	@Test fun itBeginsOnlyWhenAskedFor() {
-		phrase.begin(3)
-		assertEquals(Stage.OFF, phrase.stage)
-		assertFalse(phrase.padPlayed())
-	}
-
 	@Test fun closingEndsTheGuideAndCountsAPressOnlyIfThereWasOne() {
 		playing().close()
 		assertEquals(Stage.OFF, phrase.stage)
@@ -69,10 +63,7 @@ class FirstPhraseTest {
 	}
 
 	@Test fun aPhraseThatNeverBeganLeavesTheGuideItsTip() {
-		phrase.request()
-		phrase.skip()
-		assertEquals(Stage.OFF, phrase.stage)
-		phrase.request()
+		assertFalse(phrase.padPlayed())
 		phrase.close()
 		assertTrue(guide.playTipDue)
 	}
@@ -85,5 +76,33 @@ class FirstPhraseTest {
 		assertEquals(Stage.DONE, phrase.stage)
 		phrase.modeChanged(PlayMode.AutoPlay)
 		assertEquals(Stage.OFF, phrase.stage)
+	}
+
+	/** A song written as "x,y" presses on chain 0 (or "x,y@chain") and delays in ms. */
+	private fun song(text: String) = text.split(' ').map { word ->
+		if (',' !in word) AutoPlay.Element.Delay(word.toInt())
+		else word.split(',', '@').map(String::toInt).let { AutoPlay.Element.On(it[0], it[1], it.getOrElse(2) { 0 }, 0) }
+	}
+
+	private fun presses(text: String, ready: (Int, Int) -> Boolean = { _, _ -> true }) = FirstPhrase.openingPresses(song(text), chain = 0, ready)
+
+	@Test fun aSongOfSinglePressesGivesAPhraseOfTwelve() {
+		assertEquals(12, presses((1..30).joinToString(" ") { "${it % 8},0 200" }))
+		assertEquals("a shorter song is the whole phrase", 5, presses("100 0,0 200 1,0 200 0,0 200 2,0 200 3,0"))
+		assertEquals(0, FirstPhrase.openingPresses(emptyList(), 0) { _, _ -> true })
+	}
+
+	@Test fun itStopsBeforeAChord() {
+		assertEquals(2, presses("0,0 200 1,0 200 2,0 3,0 200 4,0 200"))
+		assertEquals("pads 49 ms apart are lit together", 1, presses("0,0 200 1,0 49 2,0 200 3,0"))
+		assertEquals("pads 50 ms apart are lit in turn", 3, presses("0,0 200 1,0 50 2,0"))
+		assertEquals("a chord right after the twelfth press", 11, presses((1..12).joinToString(" ") { "${it % 8},0 200" }.removeSuffix(" 200") + " 7,7"))
+		assertEquals("a quick repeat of one pad is one press", 2, presses("0,0 20 0,0 200 1,0"))
+	}
+
+	@Test fun itStopsBeforeAnotherChainAndASilentPad() {
+		assertEquals(2, presses("0,0 200 1,0 200 2,0@1 200 3,0"))
+		assertEquals("the song opens on another chain", 0, presses("0,0@1 200 1,0@1"))
+		assertEquals(1, presses("0,0 200 1,0 200 2,0") { x, _ -> x != 1 })
 	}
 }

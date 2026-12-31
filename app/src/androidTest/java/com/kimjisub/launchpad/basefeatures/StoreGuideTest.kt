@@ -45,8 +45,9 @@ import java.io.File
 import java.util.regex.Pattern
 
 /**
- * The Store's part of the first-play guide, entered the way a new player does: from the empty pack
- * list's store button. The guide state is set as a new install's and put back afterwards.
+ * The Store's part of the first-play guide, entered the way a new player does: from the empty library, by
+ * the rail's store tab or the button under the list. The guide state is set as a new install's and put
+ * back afterwards. The pack to receive opens with a chord, so the play screen gives its first-pad tip.
  */
 @RunWith(AndroidJUnit4::class)
 class StoreGuideTest {
@@ -68,7 +69,7 @@ class StoreGuideTest {
         }
         screen.assertDedicatedWorkspace()
         screen.cleanPacks()
-        screen.install()
+        installWithAnOpeningChord()
         network = FakeNetwork(screen.zip())
         screen.cleanPacks()
         loadKoinModules(network.module)
@@ -76,8 +77,10 @@ class StoreGuideTest {
             "Could not store a new install's guide",
             guidePrefs.edit().clear().putString("install", FirstPlayGuide.INSTALL_NEW).putBoolean("ended", false).commit(),
         )
-        assertTrue(guide.storeTipDue(packCount = 0) && guide.playTipDue)
+        assertTrue(guide.playTipDue)
     }
+
+    private fun installWithAnOpeningChord() = File(screen.install(), "autoPlay").writeText("o 1 1\no 2 2\nd 300\nf 1 1\nf 2 2\n")
 
     @After
     fun restore() {
@@ -97,12 +100,11 @@ class StoreGuideTest {
 
     private fun bubble(text: Int) = By.text(screen.text(text)).hasAncestor(By.res("guide_bubble"))
 
-    /** Shown once on the way in from the empty list, over the store as it is; it follows the chosen pack and leaving keeps the guide going. */
-    @Test fun theGuideShowsOnceFromTheEmptyListAndFollowsTheChosenPack() {
-        openStoreFromTheEmptyList()
+    /** Over the store as it is; it follows the chosen pack, and leaving the store or the app only puts it off. */
+    @Test fun theGuideFollowsTheChosenPackAndGoesOnWhereItWas() {
+        openStoreByItsTab()
         screen.node(bubble(R.string.first_play_store_title))
         screen.node(By.res("store_summary"))
-        assertTrue("the guide was not recorded as shown", guidePrefs.getBoolean("store_tip_shown", false))
         assertBubbleBeside("store-guide-pick", "store_list")
 
         screen.node(By.text(STORE_TITLE)).click()
@@ -113,11 +115,25 @@ class StoreGuideTest {
 
         screen.node(By.text(STORE_TITLE)).click()
         screen.node(bubble(R.string.first_play_store_title))
-        screen.clickDescription(R.string.main_tab_library)
-        assertTrue("leaving the store ended the guide", guide.running && guide.playTipDue)
+        screen.node(By.text(STORE_TITLE)).click()
+        screen.node(bubble(R.string.first_play_store_get))
+        screen.click(By.res("main_tab_library"))
+        screen.node(bubble(R.string.first_play_store_open))
+        screen.click(By.res("main_tab_store"))
+        screen.node(bubble(R.string.first_play_store_get))
+
+        screen.close()
+        mainOpen = false
+        openStoreByItsTab()
+        screen.node(bubble(R.string.first_play_store_title))
+        assertTrue(guide.running)
+    }
+
+    @Test fun theButtonUnderTheEmptyListLeadsToTheSameGuide() {
         openStoreFromTheEmptyList()
-        screen.node(By.res("store_summary"))
-        assertFalse("the guide showed a second time", screen.within(1000) { screen.has(By.res("guide_bubble")) })
+        screen.node(bubble(R.string.first_play_store_title))
+        screen.node(By.text(STORE_TITLE)).click()
+        screen.node(bubble(R.string.first_play_store_get))
     }
 
     /** Closing ends the whole guide, so the play screen's tip will not show either. */
@@ -129,6 +145,10 @@ class StoreGuideTest {
         screen.node(By.text(STORE_TITLE)).click()
         screen.node(screen.storeDownloadButton())
         assertFalse("the guide came back for the chosen pack", screen.within(1000) { screen.has(By.res("guide_bubble")) })
+        screen.close()
+        mainOpen = false
+        openStoreByItsTab()
+        assertFalse("a closed guide came back after a restart", screen.within(1000) { screen.has(By.res("guide_bubble")) })
     }
 
     /** Back takes the guide away first and stays in the store. */
@@ -138,7 +158,7 @@ class StoreGuideTest {
         screen.device.pressBack()
         assertGuideEndedInTheStore()
         screen.device.pressBack()
-        screen.node(By.res("main_starter_pack"))
+        screen.node(By.res("main_get_packs"))
     }
 
     private fun assertGuideEndedInTheStore() {
@@ -204,7 +224,7 @@ class StoreGuideTest {
 
     /** Back on the first-pad tip ends the tip and stays on the pads. */
     @Test fun backEndsTheFirstPadTip() {
-        screen.install()
+        installWithAnOpeningChord()
         screen.launch(MainActivity::class.java)
         screen.node(By.text(FeatureScreen.TITLE)).click()
         screen.clickDescription(R.string.unipack_play)
@@ -359,34 +379,22 @@ class StoreGuideTest {
         }
     }
 
-    /** With packs, the list's own Store button is not the guide's way in, so no tip (also after a file import). */
-    @Test fun storeButtonBesideExistingPacksShowsNoTip() {
+    /** With packs the store has nothing to lead to (also after a file import); the play screen's part is still owed. */
+    @Test fun theStoreBesideExistingPacksIsNotGuided() {
         screen.install()
         screen.launch(MainActivity::class.java)
         screen.clickDescription(R.string.store)
         screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
-        assertFalse("the tip showed outside the guide's way in", screen.has(By.text(screen.text(R.string.first_play_store_title))))
-        assertFalse("the tip was used up", guidePrefs.getBoolean("store_tip_shown", false))
+        assertFalse("the guide showed beside existing packs", screen.within(1000) { screen.has(By.res("guide_bubble")) })
+        assertTrue(guide.playTipDue)
     }
 
-    @Test fun storeTabFromSettingsWithEmptyLibraryLeavesTheTipOwed() {
+    @Test fun theStoreTabFromTheSettingsIsGuidedToo() {
         screen.launch(MainActivity::class.java)
         screen.clickDescription(R.string.setting)
+        screen.await("the guide stayed over the settings") { !screen.has(By.res("guide_bubble")) }
         screen.clickDescription(R.string.store)
-        screen.node(By.text(STORE_TITLE))
-        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
-        assertFalse(screen.has(By.text(screen.text(R.string.first_play_store_title))))
-        assertFalse(guidePrefs.getBoolean("store_tip_shown", false))
-    }
-
-    @Test fun aRelaunchDoesNotShowTheTipAgain() {
-        openStoreFromTheEmptyList()
-        screen.node(By.text(screen.text(R.string.first_play_store_title)))
-        screen.close()
-        mainOpen = false
-        openStoreFromTheEmptyList()
-        screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
-        assertFalse(screen.has(By.text(screen.text(R.string.first_play_store_title))))
+        screen.node(bubble(R.string.first_play_store_title))
     }
 
     @Test fun failedPackFolderOpensTheSameFilePicker() {
@@ -411,7 +419,7 @@ class StoreGuideTest {
         screen.clickWhenStationary(screen.storeDownloadButton())
         assertTrue(network.downloadStarted.await(10, TimeUnit.SECONDS))
         screen.clickDescription(R.string.main_tab_library)
-        assertFalse(screen.has(By.text(screen.text(R.string.first_play_store_title))))
+        assertFalse("the guide covers the running download", screen.within(1000) { screen.has(By.res("guide_bubble")) })
         assertTrue(guide.playTipDue)
         screen.capture("store-guide-library-during-download")
         network.downloadRelease!!.countDown()
@@ -436,7 +444,6 @@ class StoreGuideTest {
                         mainOpen = false
                         AppLanguage.set(language)
                         screen.device.executeShellCommand("settings put system font_scale $scale")
-                        assertTrue(guidePrefs.edit().putBoolean("store_tip_shown", false).commit())
                         openStoreFromTheEmptyList()
                         screen.node(bubble(R.string.first_play_store_title))
                         assertBubbleBeside("store-guide-$name-$language-$scale-pick", "store_list")
@@ -493,7 +500,7 @@ class StoreGuideTest {
         mainOpen = false
         AppLanguage.set(language)
         screen.device.executeShellCommand("settings put system font_scale $scale")
-        assertTrue(guidePrefs.edit().putBoolean("ended", false).putBoolean("store_tip_shown", false).putBoolean("play_tip_shown", false).commit())
+        assertTrue(guidePrefs.edit().putBoolean("ended", false).putBoolean("play_tip_shown", false).commit())
         network.catalog.silent = true
         screen.launch(MainActivity::class.java)
         mainOpen = true
@@ -588,6 +595,12 @@ class StoreGuideTest {
     /** Back first visits parent folders; stop cancelling as soon as the picker is gone. */
     private fun closeFilePicker() =
         screen.dismissDocumentPicker(maxBackPresses = 8, disappearanceTimeoutMs = 500)
+
+    private fun openStoreByItsTab() {
+        if (!mainOpen) screen.launch(MainActivity::class.java).also { mainOpen = true }
+        screen.click(By.res("main_tab_store"))
+        screen.node(By.text(STORE_TITLE))
+    }
 
     private fun openStoreFromTheEmptyList() {
         enterStoreFromTheEmptyList()

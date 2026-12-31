@@ -391,6 +391,7 @@
 	<string name="preview_stopped">Arrêté</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">Téléchargez un morceau dans la Boutique</string>
 	<string name="first_play_store_title">Choisissez un morceau qui vous plaît</string>
 	<string name="first_play_store_get">Téléchargez ce morceau</string>
 	<string name="first_play_store_play">Jouez-le maintenant</string>
@@ -400,9 +401,6 @@
 	<string name="first_play_phrase_more">Trouver un autre morceau</string>
 	<string name="store_listfail_title">Impossible de charger la liste des packs</string>
 
-	<string name="empty_preparing">Préparation</string>
-	<string name="empty_failed">Impossible de télécharger le morceau.</string>
-	<string name="offline_notice">Vous êtes hors ligne. Connectez-vous à Internet pour télécharger des packs.</string>
 	<string name="set_restore_title">Récupérer des packs</string>
 	<string name="set_restore_desc">Connectez votre dossier de sauvegarde (Documents/Unipad) pour récupérer des packs</string>
 	<string name="restore_continue">Continuer</string>

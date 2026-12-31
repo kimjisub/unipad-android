@@ -389,6 +389,7 @@
 	<string name="preview_stopped">停止</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">ストアで曲をダウンロード</string>
 	<string name="first_play_store_title">好きな曲を選びましょう</string>
 	<string name="first_play_store_get">この曲をダウンロード</string>
 	<string name="first_play_store_play">さっそく演奏しましょう</string>
@@ -398,9 +399,6 @@
 	<string name="first_play_phrase_more">ほかの曲を探す</string>
 	<string name="store_listfail_title">パックの一覧を読み込めませんでした</string>
 
-	<string name="empty_preparing">準備しています</string>
-	<string name="empty_failed">曲をダウンロードできませんでした。</string>
-	<string name="offline_notice">オフラインです。パックを入手するにはインターネットに接続してください。</string>
 	<string name="set_restore_title">以前のパックを復元</string>
 	<string name="set_restore_desc">バックアップフォルダ（Documents/Unipad）を接続してパックを復元します</string>
 	<string name="restore_continue">続ける</string>

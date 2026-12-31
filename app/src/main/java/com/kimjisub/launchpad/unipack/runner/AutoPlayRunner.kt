@@ -259,7 +259,8 @@ class AutoPlayRunner(
 		const val GUIDE_LOOKAHEAD_MS = 800L
 		private const val GUIDE_LED_UPDATE_INTERVAL_MS = 50L
 		private val GUIDE_VELOCITIES = intArrayOf(1, 2, 3, 21) // dim white → bright white → green
-		private const val STEP_GROUP_THRESHOLD_MS = 50L
+		/** Step practice shows pads closer together than this as one group to press. */
+		internal const val STEP_GROUP_THRESHOLD_MS = 50L
 	}
 
 	private fun guideKey(x: Int, y: Int) = x * 256 + y

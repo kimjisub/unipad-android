@@ -57,13 +57,6 @@ class FirstRunGuideStringsTest {
 	}
 
 	@Test
-	fun emptyLibraryCoverageIncludesEveryStringOfItsRowAndNoLanguageKeepsAnOldOne() {
-		val shown = strings("values").keys.filter { it.startsWith("empty_") }.toSet()
-		assertEquals(shown, EMPTY_LIBRARY.filter { it.startsWith("empty_") }.toSet())
-		for (folder in languages()) assertEquals(folder, shown, strings(folder).keys.filter { it.startsWith("empty_") }.toSet())
-	}
-
-	@Test
 	fun updateCheckCoverageIncludesEveryUpdateState() {
 		assertEquals(strings("values").keys.filter { it.startsWith("update_") }.toSet(), UPDATE_CHECK.toSet())
 	}
@@ -104,11 +97,11 @@ class FirstRunGuideStringsTest {
 			"first_play_coach_close", "first_play_help_title", "first_play_help_volume",
 			"first_play_help_output", "first_play_help_silent_pads", "first_play_help_back", "first_play_menu_help",
 			"first_play_menu_help_desc", "first_play_set_title",
-			"first_play_store_title", "first_play_store_get", "first_play_store_play",
+			"first_play_store_open", "first_play_store_title", "first_play_store_get", "first_play_store_play",
 			"first_play_phrase_hint", "first_play_phrase_done", "first_play_phrase_keep", "first_play_phrase_more",
 		)
 		val EMPTY_LIBRARY = listOf(
-			"empty_preparing", "empty_failed", "offline_notice", "guide_download_new", "guide_import_external",
+			"guide_download_new", "guide_import_external",
 			"set_restore_title", "set_restore_desc", "restore_continue",
 		)
 		val STORE = listOf("store_listfail_title")

@@ -391,6 +391,7 @@
 	<string name="preview_stopped">Detenido</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">Descarga una canción de la Tienda</string>
 	<string name="first_play_store_title">Elige una canción que te guste</string>
 	<string name="first_play_store_get">Descarga esta canción</string>
 	<string name="first_play_store_play">Ahora tócala</string>
@@ -400,9 +401,6 @@
 	<string name="first_play_phrase_more">Buscar otra canción</string>
 	<string name="store_listfail_title">No se pudo cargar la lista de packs</string>
 
-	<string name="empty_preparing">Preparando</string>
-	<string name="empty_failed">No se pudo descargar la canción.</string>
-	<string name="offline_notice">No tienes conexión. Conéctate a internet para descargar packs.</string>
 	<string name="set_restore_title">Recuperar packs</string>
 	<string name="set_restore_desc">Conecta tu carpeta de respaldo (Documents/Unipad) para recuperar packs</string>
 	<string name="restore_continue">Continuar</string>

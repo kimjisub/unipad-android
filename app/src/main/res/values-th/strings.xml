@@ -389,6 +389,7 @@
 	<string name="preview_stopped">หยุดแล้ว</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">ดาวน์โหลดเพลงจากร้านค้า</string>
 	<string name="first_play_store_title">เลือกเพลงที่คุณชอบ</string>
 	<string name="first_play_store_get">ดาวน์โหลดเพลงนี้</string>
 	<string name="first_play_store_play">ลองเล่นเลย</string>
@@ -398,9 +399,6 @@
 	<string name="first_play_phrase_more">หาเพลงอื่น</string>
 	<string name="store_listfail_title">โหลดรายการแพ็คไม่ได้</string>
 
-	<string name="empty_preparing">กำลังเตรียม</string>
-	<string name="empty_failed">ดาวน์โหลดเพลงไม่สำเร็จ</string>
-	<string name="offline_notice">คุณออฟไลน์อยู่ เชื่อมต่ออินเทอร์เน็ตเพื่อรับแพ็ก</string>
 	<string name="set_restore_title">กู้คืนแพ็ก</string>
 	<string name="set_restore_desc">เชื่อมต่อโฟลเดอร์สำรอง (Documents/Unipad) เพื่อนำแพ็กกลับมา</string>
 	<string name="restore_continue">ดำเนินการต่อ</string>

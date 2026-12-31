@@ -132,6 +132,8 @@ fun MainRail(
 	store: StoreRailState,
 	modifier: Modifier = Modifier,
 	locked: Boolean = false,
+	/** Hears where the store tab is, for the first-play guide. */
+	storeTarget: GuideTarget? = null,
 ) {
 	val tabTops = remember { mutableStateMapOf<MainTab, Float>() }
 	var railCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -175,7 +177,7 @@ fun MainRail(
 						badge = if (t == MainTab.STORE) store else StoreRailState.Idle,
 						modifier = Modifier.onGloballyPositioned { coordinates ->
 							railCoordinates?.let { rail -> tabTops[t] = rail.localPositionOf(coordinates, Offset.Zero).y }
-						},
+						}.then(if (t == MainTab.STORE && storeTarget != null) Modifier.guideTarget(storeTarget) else Modifier),
 					)
 				}
 				Column(

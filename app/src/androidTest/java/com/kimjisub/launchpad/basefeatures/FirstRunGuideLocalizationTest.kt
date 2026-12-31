@@ -4,7 +4,6 @@ import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.uiautomator.By
@@ -20,7 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.util.Locale
 
-/** The guide over the real empty library: its sentence, the offered pack and the two other ways to get packs, in every language. */
+/** The guide over the real empty library: its sentence and the two ways to get packs under the list, in every language. */
 class FirstRunGuideLocalizationTest {
     @get:Rule val compose = createEmptyComposeRule()
     private lateinit var screen: FeatureScreen
@@ -71,7 +70,7 @@ class FirstRunGuideLocalizationTest {
                 val english = context.createConfigurationContext(Configuration(context.resources.configuration).apply {
                     setLocale(Locale.ENGLISH)
                 })
-                val keys = listOf(R.string.first_play_store_get, R.string.guide_download_new, R.string.guide_import_external)
+                val keys = listOf(R.string.first_play_store_open, R.string.guide_download_new, R.string.guide_import_external)
                 screen.node(By.text(context.getString(keys.first())).hasAncestor(By.res("guide_bubble")))
                 SystemClock.sleep(400) // The scrim fades in.
                 compose.waitForIdle() // Under the Compose rule the ring follows a late layout only now.
@@ -79,7 +78,6 @@ class FirstRunGuideLocalizationTest {
                 if (language != "en") keys.forEach { key ->
                     assertNotEquals("Guide must not fall back to English: $key", english.getString(key), context.getString(key))
                 }
-                compose.onNodeWithTag("main_starter_pack").assertIsDisplayed()
                 keys.drop(1).forEach { key -> compose.onNodeWithText(context.getString(key)).performScrollTo().assertIsDisplayed() }
             }
         } finally {

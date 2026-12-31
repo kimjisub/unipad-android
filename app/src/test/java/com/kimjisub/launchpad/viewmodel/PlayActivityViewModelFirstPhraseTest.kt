@@ -54,14 +54,13 @@ class PlayActivityViewModelFirstPhraseTest {
 	private class MemoryStore : FirstPlayGuide.Store {
 		override var install: String? = FirstPlayGuide.INSTALL_NEW
 		override var ended = false
-		override var storeTipShown = false
 		override var playTipShown = false
 		override var directPressRequestedSound = false
 	}
 
-	/** A pack whose auto play presses [pads] (row, column from 1), 200 ms apart. */
-	private fun open(pads: List<Pair<Int, Int>>, phrase: Boolean = true, visible: Boolean = true) {
-		guide = FirstPlayGuide(MemoryStore())
+	/** A pack whose auto play presses [pads] (row, column from 1), [together] at a time, 200 ms apart. */
+	private fun open(pads: List<Pair<Int, Int>>, newPlayer: Boolean = true, visible: Boolean = true, together: Int = 1) {
+		guide = FirstPlayGuide(MemoryStore()).apply { if (!newPlayer) end() }
 		Dispatchers.setMain(main)
 		mockkStatic(SystemClock::class)
 		every { SystemClock.elapsedRealtime() } answers { clock.get() }
@@ -70,9 +69,10 @@ class PlayActivityViewModelFirstPhraseTest {
 		File(folder, "sounds").mkdir()
 		File(folder, "sounds/a.wav").writeText("")
 		File(folder, "keySound").writeText((listOf(8 to 8) + pads).distinct().joinToString("") { (x, y) -> "1 $x $y a.wav\n" })
-		if (pads.isNotEmpty()) File(folder, "autoPlay").writeText(pads.joinToString("") { (x, y) -> "delay 200\non $x $y\noff $x $y\n" })
+		if (pads.isNotEmpty()) File(folder, "autoPlay").writeText(
+			pads.chunked(together).joinToString("") { group -> "delay 200\n" + group.joinToString("") { (x, y) -> "on $x $y\noff $x $y\n" } },
+		)
 		vm = PlayActivityViewModel(mockk<UnipackRepository>(relaxed = true), UsageAnalytics { _, _ -> }, Engine(), firstPlayGuide = guide)
-		if (phrase) vm.firstPhrase.request()
 		vm.unipack = UniPackFolder(folder).load().loadDetail()
 		vm.initState()
 		vm.setupCheckBoxListeners()
@@ -132,8 +132,8 @@ class PlayActivityViewModelFirstPhraseTest {
 		open(song)
 		assertTrue(vm.firstPhrase.playing)
 		assertEquals(PlayMode.StepPractice, vm.playMode)
-		assertEquals(FirstPlayPack.phrasePresses, vm.firstPhrase.total)
-		repeat(FirstPlayPack.phrasePresses) { step ->
+		assertEquals(12, vm.firstPhrase.total)
+		repeat(12) { step ->
 			awaitLit(song[step])
 			assertEquals(step, vm.firstPhrase.played)
 			press(song[step])
@@ -154,9 +154,9 @@ class PlayActivityViewModelFirstPhraseTest {
 	}
 
 	@Test fun aSongShorterThanThePhraseEndsWithTheSong() {
-		open(song.take(3))
-		assertEquals(3, vm.firstPhrase.total)
-		song.take(3).forEach { awaitLit(it); press(it) }
+		open(song.take(5))
+		assertEquals(5, vm.firstPhrase.total)
+		song.take(5).forEach { awaitLit(it); press(it) }
 		until("the short phrase did not end") { vm.firstPhrase.stage == FirstPhrase.Stage.DONE }
 		assertFreePlay()
 	}
@@ -189,8 +189,8 @@ class PlayActivityViewModelFirstPhraseTest {
 		vm.interruptPlayback()
 		main.runAll()
 		assertEquals(emptySet<Pair<Int, Int>>(), lit())
+		assertEquals("The guide lost its pad", listOf(FirstPlayTip.Pad(song[1].first - 1, song[1].second - 1)), vm.firstPhrase.next)
 		vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_GAIN)
-		vm.resumeFirstPhrase()
 		awaitLit(song[1])
 		assertTrue(vm.firstPhrase.playing)
 		press(song[1])
@@ -198,9 +198,32 @@ class PlayActivityViewModelFirstPhraseTest {
 		assertEquals(2, vm.firstPhrase.played)
 	}
 
+	/** A screen reader's sentence takes the audio while it is spoken, and may never give it back. */
+	@Test fun aPressDuringAnInterruptionStillCounts() {
+		open(song)
+		awaitLit(song[0])
+		vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+		main.runAll()
+		assertTrue(vm.firstPhrase.playing)
+		// The screen's own request brings the focus back before the press is played.
+		vm.requestAudioFocus = { vm.audioFocusPolicy.onFocusChange(AudioManager.AUDIOFOCUS_GAIN); true }
+		press(song[0])
+		awaitLit(song[1])
+		assertEquals(1, vm.firstPhrase.played)
+	}
+
+	@Test fun closingItDuringAnInterruptionLeavesFreePlay() {
+		open(song)
+		awaitLit(song[0])
+		vm.interruptPlayback()
+		vm.closeFirstPhrase()
+		assertFreePlay()
+	}
+
 	@Test fun itWaitsForAScreenThatIsNotShowing() {
 		open(song, visible = false)
-		assertEquals(FirstPhrase.Stage.WAITING, vm.firstPhrase.stage)
+		main.runAll()
+		assertFalse(vm.firstPhrase.onScreen)
 		assertEquals(PlayMode.None, vm.playMode)
 		vm.screenVisible = true
 		until("the phrase did not start on the shown screen") { vm.firstPhrase.playing }
@@ -214,10 +237,17 @@ class PlayActivityViewModelFirstPhraseTest {
 		assertTrue(guide.running)
 	}
 
-	@Test fun everyOtherWayInKeepsTheFirstPadTipAndStartsNoPractice() {
-		open(song, phrase = false)
-		assertEquals(FirstPhrase.Stage.OFF, vm.firstPhrase.stage)
+	@Test fun aSongThatOpensWithAChordFallsBackToTheFirstPadTip() {
+		open(song, together = 2)
+		assertFalse(vm.firstPhrase.onScreen)
 		assertEquals(PlayMode.None, vm.playMode)
 		assertTrue(vm.firstPlayTip.visible)
+	}
+
+	@Test fun anExistingPlayerGetsNeitherPhraseNorTip() {
+		open(song, newPlayer = false)
+		assertFalse(vm.firstPhrase.onScreen)
+		assertEquals(PlayMode.None, vm.playMode)
+		assertFalse(vm.firstPlayTip.visible)
 	}
 }

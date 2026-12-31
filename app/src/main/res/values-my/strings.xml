@@ -381,6 +381,7 @@
 	<string name="preview_stopped">ရပ်ထားသည်</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">စတိုးမှ သီချင်းတစ်ပုဒ် ရယူပါ</string>
 	<string name="first_play_store_title">သင်ကြိုက်သော သီချင်းကို ရွေးပါ</string>
 	<string name="first_play_store_get">ဤသီချင်းကို ရယူပါ</string>
 	<string name="first_play_store_play">ယခု တီးကြည့်ပါ</string>
@@ -390,9 +391,6 @@
 	<string name="first_play_phrase_more">အခြားသီချင်း ရှာရန်</string>
 	<string name="store_listfail_title">pack စာရင်းကို ဖွင့်၍ မရပါ</string>
 
-	<string name="empty_preparing">ပြင်ဆင်နေသည်</string>
-	<string name="empty_failed">သီချင်းကို မရယူနိုင်ပါ။</string>
-	<string name="offline_notice">အင်တာနက် မချိတ်ဆက်ထားပါ။ ပက်ကေ့ချ်ရယူရန် အင်တာနက်ချိတ်ဆက်ပါ။</string>
 	<string name="set_restore_title">ပက်ကေ့ချ်များ ပြန်ယူရန်</string>
 	<string name="set_restore_desc">ပက်ကေ့ချ်များ ပြန်ယူရန် အရန်ဖိုင်တွဲ (Documents/Unipad) ကို ချိတ်ဆက်ပါ</string>
 	<string name="restore_continue">ဆက်ရန်</string>

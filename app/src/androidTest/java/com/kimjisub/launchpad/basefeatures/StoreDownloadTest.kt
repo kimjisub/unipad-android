@@ -51,9 +51,6 @@ class StoreDownloadTest {
             assertTrue(network.catalog.attached)
             assertEquals(1L, prefs.prevStoreCount)
             screen.capture("store-downloaded")
-            // On a new install the first-play guide points at the play button, and Back would only end it.
-            val closeGuide = By.res("guide_close")
-            if (screen.within(2000) { screen.has(closeGuide) }) screen.click(closeGuide)
             screen.device.pressBack()
             screen.node(By.desc(screen.text(R.string.STP_downloadedCount)))
             screen.device.pressBack()

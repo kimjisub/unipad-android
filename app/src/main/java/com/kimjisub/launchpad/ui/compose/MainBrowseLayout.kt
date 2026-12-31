@@ -117,7 +117,7 @@ fun MainBrowseLayout(
 }
 
 /**
- * The main screen while the library is first read: the background alone, so the pack offered in an empty
+ * The main screen while the library is first read: the background alone, so an empty
  * library does not show before it is known to be empty. A read that takes longer than a moment shows progress.
  */
 @Composable

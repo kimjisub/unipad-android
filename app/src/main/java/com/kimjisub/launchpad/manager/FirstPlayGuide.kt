@@ -7,15 +7,16 @@ import com.kimjisub.launchpad.db.AppDatabase
 import java.io.File
 
 /**
- * The first-play guide: the pack offered in a library without packs, the Store's pick-a-song tip and the
- * play screen's first-pad tip, shown on their own only to a new install, the tips once each. Kept on
- * the device only; nothing here is sent anywhere.
+ * The first-play guide: from an empty library through the Store to a first song (`StoreGuideStep`), then
+ * the first phrase or first-pad tip on the play screen. It shows on its own only to a new install, and
+ * until it is closed or the play screen has shown its part. Kept on the device only; nothing here is
+ * sent anywhere.
  *
  * A new install is one with no packs and no record of an earlier launch. Anything unclear (a record
  * that cannot be read, a launch whose pack count never came) counts as an existing user, who gets no
  * guide until asking for it again in Settings.
  *
- * Ending the guide and counting a direct press are separate: closing either tip, a direct press that
+ * Ending the guide and counting a direct press are separate: closing it at any step, a direct press that
  * requests a sound and turning on auto play all end it, but only the direct press is counted.
  */
 class FirstPlayGuide(private val store: Store) {
@@ -24,7 +25,6 @@ class FirstPlayGuide(private val store: Store) {
 		/** [INSTALL_NEW], [INSTALL_EXISTING], [INSTALL_PENDING], or null before the first launch of this version. */
 		var install: String?
 		var ended: Boolean
-		var storeTipShown: Boolean
 		var playTipShown: Boolean
 		var directPressRequestedSound: Boolean
 	}
@@ -53,20 +53,17 @@ class FirstPlayGuide(private val store: Store) {
 		store.ended = !new
 	}
 
-	/** The guide still runs: neither tip was closed and nothing else ended it. */
+	/** The guide still runs: it was not closed and nothing else ended it. */
 	val running: Boolean
 		get() = read { store.install.let { it == INSTALL_NEW || it == INSTALL_EXISTING } && !store.ended }
 
-	fun storeTipDue(packCount: Int): Boolean = read { running && !store.storeTipShown && packCount == 0 }
-
-	fun storeTipShown() = guarded { store.storeTipShown = true }
-
+	/** The play screen still owes its part, so the way there is shown too. */
 	val playTipDue: Boolean
 		get() = read { running && !store.playTipShown }
 
 	fun playTipShown() = guarded { store.playTipShown = true }
 
-	/** Either tip's close button, or auto play turned on: the guide ends without counting a direct press. */
+	/** The guide's close button, or auto play turned on: the guide ends without counting a direct press. */
 	fun end() = guarded { store.ended = true }
 
 	/** A person's own press requested a sound while the guide ran: the guide ends and the press is counted. */
@@ -78,10 +75,9 @@ class FirstPlayGuide(private val store: Store) {
 	val directPressCounted: Boolean
 		get() = read { store.directPressRequestedSound }
 
-	/** Settings' "show again": both tips come back once each, at their next chance. Opens nothing. */
+	/** Settings' "show again": the guide comes back at its next chance, from the Store on only while there are no packs. Opens nothing. */
 	fun showAgain() = guarded {
 		if (store.install == null || store.install == INSTALL_PENDING) store.install = INSTALL_EXISTING
-		store.storeTipShown = false
 		store.playTipShown = false
 		store.ended = false
 	}
@@ -138,10 +134,6 @@ class PreferenceFirstPlayGuideStore(context: Context) : FirstPlayGuide.Store {
 		get() = pref.getBoolean(KEY_ENDED, true)
 		set(value) = pref.edit { putBoolean(KEY_ENDED, value) }
 
-	override var storeTipShown: Boolean
-		get() = pref.getBoolean(KEY_STORE_TIP_SHOWN, false)
-		set(value) = pref.edit { putBoolean(KEY_STORE_TIP_SHOWN, value) }
-
 	override var playTipShown: Boolean
 		get() = pref.getBoolean(KEY_PLAY_TIP_SHOWN, false)
 		set(value) = pref.edit { putBoolean(KEY_PLAY_TIP_SHOWN, value) }
@@ -154,7 +146,6 @@ class PreferenceFirstPlayGuideStore(context: Context) : FirstPlayGuide.Store {
 		const val PREF_NAME = "first_play_guide"
 		const val KEY_INSTALL = "install"
 		const val KEY_ENDED = "ended"
-		const val KEY_STORE_TIP_SHOWN = "store_tip_shown"
 		const val KEY_PLAY_TIP_SHOWN = "play_tip_shown"
 		const val KEY_DIRECT_PRESS = "direct_press_requested_sound"
 	}

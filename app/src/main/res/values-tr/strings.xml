@@ -390,6 +390,7 @@
 	<string name="preview_stopped">Durduruldu</string>
 
 	<!-- First-play store tip and catalogue failure -->
+	<string name="first_play_store_open">Mağazadan bir şarkı indirin</string>
 	<string name="first_play_store_title">Sevdiğiniz bir şarkı seçin</string>
 	<string name="first_play_store_get">Bu şarkıyı indirin</string>
 	<string name="first_play_store_play">Şimdi çalın</string>
@@ -399,9 +400,6 @@
 	<string name="first_play_phrase_more">Başka şarkı bul</string>
 	<string name="store_listfail_title">Paket listesi yüklenemedi</string>
 
-	<string name="empty_preparing">Hazırlanıyor</string>
-	<string name="empty_failed">Şarkı indirilemedi.</string>
-	<string name="offline_notice">Çevrimdışısınız. Paket indirmek için internete bağlanın.</string>
 	<string name="set_restore_title">Paketleri kurtar</string>
 	<string name="set_restore_desc">Paketleri geri getirmek için yedekleme klasörünü (Documents/Unipad) bağlayın</string>
 	<string name="restore_continue">Devam et</string>

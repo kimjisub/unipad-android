@@ -58,6 +58,7 @@ class GuideLineBreakTest {
 			"first_play_coach_title_ring",
 			"first_play_coach_title_any",
 			"first_play_phrase_hint",
+			"first_play_store_open",
 			"first_play_store_title",
 			"first_play_store_get",
 			"first_play_store_play",
