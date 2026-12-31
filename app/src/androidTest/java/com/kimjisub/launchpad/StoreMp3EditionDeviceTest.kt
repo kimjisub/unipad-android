@@ -12,11 +12,13 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import com.kimjisub.launchpad.activity.FBStoreActivity
+import com.kimjisub.launchpad.activity.StoreItemState
 import com.kimjisub.launchpad.api.file.FileApi
 import com.kimjisub.launchpad.audio.readPcm16Wave
 import com.kimjisub.launchpad.manager.PreferenceManager
@@ -28,6 +30,7 @@ import com.kimjisub.launchpad.network.accounting.FilePendingDownloadStore
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
 import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.viewmodel.StoreViewModel
 import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
 import org.junit.After
@@ -57,6 +60,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.concurrent.thread
 
 /**
  * A store pack with a smaller MP3 edition, downloaded from the real store screen with the device's
@@ -83,8 +87,10 @@ class StoreMp3EditionDeviceTest {
     private lateinit var accounting: StoreDownloadAccounting
     private lateinit var override: Module
     private var screen: ActivityScenario<FBStoreActivity>? = null
-    /** What the pack's row said about the download, in order, without repeats. */
-    private val shown = mutableListOf<String>()
+    private var watcher: Thread? = null
+    private val importing = context.getString(R.string.importing)
+    /** What the pack's row said while it downloaded, in order, without repeats. */
+    private val statuses = CopyOnWriteArrayList<String>()
 
     @Before
     fun setUp() {
@@ -133,6 +139,7 @@ class StoreMp3EditionDeviceTest {
 
     @After
     fun tearDown() {
+        watcher?.run { interrupt(); join() }
         screen?.close()
         server.close()
         accounting.close()
@@ -151,10 +158,13 @@ class StoreMp3EditionDeviceTest {
 
     @Test
     fun aDroppedEditionIsContinuedDecodedAndCountedOnce() {
-        server.edition = zip(wav = false, sounds = SOUNDS)
+        // Enough sounds for the row on the screen to be read while a fast phone decodes them.
+        val soundCount = 400
+        server.edition = zip(wav = false, sounds = soundCount)
         server.cuts = 2
         download()
 
+        await("the row did not show decoding: $statuses") { rowSays(importing) }
         await("not installed") { installed().size == 1 }
         val editionRequests = server.requests.filter { it.path.startsWith("/variants/") }
         assertEquals("the original was asked for: ${server.requests}", server.requests.toList(), editionRequests)
@@ -165,12 +175,12 @@ class StoreMp3EditionDeviceTest {
 
         val pack = installed().single()
         val sounds = File(pack, "sounds").list()!!.sorted()
-        assertEquals((1..SOUNDS).map { "s$it.wav" }.sorted(), sounds)
+        assertEquals((1..soundCount).map { "s$it.wav" }.sorted(), sounds)
         assertNotNull(readPcm16Wave(File(pack, "sounds/s1.wav"), { false }))
-        assertEquals(SOUNDS, UniPackFolder(pack).load().loadDetail().soundCount)
+        assertEquals(soundCount, UniPackFolder(pack).load().loadDetail().soundCount)
         val percents = decodingPercents()
-        assertTrue("decoding progress in the row: $shown", percents.size >= 2)
-        assertEquals("decoding progress went back: $shown", percents.sorted(), percents)
+        assertTrue("decoding progress in the row: $statuses", percents.size >= 2)
+        assertEquals("decoding progress went back: $statuses", percents.sorted(), percents)
         assertCountedOnce()
     }
 
@@ -225,9 +235,9 @@ class StoreMp3EditionDeviceTest {
 
     private fun installed(): List<File> = workspace.listFiles().orEmpty().filter { it.name.startsWith(id) }
 
-    /** Presses Download in the store; the row is read into [shown] while the test waits. */
+    /** Presses Download in the store and notes in [statuses] each text the pack's row is given while it downloads. */
     private fun download() {
-        screen = ActivityScenario.launch(Intent(context, FBStoreActivity::class.java))
+        val activity = ActivityScenario.launch<FBStoreActivity>(Intent(context, FBStoreActivity::class.java)).also { screen = it }
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("store_pack_$id").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
@@ -235,24 +245,32 @@ class StoreMp3EditionDeviceTest {
         compose.waitUntil(10_000) {
             compose.onAllNodesWithTag("store_detail").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
         }
+        lateinit var item: StoreItemState
+        activity.onActivity { item = ViewModelProvider(it)[StoreViewModel::class.java].storeItems.single() }
+        // Reading the screen waits until it is still, which a fast phone's decoding may outrun, so the
+        // values come from the text the row draws; [rowSays] checks the row itself.
+        watcher = thread {
+            while (!Thread.currentThread().isInterrupted) {
+                val text = item.progressText(importing)
+                if (item.downloading && statuses.lastOrNull() != text) statuses += text
+                try { Thread.sleep(5) } catch (_: InterruptedException) { return@thread }
+            }
+        }
         compose.onNode(hasContentDescription(context.getString(R.string.download)) and hasAnyAncestor(hasTestTag("store_detail"))).performClick()
     }
 
-    /** Notes the row's text after its title and producer; nothing once the screen is closed. */
-    private fun readRow() {
-        if (screen == null) return
-        val status = compose.onAllNodesWithTag("store_pack_$id").fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()
-            ?.config?.getOrNull(SemanticsProperties.Text)?.drop(2)?.joinToString("") { it.text } ?: return
-        if (shown.lastOrNull() != status) shown += status
-    }
+    /** Whether the pack's row on the screen shows [text] after its title and producer. */
+    private fun rowSays(text: String): Boolean =
+        compose.onAllNodesWithTag("store_pack_$id").fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()
+            ?.config?.getOrNull(SemanticsProperties.Text)?.drop(2).orEmpty().any { it.text.startsWith(text) }
 
-    private fun decodingPercents() = Regex("^${Regex.escape(context.getString(R.string.importing))} (\\d+)%$").let { decoding ->
-        shown.mapNotNull { decoding.find(it)?.groupValues?.get(1)?.toInt() }
+    private fun decodingPercents() = Regex("^${Regex.escape(importing)} (\\d+)%$").let { decoding ->
+        statuses.mapNotNull { decoding.find(it)?.groupValues?.get(1)?.toInt() }
     }
 
     private fun await(message: String, timeoutMs: Long = 60_000, condition: () -> Boolean) {
         val until = SystemClock.elapsedRealtime() + timeoutMs
-        while (!condition() && SystemClock.elapsedRealtime() < until) { readRow(); SystemClock.sleep(20) }
+        while (!condition() && SystemClock.elapsedRealtime() < until) SystemClock.sleep(20)
         assertTrue("$message; requests ${server.requests}", condition())
     }
 
