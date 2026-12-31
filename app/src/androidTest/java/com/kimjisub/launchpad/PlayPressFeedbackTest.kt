@@ -1,5 +1,7 @@
 package com.kimjisub.launchpad
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.view.View
@@ -17,9 +19,12 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.PlayActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.util.regex.Pattern
 
 /**
  * The play screen's controls show their press without a framework ripple. Material's ripple is a
@@ -64,6 +69,49 @@ class PlayPressFeedbackTest : BaseUITest() {
         assertEquals("Ripple views or drawables while held", emptyMap<String, List<String>>(), ripplesWhileHeld.filterValues { it.isNotEmpty() })
         assertEquals("Ripple views or drawables left on the play screen", emptyList<String>(), rippleViews())
         quitPlayToMain()
+    }
+
+    /** The result notice is a Material view, outside the Compose controls above, and leaves by itself after a few seconds. */
+    @Test
+    fun undoOnTheResultNoticeActsWithoutFrameworkRipple() {
+        launchToMainScreen()
+        val autoPlay = File(TestUniPack.folder(context), "autoPlay").apply { writeText(LATE_AUTOPLAY) }
+        openTestPackInPlay()
+        openPlayOptions()
+        playMode(R.string.autoMapping).click()
+        val apply = By.text(str(R.string.autoMappingApply))
+        assertTrueWithLabels("Auto mapping did not ask first", device.wait(Until.hasObject(apply), 5000L))
+        device.findObject(apply).click()
+
+        val undo = By.res(Pattern.compile(".*:id/snackbar_action")).text(str(R.string.undo))
+        assertTrueWithLabels("Undo did not appear", device.wait(Until.hasObject(undo), 30_000L))
+        assertFalse("Auto mapping changed nothing", autoPlay.readText() == LATE_AUTOPLAY)
+        Thread.sleep(SLIDE_IN_MS)
+        val center = device.findObject(undo).visibleCenter
+        val idle = undoButton()
+        assertFalse("Undo pressed before the press", idle.pressed)
+        // Read before the screenshot, which can outlast the notice.
+        val (held, ripples) = whilePressing(center) {
+            Thread.sleep(HOLD_MS)
+            (undoButton() to rippleViews()).also { takeScreenshot("press_undo_button_held") }
+        }
+        assertTrue("Undo was not held", held.pressed)
+        assertEquals("Ripple views or drawables while Undo is held", emptyList<String>(), ripples)
+        assertFalse("Undo does not show its press", held.image.sameAs(idle.image))
+        assertTrueWithLabels("Undo did not swap back", waitUntil(10_000L) { autoPlay.readText() == LATE_AUTOPLAY })
+    }
+
+    private class UndoButton(val pressed: Boolean, val image: Bitmap)
+
+    private fun undoButton(): UndoButton {
+        var result: UndoButton? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val play = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+            result = play.findViewById<View>(com.google.android.material.R.id.snackbar_action)?.let {
+                UndoButton(it.isPressed, Bitmap.createBitmap(it.width, it.height, Bitmap.Config.ARGB_8888).apply { it.draw(Canvas(this)) })
+            }
+        }
+        return checkNotNull(result) { "The notice had left" }
     }
 
     private fun holdAndRelease(name: String, selector: BySelector, windows: Int = 1) =
@@ -133,6 +181,9 @@ class PlayPressFeedbackTest : BaseUITest() {
 
     private companion object {
         const val HOLD_MS = 600L
+        const val SLIDE_IN_MS = 400L
+        // Auto mapping changes it, so Undo has something to bring back.
+        const val LATE_AUTOPLAY = "d 20\non 1 1\non 2 1\nd 50\non 3 1\nd 99\n"
         const val COMPOSE_RIPPLE_PACKAGE = "androidx.compose.material.ripple."
     }
 }

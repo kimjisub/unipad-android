@@ -1,12 +1,19 @@
 package com.kimjisub.launchpad.activity
 
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
+import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import com.google.android.material.snackbar.Snackbar
+import com.kimjisub.launchpad.ui.compose.PressOverlayIndication
+import kotlin.math.roundToInt
 
 /** Keeps the existing Material notice, including its timeout and accessibility announcements. */
 internal class PlayNotices(private val root: ViewGroup) {
@@ -82,6 +89,7 @@ internal class PlayNotices(private val root: ViewGroup) {
         val text = next.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
         text.maxLines = Int.MAX_VALUE
         text.ellipsize = null
+        useFlatPressFeedback(next.view.findViewById(com.google.android.material.R.id.snackbar_action))
         // A tablet's notice is wider than the menu by default.
         val overOpenMenu = overMenu && menuOpen
         if (overOpenMenu) next.view.minimumWidth = 0
@@ -113,6 +121,31 @@ internal class PlayNotices(private val root: ViewGroup) {
         // Several rapid messages can replace a queued bar before it was ever displayed.
         notices.removeAll { !it.bar.isShownOrQueued }
         update()
+    }
+
+    /**
+     * A platform button's background is a RippleDrawable, which the play screen keeps out (see [PressOverlayIndication]).
+     * This one draws the overlay of the screen's other controls, in the shape the ripple had. The ripple also
+     * showed the keyboard's focus.
+     */
+    private fun useFlatPressFeedback(button: TextView) {
+        val density = button.resources.displayMetrics.density
+        val overlay = GradientDrawable().apply {
+            cornerRadius = ACTION_CORNER_DP * density
+            setColor(ColorUtils.setAlphaComponent(button.currentTextColor, (PressOverlayIndication.PRESSED_ALPHA * 255).roundToInt()))
+        }
+        val insetX = (ACTION_INSET_X_DP * density).roundToInt()
+        val insetY = (ACTION_INSET_Y_DP * density).roundToInt()
+        val shape: Drawable = InsetDrawable(overlay, insetX, insetY, insetX, insetY)
+        val background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), shape)
+            addState(intArrayOf(android.R.attr.state_focused), shape)
+            setExitFadeDuration(PressOverlayIndication.FADE_OUT_MS)
+        }
+        // A background's insets replace the view's padding, and with it the button's size.
+        val padding = Rect(button.paddingLeft, button.paddingTop, button.paddingRight, button.paddingBottom)
+        button.background = background
+        button.setPadding(padding.left, padding.top, padding.right, padding.bottom)
     }
 
     private fun updateAfterLayout() {
@@ -178,6 +211,11 @@ internal class PlayNotices(private val root: ViewGroup) {
 
     private companion object {
         const val MINIMUM_WIDTH_DP = 240
+
+        // The platform's borderless button shape.
+        const val ACTION_INSET_X_DP = 4
+        const val ACTION_INSET_Y_DP = 6
+        const val ACTION_CORNER_DP = 2
     }
 
     fun close() {
