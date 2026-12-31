@@ -81,7 +81,7 @@ class UniPackSmallerEditionProgressTest {
 	/** Serves the edition, closing the connection halfway through each of the first [cuts] answers. */
 	private fun serveEdition(bytes: ByteArray = editionZip(), cuts: Int = 0) {
 		val answers = AtomicInteger()
-		server.createContext("/variants/mp3-192k/pack.zip") { exchange ->
+		server.createContext(EDITION_PATH) { exchange ->
 			requested += EDITION
 			val range = exchange.requestHeaders.getFirst("Range")
 			ranges += range
@@ -100,11 +100,45 @@ class UniPackSmallerEditionProgressTest {
 		}
 	}
 
+	/**
+	 * Cuts the edition's first answer halfway, answers nothing until [outageMs] have passed and then sends the
+	 * rest, or refuses it with [refusal].
+	 */
+	private fun serveEditionWithOutage(outageMs: Long, refusal: Int? = null) {
+		val bytes = editionZip()
+		val answers = AtomicInteger()
+		server.createContext(EDITION_PATH) { exchange ->
+			requested += EDITION
+			val range = exchange.requestHeaders.getFirst("Range")
+			ranges += range
+			val start = range?.let(::rangeStart) ?: 0
+			exchange.responseHeaders.add("Accept-Ranges", "bytes")
+			exchange.responseHeaders.add("ETag", "\"edition\"")
+			runCatching {
+				if (answers.getAndIncrement() == 0) {
+					exchange.sendResponseHeaders(200, bytes.size.toLong())
+					exchange.responseBody.write(bytes, 0, bytes.size / 2)
+					exchange.responseBody.flush()
+				} else if (TimeUnit.NANOSECONDS.toMillis(clock.get()) >= outageMs) {
+					if (refusal != null) {
+						exchange.sendResponseHeaders(refusal, -1)
+					} else {
+						exchange.responseHeaders.add("Content-Range", "bytes $start-${bytes.size - 1}/${bytes.size}")
+						exchange.sendResponseHeaders(206, (bytes.size - start).toLong())
+						exchange.responseBody.write(bytes, start, bytes.size - start)
+					}
+				}
+			}
+			// Without an answer this drops the connection.
+			runCatching { exchange.close() }
+		}
+	}
+
 	private fun rangeStart(range: String) = range.removePrefix("bytes=").removeSuffix("-").toInt()
 
 	private fun download(
 		result: Recorder = Recorder(),
-		waitBeforeRetry: suspend (Long) -> Unit = { waits += it },
+		waitBeforeRetry: suspend (Long) -> Unit = { waits += it; clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(it)) },
 		expand: (File, () -> Boolean, (Int, Int) -> Unit) -> Unit = expandWithFakeDecoder,
 	): CoroutineScope = env.download(
 		"${baseUrl}store/pack.zip", result,
@@ -131,21 +165,62 @@ class UniPackSmallerEditionProgressTest {
 		val starts = ranges.drop(1).map { rangeStart(it!!) }
 		assertTrue("$starts", starts.first() > 0)
 		assertEquals("each answer continues further on", starts.sorted().distinct(), starts)
-		assertEquals("the same waits as for the original", listOf(1_000L, 2_000L, 4_000L), waits)
+		assertEquals("each answer brought more, so the waits start again", listOf(1_000L, 1_000L, 1_000L), waits)
 		assertEquals(PackEdition.MP3.value, installedEdition())
 	}
 
 	@Test
-	fun editionWhoseRetriesAreExhaustedFallsBackToTheOriginal() {
-		serveEdition(cuts = Int.MAX_VALUE)
+	fun tenSecondsWithoutAConnectionContinueTheEdition() {
+		serveEditionWithOutage(outageMs = 10_000)
 		val result = Recorder()
 
 		env.finish(download(result))
 
-		assertNull(result.error)
+		assertNull("${result.error}", result.error)
+		assertEquals(setOf(EDITION), requested.toSet())
+		assertEquals("1 1 1 s1.wav\n", File(result.installedFolder!!, "keySound").readText())
+		assertNull(ranges.first())
+		assertEquals("what was received is kept", listOf("bytes=${editionZip().size / 2}-"), ranges.drop(1).distinct())
+		assertEquals(listOf(1_000L, 2_000L, 4_000L, 5_000L), waits)
+		assertEquals(PackEdition.MP3.value, installedEdition())
+	}
+
+	/** The original would need the same connection, and three times the data. */
+	@Test
+	fun aConnectionThatStaysLostFailsWithoutAskingForTheOriginal() {
+		serveEditionWithOutage(outageMs = Long.MAX_VALUE)
+		val result = Recorder()
+
+		env.finish(download(result))
+
+		assertEquals(setOf(EDITION), requested.toSet())
+		assertTrue("${result.error}", result.error is IOException)
+		assertNull(result.installedFolder)
+		assertEquals("$waits", 60_000L, waits.sum())
+		assertEquals("$waits", 5_000L, waits.max())
+		assertEquals(emptyList<String>(), env.workspaceContents())
+		assertEquals(
+			listOf(mapOf("result" to "failure", "import_source" to "store", "error_type" to "network")),
+			sink.events.map { it.parameters },
+		)
+	}
+
+	@Test
+	fun aRefusalAfterABrokenConnectionReplacesTheEditionWithTheOriginal() = assertOriginalAfterRefusal(403)
+
+	@Test
+	fun aServerErrorIsNotWaitedForAndReplacesTheEditionWithTheOriginal() = assertOriginalAfterRefusal(503)
+
+	private fun assertOriginalAfterRefusal(status: Int) {
+		serveEditionWithOutage(outageMs = 0, refusal = status)
+		val result = Recorder()
+
+		env.finish(download(result))
+
+		assertNull("${result.error}", result.error)
 		assertEquals(expectedHashes("Original"), contentHashes(result.installedFolder!!))
-		assertEquals(List(4) { EDITION } + ORIGINAL, requested)
-		assertEquals(listOf(1_000L, 2_000L, 4_000L), waits)
+		assertEquals(listOf(EDITION, EDITION, ORIGINAL), requested)
+		assertEquals("only the broken connection was waited for", listOf(1_000L), waits)
 		assertEquals(listOf("pack"), env.workspaceContents())
 		assertEquals(PackEdition.ORIGINAL_AFTER_MP3.value, installedEdition())
 	}
@@ -242,11 +317,11 @@ class UniPackSmallerEditionProgressTest {
 
 	@Test
 	fun receivingTimeCountsTheWaitsOfAnEditionThatFailed() {
-		serveEdition(cuts = Int.MAX_VALUE)
+		serveEditionWithOutage(outageMs = 7_000, refusal = 503)
 
-		env.finish(download(waitBeforeRetry = { clock.addAndGet(it * 1_000_000) }))
+		env.finish(download())
 
-		// 1 + 2 + 4 seconds of waiting before the original was asked for.
+		// 1 + 2 + 4 seconds of waiting before the server refused and the original was asked for.
 		assertEquals("3s_10s", sink.events.single().parameters[UsageParam.RECEIVE_BUCKET])
 	}
 
@@ -270,6 +345,7 @@ class UniPackSmallerEditionProgressTest {
 
 	private companion object {
 		const val EDITION = "edition"
+		const val EDITION_PATH = "/variants/mp3-192k/pack.zip"
 		const val ORIGINAL = "original"
 	}
 }

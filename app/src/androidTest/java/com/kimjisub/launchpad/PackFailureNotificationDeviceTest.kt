@@ -46,6 +46,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
 /** Real download and import failures must leave one dismissible, finished notification. */
@@ -123,8 +124,11 @@ class PackFailureNotificationDeviceTest {
     private fun download(title: String, url: String, server: OneShotServer): Result {
         titles += title
         val result = Result()
+        // A made-up clock on which only the waits pass, so the download gives up at once.
+        val clock = AtomicLong()
         UniPackDownloader(context, title, url, { root }, "download", listener = result,
-            usage = UsageAnalytics { _, _ -> }.packImport(PackImportSource.STORE), scope = scope, waitBeforeRetry = {})
+            usage = UsageAnalytics { _, _ -> }.packImport(PackImportSource.STORE), scope = scope,
+            waitBeforeRetry = { clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(it)) }, nanoTime = clock::get)
         awaitFailure(result)
         server.finish()
         return result

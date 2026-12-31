@@ -23,12 +23,14 @@ import java.io.IOException
 import java.net.ProtocolException
 import java.net.UnknownServiceException
 import java.security.cert.CertificateException
+import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLPeerUnverifiedException
 
 /**
- * Receives one pack archive into [archive]. A broken connection is tried again after a short wait,
- * at most [MAX_RETRIES] times in total, from the byte it stopped at when the server supports it and
- * the file there is still the same one, otherwise from the start. Same rules as iOS.
+ * Receives one pack archive into [archive]. A broken connection is tried again after a short wait, from
+ * the byte it stopped at when the server supports it and the file there is still the same one, otherwise
+ * from the start. It is given up once [RETRY_WINDOW_MS] have passed since it broke without the archive
+ * getting any further. An answer from the server is never asked for again. Same rules as iOS.
  *
  * Runs on an IO thread; cancelling it closes the socket or ends the wait at once.
  */
@@ -37,6 +39,7 @@ internal class PackDownload(
 	private val archive: File,
 	private val contentResolver: ContentResolver,
 	private val waitBeforeRetry: suspend (Long) -> Unit,
+	private val nanoTime: () -> Long,
 	private val listener: Listener,
 ) {
 	interface Listener {
@@ -61,8 +64,15 @@ internal class PackDownload(
 	private var stage = FailureStage.FILE
 	private var receivingBody = false
 
+	/** Whether [receive] failed because the connection did not come back, which says nothing about the file. */
+	var connectionLost = false
+		private set
+
 	suspend fun receive() {
 		var retries = 0
+		var brokenAt = 0L
+		// The furthest any try got: receiving the same part again after starting over is no progress.
+		var furthest = 0L
 		var resume = false
 		while (true) {
 			try {
@@ -70,8 +80,19 @@ internal class PackDownload(
 				resume = false
 			} catch (e: IOException) {
 				currentCoroutineContext().ensureActive()
-				if (stage != FailureStage.NETWORK || !isConnectionFailure(e) || retries == MAX_RETRIES) throw e
-				val wait = FIRST_RETRY_WAIT_MS shl retries++
+				if (stage != FailureStage.NETWORK || !isConnectionFailure(e)) throw e
+				if (received > furthest) {
+					furthest = received
+					retries = 0
+				}
+				// Counted from the first failure, not the last byte: a silent connection takes as long to be noticed.
+				if (retries == 0) brokenAt = nanoTime()
+				val left = RETRY_WINDOW_MS - TimeUnit.NANOSECONDS.toMillis(nanoTime() - brokenAt)
+				if (left <= 0) {
+					connectionLost = true
+					throw e
+				}
+				val wait = RETRY_WAITS_MS[retries++.coerceAtMost(RETRY_WAITS_MS.lastIndex)].coerceAtMost(left)
 				Log.err("Download interrupted at $received of $contentLength bytes, retry $retries in $wait ms", e)
 				waitBeforeRetry(wait)
 				resume = canResume()
@@ -206,8 +227,9 @@ internal class PackDownload(
 
 	private companion object {
 		const val BUFFER_SIZE = 1024
-		const val MAX_RETRIES = 3
-		const val FIRST_RETRY_WAIT_MS = 1_000L
+		const val RETRY_WINDOW_MS = 60_000L
+		/** The last one repeats. */
+		val RETRY_WAITS_MS = longArrayOf(1_000, 2_000, 4_000, 5_000)
 		const val UNKNOWN_LENGTH = -1L
 		const val HTTP_PARTIAL = 206
 		const val HTTP_RANGE_NOT_SATISFIABLE = 416

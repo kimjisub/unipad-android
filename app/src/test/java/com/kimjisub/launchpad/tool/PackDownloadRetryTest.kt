@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad.tool
 
+import com.kimjisub.launchpad.analytics.DurationBucket
 import com.kimjisub.launchpad.analytics.PackImportSource
 import com.kimjisub.launchpad.analytics.RecordingUsageSink
 import com.kimjisub.launchpad.analytics.UsageEvent
@@ -37,9 +38,10 @@ import java.util.Collections
 import java.util.Random
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SSLHandshakeException
 
-/** A connection that breaks while a pack is downloaded, over real HTTP. */
+/** A connection that breaks while a pack is downloaded, over real HTTP. Only time is made up: a wait passes at once. */
 class PackDownloadRetryTest {
 	private val env = PackInstallTestEnv()
 	private val sink = RecordingUsageSink()
@@ -95,6 +97,24 @@ class PackDownloadRetryTest {
 		MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build()
 	}
 
+	/** The first request gets [first], every later one [later]. */
+	private fun serveThen(first: (RecordedRequest) -> MockResponse, later: (RecordedRequest) -> MockResponse) {
+		val asked = AtomicBoolean()
+		server.dispatcher = object : Dispatcher() {
+			override fun dispatch(request: RecordedRequest): MockResponse =
+				if (asked.compareAndSet(false, true)) first(request) else later(request)
+		}
+	}
+
+	/** No connection until [end] milliseconds have passed, then [answer]. */
+	private fun lostUntil(end: Long, answer: (RecordedRequest) -> MockResponse): (RecordedRequest) -> MockResponse =
+		{ if (env.passedTime() < end) dropped(it) else answer(it) }
+
+	private val noteWait: suspend (Long) -> Unit = {
+		waits += it
+		env.passTime(it)
+	}
+
 	private fun RecordedRequest.rangeStart(): Int? =
 		headers["Range"]?.let { Regex("""bytes=(\d+)-""").matchEntire(it)!!.groupValues[1].toInt() }
 
@@ -102,7 +122,7 @@ class PackDownloadRetryTest {
 
 	private fun download(listener: Recorder = Recorder(), path: String = "/pack.zip"): Recorder {
 		env.finish(env.download(server.url(path).toString(), listener, usage = sink.analytics.packImport(PackImportSource.STORE),
-			waitBeforeRetry = { waits += it }))
+			waitBeforeRetry = noteWait))
 		return listener
 	}
 
@@ -127,7 +147,7 @@ class PackDownloadRetryTest {
 			UsageParam.IMPORT_SOURCE to "store",
 			error?.let { UsageParam.ERROR_TYPE to it },
 			(UsageParam.EDITION to "original").takeIf { result == "success" },
-			(UsageParam.RECEIVE_BUCKET to "lt_1s").takeIf { result == "success" },
+			(UsageParam.RECEIVE_BUCKET to DurationBucket.label(TimeUnit.MILLISECONDS.toNanos(env.passedTime()))).takeIf { result == "success" },
 		).toTypedArray(),
 	)
 
@@ -151,7 +171,7 @@ class PackDownloadRetryTest {
 		}
 		env.finish(env.download(server.url("/legacy").toString(), listener,
 			usage = sink.analytics.packImport(PackImportSource.STORE),
-			waitBeforeRetry = { assertEquals(0, completions); waits += it },
+			waitBeforeRetry = { assertEquals(0, completions); noteWait(it) },
 			resolveUrl = { resolved += it; server.url("/pack.zip").toString() }))
 
 		assertInstalled(listener)
@@ -190,7 +210,7 @@ class PackDownloadRetryTest {
 		val starts = requests.drop(1).map { requireNotNull(it.rangeStart()) }
 		assertEquals(starts.sorted().distinct(), starts)
 		assertEquals(listOf(MODIFIED.second), requests.drop(1).map { it.headers["If-Range"] }.distinct())
-		assertEquals(listOf(1_000L, 2_000L, 4_000L), waits)
+		assertEquals("newly received bytes start the waits again", listOf(1_000L, 1_000L, 1_000L), waits)
 	}
 
 	@Test
@@ -326,14 +346,80 @@ class PackDownloadRetryTest {
 	}
 
 	@Test
-	fun noAnswerAtAllIsRetriedThreeTimesAndReportedOnce() {
-		serve(dropped, dropped, dropped, dropped)
+	fun noAnswerAtAllIsRetriedForAMinuteAndReportedOnce() {
+		serveThen(dropped, dropped)
 
 		assertFailedOnce(download(), "network")
 
-		assertEquals(4, requests().size)
-		assertEquals(listOf(1_000L, 2_000L, 4_000L), waits)
+		assertEquals(WHOLE_WINDOW, waits)
+		assertEquals(waits.size + 1, requests().size)
 		assertEquals(1, env.notifications.size)
+	}
+
+	@Test
+	fun tenSecondsWithoutAConnectionContinueWhereTheyBegan() {
+		serveThen(cutWhole(RANGES, ETAG), lostUntil(10_000, rest(ETAG)))
+
+		assertInstalled(download())
+
+		val starts = requests().map { it.rangeStart() }
+		assertNull(starts.first())
+		assertTrue("$starts", requireNotNull(starts.last()) > 0)
+		assertEquals("every try asks for the same rest", 1, starts.drop(1).distinct().size)
+		assertEquals(listOf(1_000L, 2_000L, 4_000L, 5_000L), waits)
+	}
+
+	@Test
+	fun aConnectionLostForLongerThanAMinuteEndsTheDownloadAndLeavesNothing() {
+		serveThen(cutWhole(RANGES, ETAG), dropped)
+
+		assertFailedOnce(download(), "network")
+
+		assertEquals(WHOLE_WINDOW, waits)
+	}
+
+	@Test
+	fun newlyReceivedBytesStartTheMinuteAgain() {
+		val continued = AtomicBoolean()
+		serveThen(cutWhole(RANGES, ETAG)) { request ->
+			if (continued.get()) lostUntil(85_000, rest(ETAG))(request)
+			else lostUntil(40_000) { continued.set(true); rest(ETAG, cut = true)(it) }(request)
+		}
+
+		assertInstalled(download())
+
+		assertTrue("${env.passedTime()}", env.passedTime() >= 85_000)
+		assertEquals("the waits start again too: $waits", 2, waits.count { it == 1_000L })
+	}
+
+	/** Without resuming every try starts at zero, and receiving the same half again must not go on for ever. */
+	@Test
+	fun receivingTheSamePartAgainIsNoProgress() {
+		serveThen(cutWhole(), cutWhole())
+
+		assertFailedOnce(download(), "network")
+
+		assertEquals(WHOLE_WINDOW, waits)
+		assertEquals(waits.size + 1, requests().size)
+	}
+
+	@Test
+	fun triesThatTakeLongCountTowardsTheMinute() {
+		serveThen(cutWhole(RANGES, ETAG)) { env.passTime(20_000); dropped(it) }
+
+		assertFailedOnce(download(), "network")
+
+		assertEquals(listOf(1_000L, 2_000L, 4_000L), waits)
+	}
+
+	/** A read gives up only after a minute of silence, which must not use up the time for resuming. */
+	@Test
+	fun aConnectionThatWentSilentForAMinuteIsStillResumed() {
+		serve({ env.passTime(60_000); cutWhole(RANGES, ETAG)(it) }, dropped, rest(ETAG))
+
+		assertInstalled(download())
+
+		assertEquals(listOf(1_000L, 2_000L), waits)
 	}
 
 	@Test
@@ -354,7 +440,7 @@ class PackDownloadRetryTest {
 			val result = Recorder()
 			serve({ response(status, "no".toByteArray()) })
 			env.finish(env.download(server.url("/pack.zip").toString(), result, usage = events.analytics.packImport(PackImportSource.STORE),
-				waitBeforeRetry = { waits += it }))
+				waitBeforeRetry = noteWait))
 
 			assertEquals(status, (result.error as UniPackDownloader.HttpStatusException).status)
 			assertEquals(listOf(event("failure", error)), events.events)
@@ -456,7 +542,7 @@ class PackDownloadRetryTest {
 
 		val targets = requests().map { it.target }
 		assertEquals("$targets", 1, targets.count { it == "/count?code=pack" })
-		assertEquals(listOf(1_000L, 2_000L, 4_000L), waits)
+		assertEquals(WHOLE_WINDOW, waits)
 	}
 
 	@Test
@@ -489,6 +575,8 @@ class PackDownloadRetryTest {
 	}
 
 	private companion object {
+		/** The waits for a connection that does not come back: a minute in all. */
+		val WHOLE_WINDOW = listOf(1_000L, 2_000L, 4_000L) + List(10) { 5_000L } + 3_000L
 		val RANGES = "Accept-Ranges" to "bytes"
 		val ETAG = "ETag" to "\"6acd78fc-7b7813\""
 		val MODIFIED = "Last-Modified" to "Tue, 13 Oct 2026 00:19:08 GMT"

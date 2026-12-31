@@ -171,6 +171,8 @@ class StoreMp3EditionDeviceTest {
         val soundCount = 400
         server.edition = zip(wav = false, sounds = soundCount)
         server.cuts = 2
+        // Longer than the first three waits together; the waits are the app's own.
+        server.outageMs = 10_000
         download()
 
         await("the row did not show decoding: $statuses") { rowSays(importing) }
@@ -351,10 +353,15 @@ class StoreMp3EditionDeviceTest {
 
     private data class Request(val path: String, val range: String?)
 
-    /** Answers like the store's file server; closes the first [cuts] answers for the edition halfway. */
+    /**
+     * Answers like the store's file server; closes the first [cuts] answers for the edition halfway and
+     * drops every connection during the [outageMs] after each.
+     */
     private class EditionServer(private val original: ByteArray) {
         @Volatile var edition: ByteArray? = null
         @Volatile var cuts = 0
+        @Volatile var outageMs = 0L
+        @Volatile private var downUntil = 0L
         val requests = CopyOnWriteArrayList<Request>()
         private val socket = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
         val url = "http://127.0.0.1:${socket.localPort}/"
@@ -377,6 +384,7 @@ class StoreMp3EditionDeviceTest {
             val path = reader.readLine()?.split(' ')?.getOrNull(1) ?: return
             val range = generateSequence { reader.readLine()?.takeIf(String::isNotEmpty) }.toList()
                 .firstOrNull { it.startsWith("Range:", ignoreCase = true) }?.substringAfter(':')?.trim()
+            if (SystemClock.elapsedRealtime() < downUntil) return
             val forEdition = path.startsWith("/variants/")
             requests += Request(path, range)
             val body = if (forEdition) edition else original
@@ -389,7 +397,10 @@ class StoreMp3EditionDeviceTest {
             val status = if (range == null) "200 OK" else "206 Partial Content\r\nContent-Range: bytes $start-${body.size - 1}/${body.size}"
             output.write("HTTP/1.1 $status\r\nContent-Length: ${body.size - start}\r\nAccept-Ranges: bytes\r\nETag: \"1\"\r\nConnection: close\r\n\r\n".toByteArray())
             val cut = forEdition && cuts > 0
-            if (cut) cuts--
+            if (cut) {
+                cuts--
+                downUntil = SystemClock.elapsedRealtime() + outageMs
+            }
             output.write(body, start, if (cut) (body.size - start) / 2 else body.size - start)
             output.flush()
         }
