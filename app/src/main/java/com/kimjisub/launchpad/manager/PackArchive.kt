@@ -148,9 +148,11 @@ object PackArchive {
 		}
 	}
 
-	/** A Unicode path is authoritative only when its version and original-name checksum match. */
+	/**
+	 * A Unicode path is authoritative only when its version and original-name checksum match,
+	 * whether or not the entry also carries the UTF-8 flag.
+	 */
 	private fun unicodePath(header: FileHeader, rawName: ByteArray): String? {
-		if (header.isFileNameUTF8Encoded) return null
 		val checksum = CRC32().apply { update(rawName) }.value
 		for (extra in header.extraDataRecords.orEmpty()) {
 			if (extra.header != 0x7075L) continue
@@ -159,7 +161,10 @@ object PackArchive {
 			val storedChecksum = ByteBuffer.wrap(data, 1, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xffffffffL
 			if (storedChecksum != checksum) continue
 			try {
-				return Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data, 5, data.size - 5)).toString()
+				val name = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data, 5, data.size - 5)).toString()
+				// A field that names nothing, or no file can have, falls back too. One that points
+				// outside the pack is returned, so that extraction refuses it.
+				if ('\u0000' !in name && name.split('/', '\\').any { it.isNotEmpty() && it != "." }) return name
 			} catch (_: CharacterCodingException) {
 				// Invalid extra data falls back to the ordinary entry name.
 			}
