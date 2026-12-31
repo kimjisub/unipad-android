@@ -130,16 +130,16 @@ internal class PlayNotices(private val root: ViewGroup) {
      */
     private fun useFlatPressFeedback(button: TextView) {
         val density = button.resources.displayMetrics.density
-        val overlay = GradientDrawable().apply {
-            cornerRadius = ACTION_CORNER_DP * density
-            setColor(ColorUtils.setAlphaComponent(button.currentTextColor, (PressOverlayIndication.PRESSED_ALPHA * 255).roundToInt()))
-        }
         val insetX = (ACTION_INSET_X_DP * density).roundToInt()
         val insetY = (ACTION_INSET_Y_DP * density).roundToInt()
-        val shape: Drawable = InsetDrawable(overlay, insetX, insetY, insetX, insetY)
+        // One for each state: fading out the state that was left would fade a shared one out of the new state too.
+        fun overlay(): Drawable = InsetDrawable(GradientDrawable().apply {
+            cornerRadius = ACTION_CORNER_DP * density
+            setColor(ColorUtils.setAlphaComponent(button.currentTextColor, (PressOverlayIndication.PRESSED_ALPHA * 255).roundToInt()))
+        }, insetX, insetY, insetX, insetY)
         val background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), shape)
-            addState(intArrayOf(android.R.attr.state_focused), shape)
+            addState(intArrayOf(android.R.attr.state_pressed), overlay())
+            addState(intArrayOf(android.R.attr.state_focused), overlay())
             setExitFadeDuration(PressOverlayIndication.FADE_OUT_MS)
         }
         // A background's insets replace the view's padding, and with it the button's size.
