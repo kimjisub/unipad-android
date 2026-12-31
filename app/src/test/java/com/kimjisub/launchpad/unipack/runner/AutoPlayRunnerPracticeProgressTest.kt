@@ -45,6 +45,9 @@ class AutoPlayRunnerPracticeProgressTest {
     /** Controller guide lights as (x, y, velocity, time sent). */
     private val ledLog = mutableListOf<List<Long>>()
     private var ended = false
+    /** Run from the listener, to act on the exact step of a pass that reports it. */
+    private var onRemoveGuide: () -> Unit = {}
+    private var onGuidePad: (Int) -> Unit = {}
     /** Moves the wall clock without running the loop, as when its next pass is late. */
     private var clockSkew = 0L
     private val now get() = scheduler.currentTime + clockSkew
@@ -77,6 +80,7 @@ class AutoPlayRunnerPracticeProgressTest {
                 hints += x to y
                 guideEvents += Triple(x, y, targetWallTimeMs)
                 guideLog += listOf(x.toLong(), y.toLong(), targetWallTimeMs, now)
+                onGuidePad(x)
             }
             override fun onGuidePadOff(x: Int, y: Int) { hints -= x to y }
             override fun onGuideLedUpdate(x: Int, y: Int, velocity: Int) {
@@ -84,7 +88,10 @@ class AutoPlayRunnerPracticeProgressTest {
                 ledLog += listOf(x.toLong(), y.toLong(), velocity.toLong(), now)
             }
             override fun onGuideChainOn(c: Int) { chainHints += c }
-            override fun onRemoveGuide() { hints.clear() }
+            override fun onRemoveGuide() {
+                hints.clear()
+                onRemoveGuide.invoke()
+            }
             override fun chainButsRefresh() {}
             override fun onProgressUpdate(progress: Int) {}
             override fun onEnd(runGeneration: Long) { ended = true }
@@ -142,6 +149,50 @@ class AutoPlayRunnerPracticeProgressTest {
         runner.stepPadPressed(1, 0)
         tick()
         assertTrue(ended)
+    }
+
+    @Test fun pressingTheSameCoordinateOnAnotherChainDoesNotCompleteTheStep() {
+        start(listOf(on(0), AutoPlay.Element.Delay(1000), on(1)), step = true)
+        assertEquals(setOf(0 to 0), hints)
+        chain.value = 1
+        runner.stepPadPressed(0, 0)
+        tick()
+        chain.value = 0
+        tick()
+        assertEquals("The first chain's unplayed pad must remain owed", setOf(0 to 0), hints)
+        assertFalse(ended)
+        runner.stepPadPressed(0, 0)
+        tick()
+        assertEquals(setOf(1 to 0), hints)
+    }
+
+    @Test fun aWrongChainPressRemainsWrongAfterReturningBeforeTheLoopRuns() {
+        start(listOf(on(0), AutoPlay.Element.Delay(1000), on(1)), step = true)
+        chain.value = 1
+        runner.stepPadPressed(0, 0)
+        chain.value = 0
+        tick()
+        assertEquals("Returning to the guided chain must not turn an earlier wrong press into a match",
+            setOf(0 to 0), hints)
+    }
+
+    @Test fun aCorrectPressStillCountsIfTheChainChangesBeforeTheLoopRuns() {
+        start(listOf(on(0), on(1), AutoPlay.Element.Delay(1000), on(2)), step = true)
+        runner.stepPadPressed(0, 0)
+        chain.value = 1
+        tick()
+        chain.value = 0
+        tick()
+        assertEquals("A correct press on the guided chain must not be lost during the page change",
+            setOf(1 to 0), hints)
+    }
+
+    @Test fun aShownPadCountsWhenTheChainMovesWhileTheStepIsBeingScanned() {
+        onRemoveGuide = { chain.value = 1 }
+        onGuidePad = { x -> if (x == 0) runner.stepPadPressed(0, 0) }
+        start(listOf(on(0, c = 1), AutoPlay.Element.Delay(1000), on(1, c = 1)), step = true)
+        assertEquals("The first pad was pressed on its own chain as soon as it was shown", setOf(1 to 0), hints)
+        assertEquals("The pressed pad must not be asked for again", 1, guideEvents.count { it.first == 0 })
     }
 
     @Test fun aFinalTouchWaitsUntilItsPadIsPlayed() {

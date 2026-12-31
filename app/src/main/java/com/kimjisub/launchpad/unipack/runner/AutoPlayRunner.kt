@@ -228,7 +228,10 @@ class AutoPlayRunner(
 
 	// Step mode state
 	private val stepPendingPads = mutableSetOf<Int>()
-	private val pressedKeysQueue = mutableListOf<Int>()
+	// The chain the pending pads are on, set with them: the same pad on another chain is another note.
+	private var stepPendingChain = -1
+	private data class StepPress(val key: Int, val chain: Int)
+	private val pressedKeysQueue = mutableListOf<StepPress>()
 	private val pressedKeysLock = Any()
 	private var stepScanned = false
 	private var stepStartProgress = 0
@@ -685,7 +688,7 @@ class AutoPlayRunner(
 									listener.onRemoveGuide()
 									synchronized(stepPendingPads) { if (stepOrigin < 0) stepOrigin = progress }
 									stepStartProgress = progress
-									stepScanNext(autoPlay, ::isOwed)
+									stepScanNext(autoPlay, currentChain, ::isOwed)
 									synchronized(stepPendingPads) {
 										stepScanned = stepPendingPads.isNotEmpty() || waitingForChain >= 0
 									}
@@ -829,15 +832,15 @@ class AutoPlayRunner(
 	}
 
 	fun stepPadPressed(x: Int, y: Int) {
-		val key = guideKey(x, y)
+		val press = StepPress(guideKey(x, y), chain.value)
 		synchronized(pressedKeysLock) {
-			pressedKeysQueue.add(key)
+			pressedKeysQueue.add(press)
 		}
 		wake()
 	}
 
 	private fun drainPressedKeys() {
-		val keys: List<Int>
+		val keys: List<StepPress>
 		synchronized(pressedKeysLock) {
 			keys = pressedKeysQueue.toList()
 			pressedKeysQueue.clear()
@@ -845,8 +848,8 @@ class AutoPlayRunner(
 
 		val removedKeys = mutableListOf<Int>()
 		synchronized(stepPendingPads) {
-			for (key in keys) {
-				if (stepPendingPads.remove(key)) {
+			for ((key, pressedChain) in keys) {
+				if (pressedChain == stepPendingChain && stepPendingPads.remove(key)) {
 					removedKeys.add(key)
 				}
 			}
@@ -860,8 +863,11 @@ class AutoPlayRunner(
 		}
 	}
 
-	/** Shows the next group of owed pads; [isOwed] passes over notes already played in an earlier step. */
-	private fun stepScanNext(autoPlay: AutoPlay, isOwed: (index: Int) -> Boolean) {
+	/**
+	 * Shows the next group of owed pads on [currentChain], the chain this pass began with; a move during
+	 * the scan is the next pass's. [isOwed] passes over notes already played in an earlier step.
+	 */
+	private fun stepScanNext(autoPlay: AutoPlay, currentChain: Int, isOwed: (index: Int) -> Boolean) {
 		val newPending = mutableSetOf<Int>()
 		var totalDelayMs = 0L
 
@@ -874,7 +880,7 @@ class AutoPlayRunner(
 						advanceProgressFrom(index)
 						continue@scanLoop
 					}
-					if (chain.value != element.currChain) {
+					if (currentChain != element.currChain) {
 						if (newPending.isEmpty()) {
 							waitingForChain = element.currChain
 							listener.onGuideChainOn(element.currChain)
@@ -901,6 +907,7 @@ class AutoPlayRunner(
 		synchronized(stepPendingPads) {
 			stepPendingPads.clear()
 			stepPendingPads.addAll(newPending)
+			stepPendingChain = currentChain
 		}
 	}
 }
