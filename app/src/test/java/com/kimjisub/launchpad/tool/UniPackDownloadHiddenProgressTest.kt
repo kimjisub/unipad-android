@@ -104,21 +104,74 @@ class UniPackDownloadHiddenProgressTest {
 		fun nextAsked(): Long = checkNotNull(asked.poll(10, TimeUnit.SECONDS)) { "the download stopped reading" }
 	}
 
-	@Test fun whileHiddenReadsWaitForMoreToArriveUntilTheAppIsBack() {
-		visible.value = false
-		val source = SlowSource(pieces = 30)
-		env.gate(URL).openFrom(source, 30L * PIECE_BYTES)
-		val scope = env.download(URL, Recorder(), appVisible = visible)
-		val first = source.nextAsked()
-		val waited = (source.nextAsked() - first) / 1_000_000
-		assertTrue("read again after $waited ms", waited >= 900)
+	/** Reads [pieces] pieces, which would take a second each if the download paused after every one. */
+	private fun SlowSource.assertReadWithoutPauses(pieces: Int) {
+		val start = System.nanoTime()
+		repeat(pieces) { nextAsked() }
+		val took = (System.nanoTime() - start) / 1_000_000
+		assertTrue("$pieces pieces were read in $took ms", took < pieces * 500L)
+	}
 
-		// Still paused, 28 more pieces would take half a minute.
+	private fun SlowSource.assertPausesBetweenReads() {
+		// The piece asked for when the time passed may still follow at once.
+		nextAsked()
+		val first = nextAsked()
+		val waited = (nextAsked() - first) / 1_000_000
+		assertTrue("read again after $waited ms", waited >= 900)
+	}
+
+	@Test fun readsPauseOnlyWhenTheAppHasBeenHiddenForMinutesAndUntilItIsBack() {
+		visible.value = false
+		val source = SlowSource(pieces = 100)
+		env.gate(URL).openFrom(source, 100L * PIECE_BYTES)
+		val scope = env.download(URL, Recorder(), appVisible = visible)
+		source.assertReadWithoutPauses(20)
+		clock.addAndGet(TWO_MINUTES_MS)
+		source.assertReadWithoutPauses(20)
+		clock.addAndGet(TWO_MINUTES_MS)
+		source.assertPausesBetweenReads()
+
 		visible.value = true
-		repeat(28) { source.nextAsked() }
-		val took = (System.nanoTime() - first) / 1_000_000
-		assertTrue("the rest was read by $took ms", took < 15_000)
+		source.assertReadWithoutPauses(20)
+		// Leaving again starts the time anew.
+		visible.value = false
+		source.assertReadWithoutPauses(20)
+		clock.addAndGet(2 * TWO_MINUTES_MS)
+		source.assertPausesBetweenReads()
+		visible.value = true
 		env.finish(scope)
+	}
+
+	private class FailingScreen : Recorder() {
+		override fun onDownloadProgress(percent: Int, downloadedSize: Long, fileSize: Long): Unit = error("screen failed")
+	}
+
+	@Test fun aScreenThatFailsToShowProgressFailsTheDownload() {
+		step = 25
+		val listener = FailingScreen()
+		env.gate(URL).open(packZip("Big", files = packFiles("Big") + ("extra.bin" to ByteArray(1024 * 1024)), stored = true))
+		env.finish(env.download(URL, listener, appVisible = visible))
+		assertEquals("screen failed", listener.error?.message)
+	}
+
+	@Test fun aScreenThatFailsWhenTheAppIsBackFailsTheDownloadAndNotTheApp() {
+		visible.value = false
+		val uncaught = LinkedBlockingQueue<Throwable>()
+		val handler = Thread.getDefaultUncaughtExceptionHandler()
+		Thread.setDefaultUncaughtExceptionHandler { _, e -> uncaught += e }
+		try {
+			val listener = FailingScreen()
+			// Failing must also end the read that is waiting for the network.
+			val (reading, _) = env.gate(URL).openBlockedBody(ByteArray(3_000), cancelBreaksRead = true)
+			val scope = env.download(URL, listener, appVisible = visible)
+			assertTrue(reading.await(10, TimeUnit.SECONDS))
+			visible.value = true
+			env.finish(scope)
+			assertEquals("screen failed", listener.error?.message)
+			assertNull("reached the process handler", uncaught.poll())
+		} finally {
+			Thread.setDefaultUncaughtExceptionHandler(handler)
+		}
 	}
 
 	@Test fun comingBackShowsWhatHasArrivedWithoutWaitingForMore() {
@@ -163,6 +216,7 @@ class UniPackDownloadHiddenProgressTest {
 	private companion object {
 		const val PIECE_MS = 20L
 		const val PIECE_BYTES = 100
+		const val TWO_MINUTES_MS = 120_000L
 		const val URL = "https://packs.test/pack"
 	}
 }

@@ -75,6 +75,14 @@ class UniPackDownloader(
 		 */
 		private const val HIDDEN_INTERVAL_MS = 1_000L
 
+		/**
+		 * How long a download goes on at full speed after the app left the screen. Pausing between reads
+		 * limits it to one receive buffer a second, 4 MB on some phones, which a fast connection exceeds.
+		 * The limit is still 25% for the first ten minutes and looks back five, so a slow download has
+		 * calmed down long before the limit gets low.
+		 */
+		private const val HIDDEN_FULL_SPEED_MS = 3 * 60_000L
+
 		/** Each update costs the phone work it needs for decoding: four a second made a 10 s import 2 s longer on a Galaxy S8+. */
 		private const val DECODE_NOTIFICATION_INTERVAL_MS = 1_000L
 		private const val PERCENT_MULTIPLIER = 100
@@ -120,6 +128,8 @@ class UniPackDownloader(
 			var stage = FailureStage.FILE
 			var receiveNanos = 0L
 			var decodeNanos: Long? = null
+			// When the download noticed that no screen of the app shows; kept when it starts over with the original.
+			var hiddenSince: Long? = null
 			downloads?.started()
 			try {
 				withContext(Dispatchers.Main) { onInstallStart() }
@@ -164,7 +174,13 @@ class UniPackDownloader(
 						}
 
 						override suspend fun onCaughtUp() {
-							if (appVisible.value) return
+							if (appVisible.value) {
+								hiddenSince = null
+								return
+							}
+							val now = SystemClock.elapsedRealtime()
+							val since = hiddenSince ?: now.also { hiddenSince = it }
+							if (now - since < HIDDEN_FULL_SPEED_MS) return
 							withTimeoutOrNull(HIDDEN_INTERVAL_MS) { appVisible.first { it } }
 						}
 
@@ -186,16 +202,19 @@ class UniPackDownloader(
 						private fun fileSize(contentLength: Long) =
 							contentLength.coerceAtLeast(preKnownFileSize).coerceAtLeast(0L)
 					}
-					// Back on screen, the progress is current at once, also while no more bytes arrive.
-					val returning = launch(Dispatchers.Main) {
-						appVisible.drop(1).collect { visible -> if (visible) progress.show() }
-					}
 					val receiveStart = nanoTime()
 					try {
-						PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, progress).receive()
+						// A scope of its own, so a screen that fails to show the progress fails the download.
+						coroutineScope {
+							// Back on screen, the progress is current at once, also while no more bytes arrive.
+							val returning = launch(Dispatchers.Main) {
+								appVisible.drop(1).collect { visible -> if (visible) progress.show() }
+							}
+							PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, progress).receive()
+							returning.cancel()
+						}
 					} finally {
 						receiveNanos += nanoTime() - receiveStart
-						returning.cancel()
 					}
 
 					withContext(Dispatchers.Main) { onImportStart(unipackFile) }
