@@ -79,6 +79,21 @@ class DisplaySettingsTest {
         assertFalse(DisplaySettings.applied(withoutOwnConfig, 720 to 1440, 320, "lock 1", "lock 1"))
     }
 
+    @Test fun android18NamesThePendingRemovalDifferently() {
+        val applied = android18Windows()
+        assertTrue(DisplaySettings.applied(applied, 1080 to 2400, 420, "lock 1", "lock 1"))
+        for (stale in listOf(
+            applied.replace("cur=2400x1080", "cur=2560x1600"),
+            applied.replace("h411dp 420dpi", "h411dp 240dpi"),
+            applied.replace("mDisplayRotation=ROTATION_90", "mDisplayRotation=ROTATION_0"),
+            applied.replace("mLayoutNeeded=false", "mLayoutNeeded=true"),
+            applied.replace("isRemovalRequested=false", "isRemovalRequested=true"),
+            applied.replace("isRemovalRequested=false ", ""),
+        )) {
+            assertFalse(stale, DisplaySettings.applied(stale, 1080 to 2400, 420, "lock 1", "lock 1"))
+        }
+    }
+
     /**
      * Right after a density change the first read-back of a written rotation was still the old value
      * in about a quarter of writes, and matched within 145 ms. Such a read is not Android replacing
@@ -545,6 +560,17 @@ class DisplaySettingsTest {
             init=1080x2400 420dpi base=720x1440 320dpi cur=720x1440 app=720x1314 rng=720x657-1314x1251
             deferred=false mLayoutNeeded=false mTouchExcludeRegion=SkRegion((0,0,720,1440))
           Display areas in top down Z order:
+    """.trimIndent()
+
+    // The fields used by the wait, as an Android 18 beta emulator (DP21.261120.006) printed them
+    // under a 90-degree rotation lock.
+    private fun android18Windows() = """
+        WINDOW MANAGER DISPLAY CONTENTS (dumpsys window displays)
+          Display: mDisplayId=0 (organized)
+            init=1080x2400 420dpi mMinSizeOfResizeableTaskDp=220 cur=2400x1080 app=2400x1080 rng=1080x1080-2400x2400
+            isRemovalRequested=false mLayoutNeeded=false
+          mLastOrientationSource=WindowedMagnification:0:31@109376255
+          overrideConfig={1.0 310mcc260mnc [en_US] ldltr sw411dp w914dp h411dp 420dpi nrml long compactNeeded land finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 2400, 1080) mAppBounds=Rect(0, 0 - 2400, 1080) mMaxBounds=Rect(0, 0 - 2400, 1080) mDisplayRotation=ROTATION_90 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_90} as.131 s.41112 fontWeightAdjustment=0}
     """.trimIndent()
 
     // The fields used by the wait, as Android 16's dumpsys window displays prints them.

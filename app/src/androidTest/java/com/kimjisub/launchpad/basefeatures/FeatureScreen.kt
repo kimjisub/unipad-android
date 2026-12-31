@@ -129,24 +129,40 @@ class FeatureScreen {
      * while accessibility still maps the new layout through the previous rotation and reports every
      * control mirrored across the screen (seen on API 37: the main screen's top bar read along its
      * bottom edge). The app's own layout is read from its views and Compose semantics.
+     *
+     * The mirroring starts with the system's rotation animation, not with the rotation: on an
+     * Android 18 emulator the animation started about 75 ms after the rotation and mirrored every
+     * control for about a second, so a read before it passed and the next one was mirrored. With
+     * [heldMs] the controls must stay where the app laid them out that long, which outlasts the
+     * start of the animation and so waits for its end.
      */
-    fun controlsWhereLaidOut(): List<UiObject2> {
+    fun controlsWhereLaidOut(heldMs: Long = 0L): List<UiObject2> {
         var controls = emptyList<UiObject2>()
         var stray = emptyList<Rect>()
         var laidOut = emptyList<Rect>()
         var mismatches = 0
         var firstStray = emptyList<Rect>()
-        await({ "Controls $stray lie on none of the clickable elements the app laid out: $laidOut" }) {
+        var since: Long? = null
+        await({
+            if (stray.isEmpty()) "Controls did not stay for $heldMs ms where the app laid them out: $laidOut"
+            else "Controls $stray lie on none of the clickable elements the app laid out: $laidOut"
+        }) {
             controls = freshControls()
             laidOut = onMain { clickablesLaidOut(resumed().window.decorView) }
             stray = try {
                 controls.map { it.visibleBounds }.filterNot { b -> laidOut.any { it.contains(b.centerX(), b.centerY()) } }
             } catch (_: StaleObjectException) {
                 // The screen changed while it was read; read it again.
+                since = null
                 return@await false
             }
-            if (stray.isNotEmpty() && mismatches++ == 0) firstStray = stray
-            stray.isEmpty()
+            if (stray.isNotEmpty()) {
+                if (mismatches++ == 0) firstStray = stray
+                since = null
+                return@await false
+            }
+            val now = SystemClock.elapsedRealtime()
+            now - (since ?: now.also { since = it }) >= heldMs
         }
         if (mismatches > 0) {
             println("controls_where_laid_out waited out $mismatches reads with controls off the app's layout; " +

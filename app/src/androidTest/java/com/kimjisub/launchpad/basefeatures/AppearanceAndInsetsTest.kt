@@ -259,10 +259,10 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                         screen.await("Requested rotation did not reach window") {
                             screen.onMain { screen.resumed().display!!.rotation == expected }
                         }
-                        // A half turn keeps the window's frame; until accessibility maps the new layout
-                        // through the new rotation, lists and controls read mirrored, so wait for that
-                        // before dragging a list and again before checking the controls.
-                        screen.controlsWhereLaidOut()
+                        // A half turn keeps the window's frame; until the rotation animation ends, lists
+                        // and controls read mirrored, so wait for that before dragging a list, and check
+                        // where the controls are again before reading their bounds.
+                        screen.controlsWhereLaidOut(heldMs = ROTATION_ANIMATION_START_MS)
                         // With gesture navigation the handle's strip runs along the bottom. A list may
                         // run on under it as long as its end scrolls clear, as with the tablet's bottom bar.
                         screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true)).forEach(::scrollToEnd)
@@ -663,6 +663,8 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
     }
 
     private companion object {
+        /** Longer than the system takes to start its rotation animation once the display reports the rotation. */
+        const val ROTATION_ANIMATION_START_MS = 500L
         const val NO_MATCH = "zz-no-pack-matches"
         const val LARGEST_FONT_SCALE = "2.0"
         const val MAX_DRAGS = 20
