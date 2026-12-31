@@ -148,9 +148,11 @@ object PackArchive {
 		}
 	}
 
-	/** A Unicode path is authoritative only when its version and original-name checksum match. */
+	/**
+	 * A Unicode path is authoritative only when its version and original-name checksum match,
+	 * whether or not the entry also carries the UTF-8 flag.
+	 */
 	private fun unicodePath(header: FileHeader, rawName: ByteArray): String? {
-		if (header.isFileNameUTF8Encoded) return null
 		val checksum = CRC32().apply { update(rawName) }.value
 		for (extra in header.extraDataRecords.orEmpty()) {
 			if (extra.header != 0x7075L) continue
