@@ -44,6 +44,16 @@ class GuidePlacementTest {
 		assertEquals(GuideSide.ABOVE, place(upright, IntRect(0, 500, 411, 914))!!.side)
 	}
 
+	/** A menu row in an upright window: a word a line in the sliver beside it, or three lines under it. */
+	@Test fun aSliverBesideTheTargetIsLeftForRoomBelowIt() {
+		val area = IntRect(8, 8, 403, 906)
+		val row = IntRect(155, 210, 387, 262)
+		fun words(width: Int) = if (width < 60) null else IntSize(minOf(width, 320), 21 * ((800 + width - 1) / width))
+		fun place(keepClear: IntRect?) = placeGuideBubble(area, row, keepClear, gap = 14, maxWidth = 320, tailReach = 20, sizeIn = ::words)!!
+		assertEquals(GuideSide.BELOW, place(keepClear = null).side)
+		assertEquals("Clear of the pads comes first", GuideSide.LEFT, place(keepClear = IntRect(147, 8, 403, 906)).side)
+	}
+
 	@Test fun everyPadKeepsItsBubbleOnTheScreenAndClearOfItself() {
 		for ((area, pads) in listOf(phone to grid, IntRect(8, 8, 632, 352) to IntRect(148, 8, 492, 352), IntRect(8, 8, 403, 906) to IntRect(8, 260, 403, 655))) {
 			for (row in 0 until 8) for (column in 0 until 8) {

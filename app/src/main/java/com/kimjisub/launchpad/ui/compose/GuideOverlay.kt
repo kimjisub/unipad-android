@@ -312,14 +312,15 @@ internal data class GuidePlace(val bounds: IntRect, val side: GuideSide?)
 
 /**
  * Where a bubble goes beside [target] inside [area]: the side it fits on whole, and of those the one that
- * covers least of [keepClear]. [sizeIn] gives its size when at most that wide, or null when a word would not
+ * covers least of [keepClear], a side so narrow that the bubble grows over twice as high coming last. [sizeIn] gives its size when at most that wide, or null when a word would not
  * fit. Beside the target it moves down past [keepClear] when its tail, [tailReach] below its top at least,
  * still points at the target. Null when no side holds it.
  */
 internal fun placeGuideBubble(
 	area: IntRect, target: IntRect, keepClear: IntRect?, gap: Int, maxWidth: Int, tailReach: Int, sizeIn: (Int) -> IntSize?,
-): GuidePlace? =
-	GuideSide.entries.mapNotNull { side ->
+): GuidePlace? {
+	val highest = (sizeIn(minOf(area.width, maxWidth)) ?: return null).height * 2
+	return GuideSide.entries.mapNotNull { side ->
 		val room = when (side) {
 			GuideSide.RIGHT -> area.right - target.right - gap
 			GuideSide.LEFT -> target.left - gap - area.left
@@ -338,7 +339,8 @@ internal fun placeGuideBubble(
 			?.takeIf { it.top + tailReach <= target.bottom && it.isInside(area) }
 		val bounds = lowered ?: centred
 		GuidePlace(bounds, side).takeIf { bounds.isInside(area) && !bounds.overlaps(target.inflate(gap - 1)) }
-	}.minByOrNull { it.bounds.sharedArea(keepClear) }
+	}.minWithOrNull(compareBy({ it.bounds.sharedArea(keepClear) }, { it.bounds.height > highest }))
+}
 
 private fun clampInto(area: IntRect, at: IntOffset, size: IntSize) = IntOffset(
 	at.x.coerceAtMost(area.right - size.width).coerceAtLeast(area.left),
