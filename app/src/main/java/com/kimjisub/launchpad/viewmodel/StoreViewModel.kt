@@ -302,6 +302,7 @@ class StoreViewModel(
 			usage = usageAnalytics.packImport(PackImportSource.STORE),
 			scope = CoroutineScope(viewModelScope.coroutineContext + job),
 			resolveUrl = downloadSource::resolve,
+			onPlaced = { ws.packFolders.installed(it) },
 		)
 		return true
 	}

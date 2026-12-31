@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -63,9 +62,6 @@ private val RowMinHeight = 56.dp
  * One pack in the main list: a quiet dark row with the title and producer, and signs for a bookmark,
  * LED and AutoPlay only where the pack has them. The chosen row is lighter and has the cyan bar; the
  * pack is opened from the information panel's Play button, so the title keeps the row's whole width.
- *
- * A [problem] takes the producer's place, on as many lines as it needs. [trailing] takes the AutoPlay
- * sign's place. A row without [onClick] is only read.
  */
 @Composable
 fun MainPackRow(
@@ -76,13 +72,13 @@ fun MainPackRow(
 	isBookmarked: Boolean,
 	isError: Boolean,
 	selected: Boolean,
-	onClick: (() -> Unit)?,
+	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 	preview: PackPreviewController.State? = null,
 	onPreviewClick: () -> Unit = {},
 	status: RowStatus? = null,
-	problem: String? = null,
-	trailing: (@Composable () -> Unit)? = null,
+	/** Where the pack is filed, said after the producer where packs of several folders are listed together. */
+	folder: String? = null,
 ) {
 	val colors = MaterialTheme.colorScheme
 	Row(
@@ -91,7 +87,8 @@ fun MainPackRow(
 			.heightIn(min = RowMinHeight)
 			.clip(MainRowShape)
 			.background(if (selected) colors.surfaceContainerHighest else Color.Transparent)
-			.then(if (onClick != null) Modifier.focusRing(MainRowShape).clickable(onClick = onClick) else Modifier)
+			.focusRing(MainRowShape)
+			.clickable(onClick = onClick)
 			// Keeps the preview circle as far from the row's right edge as from its top and bottom.
 			.padding(end = 4.dp)
 			// Only the chosen row says so; the others do not each say "not selected".
@@ -125,15 +122,7 @@ fun MainPackRow(
 				overflow = TextOverflow.Ellipsis,
 			)
 			Row(verticalAlignment = Alignment.CenterVertically) {
-				Text(
-					text = problem ?: producer,
-					fontSize = 12.sp,
-					lineHeight = 16.sp,
-					color = if (problem != null) colors.error else colors.onSurfaceVariant,
-					maxLines = if (problem != null) Int.MAX_VALUE else 1,
-					overflow = TextOverflow.Ellipsis,
-					modifier = Modifier.weight(1f, fill = false),
-				)
+				ProducerAndFolder(producer, folder, Modifier.weight(1f, fill = false))
 				if (status != null) {
 					Spacer(Modifier.width(8.dp))
 					if (status.icon != null) Icon(
@@ -175,7 +164,6 @@ fun MainPackRow(
 			contentAlignment = Alignment.Center,
 		) {
 			when {
-				trailing != null -> trailing()
 				// The chosen row's preview control takes the sign's place; a pack found to have nothing to
 				// hear in its auto play shows neither.
 				previewShown ->
@@ -233,24 +221,24 @@ private fun PreviewButton(playing: Boolean, onClick: () -> Unit) {
 				.testTag("main_preview_button"),
 			contentAlignment = Alignment.Center,
 		) {
-			RowCircle(painterResource(if (playing) R.drawable.sym_graphic_eq else R.drawable.sym_autoplay), name = null)
+			Box(
+				Modifier
+					.size(PreviewCircleSize)
+					.background(colors.onSurface.copy(alpha = 0.12f), CircleShape),
+				contentAlignment = Alignment.Center,
+			) {
+				Icon(
+					painterResource(if (playing) R.drawable.sym_graphic_eq else R.drawable.sym_autoplay),
+					contentDescription = null,
+					modifier = Modifier.size(24.dp),
+					tint = colors.onSurface,
+				)
+			}
 		}
 	}
 }
 
 private val PreviewCircleSize = 40.dp
-
-/** The round sign of what a press does, at the row's end; [name] is null where the button around it is named. */
-@Composable
-internal fun RowCircle(icon: Painter, name: String?) {
-	val colors = MaterialTheme.colorScheme
-	Box(
-		Modifier.size(PreviewCircleSize).background(colors.onSurface.copy(alpha = 0.12f), CircleShape),
-		contentAlignment = Alignment.Center,
-	) {
-		Icon(icon, name, Modifier.size(24.dp), tint = colors.onSurface)
-	}
-}
 
 /**
  * Tab on the chosen row moves to Play, so a keyboard reaches it in one step however long the list

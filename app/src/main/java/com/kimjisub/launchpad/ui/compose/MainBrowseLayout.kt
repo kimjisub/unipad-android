@@ -67,7 +67,7 @@ private const val MainStackedPanelMax = 0.55f
  * The list and the panel move between the two arrangements rather than being made again, so a
  * window crossing [MainStackedBelow] keeps the list's scroll position, the search field and the
  * panel's own state. A move still clears focus, so the list is told whether the panel is under it
- * and can take its focus back.
+ * and can take its focus back. Without [showPanel] the list has the whole room.
  */
 @Composable
 fun MainBrowseLayout(
@@ -76,6 +76,7 @@ fun MainBrowseLayout(
 	panel: @Composable (Modifier) -> Unit,
 	list: @Composable (modifier: Modifier, reachesBottom: Boolean, panelUnder: Boolean) -> Unit,
 	modifier: Modifier = Modifier,
+	showPanel: Boolean = true,
 	panelStepsAside: Boolean = false,
 ) {
 	val currentList by rememberUpdatedState(list)
@@ -93,7 +94,7 @@ fun MainBrowseLayout(
 		Row(Modifier.fillMaxSize()) {
 			if (!panelUnder) {
 				movableList(Modifier.weight(1f).fillMaxHeight(), true, false)
-				movablePanel(
+				if (showPanel) movablePanel(
 					Modifier
 						.weight(MainPanelWeight)
 						.fillMaxHeight()
@@ -101,9 +102,9 @@ fun MainBrowseLayout(
 						.padding(start = 4.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
 				)
 			} else Column(Modifier.weight(1f).fillMaxHeight()) {
-				val showPanel = !searchKeyboardOpen && !panelStepsAside
-				movableList(Modifier.weight(1f).fillMaxWidth(), !showPanel, true)
-				if (showPanel) movablePanel(
+				val panelShown = showPanel && !searchKeyboardOpen && !panelStepsAside
+				movableList(Modifier.weight(1f).fillMaxWidth(), !panelShown, true)
+				if (panelShown) movablePanel(
 					Modifier
 						.fillMaxWidth()
 						.height(stackedPanelHeight)

@@ -5,6 +5,7 @@ import android.icu.text.RelativeDateTimeFormatter
 import android.icu.util.ULocale
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -34,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -45,9 +45,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,7 +74,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kimjisub.launchpad.R
@@ -164,6 +161,8 @@ fun MainLibraryPanel(
 fun MainPackInfoPanel(
 	vm: MainPackPanelViewModel,
 	onPlayClick: () -> Unit,
+	/** Things done to the pack less often than playing it. */
+	onMenuClick: () -> Unit,
 	modifier: Modifier = Modifier,
 	playFocus: FocusRequester? = null,
 ) {
@@ -213,7 +212,9 @@ fun MainPackInfoPanel(
 								)
 							}
 							// The 48dp button hangs into the panel's padding, so its dots line up with the title.
-							MoreMenu(Modifier.offset(x = 12.dp, y = (-10).dp), onDelete = { vm.delete() })
+							Box(Modifier.offset(x = 12.dp, y = (-10).dp)) {
+								PanelButton(R.drawable.sym_more_vert, stringResource(R.string.cd_more), onClick = onMenuClick)
+							}
 						}
 						if (unipack.keyLedExist || unipack.autoPlayExist) {
 							Spacer(Modifier.height(8.dp))
@@ -493,28 +494,28 @@ private fun cutsThroughTile(edge: Dp, rows: Int, tile: Dp): Boolean = (0 until r
 @Composable
 private fun PeekingScroll(modifier: Modifier, content: @Composable (viewport: Dp) -> Unit) {
 	val scroll = rememberScrollState()
-	val surface = MaterialTheme.colorScheme.surface
-	BoxWithConstraints(
-		modifier.drawWithContent {
-			drawContent()
-			val fade = FadeLength.toPx()
-			// Fades in over the last stretch of scrolling, so it does not jump away at the end.
-			val strength = ((scroll.maxValue - scroll.value) / fade).coerceIn(0f, 1f)
-			if (strength > 0f) {
-				drawRect(
-					Brush.verticalGradient(
-						listOf(Color.Transparent, surface.copy(alpha = strength)),
-						startY = size.height - fade,
-						endY = size.height,
-					),
-					topLeft = Offset(0f, size.height - fade),
-					size = Size(size.width, fade),
-				)
-			}
-		},
-	) {
+	BoxWithConstraints(modifier.fadeWhileMoreBelow(scroll, MaterialTheme.colorScheme.surface)) {
 		val viewport = maxHeight
 		Column(Modifier.fillMaxWidth().verticalScroll(scroll)) { content(viewport) }
+	}
+}
+
+/** Fades the bottom of an area scrolled by [scroll] into the [surface] around it while more lies below. */
+internal fun Modifier.fadeWhileMoreBelow(scroll: ScrollState, surface: Color): Modifier = drawWithContent {
+	drawContent()
+	val fade = FadeLength.toPx()
+	// Fades in over the last stretch of scrolling, so it does not jump away at the end.
+	val strength = ((scroll.maxValue - scroll.value) / fade).coerceIn(0f, 1f)
+	if (strength > 0f) {
+		drawRect(
+			Brush.verticalGradient(
+				listOf(Color.Transparent, surface.copy(alpha = strength)),
+				startY = size.height - fade,
+				endY = size.height,
+			),
+			topLeft = Offset(0f, size.height - fade),
+			size = Size(size.width, fade),
+		)
 	}
 }
 
@@ -680,30 +681,6 @@ private fun FactTile(fact: Fact, height: Dp, modifier: Modifier) {
 	}
 }
 
-/** Things done to the pack less often than playing it; deleting asks first, as before. */
-@Composable
-private fun MoreMenu(modifier: Modifier, onDelete: () -> Unit) {
-	var open by remember { mutableStateOf(false) }
-	Box(modifier) {
-		PanelButton(R.drawable.sym_more_vert, stringResource(R.string.cd_more), open = open) { open = true }
-		DropdownMenu(
-			expanded = open,
-			onDismissRequest = { open = false },
-			// Ends where the button ends, so it stays over the panel instead of covering the list.
-			offset = DpOffset((-64).dp, 0.dp),
-			shape = RoundedCornerShape(12.dp),
-			containerColor = MaterialTheme.colorScheme.surfaceVariant,
-			shadowElevation = 0.dp,
-			tonalElevation = 0.dp,
-		) {
-			MainMenuRow(R.drawable.sym_delete, stringResource(R.string.cd_delete)) {
-				open = false
-				onDelete()
-			}
-		}
-	}
-}
-
 @Composable
 internal fun PanelSurface(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
 	Column(
@@ -723,7 +700,6 @@ private fun PanelButton(
 	@DrawableRes icon: Int,
 	label: String,
 	on: Boolean = false,
-	open: Boolean = false,
 	onClick: () -> Unit,
 ) {
 	val interaction = remember { MutableInteractionSource() }
@@ -735,7 +711,7 @@ private fun PanelButton(
 				.size(MainTouchSize)
 				.focusRing(CircleShape)
 				.clip(CircleShape)
-				.background(if (pressed || open) colors.surfaceVariant else Color.Transparent)
+				.background(if (pressed) colors.surfaceVariant else Color.Transparent)
 				.combinedClickable(
 					interactionSource = interaction,
 					indication = ripple(color = colors.onSurface),

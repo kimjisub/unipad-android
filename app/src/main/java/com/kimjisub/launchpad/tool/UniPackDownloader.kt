@@ -35,6 +35,8 @@ class UniPackDownloader(
 	/** Waits before a broken connection is tried again; tests replace it. */
 	waitBeforeRetry: suspend (Long) -> Unit = { delay(it) },
 	resolveUrl: suspend (String) -> String = { it },
+	/** Told of the new pack's folder as soon as it is in place, on the download's IO thread. */
+	onPlaced: (File) -> Unit = {},
 ) {
 	companion object {
 		private const val PROGRESS_UPDATE_INTERVAL_MS = 20
@@ -141,6 +143,7 @@ class UniPackDownloader(
 				ensureActive()
 				val folder = FileManager.moveToNextFolder(stagedFolder, workspace, folderName)
 				claimedFolder = folder
+				onPlaced(folder)
 				val unipack = UniPackFolder(folder).load()
 
 				// Whether the pack stays is settled on the main thread, where the hosting screen

@@ -149,8 +149,11 @@ class MainScreenReaderOrderTest : BaseUITest() {
         throw AssertionError("$state: $problem\n${stops.joinToString("\n")}")
     }
 
-    /** Rows say the pack before anything else, then the guide actions follow the last row. */
-    private fun checkPackRows(afterControls: List<ScreenReaderOrder.Stop>) {
+    /** The list's name and tools, then rows that say the pack before anything else, then the guide actions. */
+    private fun checkPackRows(list: List<ScreenReaderOrder.Stop>) {
+        val header = listOf(str(R.string.folders_all), str(R.string.folders_back), str(R.string.folders_select_packs))
+        assertEquals(header, list.take(header.size).map { it.name })
+        val afterControls = list.drop(header.size)
         val everything = afterControls.joinToString("\n")
         val rows = afterControls.takeWhile { it.tag?.startsWith("main_pack_") == true }
         // The signs are named only for what the pack has; the test pack has LED and AutoPlay.

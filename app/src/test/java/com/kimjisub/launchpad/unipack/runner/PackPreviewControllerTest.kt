@@ -104,6 +104,20 @@ class PackPreviewControllerTest {
 	}
 
 	@Test
+	fun aPackTheAppChoseIsSilentUntilItsControlIsPressed() {
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		finishReads()
+		controller.select("/b", hasAutoPlay = true, byTouch = true, byApp = true)
+		assertNull("the one playing before ends", players.single().stoppedWith)
+		assertEquals(State.STOPPED, controller.display.state)
+		main.runDelayed()
+		assertTrue(reads.isEmpty())
+		controller.toggle()
+		finishReads()
+		assertEquals("/b", players.last().path)
+	}
+
+	@Test
 	fun withoutFocusNothingPlays() {
 		platform.focusGranted = false
 		controller.select("/a", hasAutoPlay = true, byTouch = true)
