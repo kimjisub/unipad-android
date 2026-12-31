@@ -308,6 +308,8 @@ class PlayActivity : BaseActivity() {
 	private val menuTargets = PlayMenuTargets()
 	/** The open menu has come to rest, so what the guide points at in it stays where it is. */
 	private var menuAtRest by mutableStateOf(false)
+	/** The menu's panel is drawn, also while it slides away. */
+	private var menuDrawn by mutableStateOf(false)
 	/**
 	 * The play indicator's box is drawn. Where it fits neither beside nor above the pads it is not, and
 	 * the menu button's "!" alone tells a failure or a lost output. Written while the play screen is measured.
@@ -1306,6 +1308,10 @@ class PlayActivity : BaseActivity() {
 				) {
 					val atRest = !transition.isRunning && vm.isOptionWindowVisible
 					SideEffect { menuAtRest = atRest }
+					DisposableEffect(Unit) {
+						menuDrawn = true
+						onDispose { menuDrawn = false }
+					}
 					OptionPanel()
 				}
 				// Over the menu too: the tour points at its entries.
@@ -1393,7 +1399,9 @@ class PlayActivity : BaseActivity() {
 		val inMenu = point == Point.CHOOSE_PRACTICE || point == Point.STOP_PRACTICE || point == Point.FEATURE && tour.step != FeatureStep.CHAINS
 		val menuEntries = if (point == Point.FEATURE) menuTargets.of(tour.step) else listOf(menuTargets.stepPractice)
 		val inSight = guideTargetsInSight(if (inMenu) point to tour.step else null, menuEntries, ready = menuAtRest)
-		val step = when (point) {
+		// What is under the closing menu is pointed at once the menu is gone.
+		val uncovering = menuDrawn && !vm.isOptionWindowVisible
+		val step = if (uncovering) null else when (point) {
 			null -> null
 			Point.OPEN_FOR_PRACTICE, Point.OPEN_TO_STOP, Point.OPEN_FOR_FEATURES -> menuButtonTarget.bounds?.let {
 				GuideStep(
@@ -1448,7 +1456,7 @@ class PlayActivity : BaseActivity() {
 		val bubble = step?.text != null && step.targets.isNotEmpty()
 		SideEffect { tourBubbleShown = bubble }
 		DisposableEffect(Unit) { onDispose { tourBubbleShown = false } }
-		GuideOverlay(step, onClose = tour::close, comingUp = inMenu && !inSight, onNext = vm::nextTourStep)
+		GuideOverlay(step, onClose = tour::close, comingUp = point != null && (uncovering || inMenu && !inSight), onNext = vm::nextTourStep)
 	}
 
 	/** The part of the chain column right of the pads that shows buttons: a pack with fewer chains leaves the rest empty. */
