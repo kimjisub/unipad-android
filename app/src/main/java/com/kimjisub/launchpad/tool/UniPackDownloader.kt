@@ -2,6 +2,7 @@ package com.kimjisub.launchpad.tool
 
 import android.os.SystemClock
 import android.content.Context
+import android.net.ConnectivityManager
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.analytics.FailureStage
 import com.kimjisub.launchpad.analytics.PackEdition
@@ -16,7 +17,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -39,13 +39,16 @@ class UniPackDownloader(
 	private val usage: PackImportReport,
 	scope: CoroutineScope,
 	/** Waits before a broken connection is tried again; tests replace it. */
-	waitBeforeRetry: suspend (Long) -> Unit = { delay(it) },
+	waitBeforeRetry: suspend (Long) -> Unit = {
+		waitOrNetworkReturn(context.getSystemService(ConnectivityManager::class.java), it)
+	},
 	resolveUrl: suspend (String) -> String = { it },
 	/**
 	 * The address of the pack's smaller edition beside the resolved original, or null when it has
-	 * none. That edition is tried first, over a broken connection as often as the original would be; if it
-	 * is not there or cannot be received, unpacked, [expandEdition]ed or read as a pack, everything it
-	 * left is removed and the original is received as before.
+	 * none. That edition is tried first, over a broken connection for as long as the original would be. If
+	 * the server refuses it or it cannot be unpacked, [expandEdition]ed or read as a pack, everything it
+	 * left is removed and the original is received as before. A connection that stays lost ends the
+	 * download instead: the original is larger and would need the same connection.
 	 */
 	smallerEdition: (String) -> String? = { null },
 	/**
@@ -103,6 +106,7 @@ class UniPackDownloader(
 			// What the download was doing when it failed: the same I/O error is a broken connection while
 			// the response is read and a storage problem while the file is written.
 			var stage = FailureStage.FILE
+			var connectionLost = false
 			var receiveNanos = 0L
 			var decodeNanos: Long? = null
 			try {
@@ -119,7 +123,7 @@ class UniPackDownloader(
 					val unipackFile = File(downloadFolder, ARCHIVE_NAME)
 
 					stage = FailureStage.NETWORK
-					val archive = PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, object : PackDownload.Listener {
+					val archive = PackDownload(source, unipackFile, contentResolver, waitBeforeRetry, nanoTime, object : PackDownload.Listener {
 						private var prevPercent = -1
 						private var prevMillis = 0L
 
@@ -157,6 +161,7 @@ class UniPackDownloader(
 						archive.receive()
 					} finally {
 						receiveNanos += nanoTime() - receiveStart
+						connectionLost = archive.connectionLost
 					}
 
 					withContext(Dispatchers.Main) { onImportStart(unipackFile) }
@@ -207,8 +212,10 @@ class UniPackDownloader(
 				var edition = PackEdition.ORIGINAL
 				val stagedFolder = smallerEdition(original)?.let { smaller ->
 					fun giveUp(e: Throwable): File? {
-						// A cancelled download stays cancelled; anything else falls back to the original.
+						// A cancelled download stays cancelled and a lost connection a failure; anything
+						// else is about this edition and falls back to the original.
 						ensureActive()
+						if (connectionLost) throw e
 						val missing = e is HttpStatusException && e.status == HTTP_NOT_FOUND
 						if (missing) Log.download("No smaller edition") else Log.err("Smaller edition failed, receiving the original", e)
 						edition = if (missing) PackEdition.ORIGINAL else PackEdition.ORIGINAL_AFTER_MP3

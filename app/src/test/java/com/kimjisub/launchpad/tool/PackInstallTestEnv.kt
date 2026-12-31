@@ -59,6 +59,7 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -86,6 +87,8 @@ class PackInstallTestEnv {
 	}
 	private val openStreams = mutableListOf<Closeable>()
 	private val gates = ConcurrentHashMap<String, Gate>()
+	/** The downloads' clock: it stands still, so a busy machine changes nothing, until [passTime]. */
+	private val clock = AtomicLong()
 	val notifications = ConcurrentHashMap<Int, android.app.Notification>()
 	/** Every notify() in order: the id and what that notification showed. */
 	val notifyLog: MutableList<Pair<Int, Shown>> = Collections.synchronizedList(mutableListOf())
@@ -166,6 +169,14 @@ class PackInstallTestEnv {
 		every { resolver.openFileDescriptor(any(), match<String> { 'w' in it }) } returns null
 	}
 
+	/** Lets [millis] pass for the downloads, as a wait does by default. */
+	fun passTime(millis: Long) {
+		clock.addAndGet(TimeUnit.MILLISECONDS.toNanos(millis))
+	}
+
+	/** Milliseconds passed so far. */
+	fun passedTime(): Long = TimeUnit.NANOSECONDS.toMillis(clock.get())
+
 	fun gate(url: String): Gate = gates.getOrPut(url) { Gate(url) }
 
 	fun download(
@@ -173,13 +184,12 @@ class PackInstallTestEnv {
 		listener: UniPackDownloader.Listener,
 		name: String = PACK_NAME,
 		usage: PackImportReport = unrecorded(),
-		waitBeforeRetry: suspend (Long) -> Unit = {},
+		waitBeforeRetry: suspend (Long) -> Unit = { passTime(it) },
 		resolveUrl: suspend (String) -> String = { it },
 		smallerEdition: (String) -> String? = { null },
 		expandEdition: (File, () -> Boolean, (Int, Int) -> Unit) -> Unit = { _, _, _ -> },
 		onPlaced: (File) -> Unit = {},
-		// Still by default, so a busy machine does not change the reported duration bucket.
-		nanoTime: () -> Long = { 0L },
+		nanoTime: () -> Long = clock::get,
 	): CoroutineScope {
 		val scope = CoroutineScope(SupervisorJob())
 		UniPackDownloader(
