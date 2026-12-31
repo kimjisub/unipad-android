@@ -490,7 +490,14 @@ class PlayActivity : BaseActivity() {
 				if (undo) {
 					bar.duration = Snackbar.LENGTH_LONG
 					// Undoing what was just done asks nothing more: it is the same swap as restoring.
-					bar.setAction(string.undo) { changeAutoPlay(restore = true) }
+					// The notice takes touches until it has slid out, and swapping twice would undo the undo.
+					var undone = false
+					bar.setAction(string.undo) {
+						if (!undone) {
+							undone = true
+							changeAutoPlay(restore = true)
+						}
+					}
 				}
 			}
 		}

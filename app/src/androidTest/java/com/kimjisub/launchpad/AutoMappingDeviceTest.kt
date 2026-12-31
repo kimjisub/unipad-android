@@ -623,19 +623,25 @@ class AutoMappingDeviceTest : BaseUITest() {
         val notice = settledNotice()
         val menu = device.findObject(By.res("play_options")).visibleBounds
         assertTrue("Notice $notice is not over the menu $menu", menu.contains(notice))
-        device.waitForIdle()
-        val rowsBefore = closingSample().rowTop
-        assertNotNull("Fit row not drawn", rowsBefore)
-        pressBackAtOnce()
-        // Frame by frame while the menu slides away, uncovering the pads under it: a notice still drawn must lie
-        // within the menu where it is drawn at that moment.
         val samples = mutableListOf<ClosingSample>()
-        val deadline = SystemClock.uptimeMillis() + 5000L
-        do {
-            samples += closingSample()
-            SystemClock.sleep(8)
-        } while (samples.last().run { noticeShown || menuFrame != null } && SystemClock.uptimeMillis() < deadline)
+        val rowsBefore = withSlowedAnimations(device) {
+            device.waitForIdle()
+            val rowsBefore = closingSample().rowTop
+            assertNotNull("Fit row not drawn", rowsBefore)
+            pressBackAtOnce()
+            // Frame by frame while the menu slides away, uncovering the pads under it: a notice still drawn must lie
+            // within the menu where it is drawn at that moment.
+            val deadline = SystemClock.uptimeMillis() + 10_000L
+            do {
+                samples += closingSample()
+                SystemClock.sleep(8)
+            } while (samples.last().run { noticeShown || menuFrame != null } && SystemClock.uptimeMillis() < deadline)
+            rowsBefore
+        }
         println("Closing menu $menu: " + samples.joinToString { "${it.noticeFrame}/${it.noticeShown} in ${it.menuFrame}" })
+        // With animations off the menu is gone at once, and nothing below would have been looked at.
+        assertTrue("The menu was never seen part of the way out: $menu",
+            samples.count { it.rowTop != null && it.menuFrame != null && it.menuFrame != menu } >= 3)
         assertFalse("Notice stayed after the menu closed", samples.last().noticeShown)
         assertTrue("Play option panel did not close", device.wait(Until.gone(By.res("play_options")), 5000L))
         takeScreenshot("notice_gone_with_menu")
@@ -660,36 +666,68 @@ class AutoMappingDeviceTest : BaseUITest() {
         assertNotNull("Fitted notice missing", device.wait(Until.findObject(By.text(str(R.string.autoMappingSaved))), 30_000L))
         val file = File(TestUniPack.folder(context), "autoPlay")
         val vm = screen.vm()
-        // The swap can take longer than the pressed notice needs to leave; the next notice has Undo as well.
-        val waiting = (1..5).any {
-            settledNotice()
-            val before = file.readText()
-            // Pressed and watched without UI Automator's waits, which outlast the quarter second the notice needs to leave.
+        settledNotice()
+        val before = file.readText()
+        val shown = mutableListOf<String>()
+        withSlowedAnimations(device) {
             val pressed = screen.onMain {
                 noticeBar()!!.also { it.findViewById<View>(com.google.android.material.R.id.snackbar_action).performClick() }
             }
-            val deadline = SystemClock.uptimeMillis() + 30_000L
-            while (screen.onMain { vm.autoMappingActive } && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(5)
-            // Its result is out by now; with the pressed notice still in the window it has to wait.
-            val queued = screen.onMain { noticeBar() === pressed }
-            if (queued) pressBackAtOnce()
-            else assertTrue("Next notice missing", waitUntil(5000L) { screen.onMain { noticeBar().let { it != null && it !== pressed } } })
+            assertTrue("Undo did not end", waitUntil(30_000L) { screen.onMain { !vm.autoMappingActive } })
             assertTrue("Undo did not swap", file.readText() != before)
-            queued
-        }
-        assertTrue("No result had to wait behind the pressed notice", waiting)
-        val start = SystemClock.uptimeMillis()
-        val shown = mutableListOf<String>()
-        while (SystemClock.uptimeMillis() - start < 3000L) {
-            val sample = closingSample()
-            if (sample.noticeShown && sample.menuFrame?.contains(sample.noticeFrame!!) != true) {
-                shown += "+${SystemClock.uptimeMillis() - start}ms ${sample.noticeFrame} in ${sample.menuFrame}"
+            // Its result is out by now; with the pressed notice still in the window it has to wait.
+            assertTrue("The result did not have to wait behind the pressed notice", screen.onMain { noticeBar() === pressed })
+            pressBackAtOnce()
+            // Long enough for the pressed notice to leave and the one behind it to come up.
+            val start = SystemClock.uptimeMillis()
+            while (SystemClock.uptimeMillis() - start < 6000L) {
+                val sample = closingSample()
+                if (sample.noticeShown && sample.menuFrame?.contains(sample.noticeFrame!!) != true) {
+                    shown += "+${SystemClock.uptimeMillis() - start}ms ${sample.noticeFrame} in ${sample.menuFrame}"
+                }
+                SystemClock.sleep(8)
             }
-            SystemClock.sleep(8)
         }
         takeScreenshot("waiting_notice_dropped_with_menu")
         assertFalse("Play option panel did not close", device.hasObject(By.res("play_options")))
         assertTrue("A notice lay over the pads after the menu closed: ${shown.take(3)} … ${shown.lastOrNull()}", shown.isEmpty())
+    }
+
+    /**
+     * A pressed notice takes touches until it has slid out, and the swap can be over before that. Undo swaps the
+     * autoplay with its backup, so a second tap acting again would bring the fitted one back.
+     */
+    @Test
+    fun tappingUndoTwiceKeepsTheAutoPlayFromBeforeFitting() {
+        val screen = FeatureScreen()
+        enterPack()
+        clickRow(str(R.string.autoMapping))
+        clickRow(str(R.string.autoMappingApply))
+        assertNotNull("Fitted notice missing", device.wait(Until.findObject(By.text(str(R.string.autoMappingSaved))), 30_000L))
+        settledNotice()
+        val file = File(TestUniPack.folder(context), "autoPlay")
+        assertTrue("Fitting did not change the autoplay", file.readText() != original)
+        val vm = screen.vm()
+        withSlowedAnimations(device) {
+            val pressed = screen.onMain { noticeBar()!! }
+            fun tapUndo() {
+                val (x, y) = screen.onMain {
+                    val undo = pressed.findViewById<View>(com.google.android.material.R.id.snackbar_action)
+                    IntArray(2).also(undo::getLocationOnScreen).let { (left, top) -> left + undo.width / 2 to top + undo.height / 2 }
+                }
+                assertTrue("Undo was not tapped", device.click(x, y))
+            }
+            tapUndo()
+            assertTrue("Undo did not swap back", waitUntil(30_000L) { file.readText() == original && screen.onMain { !vm.autoMappingActive } })
+            tapUndo()
+            assertTrue("The pressed notice had left before the second tap", screen.onMain { noticeBar() === pressed })
+            // A swap starts with the tap itself.
+            val swappedAgain = waitUntil(1000L) { screen.onMain { vm.autoMappingActive } || file.readText() != original }
+            assertFalse("The second tap swapped the autoplay again", swappedAgain)
+        }
+        assertNotNull("Restored notice missing", device.wait(Until.findObject(By.text(str(R.string.autoPlayRestored))), 10_000L))
+        takeScreenshot("undo_tapped_twice")
+        assertEquals("The notice says restored", original, file.readText())
     }
 
     /** Back without waiting for the screen to settle, which would let the whole slide pass unseen. */

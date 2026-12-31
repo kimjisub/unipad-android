@@ -365,7 +365,9 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
   the preceding bar. The timeout setting and window size are restored afterwards.
   Two scenarios press Back while a bar is up and read every frame of the closing menu: the bar must
   go at once, the menu rows must slide out without dropping, and a bar still waiting behind the one
-  whose Undo was pressed must not show over the pads afterwards.
+  whose Undo was pressed must not show over the pads afterwards. Another taps Undo again while its bar
+  slides out and requires the autoplay from before fitting to stay. These three slow animations down
+  themselves (`withSlowedAnimations`), because Gradle runs device tests with animations off.
 - Settings, Theme and other Play controls use translated text/content descriptions. Old FAB and `fragment_panel` IDs are gone. Back in Play opens/closes the option
   panel; Quit returns to Main.
 - `StoreTest` uses `createEmptyComposeRule` with the activity's real semantics tree. Tags
