@@ -70,15 +70,20 @@ class PackArchiveTest {
 		assertEquals(1, pack.soundCount)
 	}
 
-	private fun unicodePathArchive(path: String, validChecksum: Boolean = true, version: Byte = 1): File {
+	private fun unicodePathArchive(
+		path: String, validChecksum: Boolean = true, version: Byte = 1, utf8Flag: Boolean = false,
+	): File = unicodePathArchive(path.toByteArray(Charsets.UTF_8), validChecksum, version, utf8Flag)
+
+	private fun unicodePathArchive(
+		name: ByteArray, validChecksum: Boolean = true, version: Byte = 1, utf8Flag: Boolean = false,
+	): File {
 		val original = "sounds/legacy.wav"
 		val checksum = CRC32().apply { update(original.toByteArray()) }.value
-		val name = path.toByteArray(Charsets.UTF_8)
 		val extra = ByteBuffer.allocate(9 + name.size).order(ByteOrder.LITTLE_ENDIAN)
 			.putShort(0x7075.toShort()).putShort((5 + name.size).toShort()).put(version)
 			.putInt((if (validChecksum) checksum else checksum + 1).toInt()).put(name).array()
 		val bytes = ByteArrayOutputStream().also { out ->
-			ZipOutputStream(out, Charsets.ISO_8859_1).use { zip ->
+			ZipOutputStream(out, if (utf8Flag) Charsets.UTF_8 else Charsets.ISO_8859_1).use { zip ->
 				zip.putNextEntry(ZipEntry(original).apply { this.extra = extra })
 				zip.write("sound".toByteArray())
 				zip.closeEntry()
@@ -310,8 +315,41 @@ class PackArchiveTest {
 	}
 
 	@Test
+	fun unicodePathExtraField_namesTheSoundOfAnEntryWithTheUtf8Flag() {
+		val archive = unicodePathArchive("sounds/caf\u00e9.wav", utf8Flag = true)
+		assertEquals(true, ZipFile(archive).use { it.fileHeaders.single().isFileNameUTF8Encoded })
+		val dir = extracted(archive)
+		assertFalse(File(dir, "sounds/legacy.wav").exists())
+		File(dir, "info").writeText(packFiles.getValue("info")!!)
+		File(dir, "keySound").writeText("1 1 1 caf\u00e9.wav\n")
+		val pack = UniPackFolder(dir).load().loadDetail()
+		assertNull(pack.errorDetail)
+		assertEquals("sound", pack.soundTable!![0][0][0]!!.first().file.readText())
+	}
+
+	@Test
 	fun invalidUnicodePathChecksum_usesTheOriginalName() {
-		assertEquals("sound", File(extracted(unicodePathArchive("sounds/other.wav", false)), "sounds/legacy.wav").readText())
+		for (utf8Flag in listOf(false, true)) {
+			val archive = unicodePathArchive("sounds/other.wav", validChecksum = false, utf8Flag = utf8Flag)
+			assertEquals("sound", File(extracted(archive), "sounds/legacy.wav").readText())
+		}
+	}
+
+	@Test
+	fun unicodePathThatIsNotUtf8_usesTheOriginalName() {
+		val name = "sounds/caf\u00e9.wav".toByteArray(Charsets.ISO_8859_1)
+		for (utf8Flag in listOf(false, true)) {
+			val archive = unicodePathArchive(name, utf8Flag = utf8Flag)
+			assertEquals("sound", File(extracted(archive), "sounds/legacy.wav").readText())
+		}
+	}
+
+	@Test
+	fun unicodePathThatNamesNoFile_usesTheOriginalName() {
+		for (name in listOf("", "/", "./", "sounds/a\u0000.wav")) for (utf8Flag in listOf(false, true)) {
+			val archive = unicodePathArchive(name, utf8Flag = utf8Flag)
+			assertEquals("sound", File(extracted(archive), "sounds/legacy.wav").readText())
+		}
 	}
 
 	@Test
@@ -321,7 +359,9 @@ class PackArchiveTest {
 
 	@Test
 	fun unicodePathOutsideTheFolder_isRefused() {
-		assertThrows(Exception::class.java) { extracted(unicodePathArchive("../escaped")) }
+		for (utf8Flag in listOf(false, true)) {
+			assertThrows(Exception::class.java) { extracted(unicodePathArchive("../escaped", utf8Flag = utf8Flag)) }
+		}
 	}
 
 	@Test
