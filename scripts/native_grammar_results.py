@@ -51,6 +51,10 @@ REQUIRED['A-05'] = [DECODE + '#decodesMp3NamedWavByItsContent',
                     PAD + '#bareMp3NamedWavReachesItsPad', PAD + '#taggedMp3NamedWavReachesItsPad',
                     OUTPUT + '#bareMp3NamedWavIsHeardAtTheEmulatorOutput',
                     OUTPUT + '#taggedMp3NamedWavIsHeardAtTheEmulatorOutput']
+UNIT_COMMAND = ['./gradlew', ':app:testDebugUnitTest', '--rerun', '--tests', PREFIX + 'manager.FileManagerTest',
+                '--tests', PREFIX + 'manager.PackArchiveTest', '--no-daemon', '--console=plain']
+# Written by prebuilt_tests.py; its paths start at the checkout.
+PREBUILT_RECORD = Path('app/build/outputs/prebuilt-tests/record.json')
 
 
 def sha256(path):
@@ -168,6 +172,36 @@ def run(command, output):
             'finishedAt': datetime.now(timezone.utc).isoformat(), 'log': output.name}
 
 
+def prebuilt_record(parser):
+    """The checked record of an existing build and its unit tests, or None when this run builds for itself."""
+    value = os.environ.get('PREBUILT_TESTS', '')
+    if value not in ('', '1'):
+        parser.error(f'PREBUILT_TESTS must be 1 or unset, not {value!r}')
+    if not value:
+        return None
+    checked = subprocess.run([sys.executable, str(Path(__file__).with_name('prebuilt_tests.py')),
+                              'check', '--unit-tests'], capture_output=True, text=True, check=False)
+    if checked.returncode:
+        parser.error(checked.stderr.strip())
+    record = json.loads(PREBUILT_RECORD.read_text())
+    if record['unitTests']['command'] != UNIT_COMMAND:
+        parser.error('The prebuilt unit test results are of other tests; build again with --native-grammar')
+    return record
+
+
+def copy_prebuilt_unit_tests(record, unit, output):
+    """Keep the recorded results and log only: the folder may hold files of another run."""
+    tests = record['unitTests']
+    log = PREBUILT_RECORD.with_name(tests['log'])
+    for name in tests['files']:
+        path = Path(name)
+        target = output / 'unit.log' if path == log else output / 'raw/unit' / path.relative_to(unit)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(path, target)
+    return {**{key: tests[key] for key in ('command', 'exitCode', 'startedAt', 'finishedAt')},
+            'log': 'unit.log', 'prebuilt': True}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True, type=Path, help='New immutable result directory')
@@ -192,6 +226,7 @@ def main():
     serial = os.environ.get('ANDROID_SERIAL')
     if not serial:
         parser.error('ANDROID_SERIAL must identify the leased device')
+    prebuilt = prebuilt_record(parser)
     existing_parent = output.parent
     while not existing_parent.exists():
         existing_parent = existing_parent.parent
@@ -215,13 +250,14 @@ def main():
     for prop in ['ro.build.fingerprint', 'ro.build.version.sdk', 'ro.product.cpu.abi']:
         environment[prop] = capture(['adb', '-s', serial, 'shell', 'getprop', prop])
     commands = []
-    if unit.exists():
-        shutil.rmtree(unit)
-    commands.append(run(['./gradlew', ':app:testDebugUnitTest', '--rerun', '--tests', PREFIX + 'manager.FileManagerTest',
-                         '--tests', PREFIX + 'manager.PackArchiveTest', '--no-daemon', '--console=plain'],
-                        args.output / 'unit.log'))
-    if unit.exists():
-        shutil.copytree(unit, args.output / 'raw/unit')
+    if prebuilt:
+        commands.append(copy_prebuilt_unit_tests(prebuilt, unit, args.output))
+    else:
+        if unit.exists():
+            shutil.rmtree(unit)
+        commands.append(run(UNIT_COMMAND, args.output / 'unit.log'))
+        if unit.exists():
+            shutil.copytree(unit, args.output / 'raw/unit')
     commands.append(run(['bash', 'scripts/ci-connected-tests.sh', ROOT, ARCHIVE, DECODE, PAD],
                         args.output / 'device.log'))
     if connected.exists():
@@ -233,9 +269,10 @@ def main():
     results = {name: records for name, records in results.items() if not name.startswith(OUTPUT + '#')}
     output_verified = False
     if args.with_audio_output:
-        commands.append(run(['./gradlew', ':app:assembleDebug', ':app:assembleDebugAndroidTest',
-                             '--no-daemon', '--console=plain'], args.output / 'audio-build.log'))
-        if commands[-1]['exitCode'] == 0:
+        if not prebuilt:
+            commands.append(run(['./gradlew', ':app:assembleDebug', ':app:assembleDebugAndroidTest',
+                                 '--no-daemon', '--console=plain'], args.output / 'audio-build.log'))
+        if prebuilt or commands[-1]['exitCode'] == 0:
             audio_directory = args.output / 'raw/audio-output'
             commands.append(run([sys.executable, 'scripts/run_audio_output.py', '--serial', serial,
                                  '--devices-tool', str(args.devices_tool.resolve()),
@@ -278,6 +315,8 @@ def main():
         'rawFiles': {str(path.relative_to(args.output)): sha256(path)
                      for path in sorted(args.output.rglob('*')) if path.is_file()},
     }
+    if prebuilt:
+        report['prebuilt'] = {'builtAt': prebuilt['builtAt'], 'apkSha256': prebuilt['apks']}
     (args.output / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps({item: value['status'] for item, value in items.items()}, indent=2))
     return 1 if any(command['exitCode'] != 0 for command in commands) else 0

@@ -106,6 +106,9 @@ python3 "$DEVICES_TOOL" native "$ANDROID_SERIAL" --generation "$DEVICE_GENERATIO
   scripts/run-base-features.sh "$ANDROID_SERIAL"
 ```
 
+With `PREBUILT_TESTS=1` both scripts test APKs built elsewhere; see
+[PREBUILT_TESTS.md](../../../../../../../../scripts/PREBUILT_TESTS.md).
+
 The shell runner uses an explicit serial for every device action and checks the JUnit footer:
 `adb shell am instrument` alone can exit zero after a failed test. The footer must count exactly
 the `@Test` methods declared by the classes `BaseFeaturesSuite` lists

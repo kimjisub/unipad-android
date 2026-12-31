@@ -246,6 +246,9 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
   com.kimjisub.launchpad.unipack.SoundNameCaseDeviceTest#internalStorageChoosesTheExactNameFirst
 ```
 
+To test APKs built on another computer without building here, see
+[Testing a build made on another computer](../../../scripts/PREBUILT_TESTS.md).
+
 Debug variants request AGP's device code preparation before execution using
 `android.experimental.force-aot-compilation`. This retains a fresh Orchestrator process per
 test, the same APKs, all assertions, and normal release variant configuration. The offline

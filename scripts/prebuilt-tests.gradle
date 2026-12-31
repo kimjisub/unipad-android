@@ -1,0 +1,10 @@
+// An init script keeps this task out of the app's build configuration.
+// Gradle's own connected tests install these helper APKs (AndroidX Test Orchestrator and its
+// services) from its cache; a run without Gradle needs them beside the app's APKs.
+gradle.projectsEvaluated {
+    def app = gradle.rootProject.project(':app')
+    app.tasks.register('collectTestUtilApks', Sync) {
+        from app.configurations.androidTestUtil
+        into app.layout.buildDirectory.dir('outputs/prebuilt-tests/util')
+    }
+}
