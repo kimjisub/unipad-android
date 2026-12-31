@@ -342,9 +342,8 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         }
     }
 
-    @Test fun emptyLibraryGuideStaysClearOfGestureNavigation() {
-        // At the largest font size the guide no longer fits a landscape phone and scrolls; its end must
-        // then stop above the gesture handle.
+    @Test fun emptyLibraryStaysClearOfGestureNavigation() {
+        // At the largest font size the end of the list and the panel must still stop above the gesture handle.
         val fontScale = screen.device.executeShellCommand("settings get system font_scale").trim()
         try {
             screen.device.executeShellCommand("settings put system font_scale $LARGEST_FONT_SCALE")
@@ -355,8 +354,7 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
             if (legacyWindow) screen.launch(MainActivity::class.java)
             DisplayOverlays.with(screen.device, DisplayOverlays.GESTURAL_NAVIGATION) {
                 if (!legacyWindow) screen.launch(MainActivity::class.java)
-                val guide = By.text(screen.text(R.string.empty_title))
-                screen.node(guide)
+                screen.node(By.res("main_get_packs"))
                 screen.await("Gesture navigation did not reach the window") {
                     screen.onMain {
                         val activity = screen.resumed()
@@ -365,8 +363,8 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
                     }
                 }
                 assertEquals(cappedFontScale(LARGEST_FONT_SCALE.toFloat()), screen.onMain { screen.resumed().resources.configuration.fontScale })
-                scrollToEnd(guide)
-                screen.node(By.clickable(true).hasDescendant(By.text(screen.text(R.string.empty_file))))
+                screen.device.findObjects(By.pkg(screen.context.packageName).scrollable(true)).forEach(::scrollToEnd)
+                screen.node(By.res("main_open_file"))
                 val controls = screen.freshControls()
                 val safe = screen.onMain { freeArea(screen.resumed().window.decorView)!! }
                 screen.capture("empty-library-gesture-navigation")
@@ -468,12 +466,6 @@ class AppearanceAndInsetsTest : PlaybackScreenTest() {
         screen.capture("$name-keyboard")
         assertNotNull("$target never came into view above the keyboard from $keyboardTop", bounds)
         assertTrue("$target $bounds stays under the keyboard from $keyboardTop", bounds!!.bottom <= keyboardTop)
-    }
-
-    /** Scrolls the list holding [content] to its end; a list that fits its viewport does not scroll. */
-    private fun scrollToEnd(content: BySelector) {
-        val list = screen.device.findObject(By.pkg(screen.context.packageName).scrollable(true).hasDescendant(content)) ?: return
-        scrollToEnd(list)
     }
 
     private fun scrollToEnd(list: UiObject2) {

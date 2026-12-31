@@ -373,11 +373,8 @@
     <string name="midi_tab_usb">USB cihazları</string>
     <string name="midi_tab_apps">Bu telefondaki uygulamalar</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Pad\'e dokunun</string>
 	<string name="first_play_coach_title_ring">Çerçeveli pad\'e dokunun</string>
 	<string name="first_play_coach_title_any">Herhangi bir pad\'e dokunun</string>
-	<string name="first_play_coach_title_short">Bir pad\'e dokunun</string>
-	<string name="first_play_coach_help">Ses yok mu?</string>
 	<string name="first_play_coach_close">Kapat</string>
 	<string name="first_play_help_title">Ses yok mu?</string>
 	<string name="first_play_help_volume">Cihazınızın medya sesini açın.</string>
@@ -387,26 +384,39 @@
 	<string name="first_play_menu_help">Çalma yardımı</string>
 	<string name="first_play_menu_help_desc">Ses gelmezse</string>
 	<string name="first_play_set_title">İlk çalma ipuçlarını yeniden göster</string>
+	<string name="first_play_set_desc">Bir sonraki şarkıyı açtığınızda başlar</string>
 
 	<string name="preview_name">Ön dinleme</string>
 	<string name="preview_playing">Çalıyor</string>
 	<string name="preview_stopped">Durduruldu</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Paket al</string>
-	<string name="first_play_step_open">Aç</string>
+	<string name="first_play_store_open">Mağazadan bir şarkı indirin</string>
 	<string name="first_play_store_title">Sevdiğiniz bir şarkı seçin</string>
-	<string name="first_play_store_body">Buraya indirmek için listeden birine dokunun.</string>
-	<string name="first_play_store_net">Paket indirmek için internet bağlantısı gerekir.</string>
-	<string name="first_play_store_hide">İpucunu gizle</string>
+	<string name="first_play_store_get">Bu şarkıyı indirin</string>
+	<string name="first_play_store_play">Şimdi çalın</string>
+	<string name="first_play_phrase_hint">Yanan pad\'e dokunun</string>
+	<string name="first_play_phrase_done">Harika çaldınız!</string>
+	<string name="first_play_phrase_keep">Çalmaya devam et</string>
+	<string name="first_play_phrase_more">Başka şarkı bul</string>
+	<string name="first_play_phrase_practice">Alıştırma modunu dene</string>
+	<string name="first_play_tour_open_practice">Alıştırmayı açmak için menüyü açın</string>
+	<string name="first_play_tour_practice">“%1$s” seçeneğine dokunun; bu alıştırma modu doğru pad\'i bekler</string>
+	<string name="first_play_tour_press">İlerlemek için yanan pad\'e dokunun</string>
+	<string name="first_play_tour_open_stop">Alıştırmayı bitirmek için menüyü yeniden açın</string>
+	<string name="first_play_tour_stop">Alıştırmayı kapatmak için “%1$s” seçeneğine yeniden dokunun</string>
+	<string name="first_play_tour_open_more">Diğer özellikleri görmek için menüyü açın</string>
+	<string name="first_play_tour_modes">“%1$s” şarkıyı sizin için çalar, “%2$s” basma zamanı gelen pad\'i yakar</string>
+	<string name="first_play_tour_lights">Pad ışıklarını buradan açıp kapatın</string>
+	<string name="first_play_tour_hide_ui">Menü düğmesini gizler; Geri tuşu menüyü açar</string>
+	<string name="first_play_tour_trace">Pad\'lere hangi sırayla bastığınızı gösterir</string>
+	<string name="first_play_tour_record">Basışlarınızı ve aralıklarını metin olarak kopyalar, ses içermez</string>
+	<string name="first_play_tour_chains">Bu düğmeler pad\'lerin seslerini değiştirir</string>
+	<string name="first_play_tour_library">Şarkılarınız burada; klasörlere ayırabilirsiniz</string>
+	<string name="first_play_tour_settings">Launchpad bağlamak ve temayı değiştirmek için Ayarlar\'a gidin</string>
+	<string name="first_play_tour_next">İleri</string>
 	<string name="store_listfail_title">Paket listesi yüklenemedi</string>
 
-	<string name="empty_title">Padlere dokunarak şarkı çalın</string>
-	<string name="empty_body">Mağazadan bir paket indirip hemen çalın. Launchpad gerekmez.</string>
-	<string name="empty_primary">Paket indir</string>
-	<string name="empty_file">Dosya aç</string>
-	<string name="empty_guide">Kılavuz</string>
-	<string name="offline_notice">Çevrimdışısınız. Paket indirmek için internete bağlanın.</string>
 	<string name="set_restore_title">Paketleri kurtar</string>
 	<string name="set_restore_desc">Paketleri geri getirmek için yedekleme klasörünü (Documents/Unipad) bağlayın</string>
 	<string name="restore_continue">Devam et</string>

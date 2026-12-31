@@ -375,11 +375,8 @@
     <string name="midi_tab_usb">USB-устройства</string>
     <string name="midi_tab_apps">Приложения на этом телефоне</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Нажать пэд</string>
 	<string name="first_play_coach_title_ring">Нажмите пэд с рамкой</string>
 	<string name="first_play_coach_title_any">Нажмите любой пэд</string>
-	<string name="first_play_coach_title_short">Нажмите на пэд</string>
-	<string name="first_play_coach_help">Нет звука?</string>
 	<string name="first_play_coach_close">Закрыть</string>
 	<string name="first_play_help_title">Нет звука?</string>
 	<string name="first_play_help_volume">Увеличьте громкость мультимедиа на устройстве.</string>
@@ -389,26 +386,39 @@
 	<string name="first_play_menu_help">Помощь в игре</string>
 	<string name="first_play_menu_help_desc">Если нет звука</string>
 	<string name="first_play_set_title">Снова показать подсказки для первой игры</string>
+	<string name="first_play_set_desc">Начнётся, когда вы в следующий раз откроете песню</string>
 
 	<string name="preview_name">Прослушать</string>
 	<string name="preview_playing">Воспроизводится</string>
 	<string name="preview_stopped">Остановлено</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Получить пак</string>
-	<string name="first_play_step_open">Открыть</string>
+	<string name="first_play_store_open">Скачайте песню в Магазине</string>
 	<string name="first_play_store_title">Выберите песню по вкусу</string>
-	<string name="first_play_store_body">Нажмите на неё в списке, чтобы скачать здесь.</string>
-	<string name="first_play_store_net">Чтобы скачивать паки, нужно подключение к интернету.</string>
-	<string name="first_play_store_hide">Скрыть подсказку</string>
+	<string name="first_play_store_get">Скачайте эту песню</string>
+	<string name="first_play_store_play">Теперь сыграйте её</string>
+	<string name="first_play_phrase_hint">Нажмите на светящийся пэд</string>
+	<string name="first_play_phrase_done">Отлично сыграно!</string>
+	<string name="first_play_phrase_keep">Играть дальше</string>
+	<string name="first_play_phrase_more">Найти другую песню</string>
+	<string name="first_play_phrase_practice">Попробовать режим тренировки</string>
+	<string name="first_play_tour_open_practice">Откройте меню, чтобы включить тренировку</string>
+	<string name="first_play_tour_practice">Нажмите «%1$s» — тренировку, которая ждёт нужный пэд</string>
+	<string name="first_play_tour_press">Нажмите на светящийся пэд, чтобы идти дальше</string>
+	<string name="first_play_tour_open_stop">Чтобы закончить тренировку, снова откройте меню</string>
+	<string name="first_play_tour_stop">Нажмите «%1$s» ещё раз, чтобы выключить тренировку</string>
+	<string name="first_play_tour_open_more">Откройте меню и посмотрите, что ещё есть</string>
+	<string name="first_play_tour_modes">«%1$s» играет песню за вас, а «%2$s» зажигает пэд, когда пора нажать</string>
+	<string name="first_play_tour_lights">Включает и выключает подсветку пэдов</string>
+	<string name="first_play_tour_hide_ui">Скрывает кнопку меню; кнопка «Назад» открывает меню</string>
+	<string name="first_play_tour_trace">Показывает, в каком порядке вы нажимали пэды</string>
+	<string name="first_play_tour_record">Копирует нажатия и паузы как текст, без звука</string>
+	<string name="first_play_tour_chains">Эти кнопки меняют звуки пэдов</string>
+	<string name="first_play_tour_library">Ваши песни здесь, их можно разложить по папкам</string>
+	<string name="first_play_tour_settings">Подключение Launchpad и темы — в настройках</string>
+	<string name="first_play_tour_next">Далее</string>
 	<string name="store_listfail_title">Не удалось загрузить список паков</string>
 
-	<string name="empty_title">Играйте песни, нажимая на пэды</string>
-	<string name="empty_body">Скачайте пак из магазина и сразу играйте. Launchpad не нужен.</string>
-	<string name="empty_primary">Скачать пак</string>
-	<string name="empty_file">Открыть файл</string>
-	<string name="empty_guide">Руководство</string>
-	<string name="offline_notice">Вы не в сети. Подключитесь к интернету, чтобы скачать паки.</string>
 	<string name="set_restore_title">Восстановить паки</string>
 	<string name="set_restore_desc">Подключите папку резервных копий (Documents/Unipad), чтобы восстановить паки</string>
 	<string name="restore_continue">Продолжить</string>

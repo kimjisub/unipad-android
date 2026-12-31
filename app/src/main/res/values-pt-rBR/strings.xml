@@ -374,11 +374,8 @@
     <string name="midi_tab_usb">Dispositivos USB</string>
     <string name="midi_tab_apps">Apps deste celular</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Toque em um pad</string>
 	<string name="first_play_coach_title_ring">Toque no pad contornado</string>
 	<string name="first_play_coach_title_any">Toque em qualquer pad</string>
-	<string name="first_play_coach_title_short">Toque em um pad para começar</string>
-	<string name="first_play_coach_help">Sem som?</string>
 	<string name="first_play_coach_close">Fechar</string>
 	<string name="first_play_help_title">Sem som?</string>
 	<string name="first_play_help_volume">Aumente o volume de mídia do aparelho.</string>
@@ -388,26 +385,39 @@
 	<string name="first_play_menu_help">Ajuda para tocar</string>
 	<string name="first_play_menu_help_desc">Se não houver som</string>
 	<string name="first_play_set_title">Mostrar de novo as dicas iniciais</string>
+	<string name="first_play_set_desc">Começa na próxima vez que você abrir uma música</string>
 
 	<string name="preview_name">Prévia</string>
 	<string name="preview_playing">Tocando</string>
 	<string name="preview_stopped">Parado</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Obter um pack</string>
-	<string name="first_play_step_open">Abrir</string>
+	<string name="first_play_store_open">Baixe uma música na Loja</string>
 	<string name="first_play_store_title">Escolha uma música de que você goste</string>
-	<string name="first_play_store_body">Toque em uma da lista para baixá-la aqui.</string>
-	<string name="first_play_store_net">É preciso conexão com a internet para baixar packs.</string>
-	<string name="first_play_store_hide">Ocultar dica</string>
+	<string name="first_play_store_get">Baixe esta música</string>
+	<string name="first_play_store_play">Agora é só tocar</string>
+	<string name="first_play_phrase_hint">Toque no pad aceso</string>
+	<string name="first_play_phrase_done">Mandou bem!</string>
+	<string name="first_play_phrase_keep">Continuar tocando</string>
+	<string name="first_play_phrase_more">Buscar outra música</string>
+	<string name="first_play_phrase_practice">Testar o modo de prática</string>
+	<string name="first_play_tour_open_practice">Abra o menu para ativar a prática</string>
+	<string name="first_play_tour_practice">Toque em “%1$s”, o modo de prática que espera o pad certo</string>
+	<string name="first_play_tour_press">Toque no pad aceso para avançar</string>
+	<string name="first_play_tour_open_stop">Para parar de praticar, abra o menu de novo</string>
+	<string name="first_play_tour_stop">Toque em “%1$s” de novo para desativar a prática</string>
+	<string name="first_play_tour_open_more">Abra o menu e veja o que mais dá para fazer</string>
+	<string name="first_play_tour_modes">“%1$s” toca a música para você, e “%2$s” acende cada pad na hora de tocar</string>
+	<string name="first_play_tour_lights">Ligue ou desligue as luzes dos pads aqui</string>
+	<string name="first_play_tour_hide_ui">Oculta o botão do menu; Voltar abre o menu</string>
+	<string name="first_play_tour_trace">Mostra a ordem em que você tocou os pads</string>
+	<string name="first_play_tour_record">Copia seus toques e o tempo entre eles como texto, sem som</string>
+	<string name="first_play_tour_chains">Estes botões trocam os sons dos pads</string>
+	<string name="first_play_tour_library">Suas músicas ficam aqui, e você pode organizá-las em pastas</string>
+	<string name="first_play_tour_settings">Conecte um Launchpad ou mude o tema em Configurações</string>
+	<string name="first_play_tour_next">Avançar</string>
 	<string name="store_listfail_title">Não foi possível carregar a lista de packs</string>
 
-	<string name="empty_title">Toque nos pads para tocar músicas</string>
-	<string name="empty_body">Baixe um pacote da Loja e comece a tocar. Não precisa de Launchpad.</string>
-	<string name="empty_primary">Baixar um pacote</string>
-	<string name="empty_file">Abrir um arquivo</string>
-	<string name="empty_guide">Guia</string>
-	<string name="offline_notice">Você está offline. Conecte-se à internet para baixar pacotes.</string>
 	<string name="set_restore_title">Recuperar pacotes</string>
 	<string name="set_restore_desc">Conecte sua pasta de backup (Documents/Unipad) para recuperar pacotes</string>
 	<string name="restore_continue">Continuar</string>

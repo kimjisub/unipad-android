@@ -669,9 +669,10 @@ private fun PlayContent(
 	onSlideModeChange: (Boolean) -> Unit,
 ) = CategoryColumn {
 	SettingsCard {
-		// Turns both first-play tips back on for their next chance; opens nothing now.
+		// Turns the whole guide, the tour included, back on for its next chance; opens nothing now.
 		SettingsRow(
 			title = stringResource(R.string.first_play_set_title),
+			subtitle = stringResource(R.string.first_play_set_desc),
 			onClick = onShowFirstPlayTipsAgain,
 		)
 		CardDivider()

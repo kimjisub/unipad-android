@@ -372,11 +372,8 @@
     <string name="midi_tab_usb">Perangkat USB</string>
     <string name="midi_tab_apps">Aplikasi di ponsel ini</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Ketuk pad</string>
 	<string name="first_play_coach_title_ring">Ketuk pad yang diberi garis</string>
 	<string name="first_play_coach_title_any">Ketuk pad mana saja</string>
-	<string name="first_play_coach_title_short">Ketuk sebuah pad</string>
-	<string name="first_play_coach_help">Tidak ada suara?</string>
 	<string name="first_play_coach_close">Tutup</string>
 	<string name="first_play_help_title">Tidak ada suara?</string>
 	<string name="first_play_help_volume">Naikkan volume media perangkat Anda.</string>
@@ -386,26 +383,39 @@
 	<string name="first_play_menu_help">Bantuan bermain</string>
 	<string name="first_play_menu_help_desc">Jika tidak ada suara</string>
 	<string name="first_play_set_title">Tampilkan lagi tips bermain pertama</string>
+	<string name="first_play_set_desc">Dimulai saat Anda membuka lagu berikutnya</string>
 
 	<string name="preview_name">Pratinjau</string>
 	<string name="preview_playing">Sedang diputar</string>
 	<string name="preview_stopped">Berhenti</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Dapatkan pack</string>
-	<string name="first_play_step_open">Buka</string>
+	<string name="first_play_store_open">Dapatkan lagu dari Toko</string>
 	<string name="first_play_store_title">Pilih lagu yang kamu suka</string>
-	<string name="first_play_store_body">Ketuk salah satu di daftar untuk mendapatkannya di sini.</string>
-	<string name="first_play_store_net">Perlu koneksi internet untuk mendapatkan pack.</string>
-	<string name="first_play_store_hide">Sembunyikan tips</string>
+	<string name="first_play_store_get">Dapatkan lagu ini</string>
+	<string name="first_play_store_play">Sekarang mainkan</string>
+	<string name="first_play_phrase_hint">Ketuk pad yang menyala</string>
+	<string name="first_play_phrase_done">Permainan bagus!</string>
+	<string name="first_play_phrase_keep">Lanjut bermain</string>
+	<string name="first_play_phrase_more">Cari lagu lain</string>
+	<string name="first_play_phrase_practice">Coba mode latihan</string>
+	<string name="first_play_tour_open_practice">Buka menu untuk menyalakan latihan</string>
+	<string name="first_play_tour_practice">Ketuk “%1$s”, mode latihan yang menunggu pad yang benar</string>
+	<string name="first_play_tour_press">Ketuk pad yang menyala untuk lanjut</string>
+	<string name="first_play_tour_open_stop">Untuk berhenti berlatih, buka menu lagi</string>
+	<string name="first_play_tour_stop">Ketuk “%1$s” lagi untuk mematikan latihan</string>
+	<string name="first_play_tour_open_more">Buka menu untuk melihat fitur lainnya</string>
+	<string name="first_play_tour_modes">“%1$s” memainkan lagu untuk Anda, “%2$s” menyalakan pad saat harus ditekan</string>
+	<string name="first_play_tour_lights">Nyalakan atau matikan lampu pad di sini</string>
+	<string name="first_play_tour_hide_ui">Menyembunyikan tombol menu; tombol Kembali membuka menu</string>
+	<string name="first_play_tour_trace">Menampilkan urutan pad yang Anda tekan</string>
+	<string name="first_play_tour_record">Menyalin ketukan dan jedanya sebagai teks, tanpa suara</string>
+	<string name="first_play_tour_chains">Tombol ini mengganti suara pad</string>
+	<string name="first_play_tour_library">Lagu Anda ada di sini dan bisa ditata dalam folder</string>
+	<string name="first_play_tour_settings">Hubungkan Launchpad atau ganti tema di Pengaturan</string>
+	<string name="first_play_tour_next">Lanjut</string>
 	<string name="store_listfail_title">Tidak dapat memuat daftar pack</string>
 
-	<string name="empty_title">Mainkan lagu dengan mengetuk pad</string>
-	<string name="empty_body">Unduh paket dari Toko dan langsung mainkan. Tidak perlu Launchpad.</string>
-	<string name="empty_primary">Dapatkan paket</string>
-	<string name="empty_file">Buka file</string>
-	<string name="empty_guide">Panduan</string>
-	<string name="offline_notice">Kamu sedang offline. Hubungkan ke internet untuk mengunduh paket.</string>
 	<string name="set_restore_title">Pulihkan paket</string>
 	<string name="set_restore_desc">Hubungkan folder cadangan (Documents/Unipad) untuk memulihkan paket</string>
 	<string name="restore_continue">Lanjutkan</string>

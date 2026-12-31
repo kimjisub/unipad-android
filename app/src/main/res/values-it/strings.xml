@@ -374,11 +374,8 @@
     <string name="midi_tab_usb">Dispositivi USB</string>
     <string name="midi_tab_apps">App su questo telefono</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Tocca un pad</string>
 	<string name="first_play_coach_title_ring">Tocca il pad contornato</string>
 	<string name="first_play_coach_title_any">Tocca un pad qualsiasi</string>
-	<string name="first_play_coach_title_short">Tocca un pad per iniziare</string>
-	<string name="first_play_coach_help">Nessun suono?</string>
 	<string name="first_play_coach_close">Chiudi</string>
 	<string name="first_play_help_title">Nessun suono?</string>
 	<string name="first_play_help_volume">Alza il volume multimediale del dispositivo.</string>
@@ -388,26 +385,39 @@
 	<string name="first_play_menu_help">Aiuto per suonare</string>
 	<string name="first_play_menu_help_desc">Se non senti alcun suono</string>
 	<string name="first_play_set_title">Mostra di nuovo i suggerimenti iniziali</string>
+	<string name="first_play_set_desc">Inizia la prossima volta che apri un brano</string>
 
 	<string name="preview_name">Anteprima</string>
 	<string name="preview_playing">In riproduzione</string>
 	<string name="preview_stopped">Fermo</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Ottieni un pack</string>
-	<string name="first_play_step_open">Apri</string>
+	<string name="first_play_store_open">Scarica un brano dal Negozio</string>
 	<string name="first_play_store_title">Scegli un brano che ti piace</string>
-	<string name="first_play_store_body">Toccane uno nell\'elenco per scaricarlo qui.</string>
-	<string name="first_play_store_net">Serve una connessione Internet per scaricare i pack.</string>
-	<string name="first_play_store_hide">Nascondi suggerimento</string>
+	<string name="first_play_store_get">Scarica questo brano</string>
+	<string name="first_play_store_play">Ora suonalo</string>
+	<string name="first_play_phrase_hint">Tocca il pad illuminato</string>
+	<string name="first_play_phrase_done">Ben suonato!</string>
+	<string name="first_play_phrase_keep">Continua a suonare</string>
+	<string name="first_play_phrase_more">Trova un altro brano</string>
+	<string name="first_play_phrase_practice">Prova la modalità di esercizio</string>
+	<string name="first_play_tour_open_practice">Apri il menu per attivare l\'esercizio</string>
+	<string name="first_play_tour_practice">Tocca “%1$s”, la modalità di esercizio che aspetta il pad giusto</string>
+	<string name="first_play_tour_press">Tocca il pad illuminato per andare avanti</string>
+	<string name="first_play_tour_open_stop">Per smettere, apri di nuovo il menu</string>
+	<string name="first_play_tour_stop">Tocca ancora “%1$s” per disattivare l\'esercizio</string>
+	<string name="first_play_tour_open_more">Apri il menu per scoprire cos\'altro puoi fare</string>
+	<string name="first_play_tour_modes">“%1$s” suona il brano per te, “%2$s” accende ogni pad al momento giusto</string>
+	<string name="first_play_tour_lights">Accendi o spegni qui le luci dei pad</string>
+	<string name="first_play_tour_hide_ui">Nasconde il pulsante del menu; Indietro apre il menu</string>
+	<string name="first_play_tour_trace">Mostra l\'ordine in cui hai premuto i pad</string>
+	<string name="first_play_tour_record">Copia i tocchi e i tempi come testo, senza suono</string>
+	<string name="first_play_tour_chains">Questi pulsanti cambiano i suoni dei pad</string>
+	<string name="first_play_tour_library">I tuoi brani sono qui e puoi ordinarli in cartelle</string>
+	<string name="first_play_tour_settings">Collega un Launchpad o cambia tema nelle Impostazioni</string>
+	<string name="first_play_tour_next">Avanti</string>
 	<string name="store_listfail_title">Impossibile caricare l\'elenco dei pack</string>
 
-	<string name="empty_title">Suona i brani toccando i pad</string>
-	<string name="empty_body">Scarica un pacchetto dallo Store e suona subito. Non serve un Launchpad.</string>
-	<string name="empty_primary">Scarica un pacchetto</string>
-	<string name="empty_file">Apri un file</string>
-	<string name="empty_guide">Guida</string>
-	<string name="offline_notice">Sei offline. Connettiti a Internet per scaricare pacchetti.</string>
 	<string name="set_restore_title">Recupera pacchetti</string>
 	<string name="set_restore_desc">Collega la cartella di backup (Documents/Unipad) per recuperare i pacchetti</string>
 	<string name="restore_continue">Continua</string>

@@ -464,11 +464,8 @@
     <string name="midi_help_apps_missing">The app isn\'t in the list</string>
     <string name="midi_help_apps_missing_body">• Open the other app first. Some apps offer their MIDI device only while they run.\n• Tap “Search again”. UniPad reads the list only when you ask.\n• Bluetooth and network MIDI devices aren\'t listed here.</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Tap a pad</string>
 	<string name="first_play_coach_title_ring">Tap the outlined pad</string>
 	<string name="first_play_coach_title_any">Tap any pad</string>
-	<string name="first_play_coach_title_short">Tap a pad</string>
-	<string name="first_play_coach_help">No sound?</string>
 	<string name="first_play_coach_close">Close</string>
 	<string name="first_play_help_title">No sound?</string>
 	<string name="first_play_help_volume">Turn up your device\'s media volume.</string>
@@ -478,26 +475,39 @@
 	<string name="first_play_menu_help">Playing help</string>
 	<string name="first_play_menu_help_desc">If there\'s no sound</string>
 	<string name="first_play_set_title">Show first-play tips again</string>
+	<string name="first_play_set_desc">Starts when you next open a song</string>
 
 	<string name="preview_name">Preview</string>
 	<string name="preview_playing">Playing</string>
 	<string name="preview_stopped">Stopped</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Get a pack</string>
-	<string name="first_play_step_open">Open</string>
+	<string name="first_play_store_open">Get a song from the Store</string>
 	<string name="first_play_store_title">Pick a song you like</string>
-	<string name="first_play_store_body">Tap one in the list to get it here.</string>
-	<string name="first_play_store_net">You need an internet connection to get packs.</string>
-	<string name="first_play_store_hide">Hide tip</string>
+	<string name="first_play_store_get">Get this song</string>
+	<string name="first_play_store_play">Now play it</string>
+	<string name="first_play_phrase_hint">Tap the glowing pad</string>
+	<string name="first_play_phrase_done">Nice playing!</string>
+	<string name="first_play_phrase_keep">Keep playing</string>
+	<string name="first_play_phrase_more">Find another song</string>
+	<string name="first_play_phrase_practice">Try practice mode</string>
+	<string name="first_play_tour_open_practice">Open the menu to turn on practice</string>
+	<string name="first_play_tour_practice">Tap “%1$s”, the practice mode that waits for the right pad</string>
+	<string name="first_play_tour_press">Tap the glowing pad to move on</string>
+	<string name="first_play_tour_open_stop">To stop practicing, open the menu again</string>
+	<string name="first_play_tour_stop">Tap “%1$s” again to turn practice off</string>
+	<string name="first_play_tour_open_more">Open the menu to see what else you can do</string>
+	<string name="first_play_tour_modes">“%1$s” plays the song for you, and “%2$s” lights each pad when it’s time to press</string>
+	<string name="first_play_tour_lights">Turn the pad lights on or off here</string>
+	<string name="first_play_tour_hide_ui">Hides the menu button, and Back opens the menu</string>
+	<string name="first_play_tour_trace">Shows the order you pressed the pads in</string>
+	<string name="first_play_tour_record">Copies your presses and timing as text, without sound</string>
+	<string name="first_play_tour_chains">These buttons switch the pads to another set of sounds</string>
+	<string name="first_play_tour_library">Your songs are here, and you can sort them into folders</string>
+	<string name="first_play_tour_settings">Connect a Launchpad or change the theme in Settings</string>
+	<string name="first_play_tour_next">Next</string>
 	<string name="store_listfail_title">Couldn\'t load the pack list</string>
 
-	<string name="empty_title">Play songs by tapping the pads</string>
-	<string name="empty_body">Get a pack from the Store and play it right away. No Launchpad needed.</string>
-	<string name="empty_primary">Get a pack</string>
-	<string name="empty_file">Open a file</string>
-	<string name="empty_guide">Guide</string>
-	<string name="offline_notice">You\'re offline. Connect to the internet to get packs.</string>
 	<string name="set_restore_title">Recover packs</string>
 	<string name="set_restore_desc">Connect your backup folder (Documents/Unipad) to bring packs back</string>
 	<string name="restore_continue">Continue</string>

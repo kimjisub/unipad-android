@@ -372,11 +372,8 @@
     <string name="midi_tab_usb">Peranti USB</string>
     <string name="midi_tab_apps">Apl pada telefon ini</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Ketik pad</string>
 	<string name="first_play_coach_title_ring">Ketik pad yang bergaris</string>
 	<string name="first_play_coach_title_any">Ketik mana-mana pad</string>
-	<string name="first_play_coach_title_short">Ketik satu pad</string>
-	<string name="first_play_coach_help">Tiada bunyi?</string>
 	<string name="first_play_coach_close">Tutup</string>
 	<string name="first_play_help_title">Tiada bunyi?</string>
 	<string name="first_play_help_volume">Kuatkan kelantangan media peranti anda.</string>
@@ -386,26 +383,39 @@
 	<string name="first_play_menu_help">Bantuan bermain</string>
 	<string name="first_play_menu_help_desc">Jika tiada bunyi</string>
 	<string name="first_play_set_title">Tunjukkan semula tip main kali pertama</string>
+	<string name="first_play_set_desc">Bermula apabila anda membuka lagu seterusnya</string>
 
 	<string name="preview_name">Pratonton</string>
 	<string name="preview_playing">Sedang dimainkan</string>
 	<string name="preview_stopped">Berhenti</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Dapatkan pack</string>
-	<string name="first_play_step_open">Buka</string>
+	<string name="first_play_store_open">Dapatkan lagu dari Kedai</string>
 	<string name="first_play_store_title">Pilih lagu yang anda suka</string>
-	<string name="first_play_store_body">Ketik satu dalam senarai untuk mendapatkannya di sini.</string>
-	<string name="first_play_store_net">Sambungan internet diperlukan untuk mendapatkan pack.</string>
-	<string name="first_play_store_hide">Sembunyikan petua</string>
+	<string name="first_play_store_get">Dapatkan lagu ini</string>
+	<string name="first_play_store_play">Sekarang mainkannya</string>
+	<string name="first_play_phrase_hint">Ketik pad yang menyala</string>
+	<string name="first_play_phrase_done">Permainan hebat!</string>
+	<string name="first_play_phrase_keep">Terus bermain</string>
+	<string name="first_play_phrase_more">Cari lagu lain</string>
+	<string name="first_play_phrase_practice">Cuba mod latihan</string>
+	<string name="first_play_tour_open_practice">Buka menu untuk menghidupkan latihan</string>
+	<string name="first_play_tour_practice">Ketik “%1$s”, mod latihan yang menunggu pad yang betul</string>
+	<string name="first_play_tour_press">Ketik pad yang menyala untuk teruskan</string>
+	<string name="first_play_tour_open_stop">Untuk berhenti berlatih, buka menu semula</string>
+	<string name="first_play_tour_stop">Ketik “%1$s” sekali lagi untuk mematikan latihan</string>
+	<string name="first_play_tour_open_more">Buka menu untuk melihat ciri lain</string>
+	<string name="first_play_tour_modes">“%1$s” memainkan lagu untuk anda, “%2$s” menyalakan pad apabila tiba masa menekan</string>
+	<string name="first_play_tour_lights">Hidupkan atau matikan lampu pad di sini</string>
+	<string name="first_play_tour_hide_ui">Menyembunyikan butang menu; butang Kembali membuka menu</string>
+	<string name="first_play_tour_trace">Menunjukkan urutan pad yang anda tekan</string>
+	<string name="first_play_tour_record">Menyalin tekanan dan jaraknya sebagai teks, tanpa bunyi</string>
+	<string name="first_play_tour_chains">Butang ini menukar bunyi pad</string>
+	<string name="first_play_tour_library">Lagu anda ada di sini dan boleh disusun dalam folder</string>
+	<string name="first_play_tour_settings">Sambungkan Launchpad atau tukar tema dalam Tetapan</string>
+	<string name="first_play_tour_next">Seterusnya</string>
 	<string name="store_listfail_title">Tidak dapat memuatkan senarai pack</string>
 
-	<string name="empty_title">Mainkan lagu dengan mengetik pad</string>
-	<string name="empty_body">Dapatkan pek dari Kedai dan terus bermain. Tidak perlu Launchpad.</string>
-	<string name="empty_primary">Dapatkan pek</string>
-	<string name="empty_file">Buka fail</string>
-	<string name="empty_guide">Panduan</string>
-	<string name="offline_notice">Anda di luar talian. Sambung ke internet untuk mendapatkan pek.</string>
 	<string name="set_restore_title">Pulihkan pek</string>
 	<string name="set_restore_desc">Sambungkan folder sandaran (Documents/Unipad) untuk memulihkan pek</string>
 	<string name="restore_continue">Teruskan</string>

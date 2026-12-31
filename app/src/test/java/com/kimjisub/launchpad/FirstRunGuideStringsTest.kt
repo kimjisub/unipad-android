@@ -7,7 +7,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * The empty pack list's first-run guide, the first-play tips and the update check are shown to everyone on first launch.
+ * The empty pack list, the first-play tips and the update check are shown to everyone on first launch.
  * Every language translates the guide's button names, so it must translate the sentences around them too,
  * or English sentences end up with translated button names inside.
  */
@@ -91,17 +91,23 @@ class FirstRunGuideStringsTest {
 	private companion object {
 		val PLACEHOLDER = Regex("%\\d+\\$[sd]")
 		val GUIDE = listOf("unipack_play")
-		/** The first-play guide's tips, the "No sound?" help, the play menu row and the Settings row. */
+		/** The first-play guide's tips and tour, the "No sound?" help, the play menu row and the Settings row. */
 		val FIRST_PLAY = listOf(
-			"first_play_step_tap", "first_play_coach_title_ring", "first_play_coach_title_any", "first_play_coach_title_short",
-			"first_play_coach_help", "first_play_coach_close", "first_play_help_title", "first_play_help_volume",
+			"first_play_coach_title_ring", "first_play_coach_title_any",
+			"first_play_coach_close", "first_play_help_title", "first_play_help_volume",
 			"first_play_help_output", "first_play_help_silent_pads", "first_play_help_back", "first_play_menu_help",
 			"first_play_menu_help_desc", "first_play_set_title",
-			"first_play_step_get", "first_play_step_open", "first_play_store_title", "first_play_store_body",
-			"first_play_store_net", "first_play_store_hide",
+			"first_play_store_open", "first_play_store_title", "first_play_store_get", "first_play_store_play",
+			"first_play_phrase_hint", "first_play_phrase_done", "first_play_phrase_keep", "first_play_phrase_more",
+			"first_play_phrase_practice", "first_play_tour_open_practice", "first_play_tour_practice",
+			"first_play_tour_press", "first_play_tour_open_stop", "first_play_tour_stop",
+			"first_play_tour_open_more", "first_play_tour_modes", "first_play_tour_lights",
+			"first_play_tour_hide_ui", "first_play_tour_trace", "first_play_tour_record",
+			"first_play_tour_chains", "first_play_tour_library", "first_play_tour_settings",
+			"first_play_tour_next", "first_play_set_desc",
 		)
 		val EMPTY_LIBRARY = listOf(
-			"empty_title", "empty_body", "empty_primary", "empty_file", "empty_guide", "offline_notice",
+			"guide_download_new", "guide_import_external",
 			"set_restore_title", "set_restore_desc", "restore_continue",
 		)
 		val STORE = listOf("store_listfail_title")

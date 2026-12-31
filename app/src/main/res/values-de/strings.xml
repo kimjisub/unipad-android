@@ -373,11 +373,8 @@
     <string name="midi_tab_usb">USB-Geräte</string>
     <string name="midi_tab_apps">Apps auf diesem Telefon</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">Pad antippen</string>
 	<string name="first_play_coach_title_ring">Tippen Sie auf das umrandete Pad</string>
 	<string name="first_play_coach_title_any">Tippen Sie auf ein beliebiges Pad</string>
-	<string name="first_play_coach_title_short">Tippen Sie auf ein Pad</string>
-	<string name="first_play_coach_help">Kein Ton?</string>
 	<string name="first_play_coach_close">Schließen</string>
 	<string name="first_play_help_title">Kein Ton?</string>
 	<string name="first_play_help_volume">Erhöhen Sie die Medienlautstärke Ihres Geräts.</string>
@@ -387,26 +384,39 @@
 	<string name="first_play_menu_help">Hilfe zum Spielen</string>
 	<string name="first_play_menu_help_desc">Wenn kein Ton zu hören ist</string>
 	<string name="first_play_set_title">Tipps zum ersten Spielen erneut zeigen</string>
+	<string name="first_play_set_desc">Beginnt, wenn Sie das nächste Mal einen Song öffnen</string>
 
 	<string name="preview_name">Vorhören</string>
 	<string name="preview_playing">Wird abgespielt</string>
 	<string name="preview_stopped">Angehalten</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">Pack holen</string>
-	<string name="first_play_step_open">Öffnen</string>
+	<string name="first_play_store_open">Laden Sie einen Song im Store</string>
 	<string name="first_play_store_title">Wählen Sie einen Song, der Ihnen gefällt</string>
-	<string name="first_play_store_body">Tippen Sie in der Liste auf einen, um ihn hier zu laden.</string>
-	<string name="first_play_store_net">Zum Laden von Packs ist eine Internetverbindung nötig.</string>
-	<string name="first_play_store_hide">Tipp ausblenden</string>
+	<string name="first_play_store_get">Laden Sie diesen Song</string>
+	<string name="first_play_store_play">Spielen Sie ihn jetzt</string>
+	<string name="first_play_phrase_hint">Tippen Sie auf das leuchtende Pad</string>
+	<string name="first_play_phrase_done">Gut gespielt!</string>
+	<string name="first_play_phrase_keep">Weiterspielen</string>
+	<string name="first_play_phrase_more">Anderen Song finden</string>
+	<string name="first_play_phrase_practice">Übungsmodus ausprobieren</string>
+	<string name="first_play_tour_open_practice">Öffnen Sie das Menü, um das Üben einzuschalten</string>
+	<string name="first_play_tour_practice">Tippen Sie auf „%1$s“, den Übungsmodus, der auf das richtige Pad wartet</string>
+	<string name="first_play_tour_press">Tippen Sie auf das leuchtende Pad, dann geht es weiter</string>
+	<string name="first_play_tour_open_stop">Zum Beenden öffnen Sie das Menü noch einmal</string>
+	<string name="first_play_tour_stop">Tippen Sie erneut auf „%1$s“, um das Üben auszuschalten</string>
+	<string name="first_play_tour_open_more">Im Menü gibt es noch mehr zu entdecken</string>
+	<string name="first_play_tour_modes">„%1$s“ spielt den Song für Sie, „%2$s“ zeigt per Licht, wann Sie drücken</string>
+	<string name="first_play_tour_lights">Schaltet die Lichter der Pads ein oder aus</string>
+	<string name="first_play_tour_hide_ui">Blendet die Menütaste aus; „Zurück“ öffnet das Menü</string>
+	<string name="first_play_tour_trace">Zeigt, in welcher Reihenfolge Sie gedrückt haben</string>
+	<string name="first_play_tour_record">Kopiert Ihre Anschläge und Abstände als Text, ohne Ton</string>
+	<string name="first_play_tour_chains">Diese Tasten wechseln die Klänge der Pads</string>
+	<string name="first_play_tour_library">Hier sind Ihre Songs, auf Wunsch in Ordnern</string>
+	<string name="first_play_tour_settings">Launchpad verbinden und Design ändern: in den Einstellungen</string>
+	<string name="first_play_tour_next">Weiter</string>
 	<string name="store_listfail_title">Packliste konnte nicht geladen werden</string>
 
-	<string name="empty_title">Spiele Songs durch Tippen auf die Pads</string>
-	<string name="empty_body">Lade ein Pack aus dem Store und spiele es sofort. Kein Launchpad nötig.</string>
-	<string name="empty_primary">Pack holen</string>
-	<string name="empty_file">Datei öffnen</string>
-	<string name="empty_guide">Anleitung</string>
-	<string name="offline_notice">Du bist offline. Verbinde dich mit dem Internet, um Packs zu laden.</string>
 	<string name="set_restore_title">Packs wiederherstellen</string>
 	<string name="set_restore_desc">Verbinde deinen Sicherungsordner (Documents/Unipad), um Packs wiederherzustellen</string>
 	<string name="restore_continue">Weiter</string>

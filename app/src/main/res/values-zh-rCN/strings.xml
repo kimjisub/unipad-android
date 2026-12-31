@@ -374,11 +374,8 @@
     <string name="midi_tab_usb">USB 设备</string>
     <string name="midi_tab_apps">本机应用</string>
 	<!-- First-play guide: the play screen's first-pad tip, "No sound?" help, play menu and Settings rows -->
-	<string name="first_play_step_tap">点按打击垫</string>
 	<string name="first_play_coach_title_ring">点按带边框的打击垫</string>
 	<string name="first_play_coach_title_any">点按任意打击垫</string>
-	<string name="first_play_coach_title_short">点按一个打击垫</string>
-	<string name="first_play_coach_help">没有声音？</string>
 	<string name="first_play_coach_close">关闭</string>
 	<string name="first_play_help_title">没有声音？</string>
 	<string name="first_play_help_volume">请调高设备的媒体音量。</string>
@@ -388,26 +385,39 @@
 	<string name="first_play_menu_help">演奏帮助</string>
 	<string name="first_play_menu_help_desc">没有声音时</string>
 	<string name="first_play_set_title">重新显示首次演奏提示</string>
+	<string name="first_play_set_desc">下次打开歌曲时开始</string>
 
 	<string name="preview_name">试听</string>
 	<string name="preview_playing">正在播放</string>
 	<string name="preview_stopped">已停止</string>
 
 	<!-- First-play store tip and catalogue failure -->
-	<string name="first_play_step_get">获取包</string>
-	<string name="first_play_step_open">打开</string>
+	<string name="first_play_store_open">去商店下载一首歌</string>
 	<string name="first_play_store_title">选一首你喜欢的歌</string>
-	<string name="first_play_store_body">在列表中点按一首，即可在这里下载。</string>
-	<string name="first_play_store_net">需要连接互联网才能获取包。</string>
-	<string name="first_play_store_hide">隐藏提示</string>
+	<string name="first_play_store_get">下载这首歌</string>
+	<string name="first_play_store_play">现在来演奏吧</string>
+	<string name="first_play_phrase_hint">点按亮起的打击垫</string>
+	<string name="first_play_phrase_done">弹得不错！</string>
+	<string name="first_play_phrase_keep">继续演奏</string>
+	<string name="first_play_phrase_more">找别的歌</string>
+	<string name="first_play_phrase_practice">试试练习模式</string>
+	<string name="first_play_tour_open_practice">打开菜单，开启练习</string>
+	<string name="first_play_tour_practice">点按“%1$s”，这个练习模式会等你按对打击垫</string>
+	<string name="first_play_tour_press">点按亮起的打击垫就会进入下一步</string>
+	<string name="first_play_tour_open_stop">要停止练习，请再次打开菜单</string>
+	<string name="first_play_tour_stop">再点一次“%1$s”就会关闭练习</string>
+	<string name="first_play_tour_open_more">打开菜单，看看其他功能</string>
+	<string name="first_play_tour_modes">“%1$s”由应用演奏，“%2$s”会在该按的时候亮灯</string>
+	<string name="first_play_tour_lights">在这里开关打击垫灯光</string>
+	<string name="first_play_tour_hide_ui">隐藏菜单按钮，按返回键可打开菜单</string>
+	<string name="first_play_tour_trace">显示你按下打击垫的顺序</string>
+	<string name="first_play_tour_record">把按键和间隔复制为文字，不含声音</string>
+	<string name="first_play_tour_chains">这些按钮会切换打击垫的声音</string>
+	<string name="first_play_tour_library">你的歌都在这里，还可以放进文件夹</string>
+	<string name="first_play_tour_settings">在设置里连接 Launchpad 或更换主题</string>
+	<string name="first_play_tour_next">下一步</string>
 	<string name="store_listfail_title">无法加载包列表</string>
 
-	<string name="empty_title">轻触打击垫来演奏歌曲</string>
-	<string name="empty_body">从商店下载包后即可演奏，无需 Launchpad。</string>
-	<string name="empty_primary">获取包</string>
-	<string name="empty_file">打开文件</string>
-	<string name="empty_guide">详细指南</string>
-	<string name="offline_notice">当前处于离线状态。连接互联网后即可获取包。</string>
 	<string name="set_restore_title">恢复以前的包</string>
 	<string name="set_restore_desc">连接备份文件夹（Documents/Unipad）以恢复包</string>
 	<string name="restore_continue">继续</string>

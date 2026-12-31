@@ -117,9 +117,8 @@ fun MainBrowseLayout(
 }
 
 /**
- * The main screen while the library is first read: the background alone, so neither the pack screen
- * nor the getting-started screen shows before it is known which one the library needs. A read that
- * takes longer than a moment shows progress.
+ * The main screen while the library is first read: the background alone, so an empty
+ * library does not show before it is known to be empty. A read that takes longer than a moment shows progress.
  */
 @Composable
 fun MainLoading(modifier: Modifier = Modifier) {

@@ -2,7 +2,6 @@ package com.kimjisub.launchpad.activity
 
 import android.Manifest.permission
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -65,20 +64,27 @@ import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
 import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.tool.splitties.browse
+import com.kimjisub.launchpad.manager.FeatureStep
+import com.kimjisub.launchpad.ui.compose.GuideNext
+import com.kimjisub.launchpad.ui.compose.GuideOverlay
+import com.kimjisub.launchpad.ui.compose.GuideStep
+import com.kimjisub.launchpad.ui.compose.GuideTarget
 import com.kimjisub.launchpad.ui.compose.MainBrowseLayout
 import com.kimjisub.launchpad.ui.compose.MainPackRow
 import com.kimjisub.launchpad.ui.compose.MainRowShape
 import com.kimjisub.launchpad.ui.compose.PackProblemAction
 import com.kimjisub.launchpad.ui.compose.RowStatus
-import com.kimjisub.launchpad.ui.compose.StoreGuideTipContent
 import com.kimjisub.launchpad.ui.compose.StoreWholeWordText
 import com.kimjisub.launchpad.ui.compose.StorePackAction
 import com.kimjisub.launchpad.ui.compose.StorePackInfoPanel
 import com.kimjisub.launchpad.ui.compose.StoreSummaryPanel
 import com.kimjisub.launchpad.ui.compose.barsAndCutout
+import com.kimjisub.launchpad.ui.compose.MainTab
+import com.kimjisub.launchpad.ui.compose.guideTarget
+import com.kimjisub.launchpad.ui.compose.guideTargetsInSight
 import com.kimjisub.launchpad.ui.compose.rememberResizeLazyListState
 import com.kimjisub.launchpad.ui.theme.UniPadTheme
-import com.kimjisub.launchpad.viewmodel.StoreGuideVisit
+import com.kimjisub.launchpad.viewmodel.StoreGuideStep
 import com.kimjisub.launchpad.viewmodel.StoreViewModel
 import com.kimjisub.launchpad.viewmodel.StoreViewModel.CatalogState
 import org.koin.android.ext.android.inject
@@ -178,7 +184,8 @@ internal fun StoreContent(
 	onPlayPack: (String) -> Unit = {},
 	onShowInLibrary: (String) -> Unit = {},
 	onImportClick: (() -> Unit)? = null,
-	guideVisit: StoreGuideVisit? = null,
+	/** Set while the first-play guide points at parts of the store. */
+	guideTargets: StoreGuideTargets? = null,
 ) {
 	val context = LocalContext.current
 	val selected = store.selectedItem
@@ -200,18 +207,13 @@ internal fun StoreContent(
 		MainBrowseLayout(
 			bottomInsets = safeBottom,
 			searchKeyboardOpen = false,
-			panelStepsAside = coverScreen && selected == null && guideVisit?.tipVisible != true,
+			panelStepsAside = coverScreen && selected == null && guideTargets == null,
 			modifier = Modifier.weight(1f).then(
 				if (onBackClick != null) Modifier.windowInsetsPadding(barsAndCutout.only(WindowInsetsSides.Horizontal)) else Modifier,
 			),
 			panel = { panelModifier ->
 				Crossfade(targetState = selected, label = "panel", modifier = panelModifier) { item ->
-					if (item == null && guideVisit?.tipVisible == true) StoreGuideTipContent(
-						showSteps = true,
-						onHide = guideVisit::hide,
-						offline = !hasInternet(context.getSystemService(ConnectivityManager::class.java)),
-						modifier = Modifier.testTag("store_guide"),
-					) else if (item == null) StoreSummaryPanel(
+					if (item == null) StoreSummaryPanel(
 						packCount = if (loaded) store.storeItems.size else null,
 						downloadedCount = if (loaded) store.storeItems.count { it.downloaded } else null,
 						modifier = Modifier.testTag("store_summary"),
@@ -238,19 +240,85 @@ internal fun StoreContent(
 						onLibraryClick = { item.storeVO.code?.let(onShowInLibrary) },
 						onImportClick = onImportClick ?: {},
 						modifier = Modifier.testTag("store_detail"),
+						actionModifier = if (guideTargets != null) Modifier.guideTarget(guideTargets.action) else Modifier,
 					)
 				}
 			},
 			list = { listModifier, reachesBottom, _ ->
 				val bottom = if (reachesBottom) safeBottom.asPaddingValues().calculateBottomPadding() else 0.dp
 				when {
-					loaded -> StoreList(store, scrollTopKey, bottom, listModifier, guideVisit, keepChosenInSight = coverScreen)
+					loaded -> StoreList(
+						store, scrollTopKey, bottom,
+						if (guideTargets != null) listModifier.guideTarget(guideTargets.list) else listModifier,
+						keepChosenInSight = coverScreen,
+					)
 					store.catalogState == CatalogState.FAILED -> StoreUnreachable(store::retry, onImportClick, listModifier)
 					else -> StoreListLoading(listModifier)
 				}
 			},
 		)
 	}
+}
+
+/** What [StoreGuide] points at, and the two actions under an empty library's list, which it keeps clear. */
+internal class StoreGuideTargets {
+	val tabs = MainTab.entries.associateWith { GuideTarget() }
+	val tab = tabs.getValue(MainTab.STORE)
+	val footer = GuideTarget()
+	val list = GuideTarget()
+	val action = GuideTarget()
+}
+
+/** The first-play guide over the main screen, from the empty library to a received pack's play button. */
+@Composable
+internal fun StoreGuide(step: StoreGuideStep?, targets: StoreGuideTargets, onClose: () -> Unit) {
+	val bounds = when (step) {
+		null -> null
+		StoreGuideStep.OPEN -> targets.tab.bounds
+		StoreGuideStep.PICK -> targets.list.bounds
+		StoreGuideStep.GET, StoreGuideStep.PLAY -> targets.action.bounds
+	}
+	BackHandler(enabled = bounds != null, onBack = onClose)
+	GuideOverlay(
+		step = if (step == null || bounds == null) null else GuideStep(
+			targets = listOf(bounds),
+			text = stringResource(
+				when (step) {
+					StoreGuideStep.OPEN -> R.string.first_play_store_open
+					StoreGuideStep.PICK -> R.string.first_play_store_title
+					StoreGuideStep.GET -> R.string.first_play_store_get
+					StoreGuideStep.PLAY -> R.string.first_play_store_play
+				}
+			),
+			round = step == StoreGuideStep.GET || step == StoreGuideStep.PLAY,
+			keepClear = targets.footer.bounds.takeIf { step == StoreGuideStep.OPEN },
+		),
+		onClose = onClose,
+	)
+}
+
+/** The tour's last steps, on the rail's tabs: what the app does outside the play screen. */
+@Composable
+internal fun MainTour(step: FeatureStep?, targets: StoreGuideTargets, onNext: () -> Unit, onClose: () -> Unit) {
+	val tab = targets.tabs.getValue(if (step == FeatureStep.SETTINGS) MainTab.SETTINGS else MainTab.LIBRARY)
+	val inSight = guideTargetsInSight(step, listOf(tab))
+	val bounds = if (inSight) tab.bounds else null
+	BackHandler(enabled = bounds != null, onBack = onClose)
+	GuideOverlay(
+		step = if (step == null || bounds == null) null else GuideStep(
+			targets = listOf(bounds),
+			text = stringResource(if (step == FeatureStep.SETTINGS) R.string.first_play_tour_settings else R.string.first_play_tour_library),
+			next = FeatureStep.mainScreen.let { all ->
+				GuideNext(
+					"${all.indexOf(step) + 1}/${all.size}",
+					stringResource(if (step == all.last()) R.string.transfer_done else R.string.first_play_tour_next),
+				)
+			},
+		),
+		onClose = onClose,
+		comingUp = step != null && !inSight,
+		onNext = onNext,
+	)
 }
 
 private fun StoreItemState.action(): StorePackAction = when {
@@ -262,7 +330,7 @@ private fun StoreItemState.action(): StorePackAction = when {
 
 /** With [keepChosenInSight] the chosen row scrolls clear of the panel that comes up under the list with it. */
 @Composable
-private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier, guideVisit: StoreGuideVisit?, keepChosenInSight: Boolean) {
+private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier, keepChosenInSight: Boolean) {
 	val downloadedText = stringResource(R.string.downloaded)
 	val failedText = stringResource(R.string.failed)
 	val error = MaterialTheme.colorScheme.error
@@ -296,7 +364,7 @@ private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: android
 				isBookmarked = false,
 				isError = false,
 				selected = item.isToggle,
-				onClick = { guideVisit?.onPackPicked(); store.toggle(item) },
+				onClick = { store.toggle(item) },
 				status = when {
 					item.downloading -> RowStatus(
 						text = item.downloadFraction?.let { "${(it * 100).toInt()}%" } ?: item.playText,

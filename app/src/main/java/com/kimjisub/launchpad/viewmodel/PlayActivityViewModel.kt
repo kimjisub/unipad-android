@@ -20,6 +20,7 @@ import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.diagnostics.PlayCrashKeys
 import com.kimjisub.launchpad.manager.ChannelManager
 import com.kimjisub.launchpad.manager.AppVisibility
+import com.kimjisub.launchpad.manager.FeatureStep
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.ChannelManager.Channel
@@ -68,7 +69,7 @@ class PlayActivityViewModel(
 	private val autoPlayFiles: AutoPlayFileReplacer = AutoPlayFileReplacer(),
 	private val crashKeys: PlayCrashKeys = PlayCrashKeys(FirebaseCrashContext),
 	private val appVisible: StateFlow<Boolean> = AppVisibility.process.visible,
-	firstPlayGuide: FirstPlayGuide? = null,
+	private val firstPlayGuide: FirstPlayGuide? = null,
 	// Decides between this screen and the main screen's pack preview; see AudioEngineOwnership.
 	private val audioOwnership: AudioEngineOwnership = AudioEngineOwnership.shared,
 ) : ViewModel() {
@@ -113,6 +114,7 @@ class PlayActivityViewModel(
 		/** The top-row key that changes the play mode. */
 		const val MODE_KEY = 2
 		const val MODE_KEY_REFUSAL_MS = 500L
+		const val TOUR_AFTER_TIP_MS = 1_500L
 		const val VOLUME_LEVELS = 7
 
 		const val LOCKED_ALPHA = 0.3f
@@ -211,6 +213,91 @@ class PlayActivityViewModel(
 	var optionViewVisible by mutableStateOf(true)
 	val firstPlayTip = FirstPlayTip(firstPlayGuide)
 
+	/** How a new player starts a pack whose auto play opens simply enough; any other pack gets [firstPlayTip]. */
+	val firstPhrase = FirstPhrase(firstPlayGuide)
+
+	/** What follows the first phrase or tip. */
+	val tour = FeatureTour(firstPlayGuide)
+
+	/** What the tour points at now, or null for nothing. */
+	val tourPoint: FeatureTour.Point?
+		get() = if (autoMappingActive || firstPhrase.onScreen || firstPlayTip.visible) null
+		else tour.point(menuPage.takeIf { isOptionWindowVisible }, playMode, audioOutputLost)
+
+	/** The sounds are ready and the guide has not started yet. */
+	private var guideWaiting = false
+
+	/**
+	 * Starts what the first-play guide owes in this pack: step practice over its first phrase, or the
+	 * first-pad tip where the phrase is not one lit pad after another or a mode was chosen meanwhile. The
+	 * phrase waits for a screen that is showing.
+	 */
+	private fun startFirstPlayGuide() {
+		if (!guideWaiting) return
+		// The first-pad tip was shown in an earlier session and left unpressed: the tour is what is left.
+		if (firstPlayGuide?.running == true && !firstPlayGuide.playTipDue) firstPlayGuide.firstPlayOver()
+		val presses = if (firstPlayGuide?.playTipDue != true || playMode != PlayMode.None) 0
+		else FirstPhrase.openingPresses(unipack.autoPlayTable?.elements.orEmpty(), chain.value, ::soundReady)
+		if (presses >= FirstPhrase.MIN_PRESSES) {
+			if (!screenVisible) return
+			switchPlayMode(PlayMode.StepPractice)
+		}
+		guideWaiting = false
+		if (presses >= FirstPhrase.MIN_PRESSES && playMode == PlayMode.StepPractice) firstPhrase.begin(presses)
+		else firstPlayTip.start(::readySoundPad)
+		startTour()
+	}
+
+	/** Goes on with the tour once the first phrase or tip has left the screen. */
+	private fun startTour() {
+		if (guideWaiting || firstPhrase.onScreen || firstPlayTip.visible) return
+		tour.start(FeatureStep.entries.filter {
+			when (it) {
+				FeatureStep.PRACTICE, FeatureStep.MODES -> scbAutoPlay.visible && !scbAutoPlay.locked
+				FeatureStep.LIGHTS -> scbFeedbackLight.visible
+				FeatureStep.HIDE_UI -> true
+				FeatureStep.TRACE -> scbTraceLog.visible
+				FeatureStep.RECORD -> scbRecord.visible
+				FeatureStep.CHAINS -> unipack.chain > 1
+				FeatureStep.LIBRARY, FeatureStep.SETTINGS -> false
+			}
+		})
+	}
+
+	/** The tour's "next"; the last menu entry's leads back to the pads, where the chain buttons are. */
+	fun nextTourStep() {
+		tour.next()
+		if (tour.step == null || tour.step == FeatureStep.CHAINS) toggleOptionWindow(false)
+	}
+
+	/**
+	 * Step practice makes no sound by itself, so the guided one goes on where it was once the screen has the
+	 * audio again: a screen reader takes it for every sentence it speaks.
+	 */
+	private fun resumeGuidedPractice() {
+		if (!firstPhrase.playing && !tour.inPractice || interruptedMode != PlayMode.StepPractice || !screenVisible || audioOutputLost) return
+		interruptedMode = null
+		autoPlayRunner?.resumeAfterInterruption()
+	}
+
+	/** The phrase's close button: free play, with practice and its lights off, and no more of the guide. */
+	fun closeFirstPhrase() {
+		firstPhrase.close()
+		switchPlayMode(PlayMode.None)
+	}
+
+	/** From the finished phrase's card on to the tour. */
+	fun startTourAfterPhrase() {
+		firstPhrase.leave()
+		startTour()
+	}
+
+	/** The finished phrase's other ways on: the tour's part on this screen is not shown. */
+	fun skipTourAfterPhrase() {
+		firstPhrase.leave()
+		tour.skip()
+	}
+
 	/**
 	 * The first-pad tip is drawn: it is still owed, and nothing else is showing which pad to press. The
 	 * practice modes light their own next pad, so the tip waits, still owed, until they are turned
@@ -224,7 +311,7 @@ class PlayActivityViewModel(
 		if (firstPlayTipOnScreen) firstPlayTip.textDrawn()
 	}
 
-	/** "No sound?" help, from the first-pad tip or the menu's "Playing help" row. */
+	/** "No sound?" help, from the menu's "Playing help" row. */
 	var soundHelpVisible by mutableStateOf(false)
 	var isOptionWindowVisible by mutableStateOf(false)
 
@@ -421,6 +508,7 @@ class PlayActivityViewModel(
 			if (!value) soundRunner?.cancelPendingWormholes()
 			syncLedRunner()
 			syncSoundStream()
+			startFirstPlayGuide()
 		}
 
 	// Set while the screen is hidden but goes on playing a virtual MIDI app's input; the stream and
@@ -446,7 +534,10 @@ class PlayActivityViewModel(
 	var requestAudioFocus: (() -> Boolean)? = null
 
 	val audioFocusPolicy = AudioFocusPolicy(object : AudioFocusPolicy.Target {
-		override fun onFocusGained() { audioFocusDenied = false }
+		override fun onFocusGained() {
+			audioFocusDenied = false
+			resumeGuidedPractice()
+		}
 		override fun pauseAutoPlay() {
 			suspendAutoPlay()
 		}
@@ -727,7 +818,8 @@ class PlayActivityViewModel(
 						progress.applyNow()
 						soundLoadingActive = false
 						soundResultsSettled = true
-						if (enable && soundLoadReport?.allFailed != true) firstPlayTip.start(::readySoundPad)
+						guideWaiting = enable && soundLoadReport?.allFailed != true
+						startFirstPlayGuide()
 					}
 				}
 
@@ -948,6 +1040,7 @@ class PlayActivityViewModel(
 				// A person's new press can request output; automatic input must stay suspended.
 				if (!audioFocusPolicy.hasFocus &&
 					(pressedBy != PlayTrigger.PAD || !acquirePlaybackAudio())) return
+				if (pressedBy == PlayTrigger.PAD) resumeGuidedPractice()
 				heldPads.getOrPut(x to y) { mutableSetOf() }.add(input)
 				playSession.playTriggered(pressedBy, source)
 				if (autoPlayRunner?.stepMode == true && interruptedMode == null) {
@@ -957,6 +1050,7 @@ class PlayActivityViewModel(
 				if (pressedBy == PlayTrigger.PAD) notePressBeforeSound(x to y, input)
 				soundRunner?.soundOn(x, y, followWormhole = pressedBy != PlayTrigger.AUTOPLAY, owner = input)
 				if (pressedBy == PlayTrigger.PAD) firstPlayTip.padPressed(requestsSound)
+				if (requestsSound) startTourAfterTip()
 				if (scbRecord.isChecked()) {
 					val currTime = SystemClock.elapsedRealtime()
 					addLog("d ${currTime - recPrevEventMs}")
@@ -989,6 +1083,14 @@ class PlayActivityViewModel(
 			Log.err("padTouch ArrayIndexOutOfBounds", e)
 		} catch (e: NullPointerException) {
 			Log.err("padTouch NullPointerException", e)
+		}
+	}
+
+	/** The tour lets the pressed pad's sound and lights play first. */
+	private fun startTourAfterTip() {
+		viewModelScope.launch {
+			delay(TOUR_AFTER_TIP_MS)
+			startTour()
 		}
 	}
 
@@ -1111,6 +1213,7 @@ class PlayActivityViewModel(
 		if (!bool) menuPage = MenuPage.MAIN
 		isOptionWindowVisible = bool
 		if (opening) {
+			if (firstPhrase.stage == FirstPhrase.Stage.DONE) startTourAfterPhrase()
 			// Cancel the gesture as well as its output so a held finger cannot slide onto another pad.
 			uiCallback?.cancelPadTouches()
 			controllerCancelledPads += controllerHeldPads
@@ -1179,23 +1282,12 @@ class PlayActivityViewModel(
 			return
 		}
 
+		firstPhrase.modeChanged(mode.takeIf { it != PlayMode.None })
+		tour.modeChanged(mode)
 		userPausedTimedPlayback = false
 		if (mode == PlayMode.None) {
-			autoPlayAwaitingSounds = false
-			interruptedMode = null
-			runner.practiceGuide = false
-			runner.stepMode = false
-			runner.resetStepState()
-			runner.playmode = false
-			autoPlayRemoveGuide()
-			if (runner.active) runner.stop()
-			resetPadsAfterAutoPlay()
-			isPracticeMode = false
-			isAutoPlayPlaying = false
-			scbAutoPlay.setCheckedSilently(false)
-			autoPlayControlVisible = false
-			restorePlaybackLights()
-			refreshWatermark()
+			stopPlayMode(runner)
+			startTour()
 			return
 		}
 
@@ -1214,6 +1306,26 @@ class PlayActivityViewModel(
 		}
 		// Only auto play ends the first-pad tip; in the practice modes the person still presses the pads.
 		if (mode == PlayMode.AutoPlay) firstPlayTip.autoPlayStarted()
+		startTour()
+		refreshWatermark()
+	}
+
+	/** [keepPressedLights] leaves the lights of the person's own last press to play out. */
+	private fun stopPlayMode(runner: AutoPlayRunner, keepPressedLights: Boolean = false) {
+		autoPlayAwaitingSounds = false
+		interruptedMode = null
+		runner.practiceGuide = false
+		runner.stepMode = false
+		runner.resetStepState()
+		runner.playmode = false
+		autoPlayRemoveGuide()
+		if (runner.active) runner.stop()
+		if (keepPressedLights) releaseAutoPlayPads() else resetPadsAfterAutoPlay()
+		isPracticeMode = false
+		isAutoPlayPlaying = false
+		scbAutoPlay.setCheckedSilently(false)
+		autoPlayControlVisible = false
+		restorePlaybackLights()
 		refreshWatermark()
 	}
 
@@ -1352,6 +1464,7 @@ class PlayActivityViewModel(
 	}
 
 	private fun autoPlayGuidePad(x: Int, y: Int, onOff: Boolean, targetWallTimeMs: Long = 0) {
+		firstPhrase.guideLight(FirstPlayTip.Pad(x, y), onOff)
 		if (onOff) {
 			channelManager.add(x, y, Channel.GUIDE, ChannelManager.NO_COLOR, LED_ORANGE)
 			uiCallback?.setLedPad(x, y)
@@ -1365,6 +1478,8 @@ class PlayActivityViewModel(
 
 	fun autoPlayRemoveGuide() {
 		log("autoPlayRemoveGuide")
+		// An interruption only puts the light out: the same pad is still the next one.
+		if (interruptedMode == null) firstPhrase.guideLight(null, on = false)
 		if (!isChannelManagerInitialized) return
 		try {
 			for (i in 0 until unipack.buttonX) for (j in 0 until unipack.buttonY) {
@@ -1459,6 +1574,15 @@ class PlayActivityViewModel(
 					guideEvent { autoPlayGuidePad(x, y, false) }
 				}
 
+				override fun onStepPadPlayed(x: Int, y: Int) {
+					viewModelScope.launch {
+						val runner = created
+						if (runner == null || runner !== autoPlayRunner) return@launch
+						tour.padPlayed()
+						if (firstPhrase.padPlayed()) stopPlayMode(runner, keepPressedLights = true)
+					}
+				}
+
 				override fun onGuideLedUpdate(x: Int, y: Int, velocity: Int) {
 					guideEvent { uiCallback?.sendGuideLedToLaunchpad(x, y, velocity) }
 				}
@@ -1487,6 +1611,9 @@ class PlayActivityViewModel(
 					viewModelScope.launch {
 						// Completion may have been queued before the same runner was restarted.
 						if (runner !== autoPlayRunner || runGeneration != runner.runGeneration) return@launch
+						firstPhrase.modeChanged(null)
+						tour.modeChanged(PlayMode.None)
+						startTour()
 						releaseAutoPlayPads()
 						interruptedMode = null
 						userPausedTimedPlayback = false
@@ -1561,6 +1688,7 @@ class PlayActivityViewModel(
 	}
 
 	override fun onCleared() {
+		firstPhrase.leave()
 		playSession.ended()
 		autoPlayRunner?.stop()
 		ledRunner?.stop()
