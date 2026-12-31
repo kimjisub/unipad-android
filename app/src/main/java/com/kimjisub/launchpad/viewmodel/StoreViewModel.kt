@@ -238,6 +238,7 @@ class StoreViewModel(
 			resolveUrl = downloadSource::resolve,
 			smallerEdition = downloadSource::smallerEdition,
 			expandEdition = { folder, interrupted, progress -> Mp3EditionExpander().expand(folder, interrupted, progress) },
+			onPlaced = { ws.packFolders.installed(it) },
 		)
 		return true
 	}

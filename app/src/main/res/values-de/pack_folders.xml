@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">Packs</string>
+	<string name="folders_all">Alle Packs</string>
+	<string name="folders_unfiled">Ohne Ordner</string>
+	<string name="folders_section">Ordner</string>
+	<string name="folders_create">Ordner erstellen</string>
+	<string name="folders_back">Ordnerübersicht</string>
+	<string name="folders_empty">Noch keine Packs</string>
+	<string name="folders_choose_packs">Packs auswählen</string>
+	<string name="folders_select_packs">Mehrere Packs auswählen</string>
+	<string name="folders_menu">Ordnermenü</string>
+	<string name="folders_move">In Ordner verschieben</string>
+	<string name="folders_rename">Ordner umbenennen</string>
+	<string name="folders_delete_only">Nur Ordner löschen</string>
+	<string name="folders_name">Ordnername</string>
+	<string name="folders_save">Speichern</string>
+	<string name="folders_create_confirm">Erstellen</string>
+	<string name="folders_name_taken">Dieser Name ist vergeben. Wählen Sie einen anderen.</string>
+	<string name="folders_current">Aktueller Ort</string>
+	<string name="folders_move_confirm">Verschieben</string>
+	<string name="folders_undo">Rückgängig</string>
+	<string name="folders_dismiss">Schließen</string>
+	<string name="folders_packs_kept">Ihre Packs bleiben erhalten</string>
+	<string name="folders_write_failed">Ordneränderungen nicht gespeichert</string>
+	<string name="folders_write_failed_text">Ihre Packs und die aktuelle Ordnung sind unverändert.</string>
+	<string name="folders_read_failed">Ordner können nicht gelesen werden</string>
+	<string name="folders_read_failed_text">Packs lassen sich weiter unter „Alle Packs“ öffnen.</string>
+	<string name="folders_show_all">Alle Packs anzeigen</string>
+	<string name="folders_changed">Die Liste hat sich geändert</string>
+	<string name="folders_changed_text">Wählen Sie Packs und Ordner erneut aus.</string>
+	<string name="folders_select_again">Erneut auswählen</string>
+	<string name="folders_show_unfiled">„Ohne Ordner“ anzeigen</string>
+	<string name="folders_read_again">Ordner erneut lesen</string>
+	<string name="folders_imported">%1$s importiert</string>
+	<string name="pack_files_deleted">Die Pack-Dateien werden gelöscht</string>
+	<string name="folders_deleted_empty">Ordner gelöscht</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="one">%1$d Pack</item>
+		<item quantity="other">%1$d Packs</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="one">%1$d Pack</item>
+		<item quantity="other">%1$d Packs</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="one">%1$d ausgewählt</item>
+		<item quantity="other">%1$d ausgewählt</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="one">%1$d ausgewähltes Pack</item>
+		<item quantity="other">%1$d ausgewählte Packs</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="one">%1$d Pack nach %2$s verschoben</item>
+		<item quantity="other">%1$d Packs nach %2$s verschoben</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="one">Ordner gelöscht · %1$d Pack ist jetzt ohne Ordner</item>
+		<item quantity="other">Ordner gelöscht · %1$d Packs sind jetzt ohne Ordner</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="one">%1$d Pack wiederhergestellt</item>
+		<item quantity="other">%1$d Packs wiederhergestellt</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="one">%1$d verschobenes Pack bleibt in seinem Ordner</item>
+		<item quantity="other">%1$d verschobene Packs bleiben in ihren Ordnern</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="one">Ordner für %1$d Pack erneut wählen</item>
+		<item quantity="other">Ordner für %1$d Packs erneut wählen</item>
+	</plurals>
+</resources>

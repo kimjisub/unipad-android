@@ -2,9 +2,6 @@ package com.kimjisub.launchpad
 
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
-import android.os.SystemClock
-import android.view.InputDevice
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -86,25 +83,13 @@ class PlayPressFeedbackTest : BaseUITest() {
                 false
             }
         })
-        val x = center!!.x.toFloat()
-        val y = center!!.y.toFloat()
         val shot = "press_" + name.lowercase().replace(' ', '_')
         takeScreenshot("${shot}_idle")
-        val downTime = SystemClock.uptimeMillis()
-        inject(MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0))
-        try {
+        whilePressing(center!!) {
             Thread.sleep(HOLD_MS)
             takeScreenshot("${shot}_held")
             ripplesWhileHeld[name] = rippleViews(windows)
-        } finally {
-            inject(MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0))
         }
-    }
-
-    private fun inject(event: MotionEvent) {
-        event.source = InputDevice.SOURCE_TOUCHSCREEN
-        assertTrue("Touch could not be injected", InstrumentationRegistry.getInstrumentation().uiAutomation.injectInputEvent(event, true))
-        event.recycle()
     }
 
     /**

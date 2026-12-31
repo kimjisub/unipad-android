@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">Paketler</string>
+	<string name="folders_all">Tüm paketler</string>
+	<string name="folders_unfiled">Klasörsüz</string>
+	<string name="folders_section">Klasörler</string>
+	<string name="folders_create">Klasör oluştur</string>
+	<string name="folders_back">Klasör listesi</string>
+	<string name="folders_empty">Henüz paket yok</string>
+	<string name="folders_choose_packs">Paket seç</string>
+	<string name="folders_select_packs">Paketleri seç</string>
+	<string name="folders_menu">Klasör menüsü</string>
+	<string name="folders_move">Klasöre taşı</string>
+	<string name="folders_rename">Yeniden adlandır</string>
+	<string name="folders_delete_only">Yalnızca klasörü sil</string>
+	<string name="folders_name">Klasör adı</string>
+	<string name="folders_save">Kaydet</string>
+	<string name="folders_create_confirm">Oluştur</string>
+	<string name="folders_name_taken">Bu ad kullanılıyor. Başka bir ad seçin.</string>
+	<string name="folders_current">Geçerli konum</string>
+	<string name="folders_move_confirm">Taşı</string>
+	<string name="folders_undo">Geri al</string>
+	<string name="folders_dismiss">Kapat</string>
+	<string name="folders_packs_kept">Paketleriniz korunur</string>
+	<string name="folders_write_failed">Klasör değişiklikleri kaydedilemedi</string>
+	<string name="folders_write_failed_text">Paketleriniz ve geçerli düzen değişmedi.</string>
+	<string name="folders_read_failed">Klasör bilgisi okunamıyor</string>
+	<string name="folders_read_failed_text">Paketleri yine de Tüm paketler bölümünden açabilirsiniz.</string>
+	<string name="folders_show_all">Tüm paketleri göster</string>
+	<string name="folders_changed">Liste değişti</string>
+	<string name="folders_changed_text">Paketleri ve klasörü yeniden seçin.</string>
+	<string name="folders_select_again">Yeniden seç</string>
+	<string name="folders_show_unfiled">Klasörsüzleri göster</string>
+	<string name="folders_read_again">Klasör bilgisini yeniden oku</string>
+	<string name="folders_imported">%1$s içe aktarıldı</string>
+	<string name="pack_files_deleted">Paket dosyaları silinecek</string>
+	<string name="folders_deleted_empty">Klasör silindi</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="one">%1$d paket</item>
+		<item quantity="other">%1$d paket</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="one">%1$d paket</item>
+		<item quantity="other">%1$d paket</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="one">%1$d seçildi</item>
+		<item quantity="other">%1$d seçildi</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="one">%1$d seçili paket</item>
+		<item quantity="other">%1$d seçili paket</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="one">%1$d paket taşındı: %2$s</item>
+		<item quantity="other">%1$d paket taşındı: %2$s</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="one">Klasör silindi · %1$d paket artık klasörsüz</item>
+		<item quantity="other">Klasör silindi · %1$d paket artık klasörsüz</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="one">%1$d paket geri getirildi</item>
+		<item quantity="other">%1$d paket geri getirildi</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="one">Ayrıca taşınan %1$d paket geçerli klasöründe kaldı</item>
+		<item quantity="other">Ayrıca taşınan %1$d paket geçerli klasöründe kaldı</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="one">%1$d paket için klasörü yeniden seçin</item>
+		<item quantity="other">%1$d paket için klasörleri yeniden seçin</item>
+	</plurals>
+</resources>

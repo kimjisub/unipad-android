@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">パック</string>
+	<string name="folders_all">すべてのパック</string>
+	<string name="folders_unfiled">未分類</string>
+	<string name="folders_section">フォルダ</string>
+	<string name="folders_create">フォルダを作成</string>
+	<string name="folders_back">フォルダ一覧</string>
+	<string name="folders_empty">パックはまだありません</string>
+	<string name="folders_choose_packs">パックを選ぶ</string>
+	<string name="folders_select_packs">パックを選択</string>
+	<string name="folders_menu">フォルダメニュー</string>
+	<string name="folders_move">フォルダに移動</string>
+	<string name="folders_rename">名前を変更</string>
+	<string name="folders_delete_only">フォルダだけ削除</string>
+	<string name="folders_name">フォルダ名</string>
+	<string name="folders_save">保存</string>
+	<string name="folders_create_confirm">作成</string>
+	<string name="folders_name_taken">この名前はすでに使われています。別の名前にしてください。</string>
+	<string name="folders_current">現在の場所</string>
+	<string name="folders_move_confirm">移動</string>
+	<string name="folders_undo">元に戻す</string>
+	<string name="folders_dismiss">閉じる</string>
+	<string name="folders_packs_kept">パックはそのまま残ります</string>
+	<string name="folders_write_failed">フォルダの変更を保存できませんでした</string>
+	<string name="folders_write_failed_text">パックと現在の分類は変わっていません。</string>
+	<string name="folders_read_failed">フォルダの情報を読み込めません</string>
+	<string name="folders_read_failed_text">パックは「すべてのパック」から開けます。</string>
+	<string name="folders_show_all">すべてのパックを表示</string>
+	<string name="folders_changed">リストが変わりました</string>
+	<string name="folders_changed_text">パックとフォルダをもう一度選んでください。</string>
+	<string name="folders_select_again">選び直す</string>
+	<string name="folders_show_unfiled">未分類を表示</string>
+	<string name="folders_read_again">フォルダの情報を読み込み直す</string>
+	<string name="folders_imported">%1$sを読み込みました</string>
+	<string name="pack_files_deleted">パックのファイルが削除されます</string>
+	<string name="folders_deleted_empty">フォルダを削除しました</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="other">%1$d個</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="other">パック%1$d個</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="other">%1$d個選択</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="other">選択したパック%1$d個</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="other">パック%1$d個を%2$sに移動しました</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="other">フォルダを削除しました · パック%1$d個は未分類にあります</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="other">パック%1$d個を元に戻しました</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="other">移動済みの%1$d個は現在のフォルダに残りました</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="other">パック%1$d個のフォルダを選び直してください</item>
+	</plurals>
+</resources>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">Mga pack</string>
+	<string name="folders_all">Lahat ng pack</string>
+	<string name="folders_unfiled">Walang folder</string>
+	<string name="folders_section">Mga folder</string>
+	<string name="folders_create">Gumawa ng folder</string>
+	<string name="folders_back">Listahan ng folder</string>
+	<string name="folders_empty">Wala pang pack</string>
+	<string name="folders_choose_packs">Pumili ng pack</string>
+	<string name="folders_select_packs">Pumili ng mga pack</string>
+	<string name="folders_menu">Menu ng folder</string>
+	<string name="folders_move">Ilipat sa folder</string>
+	<string name="folders_rename">Palitan ang pangalan</string>
+	<string name="folders_delete_only">Folder lang ang tanggalin</string>
+	<string name="folders_name">Pangalan ng folder</string>
+	<string name="folders_save">I-save</string>
+	<string name="folders_create_confirm">Gumawa</string>
+	<string name="folders_name_taken">Ginagamit na ang pangalang ito. Pumili ng iba.</string>
+	<string name="folders_current">Kasalukuyang lugar</string>
+	<string name="folders_move_confirm">Ilipat</string>
+	<string name="folders_undo">I-undo</string>
+	<string name="folders_dismiss">Isara</string>
+	<string name="folders_packs_kept">Mananatili ang iyong mga pack</string>
+	<string name="folders_write_failed">Hindi na-save ang pagbabago sa folder</string>
+	<string name="folders_write_failed_text">Walang nagbago sa iyong mga pack at sa ayos nito.</string>
+	<string name="folders_read_failed">Hindi mabasa ang impormasyon ng folder</string>
+	<string name="folders_read_failed_text">Mabubuksan pa rin ang mga pack sa Lahat ng pack.</string>
+	<string name="folders_show_all">Ipakita ang lahat ng pack</string>
+	<string name="folders_changed">Nagbago ang listahan</string>
+	<string name="folders_changed_text">Piliin muli ang mga pack at folder.</string>
+	<string name="folders_select_again">Pumili muli</string>
+	<string name="folders_show_unfiled">Ipakita ang walang folder</string>
+	<string name="folders_read_again">Basahin muli ang impormasyon ng folder</string>
+	<string name="folders_imported">Na-import ang %1$s</string>
+	<string name="pack_files_deleted">Tatanggalin ang mga file ng pack</string>
+	<string name="folders_deleted_empty">Tinanggal ang folder</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="other">%1$d pack</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="other">%1$d pack</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="one">%1$d ang napili</item>
+		<item quantity="other">%1$d ang napili</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="one">%1$d napiling pack</item>
+		<item quantity="other">%1$d napiling pack</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="one">Inilipat ang %1$d pack sa %2$s</item>
+		<item quantity="other">Inilipat ang %1$d pack sa %2$s</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="one">Tinanggal ang folder · %1$d pack ang wala nang folder</item>
+		<item quantity="other">Tinanggal ang folder · %1$d pack ang wala nang folder</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="one">Naibalik ang %1$d pack</item>
+		<item quantity="other">Naibalik ang %1$d pack</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="one">%1$d inilipat na pack ang nanatili sa kasalukuyang folder</item>
+		<item quantity="other">%1$d inilipat na pack ang nanatili sa kasalukuyang folder</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="one">Piliin muli ang folder para sa %1$d pack</item>
+		<item quantity="other">Piliin muli ang folder para sa %1$d pack</item>
+	</plurals>
+</resources>

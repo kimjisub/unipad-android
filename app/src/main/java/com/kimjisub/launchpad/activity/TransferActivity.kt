@@ -431,7 +431,7 @@ internal class TransferSession(
 		pausedWhileAway = false
 
 		scope.launch {
-			val helper = SafMigrationHelper(context, screenHold::awaitRelease)
+			val helper = SafMigrationHelper(context, screenHold::awaitRelease, workspaceManager.packFolders)
 			val result: SafMigrationHelper.TransferResult
 
 			val sourceFiles = selectedItems.mapNotNull { it.file }

@@ -53,6 +53,8 @@ class UniPackDownloader(
 	 * second argument to stop, and tells the third how many sounds are done and how many there are.
 	 */
 	expandEdition: (File, () -> Boolean, (Int, Int) -> Unit) -> Unit = { _, _, _ -> },
+	/** Told of the new pack's folder as soon as it is in place, on the download's IO thread. */
+	onPlaced: (File) -> Unit = {},
 	private val nanoTime: () -> Long = System::nanoTime,
 ) {
 	companion object {
@@ -230,6 +232,7 @@ class UniPackDownloader(
 				ensureActive()
 				val folder = FileManager.moveToNextFolder(stagedFolder, workspace, folderName)
 				claimedFolder = folder
+				onPlaced(folder)
 				val unipack = UniPackFolder(folder).load()
 
 				// Whether the pack stays is settled on the main thread, where the hosting screen

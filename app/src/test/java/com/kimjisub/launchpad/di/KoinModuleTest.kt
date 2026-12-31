@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.kimjisub.launchpad.db.AppDatabase
 import com.kimjisub.launchpad.db.dao.UnipackDao
 import com.kimjisub.launchpad.db.repository.UnipackRepository
+import com.kimjisub.launchpad.folders.PackIdentity
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import io.mockk.every
@@ -58,6 +59,8 @@ class KoinModuleTest : KoinTest {
 				UnipackDao::class,
 				AppDatabase::class,
 				SharedPreferences::class,
+				PackIdentity::class,
+				Function0::class, // Where the folder record is kept; its definition passes it.
 			)
 		)
 	}

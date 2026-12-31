@@ -9,6 +9,8 @@ import com.kimjisub.launchpad.midi.MidiConnection
 import com.kimjisub.launchpad.midi.controller.MidiController
 import com.kimjisub.launchpad.midi.driver.DriverRef
 import com.kimjisub.launchpad.unipack.UniPack
+import com.kimjisub.launchpad.unipack.runner.PackPreviewController
+import com.kimjisub.launchpad.viewmodel.LibraryFoldersViewModel
 import com.kimjisub.launchpad.viewmodel.MainTotalPanelViewModel
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -41,6 +43,7 @@ class MainActivityListLedTest {
 	private lateinit var driver: DriverRef
 	private lateinit var workspace: WorkspaceManager
 	private lateinit var mainController: MidiController
+	private lateinit var folders: LibraryFoldersViewModel
 
 	@Before
 	fun setUp() {
@@ -49,12 +52,18 @@ class MainActivityListLedTest {
 			override fun postToMainThread(runnable: Runnable) = runnable.run()
 			override fun isMainThread() = true
 		})
-		activity = spyk(MainActivity())
+		// The list's derived states read the activity they were made in, not the spy copied from it.
+		val original = MainActivity()
+		activity = spyk(original)
 		workspace = mockk()
 		every { workspace.migrateOldAppStorageFolder() } just Runs
 		every { activity.ws } returns workspace
 		every { activity.firstPlayGuide } returns mockk(relaxed = true)
 		field("totalPanelVM").set(activity, mockk<MainTotalPanelViewModel>(relaxed = true))
+		folders = mockk(relaxed = true)
+		every { folders.browsing } returns true
+		every { folders.shows(any()) } returns true
+		listOf(original, activity).forEach { field("folders").set(it, folders) }
 		mainController = method("getMidiController").invoke(activity) as MidiController
 		driver = mockk(relaxed = true)
 		mockkObject(MidiConnection)
@@ -140,6 +149,51 @@ class MainActivityListLedTest {
 	}
 
 	@Test
+	fun theLaunchpadMovesOnlyThroughTheOpenFolder() {
+		@Suppress("UNCHECKED_CAST")
+		val list = field("unipackList").get(activity) as MutableList<UniPackItem>
+		every { folders.shows("one") } returns false
+		list.addAll(listOf(pack("one"), pack("two"), pack("three")))
+		method("next").invoke(activity)
+		assertEquals("two", (method("getSelectedItem").invoke(activity) as UniPackItem).unipack.title)
+
+		// Among the folders themselves, or while packs are picked, there is nothing to choose or play.
+		every { folders.browsing } returns false
+		method("next").invoke(activity)
+		assertEquals("two", (method("getSelectedItem").invoke(activity) as UniPackItem).unipack.title)
+		method("showSelectLPUI").invoke(activity)
+		verify { driver.sendFunctionKeyLed(0, 5); driver.sendFunctionKeyLed(1, 5); driver.sendFunctionKeyLed(2, 0) }
+	}
+
+	@Test
+	fun aPackJustImportedIsChosenWithTheSearchThatHidItClosed() {
+		@Suppress("UNCHECKED_CAST")
+		val list = field("unipackList").get(activity) as MutableList<UniPackItem>
+		list.addAll(listOf(pack("one"), pack("two")))
+		method("setSearchOpen", Boolean::class.javaPrimitiveType!!).invoke(activity, true)
+		method("updateSearchQuery", String::class.java).invoke(activity, "one")
+		field("importedPath").set(activity, "two")
+		method("showImported").invoke(activity)
+		assertEquals("two", (method("getSelectedItem").invoke(activity) as UniPackItem?)?.unipack?.title)
+		verify { folders.showImported("two", any()) }
+
+		// The app chose it, so it is not heard; the next choice, by touch, is.
+		val preview = mockk<PackPreviewController>(relaxed = true)
+		field("preview").set(activity, preview)
+		tellPreview(list[1])
+		verify { preview.select("two", any(), byTouch = true, byApp = true) }
+		tellPreview(list[0])
+		verify { preview.select("one", any(), byTouch = true, byApp = false) }
+
+		// Shown again while it is chosen: it stays chosen, and that is no choice the preview hears of.
+		field("importedPath").set(activity, "two")
+		method("showImported").invoke(activity)
+		assertEquals("two", (method("getSelectedItem").invoke(activity) as UniPackItem?)?.unipack?.title)
+		tellPreview(list[0])
+		verify(exactly = 2) { preview.select("one", any(), byTouch = true, byApp = false) }
+	}
+
+	@Test
 	fun refreshRequestedDuringARefresh_runsOnceMoreAfterIt() = runTest {
 		Dispatchers.setMain(StandardTestDispatcher(testScheduler))
 		val entered = CompletableDeferred<Unit>()
@@ -175,6 +229,8 @@ class MainActivityListLedTest {
 
 		verify(exactly = 1) { activity.startActivity(any()) }
 	}
+
+	private fun tellPreview(item: UniPackItem) = method("tellPreview", UniPack::class.java).invoke(activity, item.unipack)
 
 	private suspend fun joinRefreshes() {
 		while (true) {
