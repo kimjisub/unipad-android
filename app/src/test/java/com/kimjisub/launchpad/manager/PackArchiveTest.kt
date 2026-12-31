@@ -345,13 +345,23 @@ class PackArchiveTest {
 	}
 
 	@Test
+	fun unicodePathThatNamesNoFile_usesTheOriginalName() {
+		for (name in listOf("", "/", "./", "sounds/a\u0000.wav")) for (utf8Flag in listOf(false, true)) {
+			val archive = unicodePathArchive(name, utf8Flag = utf8Flag)
+			assertEquals("sound", File(extracted(archive), "sounds/legacy.wav").readText())
+		}
+	}
+
+	@Test
 	fun unknownUnicodePathVersion_usesTheOriginalName() {
 		assertEquals("sound", File(extracted(unicodePathArchive("sounds/other.wav", version = 2)), "sounds/legacy.wav").readText())
 	}
 
 	@Test
 	fun unicodePathOutsideTheFolder_isRefused() {
-		assertThrows(Exception::class.java) { extracted(unicodePathArchive("../escaped")) }
+		for (utf8Flag in listOf(false, true)) {
+			assertThrows(Exception::class.java) { extracted(unicodePathArchive("../escaped", utf8Flag = utf8Flag)) }
+		}
 	}
 
 	@Test
