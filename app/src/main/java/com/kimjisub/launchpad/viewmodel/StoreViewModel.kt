@@ -15,7 +15,6 @@ import com.kimjisub.launchpad.activity.StoreItemState
 import com.kimjisub.launchpad.adapter.UniPackItem
 import com.kimjisub.launchpad.analytics.PackImportSource
 import com.kimjisub.launchpad.analytics.UsageAnalytics
-import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.network.StoreCatalog
@@ -183,7 +182,7 @@ class StoreViewModel(
 		val context = getApplication<Application>()
 		item.failed = false
 		item.importing = false
-		item.playText = "0%"
+		item.playText = ""
 		item.downloadFraction = 0f
 		item.downloading = true
 
@@ -199,23 +198,21 @@ class StoreViewModel(
 				override fun onInstallStart() {}
 
 				override fun onGetFileSize(fileSize: Long, contentLength: Long, preKnownFileSize: Long) {
-					showProgress(item, 0, 0, fileSize)
+					showProgress(item, 0, fileSize)
 				}
 
 				override fun onDownloadProgress(percent: Int, downloadedSize: Long, fileSize: Long) {
-					showProgress(item, percent, downloadedSize, fileSize)
+					showProgress(item, downloadedSize, fileSize)
 				}
 
 				override fun onDownloadProgressPercent(percent: Int, downloadedSize: Long, fileSize: Long) {}
 
 				override fun onImportStart(zip: File) {
-					item.playText = context.getString(R.string.importing)
+					item.importing = true
 					item.downloadFraction = null
 				}
 
 				override fun onDecodeProgress(done: Int, total: Int) {
-					item.importing = true
-					item.playText = "${context.getString(R.string.importing)}\n$done / $total"
 					item.downloadFraction = UniPackDownloader.fraction(done.toLong(), total.toLong())
 				}
 
@@ -245,18 +242,10 @@ class StoreViewModel(
 		return true
 	}
 
-	private fun showProgress(item: StoreItemState, percent: Int, downloadedSize: Long, fileSize: Long) {
+	private fun showProgress(item: StoreItemState, downloadedSize: Long, fileSize: Long) {
 		// Receiving again after a smaller edition that could not be used.
 		item.importing = false
-		val downloadedMB = FileManager.byteToMB(downloadedSize)
 		item.downloadFraction = UniPackDownloader.fraction(downloadedSize, fileSize)
-		item.playText = if (fileSize > 0) {
-			getApplication<Application>().getString(
-				R.string.download_progress_format, percent, downloadedMB, FileManager.byteToMB(fileSize),
-			)
-		} else {
-			"$downloadedMB MB"
-		}
 	}
 
 	override fun onCleared() {

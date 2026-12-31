@@ -124,14 +124,14 @@ class StoreViewModelRetryTest {
         val item = vm.storeItems.single()
         vm.toggle(item)
         item.downloading = true
-        item.playText = "42%"
+        item.importing = true
         item.downloadFraction = 0.42f
         vm.retry()
         finishRead(nextRead(reads), listOf(importedPack()))
         assertTrue(item.downloading)
         assertFalse(item.downloaded)
         assertTrue(item.isToggle)
-        assertEquals("42%", item.playText)
+        assertEquals("Importing 42%", item.progressText("Importing"))
         assertEquals(0.42f, item.downloadFraction)
         assertEquals(1, vm.storeItems.size)
         assertEquals(2, catalog.attached)
@@ -209,7 +209,7 @@ class StoreViewModelRetryTest {
         val item = vm.storeItems.first()
         vm.toggle(item)
         item.downloading = true
-        item.playText = "42%"
+        item.importing = true
         item.downloadFraction = 0.42f
         vm.onLibraryChanged()
         finishRead(nextRead(reads), listOf(importedPack()))
@@ -217,7 +217,7 @@ class StoreViewModelRetryTest {
         assertTrue(item.downloading)
         assertFalse(item.downloaded)
         assertTrue(item.isToggle)
-        assertEquals("42%", item.playText)
+        assertEquals("Importing 42%", item.progressText("Importing"))
         assertEquals(0.42f, item.downloadFraction)
         assertEquals(1, catalog.attached)
     }

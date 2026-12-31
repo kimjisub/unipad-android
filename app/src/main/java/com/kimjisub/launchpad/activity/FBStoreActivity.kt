@@ -94,13 +94,23 @@ class StoreItemState(
 	var downloaded by mutableStateOf(downloaded)
 	var downloading by mutableStateOf(false)
 	var isToggle by mutableStateOf(false)
+	/** How the last download of this pack ended ("Downloaded", "Failed"); empty while one runs. */
 	var playText by mutableStateOf("")
 	/** Share of the pack received, or of its sounds decoded while [importing]; null while neither is known. */
 	var downloadFraction by mutableStateOf<Float?>(0f)
-	/** The pack is received and its sounds are being decoded. */
+	/** The pack is received and is being unpacked or its sounds decoded. */
 	var importing by mutableStateOf(false)
 	/** The last download of this pack failed; cleared when it is tried again. */
 	var failed by mutableStateOf(false)
+
+	/** [downloadFraction] in whole percent. */
+	val percent: Int? get() = downloadFraction?.let { (it * 100).toInt() }
+
+	/** The row's one short text while the pack comes in: "42%", then "Importing 66%"; [importingText] alone while the share is unknown. */
+	fun progressText(importingText: String): String {
+		val share = percent?.let { "$it%" } ?: return importingText
+		return if (importing) "$importingText $share" else share
+	}
 }
 
 /** The store on its own screen. The main screen shows the same store as one of its tabs. */
@@ -224,7 +234,7 @@ internal fun StoreContent(
 						hasAutoPlay = item.storeVO.isAutoPlay,
 						downloadCount = NumberFormat.getInstance().format(item.storeVO.downloadCount.toLong()),
 						action = item.action(),
-						progress = item.downloadFraction,
+						percent = item.percent,
 						status = item.playText,
 						onAction = {
 							val code = item.storeVO.code
@@ -302,7 +312,7 @@ private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: android
 				onClick = { guideVisit?.onPackPicked(); store.toggle(item) },
 				status = when {
 					item.downloading -> RowStatus(
-						text = if (item.importing) importingText else item.downloadFraction?.let { "${(it * 100).toInt()}%" } ?: item.playText,
+						text = item.progressText(importingText),
 						progress = RowStatus.Progress(item.downloadFraction),
 					)
 					item.downloaded -> RowStatus(downloadedText, icon = R.drawable.sym_check)

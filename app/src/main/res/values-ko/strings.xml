@@ -286,7 +286,6 @@
 	<string name="backup_recovery_later">나중에</string>
 
 	<!--Format-->
-	<string name="download_progress_format">%1$d%%\n%2$s / %3$s MB</string>
 	<string name="option_indicator_format">%s ●</string>
 
 	<!-- Device settings -->
