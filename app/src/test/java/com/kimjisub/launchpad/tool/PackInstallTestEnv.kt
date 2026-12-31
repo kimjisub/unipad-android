@@ -161,6 +161,8 @@ class PackInstallTestEnv {
 		root.deleteRecursively()
 	}
 
+	fun shown(notification: android.app.Notification): Shown = shown.getValue(notification)
+
 	/** What the notifications still shown display, in no particular order. */
 	fun shownNow(): List<Shown> = notifications.values.map(shown::getValue)
 
@@ -185,6 +187,7 @@ class PackInstallTestEnv {
 		nanoTime: () -> Long = { 0L },
 		downloads: StoreDownloadRecorder? = null,
 		appVisible: StateFlow<Boolean> = MutableStateFlow(true),
+		backgroundTransfer: BackgroundTransfer? = null,
 	): CoroutineScope {
 		val scope = CoroutineScope(SupervisorJob())
 		UniPackDownloader(
@@ -204,6 +207,7 @@ class PackInstallTestEnv {
 			nanoTime = nanoTime,
 			downloads = downloads,
 			appVisible = appVisible,
+			backgroundTransfer = backgroundTransfer,
 		)
 		return scope
 	}
@@ -375,6 +379,25 @@ class PackInstallTestEnv {
 
 		override fun onException(throwable: Throwable) {
 			error = throwable
+		}
+	}
+
+	/** The system's side of a download's permission to use the network in the background: the test gives and takes it. */
+	class FakeBackgroundTransfer(running: Boolean = false) : BackgroundTransfer {
+		override val running = MutableStateFlow(running)
+		/** What the download did, and the text of the notification it handed over. */
+		val calls: MutableList<String> = Collections.synchronizedList(mutableListOf())
+		@Volatile var notificationId = 0
+		@Volatile lateinit var notification: () -> android.app.Notification
+
+		override fun begin(notificationId: Int, notification: () -> android.app.Notification) {
+			calls += "begin"
+			this.notificationId = notificationId
+			this.notification = notification
+		}
+
+		override fun end() {
+			calls += "end"
 		}
 	}
 

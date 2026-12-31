@@ -22,6 +22,7 @@ import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
 import com.kimjisub.launchpad.network.accounting.StoreDownloadSource
 import com.kimjisub.launchpad.network.fb.StoreVO
+import com.kimjisub.launchpad.service.backgroundTransfer
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.UniPackDownloader
 import com.kimjisub.launchpad.unipack.Mp3EditionExpander
@@ -242,6 +243,7 @@ class StoreViewModel(
 			expandEdition = { folder, interrupted, progress -> Mp3EditionExpander().expand(folder, interrupted, progress) },
 			downloads = downloads,
 			onPlaced = { ws.packFolders.installed(it) },
+			backgroundTransfer = backgroundTransfer(context),
 		)
 		return true
 	}

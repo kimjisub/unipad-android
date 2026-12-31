@@ -1,5 +1,6 @@
 package com.kimjisub.launchpad.tool
 
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -21,7 +22,11 @@ import kotlin.random.Random
  */
 class PackInstallNotification(private val context: Context) {
 	private val manager = NotificationManager.getManager(context)
-	private val progressId = Random.nextInt(Int.MAX_VALUE)
+	val progressId = Random.nextInt(Int.MAX_VALUE)
+
+	/** The latest progress notification. */
+	lateinit var latestProgress: Notification
+		private set
 	private val builder: NotificationCompat.Builder by lazy {
 		val intent = Intent(context, SplashActivity::class.java).apply {
 			action = Intent.ACTION_MAIN
@@ -49,7 +54,8 @@ class PackInstallNotification(private val context: Context) {
 			setProgress(PROGRESS_MAX, progress, indeterminate)
 			setOngoing(true)
 		}
-		manager.notify(progressId, builder.build())
+		latestProgress = builder.build()
+		manager.notify(progressId, latestProgress)
 	}
 
 	fun showProgress(title: String?, @StringRes text: Int, progress: Int, indeterminate: Boolean) =

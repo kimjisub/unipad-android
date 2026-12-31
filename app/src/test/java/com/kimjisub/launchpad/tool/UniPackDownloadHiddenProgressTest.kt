@@ -23,6 +23,7 @@ import org.junit.Before
 import org.junit.Test
 import java.util.Collections
 import java.util.Random
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -140,6 +141,38 @@ class UniPackDownloadHiddenProgressTest {
 		source.assertPausesBetweenReads()
 		visible.value = true
 		env.finish(scope)
+	}
+
+	@Test fun aVisitDuringWhichNothingArrivesAlsoStartsTheTimeAnew() {
+		visible.value = false
+		val source = SlowSource(pieces = 60)
+		val stalled = CountDownLatch(1)
+		val goOn = CountDownLatch(1)
+		var reads = 0
+		env.gate(URL).openFrom(object : Source by source {
+			override fun read(sink: Buffer, byteCount: Long): Long {
+				if (reads++ == 20) {
+					stalled.countDown()
+					goOn.await(10, TimeUnit.SECONDS)
+				}
+				return source.read(sink, byteCount)
+			}
+		}, 60L * PIECE_BYTES)
+		val listener = Progress()
+		val scope = env.download(URL, listener, appVisible = visible)
+		assertTrue(stalled.await(10, TimeUnit.SECONDS))
+		clock.addAndGet(2 * TWO_MINUTES_MS)
+		visible.value = true
+		assertNotNull("the visit was not noticed", listener.sizes.poll(10, TimeUnit.SECONDS))
+		visible.value = false
+		goOn.countDown()
+		repeat(20) { source.nextAsked() }
+		try {
+			source.assertReadWithoutPauses(20)
+		} finally {
+			visible.value = true
+			env.finish(scope)
+		}
 	}
 
 	private class FailingScreen : Recorder() {

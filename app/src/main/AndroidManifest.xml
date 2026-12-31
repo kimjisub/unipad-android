@@ -30,6 +30,8 @@
 	<!-- Keeps playing a virtual MIDI app's input while the play screen is hidden -->
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+	<!-- Finishes a store download after the app has left the screen on Android 15+; granted at install -->
+	<uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
 
 	<!-- Names the app that offers each virtual MIDI device in the device list. -->
 	<queries>
@@ -147,6 +149,12 @@
 			android:exported="false"
 			android:foregroundServiceType="mediaPlayback"
 			android:stopWithTask="true" />
+
+		<service
+			android:name=".service.PackDownloadJobService"
+			android:exported="false"
+			android:permission="android.permission.BIND_JOB_SERVICE"
+			tools:targetApi="35" />
 
 		<service
 			android:name=".service.MyFirebaseMessagingService"
