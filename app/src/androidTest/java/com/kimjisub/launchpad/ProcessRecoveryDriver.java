@@ -218,7 +218,8 @@ public class ProcessRecoveryDriver extends Instrumentation {
             require(launch != null, "Target launch intent missing");
             getContext().startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
             tap(node("Fixture row", n -> "main_pack_process-recovery-pack".equals(n.getViewIdResourceName())));
-            tap(node("Play control", n -> "Play".contentEquals(n.getText() == null ? "" : n.getText())));
+            // The button draws no text: its name is a content description that follows the device language.
+            tap(node("Play control", n -> "main_play".equals(n.getViewIdResourceName())));
             String oldPid = shell("pidof " + PACKAGE);
             require(oldPid.matches("[0-9]+") && !oldPid.equals(Integer.toString(android.os.Process.myPid())), "No independent app process: " + oldPid);
             await("Pack never finished loading", () -> ready(oldPid) != null);
