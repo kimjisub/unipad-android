@@ -25658,10 +25658,7 @@
           "note": "a name that leaves sounds is a missing sound, never a file outside it or a clamped path"
         }
       ],
-      "expectedFailing": [
-        "android",
-        "ios"
-      ],
+      "expectedFailing": [],
       "expectation": "determined",
       "files": [
         {
