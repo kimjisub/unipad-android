@@ -5,14 +5,17 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -22,6 +25,9 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -236,7 +242,7 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
     /** Two packs on their way at once each show their own progress in their own row. */
     @Test fun twoDownloadsEachShowInTheirOwnRow() {
         val second = "$id-second"
-        openStoreWith(PackServer(packZip(), failAfterRelease = false), alsoListed = second)
+        openStoreWith(PackServer(packZip(), failAfterRelease = false), alsoListed = listOf(second))
         startDownload()
         compose.onNodeWithTag("store_pack_$second").performClick()
         compose.waitUntil(5000) { exists(hasTestTag("store_pack_$second") and isSelected()) }
@@ -251,6 +257,32 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
 
         server!!.release.countDown()
         compose.waitUntil(30000) { listOf(id, second).all { rowSays(str(R.string.downloaded), it) } }
+    }
+
+    /** A row half cut by the list's bottom edge comes wholly into sight when its download starts: only it shows the progress. */
+    @Test fun startingADownloadBringsItsCutRowIntoSight() {
+        val codes = List(20) { "$id-$it" }
+        val cut = codes[10]
+        openStoreWith(PackServer(packZip(), failAfterRelease = false), alsoListed = codes)
+        val list = compose.onNodeWithTag("store_list")
+        val listBottom = list.fetchSemanticsNode().boundsInWindow.bottom
+        fun rowBottom() = compose.onNodeWithTag("store_pack_$cut").fetchSemanticsNode().let { it.positionInWindow.y + it.size.height }
+        list.performScrollToIndex(codes.indexOf(cut) + 1)
+        val half = compose.onNodeWithTag("store_pack_$cut").fetchSemanticsNode().size.height / 2f
+        val past = rowBottom() - (listBottom + half)
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, past) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("store_pack_$cut").performTouchInput { click(Offset(width / 4f, height / 4f)) }
+        compose.waitUntil(5000) { exists(hasTestTag("store_pack_$cut") and isSelected()) }
+        assertTrue("the fixture's row is not cut: ${rowBottom()} in $listBottom", rowBottom() > listBottom)
+
+        startDownload()
+        assertTrue("download never reached the server", server!!.held.await(10, TimeUnit.SECONDS))
+        compose.waitUntil(5000) { rowProgress(cut) != null && rowBottom() <= listBottom }
+        capture("cut-row-in-sight")
+
+        server!!.release.countDown()
+        compose.waitUntil(30000) { rowSays(str(R.string.downloaded), cut) }
     }
 
     /** With the library open the store tab's ring follows the sounds decoded too, not only the bytes. */
@@ -373,7 +405,7 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
     private fun openStoreWith(
         packServer: PackServer,
         packCode: String = id,
-        alsoListed: String? = null,
+        alsoListed: List<String> = emptyList(),
         fromStoreAddress: Boolean = false,
     ) {
         server = packServer
@@ -392,7 +424,8 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
             factory<StoreCatalog> {
                 object : StoreCatalog {
                     override fun attach(listener: StoreCatalog.Listener) {
-                        listOfNotNull(alsoListed, code).forEach {
+                        // Each entry goes in at the head, so [code] comes first and the others follow in order.
+                        (listOf(code) + alsoListed).asReversed().forEach {
                             val url = if (fromStoreAddress) "${STORE_ORIGIN}store/$it.zip" else "${packServer.url}pack"
                             listener.onAdded(StoreVO(code = it, title = TITLE, producerName = "Device test", URL = url), it)
                         }

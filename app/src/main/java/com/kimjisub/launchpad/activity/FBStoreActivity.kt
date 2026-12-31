@@ -272,7 +272,10 @@ private fun StoreItemState.action(): StorePackAction = when {
 	else -> StorePackAction.DOWNLOAD
 }
 
-/** With [keepChosenInSight] the chosen row scrolls clear of the panel that comes up under the list with it. */
+/**
+ * A chosen row whose download starts scrolls wholly into sight, since only the row shows its progress.
+ * With [keepChosenInSight] it does so as soon as it is chosen, clear of the panel that comes up under the list with it.
+ */
 @Composable
 private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: androidx.compose.ui.unit.Dp, modifier: Modifier, guideVisit: StoreGuideVisit?, keepChosenInSight: Boolean) {
 	val downloadedText = stringResource(R.string.downloaded)
@@ -280,18 +283,18 @@ private fun StoreList(store: StoreViewModel, scrollTopKey: Any?, bottom: android
 	val failedText = stringResource(R.string.failed)
 	val error = MaterialTheme.colorScheme.error
 	val listState = rememberResizeLazyListState(scrollTopKey)
-	if (keepChosenInSight) {
-		val chosen = store.storeItems.indexOfFirst { it.isToggle }
-		LaunchedEffect(chosen) {
-			if (chosen < 0) return@LaunchedEffect
-			// Wait until the list has been measured with the panel under it.
-			withFrameNanos {}
-			val layout = listState.layoutInfo
-			val rowEnd = layout.visibleItemsInfo.firstOrNull { it.index == chosen }?.let { it.offset + it.size }
-			val listEnd = layout.viewportEndOffset - layout.afterContentPadding
-			val rowSize = layout.visibleItemsInfo.firstOrNull()?.size ?: 0
-			if (rowEnd == null || rowEnd > listEnd) listState.animateScrollToItem(chosen, rowSize - listEnd)
-		}
+	val chosen = store.storeItems.indexOfFirst { it.isToggle }
+	val chosenDownloads = store.storeItems.getOrNull(chosen)?.downloading == true
+	LaunchedEffect(chosen, chosenDownloads, keepChosenInSight) {
+		if (chosen < 0 || !(keepChosenInSight || chosenDownloads)) return@LaunchedEffect
+		// Wait until the list has been measured with the panel under it and the row with its bar.
+		withFrameNanos {}
+		val layout = listState.layoutInfo
+		val row = layout.visibleItemsInfo.firstOrNull { it.index == chosen }
+		val listEnd = layout.viewportEndOffset - layout.afterContentPadding
+		val rowSize = (row ?: layout.visibleItemsInfo.firstOrNull())?.size ?: 0
+		if (row != null && row.offset < layout.viewportStartOffset) listState.animateScrollToItem(chosen)
+		else if (row == null || row.offset + row.size > listEnd) listState.animateScrollToItem(chosen, rowSize - listEnd)
 	}
 	LazyColumn(
 		state = listState,
