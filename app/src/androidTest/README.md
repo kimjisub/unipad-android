@@ -477,6 +477,7 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `PlayActivityTest.testPlayActivityLEDAnimation` | LED/feedback options and repeated pad input keep Play active. |
 | `PlayActivityTest.testPlayActivityTraceLogFeature` | Trace Log toggles through input and chain changes. |
 | `PlayActivityTest.testTapOrderNumbersNeedTraceLogSwitch` | Exact tap order numbers occur on the expected pads only with Trace Log enabled. |
+| `basefeatures.PerformanceChoicesTest.reopenedPackStartsWithEmptyTracesAndRecordingOff` | A pack opened again starts with no traces on any chain and Trace Log off; presses on either chain leave no trace until it is turned on. |
 | `PlayActivityTest.testPlayActivityUIVisibilityFeatures` | Hide UI hides/restores Menu; Back still reaches options; watermark switches restore. |
 | `PlayActivityTest.testPlayActivityRecordingClipboard` | Stopping recording copies chain and touch commands to the clipboard. |
 | `PlayActivityTest.testPlayScreenStaysClearOfSystemBarsAndCutout` | Pad grid, chains, Menu and Quit stay within the safe area. |
