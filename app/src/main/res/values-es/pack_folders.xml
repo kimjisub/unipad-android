@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">Packs</string>
+	<string name="folders_all">Todos los packs</string>
+	<string name="folders_unfiled">Sin carpeta</string>
+	<string name="folders_section">Carpetas</string>
+	<string name="folders_create">Crear carpeta</string>
+	<string name="folders_back">Lista de carpetas</string>
+	<string name="folders_empty">Aún no hay packs</string>
+	<string name="folders_choose_packs">Elegir packs</string>
+	<string name="folders_select_packs">Seleccionar packs</string>
+	<string name="folders_menu">Menú de carpeta</string>
+	<string name="folders_move">Mover a carpeta</string>
+	<string name="folders_rename">Cambiar nombre</string>
+	<string name="folders_delete_only">Eliminar solo la carpeta</string>
+	<string name="folders_name">Nombre de la carpeta</string>
+	<string name="folders_save">Guardar</string>
+	<string name="folders_create_confirm">Crear</string>
+	<string name="folders_name_taken">Este nombre ya existe. Elige otro.</string>
+	<string name="folders_current">Ubicación actual</string>
+	<string name="folders_move_confirm">Mover</string>
+	<string name="folders_undo">Deshacer</string>
+	<string name="folders_dismiss">Cerrar</string>
+	<string name="folders_packs_kept">Tus packs se conservan</string>
+	<string name="folders_write_failed">No se guardaron los cambios de carpetas</string>
+	<string name="folders_write_failed_text">Tus packs y su organización actual no han cambiado.</string>
+	<string name="folders_read_failed">No se pueden leer las carpetas</string>
+	<string name="folders_read_failed_text">Puedes seguir abriendo packs desde Todos los packs.</string>
+	<string name="folders_show_all">Mostrar todos los packs</string>
+	<string name="folders_changed">La lista ha cambiado</string>
+	<string name="folders_changed_text">Vuelve a elegir los packs y la carpeta.</string>
+	<string name="folders_select_again">Volver a elegir</string>
+	<string name="folders_show_unfiled">Mostrar sin carpeta</string>
+	<string name="folders_read_again">Volver a leer las carpetas</string>
+	<string name="folders_imported">%1$s importado</string>
+	<string name="pack_files_deleted">Se eliminarán los archivos del pack</string>
+	<string name="folders_deleted_empty">Carpeta eliminada</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="many">%1$d packs</item>
+		<item quantity="other">%1$d packs</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="one">%1$d pack</item>
+		<item quantity="many">%1$d packs</item>
+		<item quantity="other">%1$d packs</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="one">%1$d seleccionado</item>
+		<item quantity="many">%1$d seleccionados</item>
+		<item quantity="other">%1$d seleccionados</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="one">%1$d pack seleccionado</item>
+		<item quantity="many">%1$d packs seleccionados</item>
+		<item quantity="other">%1$d packs seleccionados</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="one">%1$d pack movido a %2$s</item>
+		<item quantity="many">%1$d packs movidos a %2$s</item>
+		<item quantity="other">%1$d packs movidos a %2$s</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="one">Carpeta eliminada · %1$d pack quedó sin carpeta</item>
+		<item quantity="many">Carpeta eliminada · %1$d packs quedaron sin carpeta</item>
+		<item quantity="other">Carpeta eliminada · %1$d packs quedaron sin carpeta</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="one">%1$d pack restaurado</item>
+		<item quantity="many">%1$d packs restaurados</item>
+		<item quantity="other">%1$d packs restaurados</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="one">%1$d pack movido sigue en su carpeta actual</item>
+		<item quantity="many">%1$d packs movidos siguen en su carpeta actual</item>
+		<item quantity="other">%1$d packs movidos siguen en su carpeta actual</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="one">Vuelve a elegir carpeta para %1$d pack</item>
+		<item quantity="many">Vuelve a elegir carpeta para %1$d packs</item>
+		<item quantity="other">Vuelve a elegir carpeta para %1$d packs</item>
+	</plurals>
+</resources>

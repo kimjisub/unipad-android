@@ -1,15 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# PREBUILT_TESTS=1 tests the APKs already in the build folders instead of building (see PREBUILT_TESTS.md).
 cd "$(dirname "$0")/.."
 results="${CI_RESULTS_DIR:-.ci-results/base-features}"
 # Only the exit handler writes this, so a run that stops before it leaves none, not an earlier verdict.
-rm -f "$results/ui-status.txt" "$results/process-recovery.txt" "$results/process-recovery-setup.txt"
+rm -f "$results/ui-status.txt" "$results/process-recovery.txt" "$results/process-recovery-setup.txt" "$results/prebuilt.txt"
 rm -rf "$results/process-recovery" "$results/captures" "$results/captures-pull.txt"
 serial="${1:-${ANDROID_SERIAL:-}}"
 if [[ -z "$serial" ]]; then
   echo 'Pass the test device serial from adb devices (or set ANDROID_SERIAL).' >&2
   exit 2
 fi
+case "${PREBUILT_TESTS:-}" in
+  "") ;;
+  1)
+    # A missing or older build stops here, before any device is touched.
+    mkdir -p "$results"
+    if ! python3 scripts/prebuilt_tests.py check > "$results/prebuilt.txt"; then
+      rm -f "$results/prebuilt.txt"
+      exit 2
+    fi
+    cat "$results/prebuilt.txt" ;;
+  *) echo "PREBUILT_TESTS must be 1 or unset, not '$PREBUILT_TESTS'." >&2; exit 2 ;;
+esac
 adb_bin="${ANDROID_HOME:?Set ANDROID_HOME}/platform-tools/adb"
 api="$($adb_bin -s "$serial" shell getprop ro.build.version.sdk | tr -d '\r')"
 if (( api < 33 )); then
@@ -84,6 +97,7 @@ finish() {
   fi
   cat "$results/device-settings-summary.txt" > "$results/ui-status.txt"
   printf 'exit_code=%s\nelapsed_seconds=%s\n' "$result" "$SECONDS" >> "$results/ui-status.txt"
+  if [[ -n "${PREBUILT_TESTS:-}" ]]; then cat "$results/prebuilt.txt" >> "$results/ui-status.txt"; fi
   cat "$results/ui-status.txt"
   exit "$result"
 }
@@ -102,7 +116,14 @@ if [[ "$state" != absent ]]; then
   exit 1
 fi
 captures_cleared=1
-./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --continue --console=plain 2>&1 | tee "$results/gradle-ui.txt"
+if [[ -n "${PREBUILT_TESTS:-}" ]]; then
+  # Another computer signs with its own debug key, and Android refuses that as an update of an installed app.
+  for package in com.kimjisub.launchpad.dev com.kimjisub.launchpad.dev.test; do
+    "$adb_bin" -s "$serial" uninstall "$package" > /dev/null 2>&1 || true
+  done
+else
+  ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon --continue --console=plain 2>&1 | tee "$results/gradle-ui.txt"
+fi
 "$adb_bin" -s "$serial" install -r app/build/outputs/apk/debug/app-debug.apk
 "$adb_bin" -s "$serial" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 # Restore the debug probe's disabled default after an interrupted external driver;

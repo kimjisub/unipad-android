@@ -15,7 +15,6 @@ import com.kimjisub.launchpad.activity.StoreItemState
 import com.kimjisub.launchpad.adapter.UniPackItem
 import com.kimjisub.launchpad.analytics.PackImportSource
 import com.kimjisub.launchpad.analytics.UsageAnalytics
-import com.kimjisub.launchpad.manager.FileManager
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.network.StoreCatalog
@@ -24,6 +23,7 @@ import com.kimjisub.launchpad.network.accounting.StoreDownloadSource
 import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.UniPackDownloader
+import com.kimjisub.launchpad.unipack.Mp3EditionExpander
 import com.kimjisub.launchpad.unipack.UniPack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -181,7 +181,8 @@ class StoreViewModel(
 		val itemCode = item.storeVO.code ?: return false
 		val context = getApplication<Application>()
 		item.failed = false
-		item.playText = "0%"
+		item.importing = false
+		item.playText = ""
 		item.downloadFraction = 0f
 		item.downloading = true
 
@@ -197,18 +198,22 @@ class StoreViewModel(
 				override fun onInstallStart() {}
 
 				override fun onGetFileSize(fileSize: Long, contentLength: Long, preKnownFileSize: Long) {
-					showProgress(item, 0, 0, fileSize)
+					showProgress(item, 0, fileSize)
 				}
 
 				override fun onDownloadProgress(percent: Int, downloadedSize: Long, fileSize: Long) {
-					showProgress(item, percent, downloadedSize, fileSize)
+					showProgress(item, downloadedSize, fileSize)
 				}
 
 				override fun onDownloadProgressPercent(percent: Int, downloadedSize: Long, fileSize: Long) {}
 
 				override fun onImportStart(zip: File) {
-					item.playText = context.getString(R.string.importing)
+					item.importing = true
 					item.downloadFraction = null
+				}
+
+				override fun onDecodeProgress(done: Int, total: Int) {
+					item.downloadFraction = UniPackDownloader.fraction(done.toLong(), total.toLong())
 				}
 
 				override fun onInstallComplete(folder: File, unipack: UniPack) {
@@ -231,20 +236,17 @@ class StoreViewModel(
 			usage = usageAnalytics.packImport(PackImportSource.STORE),
 			scope = viewModelScope,
 			resolveUrl = downloadSource::resolve,
+			smallerEdition = downloadSource::smallerEdition,
+			expandEdition = { folder, interrupted, progress -> Mp3EditionExpander().expand(folder, interrupted, progress) },
+			onPlaced = { ws.packFolders.installed(it) },
 		)
 		return true
 	}
 
-	private fun showProgress(item: StoreItemState, percent: Int, downloadedSize: Long, fileSize: Long) {
-		val downloadedMB = FileManager.byteToMB(downloadedSize)
+	private fun showProgress(item: StoreItemState, downloadedSize: Long, fileSize: Long) {
+		// Receiving again after a smaller edition that could not be used.
+		item.importing = false
 		item.downloadFraction = UniPackDownloader.fraction(downloadedSize, fileSize)
-		item.playText = if (fileSize > 0) {
-			getApplication<Application>().getString(
-				R.string.download_progress_format, percent, downloadedMB, FileManager.byteToMB(fileSize),
-			)
-		} else {
-			"$downloadedMB MB"
-		}
 	}
 
 	override fun onCleared() {

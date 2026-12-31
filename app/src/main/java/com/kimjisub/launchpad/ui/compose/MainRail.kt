@@ -73,9 +73,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -110,10 +112,13 @@ class MainRailTools(
 	val onImportClick: () -> Unit,
 )
 
-/** What the store tab shows about downloads while it is not open. */
+/**
+ * What the store tab says about downloads. Its ring is drawn only while another tab is open: the open
+ * store shows each download in its own row.
+ */
 sealed interface StoreRailState {
 	data object Idle : StoreRailState
-	/** A download runs; [fraction] is null while its size is unknown or it is being unpacked. */
+	/** A download runs; [fraction] is the share received, then the share decoded, or null while unknown. */
 	data class Downloading(val fraction: Float?) : StoreRailState
 	/** A download failed while another tab was open; cleared when the store is opened. */
 	data object Failed : StoreRailState
@@ -240,7 +245,7 @@ fun MainRail(
 }
 
 private const val TabBarSlideMs = 200
-private const val DisabledAlpha = 0.38f
+internal const val DisabledAlpha = 0.38f
 
 /** Decelerating, without overshoot: the main screen's one motion curve. */
 internal val MainEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
@@ -325,15 +330,19 @@ private fun RailTab(
 					contentDescription = label
 					this.selected = selected
 					if (failed != null) stateDescription = failed
+					// The open store draws no ring, but a screen reader still hears the tab's progress.
+					if (selected && badge is StoreRailState.Downloading) {
+						progressBarRangeInfo = badge.fraction?.let { ProgressBarRangeInfo(it, 0f..1f) } ?: ProgressBarRangeInfo.Indeterminate
+					}
 				}
 				.testTag("main_tab_${tab.name.lowercase()}"),
 			contentAlignment = Alignment.Center,
 		) {
-			if (badge is StoreRailState.Downloading) {
+			if (badge is StoreRailState.Downloading && !selected) {
 				val ring = Modifier.size(34.dp)
 				val fraction = badge.fraction
 				if (fraction == null) CircularProgressIndicator(ring, color = PadCyan, strokeWidth = 2.dp)
-				// The track shows a download has begun before any of it has arrived, as the store panel's ring does.
+				// The track shows a download has begun before any of it has arrived.
 				else CircularProgressIndicator({ fraction }, ring, color = PadCyan, strokeWidth = 2.dp, trackColor = colors.surfaceVariant)
 			}
 			Icon(

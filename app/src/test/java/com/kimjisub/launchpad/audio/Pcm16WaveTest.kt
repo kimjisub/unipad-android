@@ -98,6 +98,23 @@ class Pcm16WaveTest {
 		assertEquals(listOf("w0.wav", "w1.wav"), opened)
 	}
 
+	@Test
+	fun writtenWaveIsReadBackDirectlyWithTheSameSamplesAndLayout() {
+		for ((channels, rate) in listOf(2 to 44_100, 1 to 48_000, 2 to 32_000)) {
+			val file = File(dir.root, "written-$channels-$rate.wav")
+			// A decoder buffer longer than its frames: only numFrames * channels samples belong to the sound.
+			val frames = (stereo.size - 6) / channels
+			writePcm16Wave(file, OboeAudioEngine.DecodedAudio(stereo, frames, channels, rate))
+
+			val read = readPcm16Wave(file, { false })!!
+			assertArrayEquals(stereo.copyOf(frames * channels), read.pcm)
+			assertEquals(frames, read.numFrames)
+			assertEquals(channels, read.channels)
+			assertEquals(rate, read.sampleRate)
+			assertEquals(44L + frames * channels * 2, file.length())
+		}
+	}
+
 	private var count = 0
 
 	private fun wave(

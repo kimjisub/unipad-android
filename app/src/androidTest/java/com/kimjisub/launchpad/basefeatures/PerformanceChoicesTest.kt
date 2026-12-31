@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.kimjisub.launchpad.TestCaptures
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
+import com.kimjisub.design.view.PadView
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.viewmodel.PlayMode
 import java.util.regex.Pattern
@@ -58,12 +59,71 @@ class PerformanceChoicesTest : PlaybackScreenTest() {
         screen.device.waitForIdle()
         screen.capture("trace-after-relayout")
         assertEquals(listOf(0 to 0, 0 to 1, 0 to 0), screen.onMain { vm.traceLogSequence[0].toList() })
-        val texts = screen.onMain { screen.views(screen.resumed().window.decorView).filterIsInstance<com.kimjisub.design.view.PadView>()
-            .map { it.findViewById<TextView>(com.kimjisub.design.R.id.traceLog)?.text?.toString().orEmpty() } }
+        val texts = traceNumbers()
         assertEquals("1 3 ", texts[0])
         assertEquals("2 ", texts[1])
         assertEquals("", texts[2])
         assertFalse(screen.onMain { vm.scbTraceLog.checked })
+    }
+
+    /** A new entry to the play screen, unlike a recreated one, starts with no traces and does not record. */
+    @Test fun reopenedPackStartsWithEmptyTracesAndRecordingOff() {
+        val prefs = PreferenceManager(screen.context)
+        val old = prefs.traceLogClassic
+        try {
+            prefs.traceLogClassic = true
+            val first = screen.openPlay()
+            val left = screen.vm()
+            screen.onMain { left.scbTraceLog.setChecked(true) }
+            pressPad(0); pressPad(1); pressPad(0)
+            tapChain(1)
+            pressPad(2); pressPad(3)
+            assertEquals("Both chains must hold traces before the screen closes",
+                listOf(listOf(0 to 0, 0 to 1, 0 to 0), listOf(0 to 2, 0 to 3)), traces())
+            assertEquals(listOf("", "", "1 ", "2 "), traceNumbers().take(4))
+            screen.capture("trace-before-leaving")
+            first.close()
+
+            screen.openPlay()
+            assertNotSame("Opening the pack again must be a new entry", left, screen.vm())
+            screen.capture("trace-after-reopening")
+            assertFalse("Recording must be off on a new entry", screen.onMain { screen.vm().scbTraceLog.checked })
+            assertEquals("Every chain must start without traces", listOf(emptyList<Pair<Int, Int>>(), emptyList()), traces())
+            assertNoTraceNumbers()
+
+            // The switch stays untouched: presses on either chain must leave no trace.
+            pressPad(0)
+            assertNoTraceNumbers()
+            tapChain(1)
+            assertNoTraceNumbers()
+            pressPad(2)
+            assertNoTraceNumbers()
+            assertEquals("Presses must not be traced until recording is turned on",
+                listOf(emptyList<Pair<Int, Int>>(), emptyList()), traces())
+            assertFalse("Presses must not turn recording on", screen.onMain { screen.vm().scbTraceLog.checked })
+        } finally { prefs.restore(PreferenceManager::traceLogClassic, old) }
+    }
+
+    /** The recorded presses of every chain on the current play screen, in order. */
+    private fun traces(): List<List<Pair<Int, Int>>> = screen.vm().let { vm -> screen.onMain { vm.traceLogSequence.map { it.toList() } } }
+
+    /** The press-order numbers each pad shows. */
+    private fun traceNumbers(): List<String> = screen.onMain {
+        screen.views(screen.resumed().window.decorView).filterIsInstance<PadView>()
+            .map { it.findViewById<TextView>(com.kimjisub.design.R.id.traceLog)?.text?.toString().orEmpty() }
+    }
+
+    private fun assertNoTraceNumbers() {
+        val numbers = traceNumbers()
+        assertEquals("All pads must be on screen", 64, numbers.size)
+        assertTrue("No pad may show a press-order number, but the pads show $numbers", numbers.all { it.isEmpty() })
+    }
+
+    private fun tapChain(chain: Int) {
+        val button = chainButton(chain)
+        assertTrue(screen.device.click(button.x, button.y))
+        val vm = screen.vm()
+        screen.await("Chain ${chain + 1} was not selected") { screen.onMain { vm.chain.value == chain } }
     }
 
     @Test fun watermarkExplicitChoiceSurvivesNewPerformanceAndRecreation() {

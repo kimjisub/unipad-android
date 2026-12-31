@@ -109,17 +109,18 @@ class StoreDownloadProgressDeviceTest {
         assertEquals(TITLE, UniPackFolder(File(workspace, id)).load().title)
     }
 
-    /** A server that sends no Content-Length shows the amount received and an open-ended bar, never "-1%". */
-    @Test fun unknownSizeShowsTheReceivedAmountAndAnOpenEndedBar() {
+    /** A server that sends no Content-Length shows the word alone and an open-ended bar, never "-1%". */
+    @Test fun unknownSizeShowsTheWordAloneAndAnOpenEndedBar() {
         openDetail(PackServer(packZip(files = 1), announceSize = false, holdAfter = HOLD_AFTER))
         startDownload()
         assertTrue("download never reached the server", server!!.held.await(10, TimeUnit.SECONDS))
 
+        val importing = context.getString(R.string.importing)
         var seen: Snapshot? = null
         val settled = runCatching {
             compose.waitUntil(5000) {
                 seen = snapshot()
-                seen?.status?.matches(Regex("""\d+\.\d\d MB""")) == true && seen?.bar == ProgressBarRangeInfo.Indeterminate
+                seen == Snapshot(importing, ProgressBarRangeInfo.Indeterminate)
             }
         }.isSuccess
         capture("unknown-size")
@@ -225,22 +226,31 @@ class StoreDownloadProgressDeviceTest {
 
     private data class Snapshot(val status: String?, val bar: ProgressBarRangeInfo?)
 
-    /** Status text and bar of the open detail, read in one pass so they belong to the same frame. */
+    /**
+     * The pack row's status text and bar, read in one pass so they belong to the same frame. The row
+     * reads title, producer, then its status. The open detail must repeat none of the progress.
+     */
     private fun snapshot(): Snapshot? {
-        val root = compose.onAllNodesWithTag("store_detail", useUnmergedTree = true)
+        val row = compose.onAllNodesWithTag("store_pack_$id")
             .fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull() ?: return null
+        val detail = compose.onAllNodesWithTag("store_detail", useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()
         var result: Snapshot? = null
+        var repeated = emptyList<String>()
         compose.runOnUiThread {
             fun walk(node: SemanticsNode): Sequence<SemanticsNode> = sequenceOf(node) + node.children.asSequence().flatMap(::walk)
-            val nodes = walk(root).toList()
-            fun tagged(tag: String) = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
-            // The panel's status line, and the ring drawn in its main button while the pack comes in.
             result = Snapshot(
-                status = tagged("store_status")?.config?.getOrNull(SemanticsProperties.Text)?.joinToString("") { it.text },
-                bar = tagged("store_action")?.let(::walk)
-                    ?.firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) },
+                status = row.config.getOrNull(SemanticsProperties.Text)?.drop(2)?.joinToString("") { it.text }?.ifEmpty { null },
+                // The bar stays a node of its own inside the row.
+                bar = walk(row).firstNotNullOfOrNull { it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo) },
             )
+            repeated = detail?.let(::walk).orEmpty().flatMap { node ->
+                val texts = node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+                    .filter { Regex("""\d+%|\d MB|\d / \d""").containsMatchIn(it) }
+                texts + listOfNotNull(node.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.toString())
+            }.toList()
         }
+        assertEquals("the detail repeats the row's progress", emptyList<String>(), repeated)
         return result
     }
 

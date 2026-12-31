@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">包</string>
+	<string name="folders_all">全部包</string>
+	<string name="folders_unfiled">未分类</string>
+	<string name="folders_section">文件夹</string>
+	<string name="folders_create">新建文件夹</string>
+	<string name="folders_back">文件夹列表</string>
+	<string name="folders_empty">还没有包</string>
+	<string name="folders_choose_packs">挑选包</string>
+	<string name="folders_select_packs">选择包</string>
+	<string name="folders_menu">文件夹菜单</string>
+	<string name="folders_move">移到文件夹</string>
+	<string name="folders_rename">重命名</string>
+	<string name="folders_delete_only">仅删除文件夹</string>
+	<string name="folders_name">文件夹名称</string>
+	<string name="folders_save">保存</string>
+	<string name="folders_create_confirm">创建</string>
+	<string name="folders_name_taken">该名称已被使用，请换一个名称。</string>
+	<string name="folders_current">当前位置</string>
+	<string name="folders_move_confirm">移动</string>
+	<string name="folders_undo">撤销</string>
+	<string name="folders_dismiss">关闭</string>
+	<string name="folders_packs_kept">包会保留</string>
+	<string name="folders_write_failed">无法保存文件夹更改</string>
+	<string name="folders_write_failed_text">包和当前分类没有变化。</string>
+	<string name="folders_read_failed">无法读取文件夹信息</string>
+	<string name="folders_read_failed_text">仍可在“全部包”中打开包。</string>
+	<string name="folders_show_all">显示全部包</string>
+	<string name="folders_changed">列表已更改</string>
+	<string name="folders_changed_text">请重新选择包和文件夹。</string>
+	<string name="folders_select_again">重新选择</string>
+	<string name="folders_show_unfiled">显示未分类</string>
+	<string name="folders_read_again">重新读取文件夹信息</string>
+	<string name="folders_imported">已导入 %1$s</string>
+	<string name="pack_files_deleted">包文件将被删除</string>
+	<string name="folders_deleted_empty">文件夹已删除</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="other">%1$d 个</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="other">%1$d 个包</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="other">已选择 %1$d 个</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="other">已选择的 %1$d 个包</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="other">已将 %1$d 个包移到%2$s</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="other">文件夹已删除 · %1$d 个包在未分类中</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="other">已恢复 %1$d 个包</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="other">另行移动的 %1$d 个包留在当前文件夹</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="other">请为 %1$d 个包重新选择文件夹</item>
+	</plurals>
+</resources>

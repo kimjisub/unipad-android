@@ -5,9 +5,17 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -17,7 +25,11 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,9 +42,12 @@ import com.kimjisub.launchpad.network.FirebaseStoreCatalog
 import com.kimjisub.launchpad.network.StoreCatalog
 import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.unipack.UniPackFolder
+import com.kimjisub.launchpad.viewmodel.StoreViewModel
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -191,6 +206,122 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
     }
 
     /**
+     * While the store is open only the pack's row draws progress: no ring around the store tab, though
+     * a screen reader still hears its value, and in the detail the download button stays where it was,
+     * dimmed and disabled, until it becomes Play. The ring appears only while another tab is open.
+     */
+    @Test fun onlyTheRowShowsProgressWhileTheStoreIsOpen() {
+        openStoreWith(PackServer(packZip(), failAfterRelease = false))
+        val button = compose.onNodeWithTag("store_action").fetchSemanticsNode().boundsInWindow
+        startDownload()
+        assertTrue("download never reached the server", server!!.held.await(10, TimeUnit.SECONDS))
+        compose.waitUntil(5000) { rowProgress(id).let { it != null && it.current > 0f } }
+
+        assertOnlyTheRowShowsProgress(button)
+        val percent = "${(rowProgress(id)!!.current * 100).toInt()}%"
+        assertTrue("the row does not say $percent", rowSays(percent))
+        compose.onNodeWithTag("store_action")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, percent))
+        assertTrue("the open store tab lost its value", exists(hasTestTag("main_tab_store") and hasProgress))
+        capture("only-the-row")
+
+        openTab("library")
+        compose.waitUntil(5000) { storeTabHasProgress() }
+        openTab("store")
+        compose.waitUntil(5000) { !storeTabHasProgress() && exists(hasTestTag("store_detail")) }
+        assertOnlyTheRowShowsProgress(button)
+
+        server!!.release.countDown()
+        compose.waitUntil(30000) { rowSays(str(R.string.downloaded)) }
+        val play = compose.onNodeWithTag("store_action")
+            .assert(hasContentDescription(str(R.string.unipack_play))).assertIsEnabled().fetchSemanticsNode()
+        assertEquals("the button moved when it became Play", button, play.boundsInWindow)
+        assertNull("the finished row keeps its bar", rowProgress(id))
+    }
+
+    /** Two packs on their way at once each show their own progress in their own row. */
+    @Test fun twoDownloadsEachShowInTheirOwnRow() {
+        val second = "$id-second"
+        openStoreWith(PackServer(packZip(), failAfterRelease = false), alsoListed = listOf(second))
+        startDownload()
+        compose.onNodeWithTag("store_pack_$second").performClick()
+        compose.waitUntil(5000) { exists(hasTestTag("store_pack_$second") and isSelected()) }
+        compose.waitUntil(5000) {
+            exists(hasContentDescription(str(R.string.download)) and hasAnyAncestor(hasTestTag("store_detail")))
+        }
+        compose.waitForIdle()
+        startDownload()
+        compose.waitUntil(10000) { listOf(id, second).all { code -> rowProgress(code).let { it != null && it.current > 0f } } }
+        capture("two-downloads")
+        compose.onAllNodes(hasProgress and hasAnyAncestor(hasTestTag("store_detail")), useUnmergedTree = true).assertCountEquals(0)
+
+        server!!.release.countDown()
+        compose.waitUntil(30000) { listOf(id, second).all { rowSays(str(R.string.downloaded), it) } }
+    }
+
+    /** A row half cut by the list's bottom edge comes wholly into sight when its download starts: only it shows the progress. */
+    @Test fun startingADownloadBringsItsCutRowIntoSight() {
+        val codes = List(20) { "$id-$it" }
+        val cut = codes[10]
+        openStoreWith(PackServer(packZip(), failAfterRelease = false), alsoListed = codes)
+        val list = compose.onNodeWithTag("store_list")
+        val listBottom = list.fetchSemanticsNode().boundsInWindow.bottom
+        fun rowBottom() = compose.onNodeWithTag("store_pack_$cut").fetchSemanticsNode().let { it.positionInWindow.y + it.size.height }
+        list.performScrollToIndex(codes.indexOf(cut) + 1)
+        val half = compose.onNodeWithTag("store_pack_$cut").fetchSemanticsNode().size.height / 2f
+        val past = rowBottom() - (listBottom + half)
+        list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, past) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("store_pack_$cut").performTouchInput { click(Offset(width / 4f, height / 4f)) }
+        compose.waitUntil(5000) { exists(hasTestTag("store_pack_$cut") and isSelected()) }
+        assertTrue("the fixture's row is not cut: ${rowBottom()} in $listBottom", rowBottom() > listBottom)
+
+        startDownload()
+        assertTrue("download never reached the server", server!!.held.await(10, TimeUnit.SECONDS))
+        compose.waitUntil(5000) { rowProgress(cut) != null && rowBottom() <= listBottom }
+        capture("cut-row-in-sight")
+
+        server!!.release.countDown()
+        compose.waitUntil(30000) { rowSays(str(R.string.downloaded), cut) }
+    }
+
+    /** With the library open the store tab's ring follows the sounds decoded too, not only the bytes. */
+    @Test fun storeTabRingFollowsDecodingWhileTheLibraryTabIsOpen() {
+        openStoreWith(PackServer(editionZip(), failAfterRelease = false), fromStoreAddress = true)
+        startDownload()
+        assertTrue("download never reached the server", server!!.held.await(10, TimeUnit.SECONDS))
+        openTab("library")
+        compose.waitUntil(5000) { storeTabHasProgress() }
+        var decoding = false
+        val seen = mutableListOf<Float>()
+        server!!.release.countDown()
+        val until = SystemClock.elapsedRealtime() + 60000
+        while (!File(workspace, id).isDirectory && SystemClock.elapsedRealtime() < until) {
+            // Every sound is received before the first is decoded, so a ring read after this is decoding's.
+            main!!.onActivity { activity ->
+                decoding = ViewModelProvider(activity)[StoreViewModel::class.java].storeItems.single { it.key == id }.importing
+            }
+            if (decoding) storeTabProgress()?.let { if (seen.lastOrNull() != it) seen += it }
+            if (seen.size == 3) capture("library-ring-decoding")
+        }
+        println("store tab ring while decoding: $seen")
+        assertTrue("the pack was not installed", File(workspace, id).isDirectory)
+        assertTrue("the ring did not follow decoding: $seen", seen.count { it > 0f && it < 1f } >= 2)
+        assertEquals("the ring went backwards: $seen", seen.sorted(), seen)
+        compose.waitUntil(5000) { !storeTabHasProgress() }
+    }
+
+    private fun assertOnlyTheRowShowsProgress(button: Rect) {
+        assertTrue("the open store's tab draws a ring", !storeTabHasProgress())
+        assertNotNull("the row has no bar", rowProgress(id))
+        compose.onAllNodes(hasProgress and hasAnyAncestor(hasTestTag("store_detail")), useUnmergedTree = true).assertCountEquals(0)
+        assertTrue("the detail has a status line", !exists(hasTestTag("store_status")))
+        val dimmed = compose.onNodeWithTag("store_action")
+            .assert(hasContentDescription(str(R.string.importing))).assertIsNotEnabled().fetchSemanticsNode()
+        assertEquals("the button moved while downloading", button, dimmed.boundsInWindow)
+    }
+
+    /**
      * A pack downloaded from the store and then deleted from the library is offered for download
      * again when the store tab opens, and downloads again, rather than staying "Downloaded".
      */
@@ -265,13 +396,25 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
         openTab("store")
         compose.waitUntil(5000) { rowSays(failed) }
         compose.waitUntil(5000) { !exists(hasTestTag("main_tab_store") and markedFailed) }
+        assertTrue("the detail does not say the download failed", exists(hasTestTag("store_status") and hasText(failed)))
+        compose.onNodeWithTag("store_action").assert(hasContentDescription(str(R.string.download))).assertIsEnabled()
         capture("store-after-failure")
     }
 
-    private fun openStoreWith(packServer: PackServer, packCode: String = id) {
+    /** [fromStoreAddress] lists the pack at the store's own address, for which the smaller edition is asked first. */
+    private fun openStoreWith(
+        packServer: PackServer,
+        packCode: String = id,
+        alsoListed: List<String> = emptyList(),
+        fromStoreAddress: Boolean = false,
+    ) {
         server = packServer
         val http = OkHttpClient.Builder().readTimeout(30, TimeUnit.SECONDS).build().also { client = it }
-        val service = Retrofit.Builder().baseUrl(packServer.url).client(http).build().create(FileApi.FileService::class.java)
+        val local = Retrofit.Builder().baseUrl(packServer.url).client(http).build().create(FileApi.FileService::class.java)
+        val service = object : FileApi.FileService {
+            override fun download(url: String, range: String?, ifRange: String?, source: FileApi.Source) =
+                local.download(url.replace(STORE_ORIGIN, packServer.url), range, ifRange, source)
+        }
         // Inside a Koin definition `id` would name the Koin scope.
         val code = packCode
         oldCount = prefs.prevStoreCount
@@ -281,7 +424,11 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
             factory<StoreCatalog> {
                 object : StoreCatalog {
                     override fun attach(listener: StoreCatalog.Listener) {
-                        listener.onAdded(StoreVO(code = code, title = TITLE, producerName = "Device test", URL = "${packServer.url}pack"), code)
+                        // Each entry goes in at the head, so [code] comes first and the others follow in order.
+                        (listOf(code) + alsoListed).asReversed().forEach {
+                            val url = if (fromStoreAddress) "${STORE_ORIGIN}store/$it.zip" else "${packServer.url}pack"
+                            listener.onAdded(StoreVO(code = it, title = TITLE, producerName = "Device test", URL = url), it)
+                        }
                         listener.onCount(1)
                     }
                     override fun detach() {}
@@ -320,8 +467,12 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
         compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
 
     /** The progress ring drawn around the store tab's icon. */
-    private fun storeTabHasProgress(): Boolean =
-        exists(hasAnyAncestor(hasTestTag("main_tab_store")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo))
+    private fun storeTabHasProgress(): Boolean = exists(hasAnyAncestor(hasTestTag("main_tab_store")) and hasProgress)
+
+    /** The bar in the row of the store pack [code], or null without one; it is a node of its own inside the row. */
+    private fun rowProgress(code: String): ProgressBarRangeInfo? =
+        compose.onAllNodes(hasProgress and hasAnyAncestor(hasTestTag("store_pack_$code")), useUnmergedTree = true)
+            .fetchSemanticsNodes(atLeastOneRootRequired = false).firstOrNull()?.config?.get(SemanticsProperties.ProgressBarRangeInfo)
 
     private fun await(message: String, timeoutMs: Long, condition: () -> Boolean) {
         val until = SystemClock.elapsedRealtime() + timeoutMs
@@ -361,6 +512,17 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
         }
     }.toByteArray()
 
+    /** A pack whose sounds are MP3 files, as the store's smaller edition: enough of them to see decoding. */
+    private fun editionZip(): ByteArray = ByteArrayOutputStream().also { bytes ->
+        val sound = InstrumentationRegistry.getInstrumentation().context.assets.open("converted-mp3/pair.mp3").use { it.readBytes() }
+        ZipOutputStream(bytes).use { zip ->
+            fun entry(name: String, data: ByteArray) { zip.putNextEntry(ZipEntry(name)); zip.write(data); zip.closeEntry() }
+            entry("info", "title=$TITLE\nproducerName=Device test\nbuttonX=8\nbuttonY=8\nchain=1\n".toByteArray())
+            entry("keySound", (1..EDITION_SOUNDS).joinToString("") { "1 ${it / 8 % 8 + 1} ${it % 8 + 1} s$it.mp3\n" }.toByteArray())
+            for (n in 1..EDITION_SOUNDS) entry("sounds/s$n.mp3", sound)
+        }
+    }.toByteArray()
+
     /**
      * Serves [body]: it sends a part, holds the rest until [release], then sends the rest, or with
      * [failAfterRelease] breaks the connection and refuses every later request, so the download fails.
@@ -397,7 +559,10 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
                             }
                             output.write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
                             val part = body.size / 4
-                            output.write(body, 0, part); output.flush()
+                            // In two pieces far enough apart for the screen to show more than 0% while held.
+                            output.write(body, 0, part / 2); output.flush()
+                            Thread.sleep(HOLD_PAUSE_MS)
+                            output.write(body, part / 2, part - part / 2); output.flush()
                             held.countDown()
                             check(release.await(60, TimeUnit.SECONDS))
                             if (failAfterRelease) return@use
@@ -430,7 +595,11 @@ class StoreTabDownloadDeviceTest : BaseUITest() {
 
     private companion object {
         const val TITLE = "Store tab fixture"
+        const val STORE_ORIGIN = "https://unipack.unipad.io/"
+        const val EDITION_SOUNDS = 400
+        val hasProgress = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
         const val MAIN_WAIT = 30_000L
+        const val HOLD_PAUSE_MS = 200L
         const val TRICKLE_PAUSE_MS = 400L
     }
 }

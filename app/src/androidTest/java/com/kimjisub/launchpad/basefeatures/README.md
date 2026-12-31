@@ -106,6 +106,9 @@ python3 "$DEVICES_TOOL" native "$ANDROID_SERIAL" --generation "$DEVICE_GENERATIO
   scripts/run-base-features.sh "$ANDROID_SERIAL"
 ```
 
+With `PREBUILT_TESTS=1` both scripts test APKs built elsewhere; see
+[PREBUILT_TESTS.md](../../../../../../../../scripts/PREBUILT_TESTS.md).
+
 The shell runner uses an explicit serial for every device action and checks the JUnit footer:
 `adb shell am instrument` alone can exit zero after a failed test. The footer must count exactly
 the `@Test` methods declared by the classes `BaseFeaturesSuite` lists
@@ -569,7 +572,11 @@ A half turn keeps the window's frame, and on an API 37 emulator accessibility we
 new layout through the previous rotation for a few reads, so the main screen's top bar was reported
 mirrored along the bottom edge. Before dragging lists and again before the check, the test reads
 the controls until each lies on a clickable view or Compose element the app laid out there
-(`FeatureScreen.controlsWhereLaidOut`, which prints how many reads it waited out); the free-area
+(`FeatureScreen.controlsWhereLaidOut`, which prints how many reads it waited out). The first read
+after a rotation must hold for 500 ms: the mirroring starts with the system's rotation animation,
+about 75 ms after the rotation on an Android 18 emulator, and lasts about a second, so a single
+early read passed and the bounds read after it were mirrored. This shows only with window animations
+on, as in `scripts/run-base-features.sh`; the connected Gradle run turns them off. The free-area
 check itself is unchanged, so a control the app really places under a bar still fails.
 A failure names every control outside the free area by its description, resource name or text and
 its class, with the iteration and rotation, and points to that step's screenshot, window dump and
@@ -739,7 +746,11 @@ python3 devices.py down
 second instrumentation entry targeting the **test APK itself**, not UniPad. Its process survives
 `am kill com.kimjisub.launchpad.dev`, so it can press Recents, select the retained task and verify
 cold application startup and restoration without starting another target instrumentation.
-Run on a borrowed, offline API 33+ phone in English, with no screen-lock PIN.
+Run on a borrowed API 33+ phone with no screen-lock PIN. The driver itself does not need airplane mode, so
+a phone connected by wireless ADB can run it with the focused commands below: debug builds send no
+Firebase reports and the pack is prepared on the device. The result records `airplane_mode`.
+`run-base-features.sh` still requires airplane mode for the whole preflight. The card is found by the
+task's name in the recent apps of the Pixel launcher and of Samsung's.
 
 `ProcessRecoverySetup` first prepares the existing `TestUniPack` silent fixture in normal target
 instrumentation. The independent driver is Java using platform accessibility/input APIs only:

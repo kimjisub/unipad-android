@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="folders_title">Pack များ</string>
+	<string name="folders_all">Pack အားလုံး</string>
+	<string name="folders_unfiled">မခွဲခြားရသေး</string>
+	<string name="folders_section">ဖိုဒါများ</string>
+	<string name="folders_create">ဖိုဒါ ဖန်တီးရန်</string>
+	<string name="folders_back">ဖိုဒါစာရင်း</string>
+	<string name="folders_empty">Pack မရှိသေးပါ</string>
+	<string name="folders_choose_packs">Pack ရွေးရန်</string>
+	<string name="folders_select_packs">Pack များ ရွေးချယ်ရန်</string>
+	<string name="folders_menu">ဖိုဒါ မီနူး</string>
+	<string name="folders_move">ဖိုဒါသို့ ရွှေ့ရန်</string>
+	<string name="folders_rename">အမည်ပြောင်းရန်</string>
+	<string name="folders_delete_only">ဖိုဒါကိုသာ ဖျက်ရန်</string>
+	<string name="folders_name">ဖိုဒါအမည်</string>
+	<string name="folders_save">သိမ်းရန်</string>
+	<string name="folders_create_confirm">ဖန်တီးရန်</string>
+	<string name="folders_name_taken">ဤအမည်ကို သုံးပြီးသားဖြစ်သည်။ အခြားအမည် ရွေးပါ။</string>
+	<string name="folders_current">လက်ရှိနေရာ</string>
+	<string name="folders_move_confirm">ရွှေ့ရန်</string>
+	<string name="folders_undo">ပြန်ပြင်ရန်</string>
+	<string name="folders_dismiss">ပိတ်ရန်</string>
+	<string name="folders_packs_kept">Pack များ ဆက်ရှိနေပါမည်</string>
+	<string name="folders_write_failed">ဖိုဒါ ပြောင်းလဲမှုကို မသိမ်းနိုင်ပါ</string>
+	<string name="folders_write_failed_text">Pack များနှင့် လက်ရှိ ခွဲခြားမှု မပြောင်းလဲပါ။</string>
+	<string name="folders_read_failed">ဖိုဒါ အချက်အလက်ကို မဖတ်နိုင်ပါ</string>
+	<string name="folders_read_failed_text">Pack များကို Pack အားလုံးမှ ဖွင့်နိုင်ပါသည်။</string>
+	<string name="folders_show_all">Pack အားလုံး ပြရန်</string>
+	<string name="folders_changed">စာရင်း ပြောင်းသွားပါပြီ</string>
+	<string name="folders_changed_text">Pack များနှင့် ဖိုဒါကို ပြန်ရွေးပါ။</string>
+	<string name="folders_select_again">ပြန်ရွေးရန်</string>
+	<string name="folders_show_unfiled">မခွဲခြားရသေးသည်များ ပြရန်</string>
+	<string name="folders_read_again">ဖိုဒါ အချက်အလက် ပြန်ဖတ်ရန်</string>
+	<string name="folders_imported">%1$s ထည့်သွင်းပြီးပါပြီ</string>
+	<string name="pack_files_deleted">Pack ဖိုင်များကို ဖျက်ပါမည်</string>
+	<string name="folders_deleted_empty">ဖိုဒါ ဖျက်ပြီးပါပြီ</string>
+	<string name="folders_destination">%1$s</string>
+	<string name="folders_destination_closed">%1$s</string>
+	<plurals name="folders_count">
+		<item quantity="other">%1$d ခု</item>
+	</plurals>
+	<plurals name="folders_packs">
+		<item quantity="other">Pack %1$d ခု</item>
+	</plurals>
+	<plurals name="folders_selected">
+		<item quantity="other">%1$d ခု ရွေးထားသည်</item>
+	</plurals>
+	<plurals name="folders_selected_packs">
+		<item quantity="other">ရွေးထားသော pack %1$d ခု</item>
+	</plurals>
+	<plurals name="folders_moved">
+		<item quantity="other">Pack %1$d ခုကို %2$s သို့ ရွှေ့ပြီးပါပြီ</item>
+	</plurals>
+	<plurals name="folders_deleted">
+		<item quantity="other">ဖိုဒါ ဖျက်ပြီးပါပြီ · Pack %1$d ခု မခွဲခြားရသေးတွင် ရှိသည်</item>
+	</plurals>
+	<plurals name="folders_restored">
+		<item quantity="other">Pack %1$d ခု ပြန်ယူပြီးပါပြီ</item>
+	</plurals>
+	<plurals name="folders_kept">
+		<item quantity="other">သီးခြားရွှေ့ထားသော %1$d ခု လက်ရှိဖိုဒါတွင် ကျန်သည်</item>
+	</plurals>
+	<plurals name="folders_unverified">
+		<item quantity="other">Pack %1$d ခုအတွက် ဖိုဒါ ပြန်ရွေးပါ</item>
+	</plurals>
+</resources>

@@ -18,6 +18,19 @@ class PackImportReport internal constructor(
 	/** The pack is installed in the workspace and its files were read. */
 	fun succeeded() = report(UsageResult.SUCCESS)
 
+	/**
+	 * A store pack is installed: which [edition], how long receiving took in total (waits and an edition
+	 * given up included) and, for a decoded edition, how long decoding took. Only the times' buckets are sent.
+	 */
+	fun succeeded(edition: PackEdition, receiveNanos: Long, decodeNanos: Long?) = report(
+		UsageResult.SUCCESS,
+		details = buildMap {
+			put(UsageParam.EDITION, edition.value)
+			put(UsageParam.RECEIVE_BUCKET, DurationBucket.label(receiveNanos))
+			decodeNanos?.let { put(UsageParam.DECODE_BUCKET, DurationBucket.label(it)) }
+		},
+	)
+
 	fun cancelled() = report(UsageResult.CANCELLED)
 
 	fun failed(errorType: UsageErrorType) = report(UsageResult.FAILURE, errorType)
@@ -27,13 +40,14 @@ class PackImportReport internal constructor(
 		if (error is CancellationException) cancelled() else failed(UsageErrorType.classify(error, stage))
 	}
 
-	private fun report(result: UsageResult, errorType: UsageErrorType? = null) {
+	private fun report(result: UsageResult, errorType: UsageErrorType? = null, details: Map<String, String> = emptyMap()) {
 		if (!reported.compareAndSet(false, true)) return
 		val parameters = mutableMapOf(
 			UsageParam.RESULT to result.value,
 			UsageParam.IMPORT_SOURCE to source.value,
 		)
 		errorType?.let { parameters[UsageParam.ERROR_TYPE] = it.value }
+		parameters += details
 		log(UsageEvent.PACK_IMPORT, parameters)
 	}
 }

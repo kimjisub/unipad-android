@@ -225,8 +225,8 @@
 	<string name="cd_youtube">YouTube</string>
 	<string name="cd_website">Website</string>
 	<string name="cd_bookmark">Bookmark</string>
-	<string name="cd_more">More options</string>
-	<string name="cd_delete">Delete</string>
+	<string name="cd_more">Pack menu</string>
+	<string name="cd_delete">Delete pack</string>
 	<string name="cd_logo">UniPad Logo</string>
 	<string name="cd_autoplay_prev">Previous</string>
 	<string name="cd_autoplay_play">Play</string>
@@ -299,7 +299,6 @@
 	<string name="backup_recovery_later">Later</string>
 
 	<!--Format-->
-	<string name="download_progress_format">%1$d%%\n%2$s / %3$s MB</string>
 
 	<!-- Approved English/Korean copy; other locales intentionally use the English fallback. -->
 	<string name="midi_dual_pad_mode" tools:ignore="MissingTranslation">Dual Pad Mode</string>

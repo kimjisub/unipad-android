@@ -106,3 +106,40 @@ private val readBuffer = object : ThreadLocal<ByteArray>() {
 
 /** Rates the platform decoder was compared at on devices; any other rate keeps going through it. */
 private val SAMPLE_RATES = setOf(8_000, 11_025, 16_000, 22_050, 24_000, 32_000, 44_100, 48_000, 88_200, 96_000)
+
+/**
+ * Writes [audio] as a 16-bit PCM WAVE file in the one layout [readPcm16Wave] reads directly: a 16-byte
+ * format chunk followed by the data chunk. Only the first [DecodedAudio.numFrames] frames are written;
+ * a decoder's buffer can be longer.
+ */
+internal fun writePcm16Wave(file: File, audio: DecodedAudio) {
+	require(audio.channels in 1..2 && audio.sampleRate > 0 && audio.numFrames > 0)
+	val samples = audio.numFrames.toLong() * audio.channels
+	require(samples <= audio.pcm.size)
+	val dataBytes = samples * 2
+	if (dataBytes + WAVE_HEADER_BYTES - 8 > 0xffffffffL) throw IOException("Too long for a WAVE file: ${file.name}")
+	val header = ByteBuffer.allocate(WAVE_HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN).apply {
+		put("RIFF".toByteArray(Charsets.US_ASCII)).putInt((dataBytes + WAVE_HEADER_BYTES - 8).toInt())
+		put("WAVE".toByteArray(Charsets.US_ASCII))
+		put("fmt ".toByteArray(Charsets.US_ASCII)).putInt(16)
+		putShort(1).putShort(audio.channels.toShort()).putInt(audio.sampleRate)
+		putInt(audio.sampleRate * audio.channels * 2).putShort((audio.channels * 2).toShort()).putShort(16)
+		put("data".toByteArray(Charsets.US_ASCII)).putInt(dataBytes.toInt())
+	}
+	java.io.FileOutputStream(file).use { out ->
+		out.write(header.array())
+		val chunk = readBuffer.get()!!
+		val view = ByteBuffer.wrap(chunk).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+		var written = 0
+		val total = samples.toInt()
+		while (written < total) {
+			val count = minOf(READ_CHUNK / 2, total - written)
+			view.clear()
+			view.put(audio.pcm, written, count)
+			out.write(chunk, 0, count * 2)
+			written += count
+		}
+	}
+}
+
+private const val WAVE_HEADER_BYTES = 44

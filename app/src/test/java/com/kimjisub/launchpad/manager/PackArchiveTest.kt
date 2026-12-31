@@ -1,7 +1,9 @@
 package com.kimjisub.launchpad.manager
 
+import com.kimjisub.launchpad.analytics.UsageErrorType
 import com.kimjisub.launchpad.unipack.UniPackFolder
 import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.exception.ZipException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -12,6 +14,8 @@ import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.charset.Charset
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.zip.CRC32
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -70,21 +74,85 @@ class PackArchiveTest {
 		assertEquals(1, pack.soundCount)
 	}
 
-	private fun unicodePathArchive(path: String, validChecksum: Boolean = true, version: Byte = 1): File {
+	private fun unicodePathArchive(
+		path: String, validChecksum: Boolean = true, version: Byte = 1, utf8Flag: Boolean = false,
+	): File = unicodePathArchive(path.toByteArray(Charsets.UTF_8), validChecksum, version, utf8Flag)
+
+	private fun unicodePathArchive(
+		name: ByteArray, validChecksum: Boolean = true, version: Byte = 1, utf8Flag: Boolean = false,
+	): File {
 		val original = "sounds/legacy.wav"
-		val checksum = CRC32().apply { update(original.toByteArray()) }.value
-		val name = path.toByteArray(Charsets.UTF_8)
-		val extra = ByteBuffer.allocate(9 + name.size).order(ByteOrder.LITTLE_ENDIAN)
-			.putShort(0x7075.toShort()).putShort((5 + name.size).toShort()).put(version)
-			.putInt((if (validChecksum) checksum else checksum + 1).toInt()).put(name).array()
+		val extra = unicodePathField(original, name, validChecksum, version)
 		val bytes = ByteArrayOutputStream().also { out ->
-			ZipOutputStream(out, Charsets.ISO_8859_1).use { zip ->
+			ZipOutputStream(out, if (utf8Flag) Charsets.UTF_8 else Charsets.ISO_8859_1).use { zip ->
 				zip.putNextEntry(ZipEntry(original).apply { this.extra = extra })
 				zip.write("sound".toByteArray())
 				zip.closeEntry()
 			}
 		}.toByteArray()
 		return tmp.newFile().apply { writeBytes(bytes) }
+	}
+
+	/** An Info-ZIP Unicode path extra field giving the entry stored as [original] the name [path]. */
+	private fun unicodePathField(original: String, path: ByteArray, validChecksum: Boolean = true, version: Byte = 1): ByteArray {
+		val checksum = CRC32().apply { update(original.toByteArray()) }.value
+		return ByteBuffer.allocate(9 + path.size).order(ByteOrder.LITTLE_ENDIAN)
+			.putShort(0x7075.toShort()).putShort((5 + path.size).toShort()).put(version)
+			.putInt((if (validChecksum) checksum else checksum + 1).toInt()).put(path).array()
+	}
+
+	/**
+	 * Two entries, holding "AAA" and "BBB", both stored under the name [SHARED_NAME] and told apart
+	 * only by [unicodePaths]. java.util.zip refuses a repeated name, so they are renamed once written.
+	 */
+	private fun sharedNameArchive(unicodePaths: List<String>?, utf8Flag: Boolean): File {
+		val written = listOf("sounds/A.wav", "sounds/B.wav")
+		val bytes = ByteArrayOutputStream().also { out ->
+			ZipOutputStream(out, if (utf8Flag) Charsets.UTF_8 else Charsets.ISO_8859_1).use { zip ->
+				written.forEachIndexed { index, name ->
+					zip.putNextEntry(ZipEntry(name).apply {
+						unicodePaths?.let { extra = unicodePathField(SHARED_NAME, it[index].toByteArray()) }
+					})
+					zip.write(listOf("AAA", "BBB")[index].toByteArray())
+					zip.closeEntry()
+				}
+			}
+		}.toByteArray()
+		for (name in written) replaceAll(bytes, name, SHARED_NAME)
+		return tmp.newFile().apply { writeBytes(bytes) }
+	}
+
+	/** Overwrites every [from] in [bytes] with [to], which has the same length; returns how many there were. */
+	private fun replaceAll(bytes: ByteArray, from: String, to: String): Int {
+		val text = String(bytes, Charsets.ISO_8859_1)
+		val found = Regex.fromLiteral(from).findAll(text).map { it.range.first }.toList()
+		for (at in found) to.toByteArray(Charsets.ISO_8859_1).copyInto(bytes, at)
+		return found.size
+	}
+
+	/** A zip of an uncompressed `first.wav` and then `second.wav`, holding [second]. */
+	private fun storedArchive(second: String): ByteArray = ByteArrayOutputStream().also { out ->
+		ZipOutputStream(out).use { zip ->
+			for ((name, text) in listOf("first.wav" to "first", "second.wav" to second)) {
+				zip.putNextEntry(ZipEntry(name).apply {
+					method = ZipEntry.STORED
+					size = text.length.toLong()
+					crc = CRC32().apply { update(text.toByteArray()) }.value
+				})
+				zip.write(text.toByteArray())
+				zip.closeEntry()
+			}
+		}
+	}.toByteArray()
+
+	/** Extracting [bytes] fails as an unreadable archive and leaves only the file before the bad entry. */
+	private fun assertCorrupt(bytes: ByteArray): ZipException {
+		val dir = tmp.newFolder()
+		val archive = tmp.newFile().apply { writeBytes(bytes) }
+		val error = assertThrows(ZipException::class.java) { PackArchive.extract(archive, dir) }
+		assertEquals(UsageErrorType.CORRUPT_ARCHIVE, UsageErrorType.classify(error))
+		assertEquals(listOf("first.wav"), dir.list()!!.toList())
+		return error
 	}
 
 	@Test fun siblingPacksAtDifferentDepthsHaveAnExplicitReason() {
@@ -310,8 +378,41 @@ class PackArchiveTest {
 	}
 
 	@Test
+	fun unicodePathExtraField_namesTheSoundOfAnEntryWithTheUtf8Flag() {
+		val archive = unicodePathArchive("sounds/caf\u00e9.wav", utf8Flag = true)
+		assertEquals(true, ZipFile(archive).use { it.fileHeaders.single().isFileNameUTF8Encoded })
+		val dir = extracted(archive)
+		assertFalse(File(dir, "sounds/legacy.wav").exists())
+		File(dir, "info").writeText(packFiles.getValue("info")!!)
+		File(dir, "keySound").writeText("1 1 1 caf\u00e9.wav\n")
+		val pack = UniPackFolder(dir).load().loadDetail()
+		assertNull(pack.errorDetail)
+		assertEquals("sound", pack.soundTable!![0][0][0]!!.first().file.readText())
+	}
+
+	@Test
 	fun invalidUnicodePathChecksum_usesTheOriginalName() {
-		assertEquals("sound", File(extracted(unicodePathArchive("sounds/other.wav", false)), "sounds/legacy.wav").readText())
+		for (utf8Flag in listOf(false, true)) {
+			val archive = unicodePathArchive("sounds/other.wav", validChecksum = false, utf8Flag = utf8Flag)
+			assertEquals("sound", File(extracted(archive), "sounds/legacy.wav").readText())
+		}
+	}
+
+	@Test
+	fun unicodePathThatIsNotUtf8_usesTheOriginalName() {
+		val name = "sounds/caf\u00e9.wav".toByteArray(Charsets.ISO_8859_1)
+		for (utf8Flag in listOf(false, true)) {
+			val archive = unicodePathArchive(name, utf8Flag = utf8Flag)
+			assertEquals("sound", File(extracted(archive), "sounds/legacy.wav").readText())
+		}
+	}
+
+	@Test
+	fun unicodePathThatNamesNoFile_usesTheOriginalName() {
+		for (name in listOf("", "/", "./", "sounds/a\u0000.wav")) for (utf8Flag in listOf(false, true)) {
+			val archive = unicodePathArchive(name, utf8Flag = utf8Flag)
+			assertEquals("sound", File(extracted(archive), "sounds/legacy.wav").readText())
+		}
 	}
 
 	@Test
@@ -321,7 +422,70 @@ class PackArchiveTest {
 
 	@Test
 	fun unicodePathOutsideTheFolder_isRefused() {
-		assertThrows(Exception::class.java) { extracted(unicodePathArchive("../escaped")) }
+		for (utf8Flag in listOf(false, true)) {
+			assertThrows(Exception::class.java) { extracted(unicodePathArchive("../escaped", utf8Flag = utf8Flag)) }
+		}
+	}
+
+	@Test
+	fun entriesStoredUnderOneName_eachKeepTheirOwnSound() {
+		for (utf8Flag in listOf(false, true)) {
+			val archive = sharedNameArchive(listOf("sounds/first.wav", "sounds/second.wav"), utf8Flag)
+			assertEquals(listOf(SHARED_NAME, SHARED_NAME), ZipFile(archive).use { zip -> zip.fileHeaders.map { it.fileName } })
+			val dir = extracted(archive)
+			File(dir, "info").writeText(packFiles.getValue("info")!!)
+			File(dir, "keySound").writeText("1 1 1 first.wav\n1 1 2 second.wav\n")
+			val pack = UniPackFolder(dir).load().loadDetail()
+			assertNull(pack.errorDetail)
+			assertEquals("first=AAA second=BBB", (0..1).joinToString(" ") {
+				val file = pack.soundTable!![0][0][it]!!.first().file
+				"${file.nameWithoutExtension}=${file.readText()}"
+			})
+		}
+	}
+
+	/** Nothing tells such entries apart, so one file is left: the last, as unzip tools that overwrite leave. */
+	@Test
+	fun entriesWithNothingButOneName_leaveTheLast() {
+		val dir = extracted(sharedNameArchive(unicodePaths = null, utf8Flag = true))
+		assertEquals(mapOf("x.wav" to "BBB"), File(dir, "sounds").listFiles()!!.associate { it.name to it.readText() })
+	}
+
+	@Test
+	fun extractedFiles_keepTheirModificationTime() {
+		// ZIP keeps local time in steps of two seconds.
+		val time = LocalDateTime.of(2015, 3, 4, 5, 6, 8).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+		val archive = tmp.newFile()
+		ZipOutputStream(archive.outputStream()).use { zip ->
+			zip.putNextEntry(ZipEntry("info").apply { this.time = time })
+			zip.write("title=Pack".toByteArray())
+			zip.closeEntry()
+		}
+		assertEquals(time, File(extracted(archive), "info").lastModified())
+	}
+
+	@Test
+	fun anEntryWhoseDataDoesNotMatchItsChecksum_isRefusedAndLeavesNoFile() {
+		val bytes = storedArchive("original")
+		assertEquals(1, replaceAll(bytes, "original", "0riginal"))
+		assertEquals(ZipException.Type.CHECKSUM_MISMATCH, assertCorrupt(bytes).type)
+	}
+
+	@Test
+	fun anEntryWhoseCompressedDataIsDamaged_isRefusedAndLeavesNoFile() {
+		val bytes = zip(Charsets.UTF_8, linkedMapOf("first.wav" to "first", "second.wav" to "second".repeat(100))).readBytes()
+		val body = String(bytes, Charsets.ISO_8859_1).indexOf("second.wav") + "second.wav".length
+		bytes[body] = 0xFF.toByte() // A deflate block of the reserved type.
+		assertCorrupt(bytes)
+	}
+
+	/** The closing directory points at an entry of another name, so whose data it is cannot be known. */
+	@Test
+	fun anEntryWhoseTwoHeadersDisagreeOnItsName_isRefused() {
+		val bytes = storedArchive("second")
+		val local = String(bytes, Charsets.ISO_8859_1).indexOf("second.wav")
+		"SECOND.wav".toByteArray().copyInto(bytes, local)
+		assertCorrupt(bytes)
 	}
 
 	@Test
@@ -367,5 +531,9 @@ class PackArchiveTest {
 			PackArchive.extract(zip(Charsets.UTF_8, mapOf("../escaped/" to null)), destination)
 		}
 		assertFalse(File(parent, "escaped").exists())
+	}
+
+	private companion object {
+		const val SHARED_NAME = "sounds/x.wav"
 	}
 }

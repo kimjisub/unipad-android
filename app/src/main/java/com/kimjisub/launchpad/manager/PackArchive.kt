@@ -2,16 +2,19 @@ package com.kimjisub.launchpad.manager
 
 import com.kimjisub.launchpad.unipack.LegacyText
 import net.lingala.zip4j.ZipFile
+import net.lingala.zip4j.exception.ZipException
+import net.lingala.zip4j.io.inputstream.ZipInputStream
 import net.lingala.zip4j.io.outputstream.ZipOutputStream
 import net.lingala.zip4j.model.FileHeader
-import net.lingala.zip4j.model.UnzipParameters
 import net.lingala.zip4j.model.ZipParameters
 import net.lingala.zip4j.model.enums.CompressionMethod
+import net.lingala.zip4j.util.UnzipUtil
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.charset.CharacterCodingException
 import java.util.zip.CRC32
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 
@@ -20,6 +23,9 @@ object PackArchive {
 	class MultiplePacksException : IOException("Archive contains multiple packs")
 
 	private const val COPY_BUFFER_SIZE = 64 * 1024
+
+	/** The bit of an entry's last external attribute byte that zip4j takes for a symbolic link. */
+	private const val SYMBOLIC_LINK_BIT = 0x20
 
 	/**
 	 * Writes [folder] into a new [archive] with the folder's name as the entries' root, as zip4j's
@@ -61,9 +67,9 @@ object PackArchive {
 	 * Archives zipped on Korean Windows store names in CP949 without the UTF-8 flag, which zip4j read
 	 * as CP437, so a sound named in Korean was not found under the name keySound gives it.
 	 *
-	 * zip4j decodes every name with one charset and checks each entry against its central directory
-	 * name, so names are read as ISO-8859-1, which keeps each byte as one char, and decoded names are
-	 * retained alongside portable aliases when shared storage would merge two entries.
+	 * zip4j decodes every name with one charset, so names are read as ISO-8859-1, which keeps each
+	 * byte as one char, and decoded names are retained alongside portable aliases when shared storage
+	 * would merge two entries.
 	 *
 	 * A backup may hold any folder, so restoring one passes false for [singlePack].
 	 */
@@ -71,7 +77,6 @@ object PackArchive {
 		val root = destination.canonicalFile
 		ZipFile(archive).use { zip ->
 			zip.charset = Charsets.ISO_8859_1
-			val parameters = UnzipParameters().apply { isExtractSymbolicLinks = false }
 			// Allocate names before touching disk, even on case-sensitive storage: the installed
 			// folder must also survive a later copy to FUSE or an SD card.
 			val tree = Node("")
@@ -97,7 +102,7 @@ object PackArchive {
 				}
 			}
 			if (singlePack) rejectMultiplePacks(tree)
-			extractChildren(zip, tree, root, root, parameters, beforeFile)
+			extractChildren(archive, tree, root, beforeFile)
 		}
 	}
 
@@ -124,11 +129,10 @@ object PackArchive {
 		}
 	}
 
-	private fun extractChildren(
-		zip: ZipFile, node: Node, dir: File, root: File, parameters: UnzipParameters, beforeFile: () -> Unit,
-	) {
+	private fun extractChildren(archive: File, tree: Node, root: File, beforeFile: () -> Unit) {
+		val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
 		val pending = ArrayDeque<Pair<Node, File>>()
-		pending.addLast(node to dir)
+		pending.addLast(tree to root)
 		while (pending.isNotEmpty()) {
 			val (current, folder) = pending.removeLast()
 			if (!folder.isDirectory && !folder.mkdirs()) throw IOException("Could not create $folder")
@@ -141,16 +145,65 @@ object PackArchive {
 				if (header == null || header.isDirectory) pending.addLast(child to target)
 				else {
 					beforeFile()
-					zip.extractFile(header, root.path, File(folder, stored).relativeTo(root).invariantSeparatorsPath, parameters)
+					if (!isSymbolicLink(header)) extractFile(archive, header, target, buffer)
 				}
 			}
 			allocation.manifest?.let { PackFileNames.write(folder, it) }
 		}
 	}
 
-	/** A Unicode path is authoritative only when its version and original-name checksum match. */
+	private fun isSymbolicLink(header: FileHeader): Boolean {
+		val attributes = header.externalFileAttributes ?: return false
+		return attributes.size >= 4 && attributes[3].toInt() and SYMBOLIC_LINK_BIT != 0
+	}
+
+	/**
+	 * Writes the entry [header] stands for to [target], or throws and leaves no file. zip4j's own
+	 * `extractFile` looks the entry up again by name, which gives every entry sharing a stored name
+	 * the first one's data, so the entry is read here from the place its header gives.
+	 *
+	 * Every failure is zip4j's exception, as it is there: that is how a damaged archive is told from
+	 * a file that could not be opened.
+	 */
+	private fun extractFile(archive: File, header: FileHeader, target: File, buffer: ByteArray) {
+		try {
+			FileInputStream(archive).use { input ->
+				input.channel.position(header.offsetLocalHeader)
+				ZipInputStream(input, Charsets.ISO_8859_1).use { entry ->
+					if (entry.getNextEntry(header, false)?.fileName != header.fileName)
+						throw ZipException("No local header matches ${header.fileName}")
+					writeFile(entry, target, buffer)
+				}
+			}
+		} catch (e: ZipException) {
+			throw e
+		} catch (e: Exception) {
+			throw ZipException(e)
+		}
+		UnzipUtil.applyFileAttributes(header, target)
+	}
+
+	/** Reads [entry] to its end, where its checksum is verified. */
+	private fun writeFile(entry: ZipInputStream, target: File, buffer: ByteArray) {
+		try {
+			target.outputStream().use { output ->
+				while (true) {
+					val count = entry.read(buffer)
+					if (count < 0) break
+					output.write(buffer, 0, count)
+				}
+			}
+		} catch (e: Exception) {
+			target.delete()
+			throw e
+		}
+	}
+
+	/**
+	 * A Unicode path is authoritative only when its version and original-name checksum match,
+	 * whether or not the entry also carries the UTF-8 flag.
+	 */
 	private fun unicodePath(header: FileHeader, rawName: ByteArray): String? {
-		if (header.isFileNameUTF8Encoded) return null
 		val checksum = CRC32().apply { update(rawName) }.value
 		for (extra in header.extraDataRecords.orEmpty()) {
 			if (extra.header != 0x7075L) continue
@@ -159,7 +212,10 @@ object PackArchive {
 			val storedChecksum = ByteBuffer.wrap(data, 1, 4).order(ByteOrder.LITTLE_ENDIAN).int.toLong() and 0xffffffffL
 			if (storedChecksum != checksum) continue
 			try {
-				return Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data, 5, data.size - 5)).toString()
+				val name = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(data, 5, data.size - 5)).toString()
+				// A field that names nothing, or no file can have, falls back too. One that points
+				// outside the pack is returned, so that extraction refuses it.
+				if ('\u0000' !in name && name.split('/', '\\').any { it.isNotEmpty() && it != "." }) return name
 			} catch (_: CharacterCodingException) {
 				// Invalid extra data falls back to the ordinary entry name.
 			}
