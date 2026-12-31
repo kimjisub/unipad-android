@@ -11,6 +11,7 @@ import com.kimjisub.launchpad.diagnostics.BackgroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.ForegroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.InstallSource
 import com.kimjisub.launchpad.diagnostics.ProcessStartRecorder
+import com.kimjisub.launchpad.diagnostics.StoreDownloadRecorder
 import com.kimjisub.launchpad.diagnostics.SystemExitReporter
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.PreferenceFirstPlayGuideStore
@@ -86,7 +87,14 @@ class BaseApplication : Application() {
 		}
 		// Resume completed-store receipts when a screen opens, including after process death.
 		GlobalContext.get().get<StoreDownloadAccounting>()
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) recordDownloadsLeftRunning()
 		clearPackStagingLeftovers()
+	}
+
+	/** Android reports why a process ended from Android 11 on. */
+	private fun recordDownloadsLeftRunning() {
+		val downloads = GlobalContext.get().get<StoreDownloadRecorder>()
+		ioScope.launch { AppVisibility.process.foreground.collect { if (!it) downloads.left() } }
 	}
 
 	/**

@@ -7,6 +7,7 @@ import com.kimjisub.launchpad.analytics.UsageEventSink
 import com.kimjisub.launchpad.db.AppDatabase
 import com.kimjisub.launchpad.db.repository.UnipackRepository
 import com.kimjisub.launchpad.diagnostics.PlayCrashKeys
+import com.kimjisub.launchpad.diagnostics.StoreDownloadRecorder
 import com.kimjisub.launchpad.folders.PackFolderStore
 import com.kimjisub.launchpad.folders.StoragePackIdentity
 import com.kimjisub.launchpad.manager.FirstPlayGuide
@@ -24,6 +25,7 @@ import java.io.File
 val appModule = module {
 	factory<StoreCatalog> { FirebaseStoreCatalog() }
 	single { StoreDownloadAccounting(get<android.content.Context>()) }
+	single { StoreDownloadRecorder(get()) }
 
 	single {
 		val db = AppDatabase.getInstance(get())

@@ -43,6 +43,7 @@ internal object SystemExitReporter {
 		val background = BackgroundScreenRecorder.read(preferences)
 		val foreground = ForegroundScreenRecorder.read(preferences)
 		val transfer = TransferProgressRecorder.read(preferences)
+		val downloads = StoreDownloadRecorder.read(preferences)
 		val marks = ProcessStartRecorder.read(preferences)
 		val starts = if (batch.reports.isNotEmpty() && marks.isNotEmpty() && hasStartHistory(sdkInt))
 			processStarts(manager, sdkInt) else emptyList()
@@ -52,8 +53,8 @@ internal object SystemExitReporter {
 				nativeTrace(records[history.indexOfFirst { it === exit }], sdkInt) else null
 			val start = SystemExitPolicy.startOf(exit, history, marks, starts, pid, currentBoot)
 			val keys = keysFor(exit, lmkSupported, SystemExitPolicy.backgroundScreenAt(exit, background),
-				SystemExitPolicy.foregroundScreenAt(exit, foreground), SystemExitPolicy.transferAt(exit, transfer), nativeTrace,
-				start)
+				SystemExitPolicy.foregroundScreenAt(exit, foreground), SystemExitPolicy.transferAt(exit, transfer),
+				SystemExitPolicy.storeDownloadsAt(exit, downloads), nativeTrace, start)
 			crashlytics.recordException(exceptionFor(exit), keys)
 			Log.d(TAG, "Recorded system exit reason=${exit.reason} timestamp=${exit.timestamp}" +
 				(nativeTrace?.let { " native=$it" } ?: "") +
@@ -61,9 +62,10 @@ internal object SystemExitReporter {
 		}
 		preferences.edit(commit = true) {
 			putLong(CHECKPOINT, batch.checkpoint)
-			// An earlier process's transfer record has now described its exit, and a later process
-			// may be given the same pid; a transfer is not running before this process starts one.
+			// An earlier process's transfer or download record has now described its exit, and a later process
+			// may be given the same pid; neither is running before this process starts one.
 			if (transfer != null && transfer.pid != pid) TransferProgressRecorder.clear(this)
+			if (downloads != null && downloads.pid != pid) StoreDownloadRecorder.clear(this)
 		}
 	}
 
@@ -105,6 +107,7 @@ internal object SystemExitReporter {
 		background: BackgroundScreen?,
 		foreground: ForegroundScreen?,
 		transfer: TransferProgress?,
+		downloads: StoreDownloads?,
 		nativeTrace: NativeCrashTrace?,
 		start: ExitStart?,
 	) = CustomKeysAndValues.Builder()
@@ -137,6 +140,7 @@ internal object SystemExitReporter {
 				putInt("exit_transfer_done", it.done)
 				putInt("exit_transfer_total", it.total)
 			}
+			downloads?.let { putInt("exit_store_downloads", it.running) }
 			start?.let {
 				putString("exit_start_reason", SystemExitPolicy.startReason(it.start.reason))
 				putString("exit_start_state", SystemExitPolicy.startState(it.start.state))

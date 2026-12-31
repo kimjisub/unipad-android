@@ -62,6 +62,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.snackbar.Snackbar
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.network.StoreCatalog
+import com.kimjisub.launchpad.diagnostics.StoreDownloadRecorder
 import com.kimjisub.launchpad.network.accounting.StoreDownloadAccounting
 import com.kimjisub.launchpad.network.fb.StoreVO
 import com.kimjisub.launchpad.tool.splitties.browse
@@ -117,8 +118,9 @@ class StoreItemState(
 class FBStoreActivity : BaseActivity() {
 	private val catalog: StoreCatalog by inject()
 	private val accounting: StoreDownloadAccounting by inject()
+	private val downloads: StoreDownloadRecorder by inject()
 	private val store: StoreViewModel by lazy {
-		ViewModelProvider(this, StoreViewModel.Factory(application, catalog, accounting, ws, p, usageAnalytics))[StoreViewModel::class.java]
+		ViewModelProvider(this, StoreViewModel.Factory(application, catalog, accounting, ws, p, usageAnalytics, downloads))[StoreViewModel::class.java]
 	}
 	private val notificationPermission = NotificationPermissionAsker(this)
 

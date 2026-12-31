@@ -9,6 +9,7 @@ import com.google.gson.JsonParseException
 import com.kimjisub.launchpad.api.file.FileApi
 import com.kimjisub.launchpad.tool.Log
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.logging.HttpLoggingInterceptor
 import okhttp3.logging.HttpLoggingInterceptor.Level
 import retrofit2.Retrofit
@@ -56,6 +57,10 @@ object BaseApiService {
 		// okio.Segment during UniPackDownloader).
 		httpLoggingInterceptor.level = Level.HEADERS
 		OkHttpClient.Builder()
+			// Only packs come this way, one file per connection. OkHttp reads an HTTP/2 connection the moment
+			// bytes arrive, which alone uses more CPU than Android allows an app that left the screen; over
+			// HTTP/1.1 they wait until the download reads them.
+			.protocols(listOf(Protocol.HTTP_1_1))
 			.connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
 			.readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
 			.writeTimeout(60, java.util.concurrent.TimeUnit.SECONDS)

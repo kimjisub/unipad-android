@@ -67,10 +67,11 @@ class SystemExitReporterTest {
 		every { preferences.contains(match { it != "last_processed_timestamp" }) } answers { firstArg<String>() in foreground }
 		every { preferences.getString("foreground_screen", null) } answers { foreground["foreground_screen"] as String? }
 		every { preferences.getBoolean("foreground_pack_open", false) } answers { foreground["foreground_pack_open"] as Boolean? ?: false }
-		for (key in listOf("foreground_since", "process_started_at", "transfer_since")) {
+		for (key in listOf("foreground_since", "process_started_at", "transfer_since", "store_downloads_since")) {
 			every { preferences.getLong(key, 0) } answers { foreground[key] as Long? ?: 0L }
 		}
-		for (key in listOf("foreground_pid", "process_started_pid", "transfer_done", "transfer_total", "transfer_pid")) {
+		for (key in listOf("foreground_pid", "process_started_pid", "transfer_done", "transfer_total", "transfer_pid",
+			"store_downloads_running", "store_downloads_pid")) {
 			every { preferences.getInt(key, 0) } answers { foreground[key] as Int? ?: 0 }
 		}
 		every { preferences.edit() } returns editor
@@ -306,6 +307,28 @@ class SystemExitReporterTest {
 		checkpoint = 10
 		SystemExitReporter.collect(context, pid = EXIT_PID + 1)
 		assertFalse("exit_transfer_done" in keys.captured.values())
+	}
+
+	@Test fun anExitDuringStoreDownloadsCarriesTheirCountUntilAnotherProcessReportedIt() {
+		val record = mapOf("store_downloads_running" to 2, "store_downloads_since" to 12L, "store_downloads_pid" to EXIT_PID)
+		history = listOf(exit(9, 20, "excessive cpu 79100 during 300000 dur=779000 limit=10", importance = 400))
+		val keys = slot<CustomKeysAndValues>()
+		every { crashlytics.recordException(any<Throwable>(), capture(keys)) } returns Unit
+		fun collect(pid: Int): Map<String, String> {
+			checkpoint = 10
+			SystemExitReporter.collect(context, pid = pid)
+			return keys.captured.values()
+		}
+		assertFalse("exit_store_downloads" in collect(EXIT_PID + 1))
+
+		foreground.putAll(record)
+		// The process that left the downloads still runs: its record stays.
+		collect(EXIT_PID)
+		assertEquals(record, foreground.filterKeys { it.startsWith("store_downloads_") })
+
+		assertEquals("2", collect(EXIT_PID + 1)["exit_store_downloads"])
+		assertEquals(emptyMap<String, Any>(), foreground.filterKeys { it.startsWith("store_downloads_") })
+		assertFalse("exit_store_downloads" in collect(EXIT_PID + 1))
 	}
 
 	private fun savedForeground() {

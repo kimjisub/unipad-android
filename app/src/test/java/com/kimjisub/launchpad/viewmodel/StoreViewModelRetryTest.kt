@@ -41,7 +41,7 @@ class StoreViewModelRetryTest {
         Dispatchers.setMain(StandardTestDispatcher(scheduler))
         coEvery { workspace.getUnipacks() } returns emptyList()
         vm = StoreViewModel(mockk<Application>(relaxed = true), catalog, mockk(relaxed = true),
-            workspace, mockk(relaxed = true), mockk(relaxed = true))
+            workspace, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
         owner.put("store", vm)
     }
 

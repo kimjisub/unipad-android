@@ -30,6 +30,9 @@ internal data class BackgroundScreen(
  */
 internal data class TransferProgress(val done: Int, val total: Int, val since: Long, val pid: Int)
 
+/** How many store downloads were running after the app left the screen; see [StoreDownloadRecorder]. */
+internal data class StoreDownloads(val running: Int, val since: Long, val pid: Int)
+
 /** The latest resumed screen and the start of its process, persisted independently of background state. */
 internal data class ForegroundScreen(
 	val screen: String, val packOpen: Boolean, val since: Long, val pid: Int, val processStartedAt: Long,
@@ -124,6 +127,10 @@ internal object SystemExitPolicy {
 
 	/** A transfer's progress describes the exit under the same rule as [backgroundScreenAt]. */
 	fun transferAt(exit: SystemExit, record: TransferProgress?): TransferProgress? =
+		record?.takeIf { leftBefore(exit, it.pid, it.since) }
+
+	/** Store downloads describe the exit under the same rule as [backgroundScreenAt]. */
+	fun storeDownloadsAt(exit: SystemExit, record: StoreDownloads?): StoreDownloads? =
 		record?.takeIf { leftBefore(exit, it.pid, it.since) }
 
 	private fun leftBefore(exit: SystemExit, pid: Int, since: Long) =

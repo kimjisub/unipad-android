@@ -12,6 +12,7 @@ import com.kimjisub.launchpad.analytics.PackImportReport
 import com.kimjisub.launchpad.analytics.PackImportSource
 import com.kimjisub.launchpad.analytics.UsageAnalytics
 import com.kimjisub.launchpad.api.file.FileApi
+import com.kimjisub.launchpad.diagnostics.StoreDownloadRecorder
 import com.kimjisub.launchpad.unipack.UniPack
 import io.mockk.every
 import io.mockk.mockk
@@ -24,6 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
@@ -180,6 +183,8 @@ class PackInstallTestEnv {
 		onPlaced: (File) -> Unit = {},
 		// Still by default, so a busy machine does not change the reported duration bucket.
 		nanoTime: () -> Long = { 0L },
+		downloads: StoreDownloadRecorder? = null,
+		appVisible: StateFlow<Boolean> = MutableStateFlow(true),
 	): CoroutineScope {
 		val scope = CoroutineScope(SupervisorJob())
 		UniPackDownloader(
@@ -197,6 +202,8 @@ class PackInstallTestEnv {
 			expandEdition = expandEdition,
 			onPlaced = onPlaced,
 			nanoTime = nanoTime,
+			downloads = downloads,
+			appVisible = appVisible,
 		)
 		return scope
 	}
@@ -278,6 +285,11 @@ class PackInstallTestEnv {
 
 		fun open(body: ByteArray) {
 			response.complete { success(body.toResponseBody()) }
+		}
+
+		/** The body is [length] bytes read from [source] as the download asks for them. */
+		fun openFrom(source: Source, length: Long) {
+			response.complete { success(source.buffer().asResponseBody(null, length)) }
 		}
 
 		private fun success(body: ResponseBody): Response<ResponseBody> {
