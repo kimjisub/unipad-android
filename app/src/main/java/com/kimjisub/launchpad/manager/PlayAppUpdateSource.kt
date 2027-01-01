@@ -2,7 +2,6 @@ package com.kimjisub.launchpad.manager
 
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
-import com.google.android.gms.tasks.Task
 import com.google.android.play.core.appupdate.AppUpdateInfo
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateOptions
@@ -13,9 +12,7 @@ import com.google.android.play.core.install.model.InstallErrorCode
 import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
 import com.kimjisub.launchpad.tool.Log
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
+import com.kimjisub.launchpad.tool.await
 
 /** Google Play's in-app update, flexible type only: Play downloads while the app stays usable. */
 class PlayAppUpdateSource(
@@ -88,17 +85,6 @@ class PlayAppUpdateSource(
 
 	private fun fraction(done: Long, total: Long): Float? =
 		if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
-
-	private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
-		addOnCompleteListener { task ->
-			val error = task.exception
-			when {
-				error != null -> continuation.resumeWithException(error)
-				task.isCanceled -> continuation.resumeWithException(IllegalStateException("Play task canceled"))
-				else -> continuation.resume(task.result)
-			}
-		}
-	}
 
 	private companion object {
 		val UNSUPPORTED_ERRORS = setOf(

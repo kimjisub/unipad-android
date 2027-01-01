@@ -10,7 +10,7 @@ import java.util.Date
 
 class UnipackRepository(
 	private val unipackDao: UnipackDao,
-	private val reportWriteFailure: (SQLiteException) -> Unit = { FirebaseServices.crashlytics()?.recordException(it) },
+	private val reportWriteFailure: (SQLiteException) -> Unit = { failure -> FirebaseServices.recordCrash { it.recordException(failure) } },
 ) {
 	fun find(id: String): LiveData<Unipack> {
 		return unipackDao.find(id)

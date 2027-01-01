@@ -27,7 +27,7 @@ internal object SystemExitReporter {
 		context: Context, sdkInt: Int = Build.VERSION.SDK_INT, pid: Int = Process.myPid(),
 		bootCount: () -> Int = { ProcessStartRecorder.bootCount(context) },
 	) {
-		// Without Firebase the checkpoint stays put, so a later launch reports these exits.
+		// Without Firebase, or with recording off, the checkpoint stays put; [skipUnreported] moves it while off.
 		val crashlytics = FirebaseServices.crashlytics() ?: return
 		val now = System.currentTimeMillis()
 		val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -68,6 +68,10 @@ internal object SystemExitReporter {
 			if (downloads != null && downloads.pid != pid) StoreDownloadRecorder.clear(this)
 		}
 	}
+
+	/** Leaves every exit up to now out of later reports, without reading them. Must run on an IO dispatcher. */
+	fun skipUnreported(context: Context) =
+		context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(commit = true) { putLong(CHECKPOINT, System.currentTimeMillis()) }
 
 	@ChecksSdkIntAtLeast(api = Build.VERSION_CODES.VANILLA_ICE_CREAM)
 	private fun hasStartHistory(sdkInt: Int) = sdkInt >= Build.VERSION_CODES.VANILLA_ICE_CREAM

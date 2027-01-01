@@ -96,13 +96,13 @@ import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import com.google.android.gms.oss.licenses.v2.OssLicensesMenuActivity
-import com.google.firebase.messaging.FirebaseMessaging
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.manager.BackupFolderAccess
 import com.kimjisub.launchpad.manager.FirstPlayGuide
 import com.kimjisub.launchpad.manager.PreferenceManager
 import com.kimjisub.launchpad.manager.WorkspaceManager
 import com.kimjisub.launchpad.manager.putClipboard
+import com.kimjisub.launchpad.tool.FirebaseServices
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.SafMigrationHelper
 import com.kimjisub.launchpad.tool.splitties.browse
@@ -260,26 +260,26 @@ private fun ComponentActivity.appVersionInfo(): String {
 }
 
 private fun ComponentActivity.copyFcmToken() {
-	try {
-		// Token registration is deprecated in firebase-messaging 25.1 in favour of installation-ID
-		// registration, which turns tokens off for every install; that move is a separate change.
-		@Suppress("DEPRECATION")
-		val token = FirebaseMessaging.getInstance().token
-		token.addOnCompleteListener { task ->
-			// task.result throws when the token fetch failed (Crashlytics 2f4ba056:
-			// IOException TOO_MANY_REGISTRATIONS on 4.1.4), so check first.
-			if (task.isSuccessful) {
-				putClipboard(task.result)
-				Snackbar.make(findViewById(android.R.id.content), R.string.copied, Snackbar.LENGTH_SHORT).show()
-			} else {
-				val e = task.exception
-				Log.err("FCM token fetch failed", e ?: IllegalStateException("no exception"))
-				Snackbar.make(findViewById(android.R.id.content), e?.message ?: "FCM token unavailable", Snackbar.LENGTH_SHORT).show()
-			}
+	fun showFailure(message: String?) =
+		Snackbar.make(findViewById(android.R.id.content), message ?: "FCM token unavailable", Snackbar.LENGTH_SHORT).show()
+
+	// Null while recording is off or Firebase never started: asking for the token would create one.
+	val messaging = FirebaseServices.messaging() ?: return showFailure(null)
+	// Token registration is deprecated in firebase-messaging 25.1 in favour of installation-ID
+	// registration, which turns tokens off for every install; that move is a separate change.
+	@Suppress("DEPRECATION")
+	val token = messaging.token
+	token.addOnCompleteListener { task ->
+		// task.result throws when the token fetch failed (Crashlytics 2f4ba056:
+		// IOException TOO_MANY_REGISTRATIONS on 4.1.4), so check first.
+		if (task.isSuccessful) {
+			putClipboard(task.result)
+			Snackbar.make(findViewById(android.R.id.content), R.string.copied, Snackbar.LENGTH_SHORT).show()
+		} else {
+			val e = task.exception
+			Log.err("FCM token fetch failed", e ?: IllegalStateException("no exception"))
+			showFailure(e?.message)
 		}
-	} catch (e: IllegalStateException) {
-		Log.err("FCM token copy failed", e)
-		Snackbar.make(findViewById(android.R.id.content), e.toString(), Snackbar.LENGTH_SHORT).show()
 	}
 }
 

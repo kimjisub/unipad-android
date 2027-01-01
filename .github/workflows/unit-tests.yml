@@ -92,7 +92,7 @@ jobs:
       - uses: ./.github/actions/setup-android
       - name: Build every debug module and compile both Kotlin variants
         run: ./gradlew assembleDebug :app:compileDebugKotlin :app:compileReleaseKotlin :app:processReleaseManifest :design:compileDebugKotlin :design:compileReleaseKotlin --no-daemon --console=plain
-      - name: Check debug builds send no Firebase reports and release builds are unchanged
+      - name: Check debug builds send no Firebase reports and release builds start switched off
         run: >-
           python3 scripts/check_debug_telemetry_manifest.py
           app/build/intermediates/merged_manifests/debug/processDebugManifest/AndroidManifest.xml

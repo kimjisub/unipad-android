@@ -56,7 +56,7 @@ ACCOUNTING_REQUESTS = {'issueDownloadReceipt': ('code',), 'completeDownload': ('
 FEATURE_FLAGS = {'COMPUTER_PAD_ENTRY': ('Lcom/kimjisub/launchpad/activity/ComputerPadActivity;',
                                         'Settings > Devices opens the computer MIDI pad')}
 # Boolean BuildConfig fields of the release build that users never see; every other one belongs in FEATURE_FLAGS.
-NOT_FEATURES = ('DOWNLOAD_ACCOUNTING_EMULATOR',)
+NOT_FEATURES = ('DOWNLOAD_ACCOUNTING_EMULATOR', 'CRASH_REPORTS')
 PERMISSION_TAGS = ('uses-permission', 'uses-permission-sdk-23')
 # Sign of an expected permission change: (option suffix, what is wrong when the change is not in the candidate).
 OPTION = {'+': ('added', 'not in the candidate'), '-': ('removed', 'still in the candidate')}

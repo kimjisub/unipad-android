@@ -298,6 +298,10 @@ Main performance activity (1200+ lines):
 - **ColorManager**: Color conversion for LED values
 - **ThemeResources**: Dynamic theme/skin loading from external packages
 
+#### Recording (`app/src/main/java/com/kimjisub/launchpad/recording/`)
+- **RecordingSwitch**: Turns usage, performance and crash records on or off for the install. The manifest starts every Firebase SDK switched off; `BaseApplication.onCreate()` decides before the first record. Try an age range in a debug build with `adb shell setprop log.tag.UniPadAge.under13 DEBUG` (answers: `TestAgeRange`)
+- **RecordingGate**: Everything recorded passes through it. Reach Crashlytics and messaging only through `FirebaseServices`, never with their own `getInstance()`
+
 #### 7. Library folders (`app/src/main/java/com/kimjisub/launchpad/folders/`)
 - **PackFolderStore**: The only place that keeps folders and which pack is in which, in `files/pack-folders/organization.json`, outside `UniPad.db` and outside the packs. Code that puts a pack in a workspace, moves it or deletes it tells the store (`installed`, `relocated`, `removed`); a pack whose storage numbers all changed without that goes to Unfiled
 - **FolderNames**: Name rules on fixed Unicode 15.1 tables (`UnicodeTables.kt`, written by `scripts/generate_unicode_tables.py`)

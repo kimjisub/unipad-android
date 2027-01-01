@@ -38,7 +38,7 @@ internal class ForegroundScreenRecorder(
 	private val firstScreenCreated = CompletableDeferred<Unit>()
 
 	/** Call once with an IO scope. Screenless starts must leave exit history and its checkpoint alone. */
-	fun start(scope: CoroutineScope, collectPreviousExit: () -> Unit) = scope.launch {
+	fun start(scope: CoroutineScope, collectPreviousExit: suspend () -> Unit) = scope.launch {
 		firstScreenCreated.await()
 		// Read the previous process before any current-process write, including a queued resume.
 		collectPreviousExit()
