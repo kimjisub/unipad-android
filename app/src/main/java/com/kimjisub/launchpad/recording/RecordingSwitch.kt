@@ -75,8 +75,10 @@ class RecordingSwitch(
 				turnOff()
 				// Saved before deleting: a deletion cut short must not leave records on at the next launch.
 				withContext(io) { store.sends = false }
-				scope.launch { deleteLateRecords() }
+				// On its own, so that a deletion waiting for the network does not let the queue go out.
+				scope.launch { repeatLate { finished { services.deleteQueuedRecords() } } }
 				deleteRecords()
+				repeatLate { deleteIds() }
 			}
 			false -> {
 				if (store.sends == false) {
@@ -121,17 +123,22 @@ class RecordingSwitch(
 		val queueDeleted = finished { services.deleteQueuedRecords() }
 		unsentDeleted = finished { services.deleteCrashReports() } && queueDeleted
 		finished { services.deleteUsageId() }
-		// Deleting a push token needs the install ID and would create one, so the ID goes last and only after it.
+		deleteIds()
+	}
+
+	/** Deleting a push token needs the install ID and would create one, so the ID goes last and only after it. */
+	private suspend fun deleteIds() {
 		if (finished { services.deletePushToken() }) finished { services.deleteInstallId() }
 	}
 
 	/**
-	 * A record begun before recording was turned off can reach the queue after it was emptied: a session
-	 * first asks the server for its settings and a token. Nothing turns recording on again in this process.
+	 * What began before recording was turned off can arrive after it was deleted: a session first asks the
+	 * server for its settings and a token before it is queued, and a push token requested at the start comes
+	 * about two seconds later, along with the install ID it needs. Nothing turns recording on again in this process.
 	 */
-	private suspend fun deleteLateRecords() = repeat(LATE_DELETIONS) {
+	private suspend fun repeatLate(deletion: suspend () -> Unit) = repeat(LATE_DELETIONS) {
 		delay(LATE_DELETION_INTERVAL_MS)
-		finished { services.deleteQueuedRecords() }
+		deletion()
 	}
 
 	private suspend fun finished(step: suspend () -> Unit): Boolean = answerOrNull {

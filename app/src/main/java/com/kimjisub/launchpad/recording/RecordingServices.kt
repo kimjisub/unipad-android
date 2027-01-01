@@ -14,6 +14,10 @@ interface RecordingServices {
 	suspend fun deleteQueuedRecords()
 
 	suspend fun deleteUsageId()
+
+	/** A token that was requested but has not arrived is not covered. */
 	suspend fun deletePushToken()
+
+	/** Does nothing without an ID. Goes after [deletePushToken], which would create another. */
 	suspend fun deleteInstallId()
 }

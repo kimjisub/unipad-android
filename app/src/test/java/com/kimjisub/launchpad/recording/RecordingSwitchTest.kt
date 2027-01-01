@@ -40,13 +40,15 @@ class RecordingSwitchTest {
 	private class FakeServices(private val log: MutableList<String>) : RecordingServices {
 		val failing = mutableSetOf<String>()
 		var crashDeletion: suspend () -> Unit = {}
+		var pushTokenDeletion: suspend () -> Unit = {}
+		var installIdDeletion: suspend () -> Unit = {}
 		override fun turnOn() { log += ON }
 		override fun turnOff() { log += OFF }
 		override suspend fun deleteCrashReports() = step(CRASHES).also { crashDeletion() }
 		override suspend fun deleteQueuedRecords() = step(QUEUE)
 		override suspend fun deleteUsageId() = step(USAGE_ID)
-		override suspend fun deletePushToken() = step(PUSH_TOKEN)
-		override suspend fun deleteInstallId() = step(INSTALL_ID)
+		override suspend fun deletePushToken() = step(PUSH_TOKEN).also { pushTokenDeletion() }
+		override suspend fun deleteInstallId() = step(INSTALL_ID).also { installIdDeletion() }
 		private fun step(name: String) {
 			log += name
 			if (name in failing) throw IOException("offline")
@@ -267,18 +269,55 @@ class RecordingSwitchTest {
 		repeat(6) {
 			advanceTimeBy(5_000)
 			runCurrent()
-			assertEquals(List(it + 1) { QUEUE }, launch.log)
+			assertEquals(it + 1, launch.log.count(QUEUE::equals))
 		}
 		advanceTimeBy(600_000)
-		assertEquals(6, launch.log.size)
+		assertEquals(6, launch.log.count(QUEUE::equals))
 	}
 
 	@Test
-	fun theQueueOfAnInstallThatRecordsIsLeftAlone() = runTest {
+	fun aPushTokenThatArrivesAfterTurningOffIsDeletedWithTheInstallId() = runTest {
+		// Requested before the answer, so neither is there yet when the first deletion looks.
+		for (arrival in listOf(2_000L, 12_000L)) for (store in listOf(unknown(), sending())) {
+			val onDevice = mutableSetOf<String>()
+			val launch = Launch(store, under13())
+			launch.services.pushTokenDeletion = { onDevice -= PUSH_TOKEN }
+			launch.services.installIdDeletion = { onDevice -= INSTALL_ID }
+			launch.start(this)
+			advanceTimeBy(arrival)
+			assertTrue(INSTALL_ID in launch.log)
+			onDevice += listOf(PUSH_TOKEN, INSTALL_ID)
+			advanceTimeBy(5_001)
+			assertEquals(emptySet<String>(), onDevice)
+		}
+	}
+
+	@Test
+	fun theLateDeletionsKeepTheOrderAndEnd() = runTest {
+		val launch = finished(sending(), under13())
+		launch.log.clear()
+		advanceTimeBy(600_000)
+		assertEquals(List(6) { listOf(PUSH_TOKEN, INSTALL_ID) }.flatten(), launch.log.filter { it != QUEUE })
+
+		// As in the first deletion: with the token still there, the install ID stays for it.
+		val offline = Launch(sending(), under13()).apply { services.failing += PUSH_TOKEN }.start(this)
+		advanceTimeBy(600_000)
+		assertFalse(INSTALL_ID in offline.log)
+	}
+
+	@Test
+	fun aPushTokenDeletionThatHangsDoesNotHoldUpTheQueue() = runTest {
+		val launch = Launch(sending(), under13()).apply { services.pushTokenDeletion = { awaitCancellation() } }.start(this)
+		advanceTimeBy(30_001)
+		assertEquals(7, launch.log.count(QUEUE::equals))
+	}
+
+	@Test
+	fun anInstallThatRecordsIsLeftAlone() = runTest {
 		for (ages in listOf(::notRequired, ::from13, ::noRange, ::failingCheck)) for (store in listOf(unknown(), sending())) {
 			val launch = finished(store, ages())
 			advanceTimeBy(600_000)
-			assertFalse(QUEUE in launch.log)
+			assertEquals(emptyList<String>(), launch.log.filter { it in DELETIONS })
 		}
 	}
 
