@@ -4,6 +4,7 @@ import android.os.SystemClock
 import com.kimjisub.launchpad.diagnostics.StoreDownloadRecorder
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.packFiles
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Companion.packZip
+import com.kimjisub.launchpad.tool.PackInstallTestEnv.FakeBackgroundTransfer
 import com.kimjisub.launchpad.tool.PackInstallTestEnv.Recorder
 import io.mockk.every
 import io.mockk.mockk
@@ -158,12 +159,16 @@ class UniPackDownloadHiddenProgressTest {
 				return source.read(sink, byteCount)
 			}
 		}, 60L * PIECE_BYTES)
-		val listener = Progress()
-		val scope = env.download(URL, listener, appVisible = visible)
+		val transfer = FakeBackgroundTransfer(running = false)
+		val scope = env.download(URL, Recorder(), appVisible = visible, backgroundTransfer = transfer)
 		assertTrue(stalled.await(10, TimeUnit.SECONDS))
+		assertEquals(listOf("begin"), transfer.calls)
 		clock.addAndGet(2 * TWO_MINUTES_MS)
 		visible.value = true
-		assertNotNull("the visit was not noticed", listener.sizes.poll(10, TimeUnit.SECONDS))
+		// The download asks for the transfer again right after it starts the hidden time anew. The
+		// progress on screen is updated separately, maybe earlier, so it does not show that.
+		transfer.awaitCalls(2)
+		assertEquals("the visit was not noticed", listOf("begin", "begin"), transfer.calls)
 		visible.value = false
 		goOn.countDown()
 		repeat(20) { source.nextAsked() }
