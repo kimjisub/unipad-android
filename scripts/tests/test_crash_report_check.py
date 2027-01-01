@@ -78,7 +78,7 @@ class ParsingTest(unittest.TestCase):
                 crc.crashlytics_app_id(path, 'com.kimjisub.launchpad')
 
     def test_manifest_switch(self):
-        on = ('A: http://schemas.android.com/apk/res/android:name(0x01010003)="firebase_crashlytics_collection_enabled"'
+        on = ('A: http://schemas.android.com/apk/res/android:name(0x01010003)="unipad_debug_crash_reports"'
               ' (Raw: "x")\n            A: http://schemas.android.com/apk/res/android:value(0x01010024)=true\n')
         self.assertTrue(crc.crash_reports_on(on))
         self.assertFalse(crc.crash_reports_on(on.replace('=true', '=false')))

@@ -352,7 +352,7 @@ def apk_facts(apk):
 
 
 def crash_reports_on(manifest):
-    match = re.search(r'"firebase_crashlytics_collection_enabled"[^\n]*\n\s*A: [^\n]*:value\([^)]*\)="?(\w+)',
+    match = re.search(r'"unipad_debug_crash_reports"[^\n]*\n\s*A: [^\n]*:value\([^)]*\)="?(\w+)',
                       manifest)
     return bool(match) and match[1] == 'true'
 

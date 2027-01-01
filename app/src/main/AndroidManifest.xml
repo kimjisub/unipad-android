@@ -56,6 +56,14 @@
 		android:theme="@style/AppTheme">
 		<!-- Keep usage and crash reporting, without collecting advertising IDs. -->
 		<meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
+		<!--
+			Every recording SDK starts switched off; RecordingSwitch turns them on in BaseApplication.onCreate().
+			A value set in code is kept by the SDK and wins over these from the next launch on.
+		-->
+		<meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+		<meta-data android:name="firebase_performance_collection_enabled" android:value="false" />
+		<meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false" />
+		<meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
 		<meta-data
 			android:name="com.google.firebase.messaging.default_notification_icon"
 			android:resource="@mipmap/ic_launcher" />

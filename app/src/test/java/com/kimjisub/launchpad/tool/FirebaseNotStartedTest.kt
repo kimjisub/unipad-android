@@ -34,13 +34,15 @@ class FirebaseNotStartedTest {
 
 	@Test
 	fun firebaseIsReachedOnlyThroughTheGate() {
-		val direct = Regex("""\b(FirebaseCrashlytics|FirebaseDatabase)\.getInstance\(""")
+		val direct = Regex("""\b(FirebaseCrashlytics|FirebaseDatabase|FirebaseMessaging|FirebaseInstallations|FirebasePerformance|FirebaseAnalytics)\.getInstance\(""")
+		// The switch itself, and the usage sink, which passes the recording gate on its own.
+		val doors = setOf("FirebaseServices.kt", "FirebaseRecordingServices.kt", "FirebaseUsageEventSink.kt")
 		val callers = File("src/main/java").walkTopDown()
-			.filter { it.extension == "kt" && it.name != "FirebaseServices.kt" }
+			.filter { it.extension == "kt" && it.name !in doors }
 			.filter { direct.containsMatchIn(it.readText()) }
 			.map { it.name }
 			.sorted()
 			.toList()
-		assertEquals("Reach Crashlytics and the database through FirebaseServices", emptyList<String>(), callers)
+		assertEquals("Reach Firebase through FirebaseServices", emptyList<String>(), callers)
 	}
 }

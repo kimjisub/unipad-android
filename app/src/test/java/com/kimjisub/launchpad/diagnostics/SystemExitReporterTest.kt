@@ -101,6 +101,14 @@ class SystemExitReporterTest {
 		verify(exactly = 0) { crashlytics.recordException(any<Throwable>(), any<CustomKeysAndValues>()) }
 	}
 
+	@Test fun exitsSkippedWhileRecordingWasOffAreNeverReported() {
+		checkpoint = 10
+		history = listOf(exit(3, 11), exit(4, 12))
+		SystemExitReporter.skipUnreported(context)
+		SystemExitReporter.collect(context)
+		verify(exactly = 0) { crashlytics.recordException(any<Throwable>(), any<CustomKeysAndValues>()) }
+	}
+
 	@Test fun reopeningDoesNotReportTheSameSystemExitTwice() {
 		checkpoint = 10
 		history = listOf(exit(3, 11), exit(4, 12))

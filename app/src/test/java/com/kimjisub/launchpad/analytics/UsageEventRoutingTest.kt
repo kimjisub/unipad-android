@@ -3,6 +3,7 @@ package com.kimjisub.launchpad.analytics
 import android.content.Context
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.kimjisub.launchpad.BuildConfig
+import com.kimjisub.launchpad.recording.RecordingGate
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.mockk
@@ -34,7 +35,9 @@ class UsageEventRoutingTest {
 	@After
 	fun tearDown() = unmockkStatic(FirebaseAnalytics::class)
 
-	private fun firebaseSink(): UsageEventSink = FirebaseUsageEventSink(mockk<Context>())
+	private val gate = RecordingGate().apply { open() }
+
+	private fun firebaseSink(): UsageEventSink = FirebaseUsageEventSink(mockk<Context>(), gate)
 
 	/** One of every event, through the same door the app uses. */
 	private fun sendEveryEvent(sink: UsageEventSink) {
@@ -102,6 +105,15 @@ class UsageEventRoutingTest {
 
 		verifyEveryEventReachedFirebaseOnce()
 		confirmVerified(firebaseSdk)
+	}
+
+	@Test
+	fun theFirebaseSinkTouchesNothingWhileRecordingIsOff() {
+		gate.close()
+
+		sendEveryEvent(firebaseSink())
+
+		verifyFirebaseWasNeverTouched()
 	}
 
 	@Test

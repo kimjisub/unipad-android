@@ -56,10 +56,8 @@ Pixel Fold profile's device states (2 for open, 0 for closed) and restore the de
 override and rotation settings afterwards.
 
 The debug app sends no Firebase analytics, performance data or crash reports from its first
-launch (`app/src/debug/AndroidManifest.xml`); it keeps network access, which
-`StoreCancellationDeviceTest` needs for its local download server. A crash collection value saved
-earlier through the Crashlytics API overrides the manifest, so start from a fresh install or cleared
-app data. `scripts/check_debug_telemetry_manifest.py` checks a merged manifest or the output of
+launch (`app/src/debug/AndroidManifest.xml`, `BuildConfig.CRASH_REPORTS`); it keeps network access, which
+`StoreCancellationDeviceTest` needs for its local download server. `scripts/check_debug_telemetry_manifest.py` checks a merged manifest or the output of
 `apkanalyzer manifest print` for an APK; pull requests run it on both build types.
 
 System exit diagnostics are tagged `harness_test=true` in debug builds and remain local by default.
@@ -411,6 +409,7 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `SearchKeyboardLayoutTest.unsetFontScaleIsRestoredAfterSearch` | Prepares an unset font scale inside the running test, runs the large-text search scenario, and requires the setting to be absent afterward. The previous cleanup command leaves scale 2.0 behind and fails this check. |
 | `SystemExitPolicyDeviceTest.anrReasonIsRedactedOnTheDevice` | Builds the exit text redaction with Android's own regex engine, which rejects some patterns the JVM unit tests accept, and checks that intent data is removed from an ANR reason. |
 | `TombstoneReaderDeviceTest.crashingThreadFramesAreReadOnTheDevice` | Reads a native crash record with Android's own regex engine and keeps only the crashing thread's library and function names; a user's file name is not kept. |
+| `InstallIdDeviceTest.anInstallIdIsSeenThenDeletedAndNotAskedForAgain` | The Installations SDK keeps its ID where the app looks for it; deleting it leaves none, and deleting again writes no file. Needs a network. |
 | `SystemExitServerCheckTest.debugCollectionRequiresAnExplicitServerCheck` | Debug crash collection stays disabled; an explicit argument uploads pending reports for a one-off system exit check. |
 | `AppLaunchTest.testAppLaunch` | Launch and remain running after permission handling. |
 | `AppLaunchTest.testSplashScreenTransition` | Startup reaches the current main screen. |

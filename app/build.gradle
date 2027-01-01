@@ -63,6 +63,7 @@ android {
 			signingConfig = signingConfigs.release
 			debuggable = false
 			buildConfigField "boolean", "DOWNLOAD_ACCOUNTING_EMULATOR", "false"
+			buildConfigField "boolean", "CRASH_REPORTS", "true"
 			// The computer MIDI pad entry in Settings; this one value shows or hides it.
 			buildConfigField "boolean", "COMPUTER_PAD_ENTRY", "true"
 			// Ship native debug symbols inside the bundle so Play vitals can resolve
@@ -90,10 +91,12 @@ android {
 			buildConfigField "boolean", "DOWNLOAD_ACCOUNTING_EMULATOR", project.hasProperty('downloadAccountingEmulator') ? "true" : "false"
 			// -PanalyticsServerCheck builds a debug app whose analytics reach Firebase (see UsageEventRouting).
 			// -PcrashReportCheck builds a debug app that sends crash reports, for checking what a report carries.
+			def crashReports = project.hasProperty('crashReportCheck') ? 'true' : 'false'
+			buildConfigField "boolean", "CRASH_REPORTS", crashReports
 			manifestPlaceholders = [
 				appName: "@string/app_name_test",
 				analyticsCollectionDeactivated: project.hasProperty('analyticsServerCheck') ? 'false' : 'true',
-				crashlyticsCollectionEnabled: project.hasProperty('crashReportCheck') ? 'true' : 'false'
+				crashReports: crashReports
 			]
 			applicationIdSuffix = ".dev"
 			signingConfig = signingConfigs.debug

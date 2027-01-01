@@ -1,4 +1,4 @@
-"""Verify the manifest check accepts only collection-off debug and untouched release manifests."""
+"""Verify the manifest check accepts only collection-off debug and release manifests that start switched off."""
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -10,9 +10,13 @@ checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
 
 
+STARTS_OFF = {name: 'false' for name in checker.STARTS_OFF}
+
+
 def manifest(permission='', values=None):
     entries = ''.join(f'<meta-data android:name="{name}" android:value="{value}" />'
-                      for name, value in {'google_analytics_adid_collection_enabled': 'false', **(values or {})}.items())
+                      for name, value in {'google_analytics_adid_collection_enabled': 'false', **STARTS_OFF,
+                                          **(values or {})}.items() if value is not None)
     return ('<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
             f'{permission}<application>{entries}</application></manifest>')
 
@@ -29,7 +33,7 @@ class DebugTelemetryManifestTest(unittest.TestCase):
         self.debug.write_text(manifest(INTERNET, checker.DEBUG_COLLECTION_OFF))
         self.release.write_text(manifest(INTERNET))
 
-    def test_accepts_collection_off_debug_and_untouched_release(self):
+    def test_accepts_collection_off_debug_and_release_that_starts_off(self):
         self.assertEqual(checker.problems(self.debug, self.release), [])
 
     def test_rejects_debug_missing_or_reversing_each_value(self):
@@ -43,6 +47,15 @@ class DebugTelemetryManifestTest(unittest.TestCase):
                         values[name] = replacement
                     self.debug.write_text(manifest(INTERNET, values))
                     self.assertEqual(len(checker.problems(self.debug, self.release)), 1)
+
+    def test_rejects_either_build_that_starts_switched_on(self):
+        for name in checker.STARTS_OFF:
+            for value in ('true', None):
+                with self.subTest(name=name, value=value):
+                    self.debug.write_text(manifest(INTERNET, {**checker.DEBUG_COLLECTION_OFF, name: value}))
+                    self.release.write_text(manifest(INTERNET, {name: value}))
+                    self.assertEqual(checker.problems(self.debug, self.release),
+                                     [f"{build}: {name} is {value!r}, expected 'false'" for build in ('debug', 'release')])
 
     def test_rejects_unreplaced_server_check_placeholder(self):
         values = dict(checker.DEBUG_COLLECTION_OFF, firebase_analytics_collection_deactivated='${x}')

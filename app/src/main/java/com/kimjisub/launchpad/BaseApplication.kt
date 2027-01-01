@@ -22,6 +22,11 @@ import com.kimjisub.launchpad.manager.NotificationManager
 import com.kimjisub.launchpad.manager.resolveBundledThemeId
 import com.kimjisub.launchpad.manager.PackStaging
 import com.kimjisub.launchpad.manager.WorkspaceManager
+import com.kimjisub.launchpad.recording.FirebaseRecordingServices
+import com.kimjisub.launchpad.recording.PreferenceRecordingStore
+import com.kimjisub.launchpad.recording.RecordingGate
+import com.kimjisub.launchpad.recording.RecordingSwitch
+import com.kimjisub.launchpad.recording.ageRangeSourceForThisBuild
 import com.kimjisub.launchpad.tool.FirebaseCrashContext
 import com.kimjisub.launchpad.tool.Log
 import com.kimjisub.launchpad.tool.SafMigrationHelper
@@ -57,6 +62,7 @@ class BaseApplication : Application() {
 		registerActivityLifecycleCallbacks(AppVisibility.process)
 
 		setupStrictMode()
+		startRecording()
 		recordInstallSplits()
 		recordInstallSource()
 		registerActivityLifecycleCallbacks(ScreenCrashTrail(FirebaseCrashContext))
@@ -68,6 +74,7 @@ class BaseApplication : Application() {
 			val foreground = ForegroundScreenRecorder(this, PlayActivity::class.java)
 			registerActivityLifecycleCallbacks(foreground)
 			foreground.start(ioScope) {
+				RecordingGate.process.awaitDecision()
 				try {
 					SystemExitReporter.collect(this@BaseApplication)
 				} catch (e: Exception) {
@@ -89,6 +96,17 @@ class BaseApplication : Application() {
 		GlobalContext.get().get<StoreDownloadAccounting>()
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) recordDownloadsLeftRunning()
 		clearPackStagingLeftovers()
+	}
+
+	/** Crash, performance and usage records start switched off in the manifest. Before the first of them is made. */
+	private fun startRecording() {
+		RecordingSwitch(
+			store = PreferenceRecordingStore(this),
+			services = FirebaseRecordingServices(this),
+			ages = ageRangeSourceForThisBuild(),
+			gate = RecordingGate.process,
+			scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+		).start()
 	}
 
 	/** Android reports why a process ended from Android 11 on. */

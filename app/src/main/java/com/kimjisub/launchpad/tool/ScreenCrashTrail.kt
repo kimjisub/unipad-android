@@ -12,11 +12,11 @@ interface CrashContext {
 
 object FirebaseCrashContext : CrashContext {
 	override fun setKey(key: String, value: String) {
-		FirebaseServices.crashlytics()?.setCustomKey(key, value)
+		FirebaseServices.recordCrash { it.setCustomKey(key, value) }
 	}
 
 	override fun log(message: String) {
-		FirebaseServices.crashlytics()?.log(message)
+		FirebaseServices.recordCrash { it.log(message) }
 	}
 }
 

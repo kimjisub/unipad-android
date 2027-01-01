@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check debug collection is off and release telemetry works without advertising IDs.
+"""Check debug collection is off, release collection waits for the app, and neither uses advertising IDs.
 
 Both arguments are merged manifests (Gradle's merged output, or `apkanalyzer manifest print` of an APK).
 """
@@ -16,10 +16,18 @@ AD_PERMISSIONS = {
     'android.permission.ACCESS_ADSERVICES_AD_ID',
     'android.permission.ACCESS_ADSERVICES_ATTRIBUTION',
 }
+# Both builds: each SDK starts off and RecordingSwitch turns it on. A missing value would start it on.
+STARTS_OFF = (
+    'firebase_analytics_collection_enabled',
+    'firebase_performance_collection_enabled',
+    'firebase_crashlytics_collection_enabled',
+    'firebase_messaging_auto_init_enabled',
+)
+# What keeps RecordingSwitch from turning a debug build on. In a release these would end all records for good.
 DEBUG_COLLECTION_OFF = {
     'firebase_analytics_collection_deactivated': 'true',
     'firebase_performance_collection_deactivated': 'true',
-    'firebase_crashlytics_collection_enabled': 'false',
+    'unipad_debug_crash_reports': 'false',
 }
 
 
@@ -49,6 +57,9 @@ def problems(debug: Path, release: Path) -> list[str]:
         if debug_values.get(name) != value:
             found.append(f'debug: {name} is {debug_values.get(name)!r}, expected {value!r}')
     public = ET.parse(release).getroot()
+    for build, values in (('debug', debug_values), ('release', metadata(public))):
+        found += [f'{build}: {name} is {values.get(name)!r}, expected \'false\''
+                  for name in STARTS_OFF if values.get(name) != 'false']
     if not has_internet(public):
         found.append(f'release: {INTERNET} is missing')
     found += [f'release: debug-only {name} is present' for name in DEBUG_COLLECTION_OFF if name in metadata(public)]
@@ -66,4 +77,4 @@ if __name__ == '__main__':
         print(f'FAIL: {error}')
     if errors:
         sys.exit(1)
-    print('PASS: debug collection off; release telemetry enabled without advertising IDs or permissions')
+    print('PASS: debug collection off; release collection waits for the app, without advertising IDs or permissions')
