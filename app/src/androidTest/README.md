@@ -410,6 +410,7 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `SystemExitPolicyDeviceTest.anrReasonIsRedactedOnTheDevice` | Builds the exit text redaction with Android's own regex engine, which rejects some patterns the JVM unit tests accept, and checks that intent data is removed from an ANR reason. |
 | `TombstoneReaderDeviceTest.crashingThreadFramesAreReadOnTheDevice` | Reads a native crash record with Android's own regex engine and keeps only the crashing thread's library and function names; a user's file name is not kept. |
 | `InstallIdDeviceTest.anInstallIdIsSeenThenDeletedAndNotAskedForAgain` | The Installations SDK keeps its ID where the app looks for it; deleting it leaves none, and deleting again writes no file. Needs a network. |
+| `RecordingQueueDeviceTest.aQueuedRecordIsDeletedWithItsPayloadAndTheQueueStillWorks` | The transport SDK keeps the records waiting to be sent where the app looks for them; deleting them leaves none, also of a large payload, and the SDK can queue again. The record is for an address that cannot exist. |
 | `SystemExitServerCheckTest.debugCollectionRequiresAnExplicitServerCheck` | Debug crash collection stays disabled; an explicit argument uploads pending reports for a one-off system exit check. |
 | `AppLaunchTest.testAppLaunch` | Launch and remain running after permission handling. |
 | `AppLaunchTest.testSplashScreenTransition` | Startup reaches the current main screen. |

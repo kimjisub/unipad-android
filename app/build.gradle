@@ -314,6 +314,10 @@ dependencies {
 	androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
 	// Self-signed server certificates for the on-device HTTPS certificate check
 	androidTestImplementation 'com.squareup.okhttp3:okhttp-tls:5.5.1'
+	// RecordingQueueDeviceTest puts a record in the queue the Firebase SDKs share. The app's own version wins.
+	androidTestImplementation 'com.google.android.datatransport:transport-runtime:5.0.0'
+	androidTestImplementation 'com.google.android.datatransport:transport-api:5.0.0'
+	androidTestImplementation 'com.google.android.datatransport:transport-backend-cct:5.0.0'
 	androidTestUtil 'androidx.test:orchestrator:1.6.1'
 	// debugImplementation 'com.amitshekhar.android:debug-db:1.0.6' // JCenter 종료로 주석 처리
 

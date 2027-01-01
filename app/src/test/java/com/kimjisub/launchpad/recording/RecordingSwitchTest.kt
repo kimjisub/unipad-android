@@ -43,6 +43,7 @@ class RecordingSwitchTest {
 		override fun turnOn() { log += ON }
 		override fun turnOff() { log += OFF }
 		override suspend fun deleteCrashReports() = step(CRASHES).also { crashDeletion() }
+		override suspend fun deleteQueuedRecords() = step(QUEUE)
 		override suspend fun deleteUsageId() = step(USAGE_ID)
 		override suspend fun deletePushToken() = step(PUSH_TOKEN)
 		override suspend fun deleteInstallId() = step(INSTALL_ID)
@@ -126,7 +127,7 @@ class RecordingSwitchTest {
 		assertEquals(false, launch.store.sends)
 		assertEquals(State.OFF, launch.gate.state)
 		// On since the start, as the last launch left it, until the answer came.
-		assertEquals(listOf(ON, OFF, "sends=false", CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID), launch.log)
+		assertEquals(listOf(ON, OFF, "sends=false", QUEUE, CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID), launch.log)
 		assertFalse("late" in launch.recorded)
 	}
 
@@ -143,7 +144,7 @@ class RecordingSwitchTest {
 	@Test
 	fun from13AfterSilenceDeletesWhatWasHeldBeforeTurningOn() = runTest {
 		val launch = finished(silenced(), from13())
-		assertEquals(listOf(OFF, CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID, ON, "sends=true"), launch.log)
+		assertEquals(listOf(OFF, QUEUE, CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID, ON, "sends=true"), launch.log)
 		assertEquals(listOf("late"), launch.recorded)
 	}
 
@@ -167,7 +168,7 @@ class RecordingSwitchTest {
 		assertEquals(emptyList<String>(), launch.recorded)
 		assertEquals(false, launch.store.sends)
 		assertFalse("$ON in ${launch.log}", ON in launch.log)
-		assertEquals(listOf(CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID), launch.log.filter { it in DELETIONS })
+		assertEquals(listOf(QUEUE, CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID), launch.log.filter { it in DELETIONS })
 	}
 
 	// -- The first wait --
@@ -228,7 +229,7 @@ class RecordingSwitchTest {
 		advanceTimeBy(FIRST_WAIT_MS)
 		launch.record("late")
 		assertEquals(emptyList<String>(), launch.recorded)
-		assertEquals(listOf("waited", ON, OFF, "sends=false", CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID), launch.log)
+		assertEquals(listOf("waited", ON, OFF, "sends=false", QUEUE, CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID), launch.log)
 	}
 
 	// -- Deleting --
@@ -239,14 +240,14 @@ class RecordingSwitchTest {
 		val offline = Launch(store, under13()).apply { services.failing += PUSH_TOKEN }.start(this)
 		runCurrent()
 		// The install ID stays: deleting the token later needs it, and would create another.
-		assertEquals(listOf(OFF, "sends=false", CRASHES, USAGE_ID, PUSH_TOKEN), offline.log.drop(1))
+		assertEquals(listOf(OFF, "sends=false", QUEUE, CRASHES, USAGE_ID, PUSH_TOKEN), offline.log.drop(1))
 		assertEquals(State.OFF, offline.gate.state)
 
 		store.log.clear()
 		val online = Launch(store, FakeAges({ awaitCancellation() }, { null })).start(this)
 		assertEquals(State.OFF, online.gate.state)
 		runCurrent()
-		assertEquals(listOf(OFF, CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID), online.log)
+		assertEquals(listOf(OFF, QUEUE, CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID), online.log)
 	}
 
 	@Test
@@ -256,6 +257,41 @@ class RecordingSwitchTest {
 		runCurrent()
 		assertFalse(USAGE_ID in store.log)
 		assertEquals(false, store.sends)
+	}
+
+	@Test
+	fun recordsThatReachTheQueueAfterTurningOffAreDeletedToo() = runTest {
+		val launch = finished(sending(), under13())
+		launch.log.clear()
+		// Each of them waits 30 seconds in the queue, so none may stay there for that long.
+		repeat(6) {
+			advanceTimeBy(5_000)
+			runCurrent()
+			assertEquals(List(it + 1) { QUEUE }, launch.log)
+		}
+		advanceTimeBy(600_000)
+		assertEquals(6, launch.log.size)
+	}
+
+	@Test
+	fun theQueueOfAnInstallThatRecordsIsLeftAlone() = runTest {
+		for (ages in listOf(::notRequired, ::from13, ::noRange, ::failingCheck)) for (store in listOf(unknown(), sending())) {
+			val launch = finished(store, ages())
+			advanceTimeBy(600_000)
+			assertFalse(QUEUE in launch.log)
+		}
+	}
+
+	@Test
+	fun aQueueThatCannotBeDeletedKeepsRecordsOffAndIsTriedAgainAtTheNextLaunch() = runTest {
+		val store = silenced()
+		val failed = Launch(store, from13()).apply { services.failing += QUEUE }.start(this)
+		runCurrent()
+		assertEquals(listOf(OFF, QUEUE, CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID), failed.log)
+		assertEquals(State.OFF, failed.gate.state)
+		assertEquals(false, store.sends)
+
+		assertEquals(State.ON, finished(store, from13()).gate.state)
 	}
 
 	@Test
@@ -276,10 +312,11 @@ class RecordingSwitchTest {
 	private companion object {
 		const val ON = "on"
 		const val OFF = "off"
+		const val QUEUE = "queue"
 		const val CRASHES = "crash reports"
 		const val USAGE_ID = "usage id"
 		const val PUSH_TOKEN = "push token"
 		const val INSTALL_ID = "install id"
-		val DELETIONS = listOf(CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID)
+		val DELETIONS = listOf(QUEUE, CRASHES, USAGE_ID, PUSH_TOKEN, INSTALL_ID)
 	}
 }

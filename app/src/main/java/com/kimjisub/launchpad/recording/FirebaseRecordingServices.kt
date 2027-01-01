@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad.recording
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.os.Build
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.crashlytics.FirebaseCrashlytics
@@ -48,6 +49,21 @@ class FirebaseRecordingServices(private val context: Context) : RecordingService
 		if (crashlytics.checkForUnsentReports().await()) crashlytics.deleteUnsentReports()
 	}
 
+	/**
+	 * Performance, session and crash records wait in one queue the SDKs share, the first two for 30 seconds,
+	 * and go out whether or not recording is still on. The queue has no call to empty it, so this deletes from
+	 * its database, which the SDK reads anew for each upload. It needs no started Firebase.
+	 */
+	override suspend fun deleteQueuedRecords() {
+		val file = context.getDatabasePath(QUEUE_DATABASE)
+		if (!file.exists()) return
+		SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE).use {
+			// The large payloads and the metadata are in tables of their own, deleted along with their event.
+			it.setForeignKeyConstraintsEnabled(true)
+			it.delete("events", null, null)
+		}
+	}
+
 	override suspend fun deleteUsageId() {
 		requireFirebase()
 		FirebaseAnalytics.getInstance(context).resetAnalyticsData()
@@ -85,6 +101,9 @@ class FirebaseRecordingServices(private val context: Context) : RecordingService
 	}
 
 	companion object {
+		/** Private to the transport SDK; `RecordingQueueDeviceTest` checks it against the SDK itself. */
+		const val QUEUE_DATABASE = "com.google.android.datatransport.events"
+
 		/** Whether the Installations SDK keeps an ID on this device. */
 		fun hasInstallId(context: Context): Boolean = installIdFiles(context).any { JSONObject(it.readText()).has("Fid") }
 

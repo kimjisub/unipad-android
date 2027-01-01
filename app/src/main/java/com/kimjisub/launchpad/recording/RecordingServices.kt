@@ -10,6 +10,9 @@ interface RecordingServices {
 	/** Crash reports and system exits that have not been sent. */
 	suspend fun deleteCrashReports()
 
+	/** Records of any kind already handed over for sending. Nothing that arrives after this returns is covered. */
+	suspend fun deleteQueuedRecords()
+
 	suspend fun deleteUsageId()
 	suspend fun deletePushToken()
 	suspend fun deleteInstallId()

@@ -42,7 +42,7 @@ class RecordingSwitch(
 	}
 
 	private var deletion: Job? = null
-	private var crashReportsDeleted = false
+	private var unsentDeleted = false
 
 	fun start() {
 		when (store.sends) {
@@ -75,13 +75,14 @@ class RecordingSwitch(
 				turnOff()
 				// Saved before deleting: a deletion cut short must not leave records on at the next launch.
 				withContext(io) { store.sends = false }
+				scope.launch { deleteLateRecords() }
 				deleteRecords()
 			}
 			false -> {
 				if (store.sends == false) {
 					deletion?.join()
 					// What was recorded while off must never go out, so stay off until it is gone.
-					if (!crashReportsDeleted) return
+					if (!unsentDeleted) return
 				}
 				keepOn()
 			}
@@ -116,10 +117,21 @@ class RecordingSwitch(
 	}
 
 	private suspend fun deleteRecords() {
-		crashReportsDeleted = finished { services.deleteCrashReports() }
+		// First, because what is queued goes out by itself.
+		val queueDeleted = finished { services.deleteQueuedRecords() }
+		unsentDeleted = finished { services.deleteCrashReports() } && queueDeleted
 		finished { services.deleteUsageId() }
 		// Deleting a push token needs the install ID and would create one, so the ID goes last and only after it.
 		if (finished { services.deletePushToken() }) finished { services.deleteInstallId() }
+	}
+
+	/**
+	 * A record begun before recording was turned off can reach the queue after it was emptied: a session
+	 * first asks the server for its settings and a token. Nothing turns recording on again in this process.
+	 */
+	private suspend fun deleteLateRecords() = repeat(LATE_DELETIONS) {
+		delay(LATE_DELETION_INTERVAL_MS)
+		finished { services.deleteQueuedRecords() }
 	}
 
 	private suspend fun finished(step: suspend () -> Unit): Boolean = answerOrNull {
@@ -130,6 +142,8 @@ class RecordingSwitch(
 	companion object {
 		const val FIRST_WAIT_MS = 5_000L
 		const val DELETE_TIMEOUT_MS = 30_000L
+		const val LATE_DELETIONS = 6
+		const val LATE_DELETION_INTERVAL_MS = 5_000L
 	}
 }
 
