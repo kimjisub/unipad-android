@@ -22,7 +22,7 @@ object FirebaseServices {
 	fun crashlytics(): FirebaseCrashlytics? = if (RecordingGate.process.isOn && isStarted()) FirebaseCrashlytics.getInstance() else null
 
 	/** Runs [write] now, once recording is switched on, or never; see [RecordingGate.record]. */
-	fun recordCrash(write: (FirebaseCrashlytics) -> Unit) = RecordingGate.process.record { crashlytics()?.let(write) }
+	fun recordCrash(key: String? = null, write: (FirebaseCrashlytics) -> Unit) = RecordingGate.process.record(key) { crashlytics()?.let(write) }
 
 	/** Null unless recording is on: asking for the push token creates both the token and an installation ID. */
 	fun messaging(): FirebaseMessaging? = if (RecordingGate.process.isOn && isStarted()) FirebaseMessaging.getInstance() else null

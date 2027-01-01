@@ -40,7 +40,7 @@ class FirebaseRecordingServices(private val context: Context) : RecordingService
 
 	override suspend fun deleteCrashReports() {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) SystemExitReporter.skipUnreported(context)
-		if (!FirebaseServices.isStarted()) return
+		requireFirebase()
 		val crashlytics = FirebaseCrashlytics.getInstance()
 		// Answers once Crashlytics holds the reports back for a decision. From then on the first decision stands:
 		// after this call returns, turning collection on no longer sends them. Reports written by a process that
@@ -49,19 +49,21 @@ class FirebaseRecordingServices(private val context: Context) : RecordingService
 	}
 
 	override suspend fun deleteUsageId() {
-		if (FirebaseServices.isStarted()) FirebaseAnalytics.getInstance(context).resetAnalyticsData()
+		requireFirebase()
+		FirebaseAnalytics.getInstance(context).resetAnalyticsData()
 	}
 
 	override suspend fun deletePushToken() {
-		if (!FirebaseServices.isStarted()) return
+		requireFirebase()
 		// Completes at once without a token. Registration by token is deprecated, as in the settings' token copy.
 		@Suppress("DEPRECATION")
 		FirebaseMessaging.getInstance().deleteToken().await()
 	}
 
 	override suspend fun deleteInstallId() {
+		requireFirebase()
 		// Without an ID the SDK's deletion would still write a new file.
-		if (!FirebaseServices.isStarted() || !hasInstallId(context)) return
+		if (!hasInstallId(context)) return
 		FirebaseInstallations.getInstance().delete().await()
 		// The server has forgotten the ID, but the SDK leaves it and its tokens in the file, marked as unused.
 		// Only that mark stays: without it, the SDK could take up the instance ID of an old version again.
@@ -69,6 +71,9 @@ class FirebaseRecordingServices(private val context: Context) : RecordingService
 			file.writeText(JSONObject().put("Status", JSONObject(file.readText()).getInt("Status")).toString())
 		}
 	}
+
+	/** In a launch without Firebase, what earlier launches left is still on the device. */
+	private fun requireFirebase() = check(FirebaseServices.isStarted()) { "Firebase did not start" }
 
 	private inline fun guarded(block: () -> Unit) {
 		try {
