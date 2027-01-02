@@ -11,6 +11,7 @@ import com.kimjisub.launchpad.diagnostics.BackgroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.ForegroundScreenRecorder
 import com.kimjisub.launchpad.diagnostics.InstallSource
 import com.kimjisub.launchpad.diagnostics.ProcessStartRecorder
+import com.kimjisub.launchpad.diagnostics.StartStallRecorder
 import com.kimjisub.launchpad.diagnostics.StoreDownloadRecorder
 import com.kimjisub.launchpad.diagnostics.SystemExitReporter
 import com.kimjisub.launchpad.manager.FirstPlayGuide
@@ -66,6 +67,7 @@ class BaseApplication : Application() {
 		recordInstallSplits()
 		recordInstallSource()
 		registerActivityLifecycleCallbacks(ScreenCrashTrail(FirebaseCrashContext))
+		registerActivityLifecycleCallbacks(StartStallRecorder(FirebaseCrashContext))
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
 			ioScope.launch { ProcessStartRecorder.save(this@BaseApplication) }
 		}
