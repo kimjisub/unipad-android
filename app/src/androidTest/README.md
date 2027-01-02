@@ -427,6 +427,11 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `MainActivityTest.testReturningToMainReadsThePackListOnce` | Each return from Store and Settings reads the pack list exactly once. |
 | `MainActivityTest.testStoreActivityNavigation` | Store opens from Main and Back returns. |
 | `MainActivityTest.testPreviewControlShowsItsNameOnLongPress` | A long press on the chosen row's preview control shows its name. |
+| `MainActivityTest.testAnotherAppsSoundComesBackAfterAPreview` | Another holder of audio focus is paused by a preview and given the focus back when the preview is stopped by its control and when it ends by itself. |
+| `MainActivityTest.testAnotherAppTakingTheSoundEndsAPreview` | Another holder taking audio focus during a preview, for a moment as a call does or for good, ends the preview; the first holder gets the focus back only after the former. |
+| `MainActivityTest.testAnotherAppsSoundStaysOutWhenThePreviewGivesItBackForGood` | The way a preview gives audio focus back when headphones are pulled out: another holder is stopped and, from Android 9, not given the focus again. |
+| `MainActivityTest.testAnotherAppsSoundStaysOutWhenPlayFollowsAPreview` | Play pressed during a preview: another holder of audio focus gets a pause, then a stop, and no focus in between. |
+| `MainActivityTest.testAnotherAppsSoundComesBackWhenThePlayScreenNeverOpens` | Play pressed during a preview while no play screen opens: another holder of audio focus stays paused, and gets the focus back once the app is left. |
 | `MainActivityTest.testUnipackDeletion` | Confirmed delete removes files/history, preserves another history, and reinstall resets history. |
 | `MainActivityTest.testUnipackDeletionCancel` | Cancel preserves files and history. |
 | `MainActivityTest.testUnipackDeletionFailureKeepsHistory` | Deleting a pack the app cannot empty reports an error and keeps history; fixture failure is an assertion, not a skip. |

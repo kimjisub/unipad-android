@@ -341,7 +341,7 @@ class PlayActivity : BaseActivity() {
 
 	private val audioManager: AudioManager by lazy { getSystemService(AUDIO_SERVICE) as AudioManager }
 	private val audioFocus by lazy {
-		AudioFocusController(audioManager) {
+		AudioFocusController(audioManager, AudioManager.AUDIOFOCUS_GAIN) {
 			vm.audioFocusPolicy.onFocusChange(it)
 			// Another app took the sound (a call, music): playing on out of sight ends with it.
 			if (it != AudioManager.AUDIOFOCUS_GAIN) inputHold.endHidden()

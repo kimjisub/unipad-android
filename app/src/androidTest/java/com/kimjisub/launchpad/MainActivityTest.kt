@@ -1,6 +1,7 @@
 package com.kimjisub.launchpad
 
 import android.content.res.Configuration
+import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.MutableIntState
@@ -14,7 +15,9 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.MainActivity
+import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.adapter.UniPackItem
+import com.kimjisub.launchpad.audio.PreviewPlatform
 import com.kimjisub.launchpad.unipack.UniPack
 import com.kimjisub.launchpad.viewmodel.MainTotalPanelViewModel
 import com.kimjisub.launchpad.db.AppDatabase
@@ -28,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -360,10 +364,7 @@ class MainActivityTest : BaseUITest() {
     fun testPreviewStopsWhenAnotherTabOpens() {
         launchToMainScreen()
         selectTestPack()
-        val control = device.wait(Until.findObject(By.res("main_preview_button")), 5000L)
-        assertNotNull("The chosen row has no preview control", control)
-        if (previewState() != PackPreviewController.State.PLAYING) control!!.click()
-        assertTrue("The preview did not start", waitForPreview(PackPreviewController.State.PLAYING))
+        startPreview()
 
         device.findObject(By.desc(str(R.string.store))).click()
         assertTrue("Did not transition to the store tab", waitForStoreScreen())
@@ -373,6 +374,131 @@ class MainActivityTest : BaseUITest() {
         assertTrue("Could not return to the library", waitForTab("library"))
         SystemClock.sleep(1000)
         assertEquals("The preview started again on coming back", PackPreviewController.State.STOPPED, previewState())
+    }
+
+    /** Another app's sound pauses for a preview and comes back when it ends, by its control or by itself. */
+    @Test
+    fun testAnotherAppsSoundComesBackAfterAPreview() = withAnotherPlayer { heard ->
+        launchToMainScreen()
+        selectTestPack()
+        startPreview()
+        assertTrue("The other sound did not pause: $heard", waitUntil { heard.lastOrNull() == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT })
+        device.findObject(By.res("main_preview_button")).click()
+        assertTrue("The other sound did not come back: $heard", waitUntil { heard.lastOrNull() == AudioManager.AUDIOFOCUS_GAIN })
+
+        startPreview()
+        assertTrue("The other sound did not pause again: $heard", waitUntil { heard.lastOrNull() == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT })
+        // At most 30 seconds of auto play, after the pack is read.
+        assertTrue("The preview did not end by itself", waitForPreview(PackPreviewController.State.STOPPED, 45_000L))
+        assertTrue("The other sound did not come back: $heard", waitUntil { heard.lastOrNull() == AudioManager.AUDIOFOCUS_GAIN })
+    }
+
+    /** A sound taken for a moment, as by a call, or for good, as by a music app, ends a running preview. */
+    @Suppress("DEPRECATION")
+    @Test
+    fun testAnotherAppTakingTheSoundEndsAPreview() = withAnotherPlayer { heard ->
+        launchToMainScreen()
+        selectTestPack()
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        for (gain in listOf(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, AudioManager.AUDIOFOCUS_GAIN)) {
+            startPreview()
+            val taker = AudioManager.OnAudioFocusChangeListener { }
+            try {
+                assertEquals(
+                    AudioManager.AUDIOFOCUS_REQUEST_GRANTED,
+                    audioManager.requestAudioFocus(taker, AudioManager.STREAM_MUSIC, gain)
+                )
+                assertTrue("The preview went on after gain $gain", waitForPreview(PackPreviewController.State.STOPPED, 3000L))
+                if (gain == AudioManager.AUDIOFOCUS_GAIN) {
+                    assertTrue("The first sound was not stopped: $heard", waitUntil { heard.lastOrNull() == AudioManager.AUDIOFOCUS_LOSS })
+                }
+            } finally {
+                audioManager.abandonAudioFocus(taker)
+            }
+            val expected = if (gain == AudioManager.AUDIOFOCUS_GAIN) afterLossForGood else listOf(AudioManager.AUDIOFOCUS_GAIN)
+            assertTrue("After gain $gain the other sound was told $heard", waitUntil { heard.takeLast(expected.size) == expected })
+        }
+    }
+
+    /** What the preview does when headphones are pulled out: the other sound is stopped, not let back in. */
+    @Test
+    fun testAnotherAppsSoundStaysOutWhenThePreviewGivesItBackForGood() = withAnotherPlayer { heard ->
+        launchToMainScreen()
+        val platform = PreviewPlatform(context)
+        assertTrue("The preview did not get the sound", platform.requestFocus {})
+        assertTrue("The other sound did not pause: $heard", waitUntil { heard.lastOrNull() == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT })
+        platform.abandonFocusForGood()
+        assertTrue("The other sound was not stopped: $heard", waitUntil { AudioManager.AUDIOFOCUS_LOSS in heard })
+        SystemClock.sleep(1000)
+        assertEquals(listOf(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) + afterLossForGood, heard.toList())
+    }
+
+    /** Before Android 9 the system keeps a player it told to stop for good, and gives it the focus back later. */
+    private val afterLossForGood =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) listOf(AudioManager.AUDIOFOCUS_LOSS)
+        else listOf(AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_GAIN)
+
+    /** Play pressed during a preview: the other sound is not let back in between, and stays stopped. */
+    @Test
+    fun testAnotherAppsSoundStaysOutWhenPlayFollowsAPreview() = withAnotherPlayer { heard ->
+        launchToMainScreen()
+        selectTestPack()
+        startPreview()
+        openTestPackInPlay()
+        assertTrue("The play screen did not take the sound: $heard", waitUntil { heard.lastOrNull() == AudioManager.AUDIOFOCUS_LOSS })
+        SystemClock.sleep(1000)
+        assertEquals(listOf(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS), heard.toList())
+        quitPlayToMain()
+    }
+
+    /** Play pressed during a preview, but no play screen opens: leaving the app lets the other sound back in. */
+    @Test
+    fun testAnotherAppsSoundComesBackWhenThePlayScreenNeverOpens() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val swallowed = instrumentation.addMonitor(PlayActivity::class.java.name, null, true)
+        try {
+            withAnotherPlayer { heard ->
+                launchToMainScreen()
+                selectTestPack()
+                startPreview()
+                pressTestPackPlayFlag()
+                assertTrue("Play was not pressed", waitUntil { swallowed.hits == 1 })
+                assertTrue("The preview went on", waitForPreview(PackPreviewController.State.STOPPED))
+                SystemClock.sleep(500)
+                assertEquals(listOf(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT), heard.toList())
+                device.pressHome()
+                assertTrue("The other sound did not come back: $heard", waitUntil(10_000L) { heard.lastOrNull() == AudioManager.AUDIOFOCUS_GAIN })
+            }
+        } finally {
+            instrumentation.removeMonitor(swallowed)
+        }
+    }
+
+    private fun startPreview() {
+        val control = device.wait(Until.findObject(By.res("main_preview_button")), 5000L)
+        assertNotNull("The chosen row has no preview control", control)
+        if (previewState() != PackPreviewController.State.PLAYING) control!!.click()
+        assertTrue("The preview did not start", waitForPreview(PackPreviewController.State.PLAYING))
+    }
+
+    /**
+     * Runs [block] while a listener of its own holds the sound as a music app does, with the focus changes
+     * it is told. The stream-type request exists on every supported version.
+     */
+    @Suppress("DEPRECATION")
+    private fun withAnotherPlayer(block: (heard: List<Int>) -> Unit) {
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        val heard = CopyOnWriteArrayList<Int>()
+        val listener = AudioManager.OnAudioFocusChangeListener { heard += it }
+        assertEquals(
+            AudioManager.AUDIOFOCUS_REQUEST_GRANTED,
+            audioManager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+        )
+        try {
+            block(heard)
+        } finally {
+            audioManager.abandonAudioFocus(listener)
+        }
     }
 
     private fun previewState(): PackPreviewController.State? {

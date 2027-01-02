@@ -17,7 +17,8 @@ class PreviewPlatform(private val context: Context) : PackPreviewController.Plat
 	private val audioManager = context.getSystemService(AudioManager::class.java)
 	private val accessibility = context.getSystemService(AccessibilityManager::class.java)
 	private var onFocusLoss: (() -> Unit)? = null
-	private val focus = AudioFocusController(audioManager) { change ->
+	// For a moment only, so the music another app was playing goes on after the preview.
+	private val focus = AudioFocusController(audioManager, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) { change ->
 		if (change != AudioManager.AUDIOFOCUS_GAIN) onFocusLoss?.invoke()
 	}
 	private var unplug: BroadcastReceiver? = null
@@ -48,6 +49,11 @@ class PreviewPlatform(private val context: Context) : PackPreviewController.Plat
 	override fun abandonFocus() {
 		onFocusLoss = null
 		focus.abandon()
+	}
+
+	override fun abandonFocusForGood() {
+		onFocusLoss = null
+		focus.abandonForGood()
 	}
 
 	override fun watchUnplug(onUnplug: () -> Unit) {
