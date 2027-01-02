@@ -1,0 +1,6 @@
+- Sort your packs into folders. Deleting one moves its packs to Unfiled.
+- Fixed some valid MP3 files not playing.
+- Previews of packs with short autoplay end after the last sound, so your music resumes sooner.
+- Step practice: fixed a rare jump ahead if you hit the same pad on another chain mid-switch.
+- Computer MIDI pad: identifies as a Launchpad MK2 and lights up from its color messages.
+- Book-style foldables (Android 16 QPR2+): use pack list, Store and Settings in portrait when folded.
