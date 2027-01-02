@@ -17,13 +17,18 @@ class PackPreviewControllerTest {
 		var focusLoss: (() -> Unit)? = null
 		var unplug: (() -> Unit)? = null
 		var focusHeld = false
+		/** How often the focus was given back, which lets another app's music go on. */
+		var givenBack = 0
 		override fun autoStartAllowed() = allowed
 		override fun requestFocus(onLoss: () -> Unit): Boolean {
 			focusLoss = onLoss
-			focusHeld = focusGranted
+			if (focusGranted) focusHeld = true
 			return focusGranted
 		}
-		override fun abandonFocus() { focusHeld = false }
+		override fun abandonFocus() {
+			if (focusHeld) givenBack++
+			focusHeld = false
+		}
 		override fun watchUnplug(onUnplug: () -> Unit) { unplug = onUnplug }
 		override fun unwatchUnplug() { unplug = null }
 	}
@@ -176,6 +181,106 @@ class PackPreviewControllerTest {
 		controller.handOver("/a")
 		assertEquals("/a", players.single().stoppedWith)
 		assertEquals(State.STOPPED, controller.display.state)
+	}
+
+	@Test
+	fun playKeepsTheFocusUntilThePlayScreenTakesIt() {
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		finishReads()
+		controller.handOver("/a")
+		assertEquals("the preview is silent at once", "/a", players.single().stoppedWith)
+		// The main screen pauses before the play screen asks.
+		controller.stop()
+		assertTrue(platform.focusHeld)
+		// The play screen asks, which takes the focus from the preview.
+		platform.focusLoss!!()
+		assertTrue(!platform.focusHeld)
+		assertNull(platform.unplug)
+	}
+
+	@Test
+	fun playKeepsTheFocusForAnotherPackAndWhileThePreviewIsStillReading() {
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		controller.handOver("/imported")
+		controller.stop()
+		finishReads()
+		assertTrue(players.isEmpty())
+		assertTrue(platform.focusHeld)
+		controller.endHandOver()
+		assertTrue(!platform.focusHeld)
+	}
+
+	@Test
+	fun aPlayScreenThatNeverTookTheFocusDoesNotLeaveItHeld() {
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		finishReads()
+		controller.handOver("/a")
+		controller.stop()
+		controller.endHandOver()
+		assertTrue(!platform.focusHeld)
+		assertNull(platform.unplug)
+		assertEquals(1, platform.givenBack)
+		// The next preview is an ordinary one again.
+		controller.toggle()
+		finishReads()
+		assertTrue(platform.focusHeld)
+		controller.stop()
+		assertTrue(!platform.focusHeld)
+	}
+
+	@Test
+	fun playWithoutAPreviewHoldsNothing() {
+		platform.allowed = false
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		controller.handOver("/a")
+		assertTrue(!platform.focusHeld)
+	}
+
+	@Test
+	fun endingTheHandOverLeavesARunningPreviewAlone() {
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		finishReads()
+		controller.endHandOver()
+		assertEquals(State.PLAYING, controller.display.state)
+		assertTrue(platform.focusHeld)
+	}
+
+	@Test
+	fun theFocusIsKeptBetweenTwoPreviews() {
+		controller.select("/a", hasAutoPlay = true, byTouch = true)
+		finishReads()
+		controller.select("/b", hasAutoPlay = true, byTouch = true)
+		assertEquals(State.PLAYING, controller.display.state)
+		controller.select("/c", hasAutoPlay = true, byTouch = false)
+		assertEquals(State.STOPPED, controller.display.state)
+		assertTrue("resting on the next row", platform.focusHeld)
+		main.runDelayed()
+		assertEquals(State.PLAYING, controller.display.state)
+		assertEquals(0, platform.givenBack)
+	}
+
+	@Test
+	fun theFocusKeptForTheNextPreviewIsGivenBackWhenItDoesNotStart() {
+		val reasons = listOf<Pair<String, () -> Unit>>(
+			"stopped while the choice rests" to { controller.stop() },
+			"focus lost while the choice rests" to { platform.focusLoss!!() },
+			"nothing chosen" to { controller.select(null, hasAutoPlay = false, byTouch = true) },
+			"a pack without auto play" to { controller.select("/c", hasAutoPlay = false, byTouch = false) },
+			"focus refused" to {
+				platform.focusGranted = false
+				main.runDelayed()
+				platform.focusGranted = true
+			},
+		)
+		for ((name, happens) in reasons) {
+			controller.select("/a", hasAutoPlay = true, byTouch = true)
+			controller.select("/b", hasAutoPlay = true, byTouch = false)
+			assertTrue(name, platform.focusHeld)
+			happens()
+			assertTrue(name, !platform.focusHeld)
+			assertNull(name, platform.unplug)
+			assertTrue(name, main.delayed.isEmpty())
+		}
 	}
 
 	@Test

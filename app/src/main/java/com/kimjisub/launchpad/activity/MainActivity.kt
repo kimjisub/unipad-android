@@ -864,6 +864,7 @@ class MainActivity : BaseActivity() {
 		resumed = true
 		playOpening = false
 		// A play screen left before it took what the preview handed it (back while loading, a failed load).
+		preview?.endHandOver()
 		AudioEngineOwnership.shared.releaseUnclaimed(SoundRunner.OboeEngine)
 		controller = midiController
 		fbStoreCount.attachEventListener(true)
@@ -880,6 +881,8 @@ class MainActivity : BaseActivity() {
 
 	override fun onStop() {
 		super.onStop()
+		// The play screen in front has asked for the sound by now; gone to another app, none will.
+		preview?.endHandOver()
 		if (!isChangingConfigurations) folders.leave()
 	}
 
@@ -889,6 +892,7 @@ class MainActivity : BaseActivity() {
 		folders.onPickingStart = {}
 		folders.onStale = {}
 		preview?.stop()
+		preview?.endHandOver()
 		previewReader.shutdown()
 		appUpdate?.close()
 		removeController(midiController)

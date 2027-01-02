@@ -10,11 +10,15 @@ import androidx.annotation.RequiresApi
 import com.kimjisub.launchpad.tool.Log
 
 /**
- * Requests and abandons audio focus for the play screen and forwards focus changes to
- * [onFocusChange] on the main thread. The attributes match the Oboe stream (Game / Sonification).
+ * Requests and abandons audio focus for one screen and forwards focus changes to [onFocusChange] on
+ * the main thread. The attributes match the Oboe stream (Game / Sonification).
+ *
+ * [gain] tells other apps how long the sound is needed: after [AudioManager.AUDIOFOCUS_GAIN] their music
+ * stays stopped, after [AudioManager.AUDIOFOCUS_GAIN_TRANSIENT] it goes on once the focus is given back.
  */
 class AudioFocusController(
 	private val audioManager: AudioManager,
+	private val gain: Int,
 	private val onFocusChange: (Int) -> Unit,
 ) {
 
@@ -22,7 +26,7 @@ class AudioFocusController(
 
 	@delegate:RequiresApi(Build.VERSION_CODES.O)
 	private val focusRequest: AudioFocusRequest by lazy {
-		AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+		AudioFocusRequest.Builder(gain)
 			.setAudioAttributes(
 				AudioAttributes.Builder()
 					.setUsage(AudioAttributes.USAGE_GAME)
@@ -39,7 +43,7 @@ class AudioFocusController(
 			audioManager.requestAudioFocus(focusRequest)
 		} else {
 			@Suppress("DEPRECATION")
-			audioManager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+			audioManager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, gain)
 		}
 		val granted = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
 		if (granted) onFocusChange(AudioManager.AUDIOFOCUS_GAIN) else Log.err("audio focus request denied: $result")
