@@ -354,17 +354,21 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
   assertions are identical in every language. Mapping menu clicks wait for save/restore
   message bars to leave the bottom rows before tapping, including when restoring twice.
   Two scenarios instead press Restore while its message bar is still up, and check that the
-  bar sits beside the open menu rather than over it and wholly inside the window: one on the
+  bar lies wholly over the open menu, clear of every pad left visible: one on the
   device's own screen, one with the screen set to a tablet size (`wm size 1000x1600`,
   `wm density 266`, about 960 x 600 dp) and put back afterwards. A third sets a small split-screen
-  size (`wm size 1080x1140`, `wm density 420`, about 434 x 411 dp in landscape) with no room beside
-  the menu, so the bar lies over the menu's bottom: it checks that the Restore row has moved up
+  size (`wm size 1080x1140`, `wm density 420`, about 434 x 411 dp in landscape): it checks that the Restore row has moved up
   clear of the bar and that pressing it opens its confirmation while the bar is up.
   On Android 10 and later, two scenarios extend the accessibility message timeout to 20 seconds
   and confirm Restore while the mapping bar is still showing. One taps the exposed top of the row
   to isolate the queued restore's position; the other requires the entire row to clear the mapping
   bar and taps its centre. The restore bar must leave the Restore row pressable even as it replaces
   the preceding bar. The timeout setting and window size are restored afterwards.
+  Two scenarios press Back while a bar is up and read every frame of the closing menu: the bar must
+  go at once, the menu rows must slide out without dropping, and a bar still waiting behind the one
+  whose Undo was pressed must not show over the pads afterwards. Another taps Undo again while its bar
+  slides out and requires the autoplay from before fitting to stay. These three slow animations down
+  themselves (`withSlowedAnimations`), because Gradle runs device tests with animations off.
 - Settings, Theme and other Play controls use translated text/content descriptions. Old FAB and `fragment_panel` IDs are gone. Back in Play opens/closes the option
   panel; Quit returns to Main.
 - `StoreTest` uses `createEmptyComposeRule` with the activity's real semantics tree. Tags
@@ -500,6 +504,8 @@ ANDROID_SERIAL=<serial> bash scripts/ci-connected-tests.sh \
 | `PlayActivityTest.testRotationMismatchRetriesTheWholeLayoutObservation` | Repeat the complete layout observation when the initial rotation is wrong but later correct; a persistently wrong rotation still fails after the bounded retries when forcing is supported. Unsupported forcing still retries changes of the actual rotation and checks its layout. |
 | `PlayActivityTest.testMenuOutsideTheWindowIsReportedAsALayoutFailure` | Move the real menu's parent outside the window after Play opens and require a layout failure, then restore the parent. |
 | `PlayPressFeedbackTest.playControlsActWithoutFrameworkRipple` | Menu, an option row, Auto mapping, the dialog's Cancel, the AutoPlay mode and Pause are each held down while every app window is read: no Compose ripple host view or RippleDrawable exists, and each control still acts on release. |
+| `PlayPressFeedbackTest.undoOnTheResultNoticeActsWithoutFrameworkRipple` | Undo on the notice after Auto mapping is held down: no RippleDrawable exists, the button still looks pressed, and release brings the previous autoplay back. |
+| `PlayPressFeedbackTest.undoKeepsItsOverlayWhileHeldFromTheKeyboard` | Undo focused from the keyboard keeps its overlay while Enter is held and after that press is called off; a full Enter then acts once. |
 | `PlayOptionPanelSkinContrastTest.defaultSkin`, `darkSkin`, `midGreySkin`, `knownLimitGreySkin` | Actual screenshot text/icon contrast on each skin, including documented colour limits. |
 | `PlayInfoCardLanguageTest.koreanCardNamesAnUntitledPackAndItsChains`, `englishCardNamesAnUntitledPackAndItsChains` | In Korean and English, the option panel's pack info card names a pack without a title and, expanded, its pad grid and chain count in the app language. |
 | `UntitledPackNameTest.listRowAndDetailShowTheFolderName` | A pack without a title shows its folder name in its list row and in the detail panel heading. |

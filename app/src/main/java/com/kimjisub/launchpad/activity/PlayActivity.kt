@@ -100,6 +100,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -134,6 +137,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.offset
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -473,13 +477,29 @@ class PlayActivity : BaseActivity() {
 		}
 
 		override fun showToast(resId: Int) {
+			showNotice(getString(resId))
+		}
+
+		override fun showAutoPlayNotice(resId: Int, undo: Boolean) {
 			// Only this change's result takes its starting position. A preceding notice may still be leaving.
-			val from = when (resId) {
-				string.autoMappingSaved, string.autoMappingFailed, string.autoPlayRestored, string.autoPlayRestoreFailed ->
-					controlsTopAtChange.also { controlsTopAtChange = null }
-				else -> null
+			val from = controlsTopAtChange.also { controlsTopAtChange = null }
+			// The change was asked for in the open menu, so its result lies over the menu, which already hides
+			// the pads beneath it; the menu lifts its rows above it.
+			playNotices.show(getString(resId), overMenu = true) { bar ->
+				trackNoticePosition(bar, from)
+				if (undo) {
+					bar.duration = Snackbar.LENGTH_LONG
+					// Undoing what was just done asks nothing more: it is the same swap as restoring.
+					// The notice takes touches until it has slid out, and swapping twice would undo the undo.
+					var undone = false
+					bar.setAction(string.undo) {
+						if (!undone) {
+							undone = true
+							changeAutoPlay(restore = true)
+						}
+					}
+				}
 			}
-			showNotice(getString(resId), from)
 		}
 
 		override fun showStartFailure(resId: Int) {
@@ -579,14 +599,11 @@ class PlayActivity : BaseActivity() {
 				autoPlayChangeDialog?.let { restore ->
 					AppAlertDialog(
 						onDismissRequest = { autoPlayChangeDialog = null },
-						text = { Text(stringResource(if (restore) string.autoPlayRestoreConfirm else string.autoMappingConfirm)) },
+						title = { Text(stringResource(if (restore) string.autoPlayRestoreConfirm else string.autoMappingConfirm)) },
 						confirmButton = {
 							PressOverlayTextButton(enabled = !vm.autoMappingActive, onClick = {
 								autoPlayChangeDialog = null
-								controlsTopAtChange = controlsTop
-								if (restore) vm.restoreAutoPlay() else vm.autoMapping()
-								// A refused change has no result notice to take the position.
-								if (!vm.autoMappingActive) controlsTopAtChange = null
+								changeAutoPlay(restore)
 							}) { Text(stringResource(if (restore) string.autoPlayRestoreApply else string.autoMappingApply)) }
 						},
 						dismissButton = {
@@ -697,8 +714,16 @@ class PlayActivity : BaseActivity() {
 	 * it: a notice over the bottom rows took the tap meant for them (such as "Restore previous autoplay"
 	 * right after a restore) until it went away.
 	 */
-	private fun showNotice(text: CharSequence, controlsAtChange: Int? = null) {
-		playNotices.show(text) { trackNoticePosition(it, controlsAtChange) }
+	private fun showNotice(text: CharSequence) {
+		playNotices.show(text) { trackNoticePosition(it, null) }
+	}
+
+	/** Fits or restores the autoplay; its result notice starts from where the menu rows are now. */
+	private fun changeAutoPlay(restore: Boolean) {
+		controlsTopAtChange = controlsTop
+		if (restore) vm.restoreAutoPlay() else vm.autoMapping()
+		// A refused change has no result notice to take the position.
+		if (!vm.autoMappingActive) controlsTopAtChange = null
 	}
 
 	/**
@@ -1027,7 +1052,10 @@ class PlayActivity : BaseActivity() {
 			remember(logo) { logo.toBitmap().asImageBitmap() }
 		}
 		// The open menu covers the chain buttons, so Tab must not reach them behind it.
-		LaunchedEffect(vm.isOptionWindowVisible) { setChainsFocusable(!vm.isOptionWindowVisible) }
+		LaunchedEffect(vm.isOptionWindowVisible) {
+			setChainsFocusable(!vm.isOptionWindowVisible)
+			playNotices.setMenuOpen(vm.isOptionWindowVisible)
+		}
 
 		Box(modifier = Modifier.fillMaxSize().acceptEveryTouch().onPlaced { screenCoordinates = it }) {
 			// Background - always visible
@@ -1528,7 +1556,10 @@ class PlayActivity : BaseActivity() {
 					currentCoroutineContext().ensureActive()
 				}
 			}
-			snapshotFlow { Triple(clearOfNotice, controlsTop, noticeInWindow) }.collect { (clear, top, position) ->
+			snapshotFlow {
+				// A closing menu takes its notice away at once; its rows slide out from where they are.
+				if (vm.isOptionWindowVisible) Triple(clearOfNotice, controlsTop, noticeInWindow) else null
+			}.filterNotNull().collect { (clear, top, position) ->
 				if (clear == 0 || position == null) {
 					// Moving back comes before the room goes, which would otherwise clamp the menu scrolled to its end.
 					liftTo(0)
@@ -1985,6 +2016,16 @@ class PlayActivity : BaseActivity() {
 
 	@Composable
 	private fun AutoMappingRow(colors: AutoMappingColors, textColor: Color, tint: Color) {
+		// The result notice lies over the menu's bottom and the menu lifts its rows by the notice's height. A row
+		// pressed while partly below the menu's edge comes wholly into view first, or that part would stay under it.
+		val scope = rememberCoroutineScope()
+		fun Modifier.wholeWhenPressed(requester: BringIntoViewRequester, enabled: Boolean, onClick: () -> Unit) =
+			bringIntoViewRequester(requester).clickable(enabled = enabled) {
+				scope.launch { requester.bringIntoView() }
+				onClick()
+			}
+		val mappingInView = remember { BringIntoViewRequester() }
+		val restoreInView = remember { BringIntoViewRequester() }
 		Spacer(modifier = Modifier.height(6.dp))
 		if (vm.autoMappingActive) {
 			Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
@@ -2002,7 +2043,7 @@ class PlayActivity : BaseActivity() {
 				modifier = Modifier
 					.fillMaxWidth()
 					.focusRing()
-					.clickable { autoPlayChangeDialog = false }
+					.wholeWhenPressed(mappingInView, enabled = true) { autoPlayChangeDialog = false }
 					.padding(horizontal = 24.dp, vertical = 10.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
@@ -2010,20 +2051,15 @@ class PlayActivity : BaseActivity() {
 				Text("→", color = colors.arrow, fontSize = 13.sp)
 			}
 		}
-		Column(
-			modifier = Modifier.fillMaxWidth()
-				.clickable(enabled = !vm.autoMappingActive && vm.autoPlayBackupAvailable) { autoPlayChangeDialog = true }
-				.padding(horizontal = 24.dp, vertical = 10.dp),
-		) {
+		// Without a backup there is nothing to restore; the row appears once fitting has made one.
+		if (vm.autoPlayBackupAvailable) {
 			Text(
 				stringResource(string.autoPlayRestore), color = textColor, fontSize = 13.sp,
-				modifier = Modifier.semantics {
-					if (vm.autoMappingActive || !vm.autoPlayBackupAvailable) disabled()
-				},
+				modifier = Modifier.fillMaxWidth()
+					.wholeWhenPressed(restoreInView, enabled = !vm.autoMappingActive) { autoPlayChangeDialog = true }
+					.padding(horizontal = 24.dp, vertical = 10.dp)
+					.semantics { if (vm.autoMappingActive) disabled() },
 			)
-			if (!vm.autoPlayBackupAvailable) {
-				Text(stringResource(string.autoPlayNoBackup), color = textColor, fontSize = 11.sp)
-			}
 		}
 
 	}

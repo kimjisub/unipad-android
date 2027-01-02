@@ -3,13 +3,21 @@ package com.kimjisub.launchpad
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.Rect
+import android.os.Build
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
+import android.view.accessibility.AccessibilityManager
 import android.widget.TextView
 import com.kimjisub.launchpad.basefeatures.FeatureScreen
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.SplashActivity
 import com.kimjisub.launchpad.manager.AppVisibility
+import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -30,6 +38,7 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
+import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class AutoMappingDeviceTest : BaseUITest() {
@@ -55,7 +64,7 @@ class AutoMappingDeviceTest : BaseUITest() {
     private fun clickRow(label: String, beforeClick: (UiObject2) -> Unit = {}) {
         // Wait for save/restore notices to leave first, and for the menu rows to settle back after them.
         assertTrue("Notice still covers control: $label", device.wait(
-            Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), 5000L,
+            Until.gone(By.res(Pattern.compile(".*:id/snackbar_text"))), noticeWaitMs(),
         ))
         device.waitForIdle()
         menuRow(label).also(beforeClick).click()
@@ -92,15 +101,15 @@ class AutoMappingDeviceTest : BaseUITest() {
     }
 
     @Test
-    fun restoreNoticeSitsBesideTheMenuAndLeavesRestorePressable() {
-        assertRestoreNoticeBesideMenu("restore_notice_beside_menu")
+    fun restoreNoticeLiesOverTheMenuAndLeavesRestorePressable() {
+        assertRestoreNoticeOverMenu("restore_notice_over_menu")
     }
 
-    /** Tablets centre the notice; beside the menu it must still start and end inside the window. */
+    /** A tablet's notice is wider than the menu by default; over the menu it must still keep off the pads. */
     @Test
-    fun restoreNoticeStaysWholeBesideTheMenuOnATabletSizedWindow() {
+    fun restoreNoticeStaysOverTheMenuOnATabletSizedWindow() {
         // About 960 x 600 dp: the smallest tablet layout, where a notice is narrower than the window.
-        withWindow("1000x1600", 266) { assertRestoreNoticeBesideMenu("restore_notice_beside_menu_tablet") }
+        withWindow("1000x1600", 266) { assertRestoreNoticeOverMenu("restore_notice_over_menu_tablet") }
     }
 
     /**
@@ -149,14 +158,14 @@ class AutoMappingDeviceTest : BaseUITest() {
     }
 
     /** Presses the Restore row while the restore notice shows over the menu's bottom, then lets the notice go. */
-    private fun assertRestorePressableAboveNotice(capture: String, noticeTimeout: Long = 10_000L) {
+    private fun assertRestorePressableAboveNotice(capture: String, noticeTimeout: Long = noticeWaitMs()) {
         val notice = settledNotice()
         val menu = device.findObject(By.res("play_options")).visibleBounds
         // The rows move up after the notice is laid out, while it is still sliding in.
         val row = menuRow(restoreLabel)
-        val rowClear = device.wait(Condition<UiDevice, Boolean> { !Rect.intersects(row.visibleBounds, notice) }, 1000L)
-        val rowBounds = row.visibleBounds
-        println("Restore row $rowBounds, notice $notice")
+        val rowClear = device.wait(Condition<UiDevice, Boolean> { !Rect.intersects(drawnRow(restoreLabel), notice) }, 1000L)
+        val rowBounds = drawnRow(restoreLabel)
+        println("Restore row $rowBounds (touch area ${row.visibleBounds}), notice $notice")
         val noticeStillUp = device.hasObject(By.text(str(R.string.autoPlayRestored)))
         row.click()
         val confirmationOpened = device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L)
@@ -239,20 +248,47 @@ class AutoMappingDeviceTest : BaseUITest() {
         return pressedAt
     }
 
-    private fun assertRestoreNoticeBesideMenu(capture: String) {
+    /** The notice lies over the open menu, which already hides the pads under it, and covers no pad left visible. */
+    private fun assertRestoreNoticeOverMenu(capture: String) {
         mapAndRestoreUntilNoticeShows()
-        // The notice is up for about two seconds: read where it is and press the row before anything slower.
-        val (notice, window) = noticeAndWindowOnScreen()
+        assertNoticeOverMenuClearOfPads()
+        assertRestorePressableAboveNotice(capture)
+    }
+
+    private fun assertNoticeOverMenuClearOfPads() {
+        // The whole notice, not only its text: its outer frame is what takes the taps and hides what is under it.
+        val notice = settledNotice()
         val menu = device.findObject(By.res("play_options")).visibleBounds
-        val noticeStillUp = device.hasObject(By.text(str(R.string.autoPlayRestored)))
-        menuRow(restoreLabel).click()
-        val confirmationOpened = device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L)
-        takeScreenshot(capture)
-        assertTrue("Notice $notice is not wholly inside the window $window", window.contains(notice))
-        // The whole notice, not only its text: its outer frame is what took the taps.
-        assertFalse("Notice $notice overlaps the menu $menu", Rect.intersects(notice, menu))
-        assertTrue("Notice left before the row could be pressed", noticeStillUp)
-        assertTrue("Restore row did not open its confirmation while the notice showed", confirmationOpened)
+        // The opaque menu already hides the pads under it, so a notice wholly inside it covers none left visible.
+        assertTrue("Notice $notice is not wholly over the menu $menu", menu.contains(notice))
+        val visiblePads = nativePadBounds().filterNot { menu.contains(it) }
+        assertTrue("No visible pads found", visiblePads.isNotEmpty())
+        // Where the notice meets a pad left visible, the meeting must lie under the menu.
+        assertTrue("Notice $notice covers a visible pad", visiblePads.none { pad ->
+            Rect(pad).let { overlap -> overlap.intersect(notice) && !menu.contains(overlap) }
+        })
+    }
+
+    /**
+     * Where the row with [label] is drawn on screen, clipped to what shows. UiAutomator reports a clickable row shorter
+     * than 48 dp widened to that touch minimum, past what is drawn; only the drawn row has to stay clear of a notice.
+     */
+    private fun drawnRow(label: String): Rect {
+        var drawn: Rect? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+            fun roots(view: View): List<ViewRootForTest> = (view as? ViewRootForTest)?.let(::listOf)
+                ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { roots(group.getChildAt(it)) } }
+                ?: emptyList()
+            val window = IntArray(2).also(activity.window.decorView::getLocationOnScreen)
+            drawn = roots(activity.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
+                .firstOrNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }
+                ?.boundsInWindow?.let {
+                    Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt())
+                        .apply { offset(window[0], window[1]) }
+                }
+        }
+        return checkNotNull(drawn) { "Menu row not drawn: $label" }
     }
 
     /** The notice frame and the window it is shown in, on screen and not clipped to what is visible. */
@@ -530,7 +566,7 @@ class AutoMappingDeviceTest : BaseUITest() {
     }
 
     @Test
-    fun cancellingKeepsTheOriginalAndExplainsMissingBackup() {
+    fun cancellingKeepsTheOriginalAndShowsNoRestoreWithoutBackup() {
         enterPack()
         clickRow(str(R.string.autoMapping))
         assertTrue("Mapping confirmation missing", device.wait(Until.hasObject(By.text(confirmation)), 5000L))
@@ -544,18 +580,234 @@ class AutoMappingDeviceTest : BaseUITest() {
             assertFalse("Cancel started mapping", vm.autoMappingActive || vm.autoPlayBackupAvailable)
         }
         assertEquals(original, File(TestUniPack.folder(context), "autoPlay").readText())
-        // On a short screen (Galaxy S10e) the restore row ends the visible menu and its explanation is below it.
-        val noBackup = By.text(str(R.string.autoPlayNoBackup))
         takeScreenshot("automapping_cancelled_menu")
-        assertNotNull(
-            "No-backup explanation missing",
-            device.wait(Until.findObject(noBackup), 5000L) ?: scrollUntilFound(By.res("play_options"), Direction.DOWN, noBackup),
+        assertNoRestoreRow()
+    }
+
+    /** Fit → one-line notice with Undo → Undo swaps back at once → the Restore row still asks before swapping again. */
+    @Test
+    fun undoAfterFittingSwapsBackWithoutAsking() {
+        enterPack()
+        assertNoRestoreRow()
+        takeScreenshot("undo_menu_without_backup")
+        clickRow(str(R.string.autoMapping))
+        clickRow(str(R.string.autoMappingApply))
+        val file = File(TestUniPack.folder(context), "autoPlay")
+        assertNotNull("Fitted notice missing", device.wait(Until.findObject(By.text(str(R.string.autoMappingSaved))), 30_000L))
+        val fitted = file.readText()
+        assertTrue(fitted, fitted != original)
+        assertNoticeOverMenuClearOfPads()
+        menuRow(restoreLabel)
+        takeScreenshot("undo_fitted_notice")
+
+        device.findObject(By.res(Pattern.compile(".*:id/snackbar_action")).text(str(R.string.undo))).click()
+        assertTrue("Undo did not swap back", waitUntil(30_000L) { file.readText() == original })
+        assertFalse("Undo must not ask first", device.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))))
+        assertNotNull("Restored notice missing", device.wait(Until.findObject(By.text(str(R.string.autoPlayRestored))), 30_000L))
+        takeScreenshot("undo_restored_notice")
+
+        clickRow(restoreLabel)
+        assertTrue("Restore row must ask first", device.wait(Until.hasObject(By.text(str(R.string.autoPlayRestoreConfirm))), 5000L))
+        takeScreenshot("undo_restore_confirmation")
+        clickRow(str(R.string.autoPlayRestoreApply))
+        assertTrue("Restore row did not swap again", waitUntil(30_000L) { file.readText() == fitted })
+    }
+
+    /** A notice over the menu goes with it: left behind it would lie over the pads. */
+    @Test
+    fun closingTheMenuTakesTheNoticeAlong() {
+        enterPack()
+        clickRow(str(R.string.autoMapping))
+        clickRow(str(R.string.autoMappingApply))
+        assertNotNull("Fitted notice missing", device.wait(Until.findObject(By.text(str(R.string.autoMappingSaved))), 30_000L))
+        val notice = settledNotice()
+        val menu = device.findObject(By.res("play_options")).visibleBounds
+        assertTrue("Notice $notice is not over the menu $menu", menu.contains(notice))
+        val samples = mutableListOf<ClosingSample>()
+        val rowsBefore = withSlowedAnimations(device) {
+            device.waitForIdle()
+            val rowsBefore = closingSample().rowTop
+            assertNotNull("Fit row not drawn", rowsBefore)
+            pressBackAtOnce()
+            // Frame by frame while the menu slides away, uncovering the pads under it: a notice still drawn must lie
+            // within the menu where it is drawn at that moment.
+            val deadline = SystemClock.uptimeMillis() + 10_000L
+            do {
+                samples += closingSample()
+                SystemClock.sleep(8)
+            } while (samples.last().run { noticeShown || menuFrame != null } && SystemClock.uptimeMillis() < deadline)
+            rowsBefore
+        }
+        println("Closing menu $menu: " + samples.joinToString { "${it.noticeFrame}/${it.noticeShown} in ${it.menuFrame}" })
+        // With animations off the menu is gone at once, and nothing below would have been looked at.
+        assertTrue("The menu was never seen part of the way out: $menu",
+            samples.count { it.rowTop != null && it.menuFrame != null && it.menuFrame != menu } >= 3)
+        assertFalse("Notice stayed after the menu closed", samples.last().noticeShown)
+        assertTrue("Play option panel did not close", device.wait(Until.gone(By.res("play_options")), 5000L))
+        takeScreenshot("notice_gone_with_menu")
+        val outside = samples.filter { it.noticeShown && it.menuFrame?.contains(it.noticeFrame!!) != true }
+        assertTrue("Closing notice lay outside the menu as drawn (open: $menu): " +
+            outside.joinToString { "${it.noticeFrame} in ${it.menuFrame}" }, outside.isEmpty())
+        // The rows made room for the notice; they slide out as they are instead of dropping back into that room.
+        val rowTops = samples.mapNotNull { it.rowTop }
+        assertTrue("Menu rows moved from $rowsBefore while the menu closed: $rowTops", rowTops.all { it == rowsBefore })
+    }
+
+    /**
+     * Undo's own result waits behind the notice whose Undo was pressed until that one has slid out. Closing the menu in
+     * between must drop the waiting one too: shown later, it would lie over the pads the menu uncovered.
+     */
+    @Test
+    fun closingTheMenuDropsTheNoticeStillWaitingBehindAnother() {
+        val screen = FeatureScreen()
+        enterPack()
+        clickRow(str(R.string.autoMapping))
+        clickRow(str(R.string.autoMappingApply))
+        assertNotNull("Fitted notice missing", device.wait(Until.findObject(By.text(str(R.string.autoMappingSaved))), 30_000L))
+        val file = File(TestUniPack.folder(context), "autoPlay")
+        val vm = screen.vm()
+        settledNotice()
+        val before = file.readText()
+        val shown = mutableListOf<String>()
+        withSlowedAnimations(device) {
+            val pressed = screen.onMain {
+                noticeBar()!!.also { it.findViewById<View>(com.google.android.material.R.id.snackbar_action).performClick() }
+            }
+            assertTrue("Undo did not end", waitUntil(30_000L) { screen.onMain { !vm.autoMappingActive } })
+            assertTrue("Undo did not swap", file.readText() != before)
+            // Its result is out by now; with the pressed notice still in the window it has to wait.
+            assertTrue("The result did not have to wait behind the pressed notice", screen.onMain { noticeBar() === pressed })
+            pressBackAtOnce()
+            // Long enough for the pressed notice to leave and the one behind it to come up.
+            val start = SystemClock.uptimeMillis()
+            while (SystemClock.uptimeMillis() - start < 6000L) {
+                val sample = closingSample()
+                if (sample.noticeShown && sample.menuFrame?.contains(sample.noticeFrame!!) != true) {
+                    shown += "+${SystemClock.uptimeMillis() - start}ms ${sample.noticeFrame} in ${sample.menuFrame}"
+                }
+                SystemClock.sleep(8)
+            }
+        }
+        takeScreenshot("waiting_notice_dropped_with_menu")
+        assertFalse("Play option panel did not close", device.hasObject(By.res("play_options")))
+        assertTrue("A notice lay over the pads after the menu closed: ${shown.take(3)} … ${shown.lastOrNull()}", shown.isEmpty())
+    }
+
+    /**
+     * A pressed notice takes touches until it has slid out, and the swap can be over before that. Undo swaps the
+     * autoplay with its backup, so a second tap acting again would bring the fitted one back.
+     */
+    @Test
+    fun tappingUndoTwiceKeepsTheAutoPlayFromBeforeFitting() {
+        val screen = FeatureScreen()
+        enterPack()
+        clickRow(str(R.string.autoMapping))
+        clickRow(str(R.string.autoMappingApply))
+        assertNotNull("Fitted notice missing", device.wait(Until.findObject(By.text(str(R.string.autoMappingSaved))), 30_000L))
+        settledNotice()
+        val file = File(TestUniPack.folder(context), "autoPlay")
+        assertTrue("Fitting did not change the autoplay", file.readText() != original)
+        val vm = screen.vm()
+        withSlowedAnimations(device) {
+            val pressed = screen.onMain { noticeBar()!! }
+            fun tapUndo() {
+                val (x, y) = screen.onMain {
+                    val undo = pressed.findViewById<View>(com.google.android.material.R.id.snackbar_action)
+                    IntArray(2).also(undo::getLocationOnScreen).let { (left, top) -> left + undo.width / 2 to top + undo.height / 2 }
+                }
+                assertTrue("Undo was not tapped", device.click(x, y))
+            }
+            tapUndo()
+            assertTrue("Undo did not swap back", waitUntil(30_000L) { file.readText() == original && screen.onMain { !vm.autoMappingActive } })
+            tapUndo()
+            assertTrue("The pressed notice had left before the second tap", screen.onMain { noticeBar() === pressed })
+            // A swap starts with the tap itself.
+            val swappedAgain = waitUntil(1000L) { screen.onMain { vm.autoMappingActive } || file.readText() != original }
+            assertFalse("The second tap swapped the autoplay again", swappedAgain)
+        }
+        assertNotNull("Restored notice missing", device.wait(Until.findObject(By.text(str(R.string.autoPlayRestored))), 10_000L))
+        takeScreenshot("undo_tapped_twice")
+        assertEquals("The notice says restored", original, file.readText())
+    }
+
+    /** Back without waiting for the screen to settle, which would let the whole slide pass unseen. */
+    private fun pressBackAtOnce() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val now = SystemClock.uptimeMillis()
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            assertTrue("Back was not sent", automation.injectInputEvent(KeyEvent(now, now, action, KeyEvent.KEYCODE_BACK, 0), false))
+        }
+    }
+
+    /** The notice in the window, drawn or not. Read on the main thread. */
+    private fun noticeBar(): View? {
+        val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+        val content = activity.findViewById<View>(android.R.id.content)
+        var frame: View? = activity.findViewById(com.google.android.material.R.id.snackbar_text)
+        while (frame != null && frame.parent !== content) frame = frame.parent as? View
+        return frame
+    }
+
+    /** [rowTop] is where the fit row starts, wherever the menu has slid to. */
+    private class ClosingSample(val noticeFrame: Rect?, val noticeShown: Boolean, val menuFrame: Rect?, val rowTop: Int?)
+
+    /** The notice frame on screen and whether it is still drawn, and the menu on screen while it is drawn. */
+    private fun closingSample(): ClosingSample {
+        var result: ClosingSample? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val activity = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).single()
+            val frame = noticeBar()
+            val bounds = frame?.let { view ->
+                IntArray(2).also(view::getLocationOnScreen).let { (x, y) -> Rect(x, y, x + view.width, y + view.height) }
+            }
+            // A bar sliding out goes past the bottom of the screen; only what is on it can cover anything.
+            val screen = Rect().also(activity.window.decorView::getGlobalVisibleRect)
+            val shown = frame != null && frame.isShown && frame.alpha > 0f && bounds!!.intersect(screen)
+            fun roots(view: View): List<ViewRootForTest> = (view as? ViewRootForTest)?.let(::listOf)
+                ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { roots(group.getChildAt(it)) } }
+                ?: emptyList()
+            val window = IntArray(2).also(activity.window.decorView::getLocationOnScreen)
+            val nodes = roots(activity.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+            val menuFrame = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == "play_options" }
+                ?.boundsInWindow?.let {
+                    Rect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt())
+                        .apply { offset(window[0], window[1]) }
+                }
+            val label = str(R.string.autoMapping)
+            val rowTop = nodes.firstOrNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true }
+                ?.positionInWindow?.y?.roundToInt()
+            result = ClosingSample(bounds, shown, menuFrame, rowTop)
+        }
+        return result!!
+    }
+
+    private fun assertNoRestoreRow() {
+        // Neither on screen nor anywhere further down the menu.
+        menuRow(str(R.string.autoMapping))
+        assertFalse("Restore must not show without a backup", device.hasObject(By.text(restoreLabel)))
+        assertFalse("Restore must not show without a backup",
+            scrollUntilFound(By.res("play_options"), Direction.DOWN, By.text(restoreLabel)) != null)
+        // Back to where the menu was, for the rows pressed next.
+        assertNotNull(scrollUntilFound(By.res("play_options"), Direction.UP, By.text(str(R.string.autoMapping))))
+    }
+
+    /**
+     * How long a result notice can stay up, plus its slide out. From Android 10 it lasts as long as the reader
+     * asked text and controls to stay on screen (Accessibility, "Time to take action"): 20 s on some lent phones.
+     */
+    private fun noticeWaitMs(): Long {
+        val shown = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) LONG_NOTICE_MS
+        else context.getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(
+            LONG_NOTICE_MS, AccessibilityManager.FLAG_CONTENT_CONTROLS or AccessibilityManager.FLAG_CONTENT_ICONS or
+                AccessibilityManager.FLAG_CONTENT_TEXT,
         )
-        assertTrue("Restore must be disabled", !menuRow(restoreLabel).isEnabled)
-        takeScreenshot("automapping_cancelled_no_backup")
+        return shown + NOTICE_EXIT_MS
     }
 
     private companion object {
+        /** Material's LENGTH_LONG, which the notices with Undo use. */
+        const val LONG_NOTICE_MS = 2750
+        const val NOTICE_EXIT_MS = 3000L
         const val SOUND_FILES = 500
     }
 }
