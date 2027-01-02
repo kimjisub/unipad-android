@@ -15,7 +15,8 @@ import java.util.concurrent.Executor
  *
  * Audio focus is given back with the preview, so another app's music goes on. Where more sound of ours
  * follows at once it is kept instead, or that music would be heard in between: until the next preview
- * starts, and after [handOver] until the play screen has asked for focus itself.
+ * starts, and after [handOver] until the play screen has asked for focus itself. Headphones pulled out
+ * are the exception: that music stays stopped, or it would go on through the speaker.
  */
 class PackPreviewController(
 	private val platform: Platform,
@@ -37,7 +38,10 @@ class PackPreviewController(
 		fun autoStartAllowed(): Boolean
 		/** Asks for audio focus; [onLoss] is called on the main thread when another sound takes it. */
 		fun requestFocus(onLoss: () -> Unit): Boolean
+		/** Gives the focus back; music that another app paused for it goes on. */
 		fun abandonFocus()
+		/** Gives the focus back; music that another app paused for it stays paused. */
+		fun abandonFocusForGood()
 		/** Watches for headphones being unplugged while the preview plays. */
 		fun watchUnplug(onUnplug: () -> Unit)
 		fun unwatchUnplug()
@@ -116,11 +120,11 @@ class PackPreviewController(
 		if (display.state == State.PLAYING) show(display.copy(state = State.STOPPED))
 	}
 
-	private fun releaseFocus() {
+	private fun releaseFocus(forGood: Boolean = false) {
 		if (focus == Focus.NONE) return
 		focus = Focus.NONE
 		platform.unwatchUnplug()
-		platform.abandonFocus()
+		if (forGood) platform.abandonFocusForGood() else platform.abandonFocus()
 	}
 
 	private fun onFocusLost() {
@@ -128,12 +132,19 @@ class PackPreviewController(
 		endHandOver()
 	}
 
+	private fun onUnplugged() {
+		end(keepFocus = true)
+		releaseFocus(forGood = true)
+	}
+
 	private fun begin() {
 		val path = display.path ?: return
 		if (display.state != State.STOPPED) return
+		// The play screen is opening: a preview now would take over the focus kept for it.
+		if (focus == Focus.PLAY_SCREEN) return
 		if (!platform.requestFocus(onLoss = ::onFocusLost)) return releaseFocus()
 		focus = Focus.PREVIEW
-		platform.watchUnplug(::stop)
+		platform.watchUnplug(::onUnplugged)
 		val mine = ++serial
 		show(display.copy(state = State.PLAYING))
 		background.execute {

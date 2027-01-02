@@ -17,6 +17,7 @@ import androidx.test.uiautomator.Until
 import com.kimjisub.launchpad.activity.MainActivity
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.adapter.UniPackItem
+import com.kimjisub.launchpad.audio.PreviewPlatform
 import com.kimjisub.launchpad.unipack.UniPack
 import com.kimjisub.launchpad.viewmodel.MainTotalPanelViewModel
 import com.kimjisub.launchpad.db.AppDatabase
@@ -408,14 +409,34 @@ class MainActivityTest : BaseUITest() {
                     audioManager.requestAudioFocus(taker, AudioManager.STREAM_MUSIC, gain)
                 )
                 assertTrue("The preview went on after gain $gain", waitForPreview(PackPreviewController.State.STOPPED, 3000L))
+                if (gain == AudioManager.AUDIOFOCUS_GAIN) {
+                    assertTrue("The first sound was not stopped: $heard", waitUntil { heard.lastOrNull() == AudioManager.AUDIOFOCUS_LOSS })
+                }
             } finally {
                 audioManager.abandonAudioFocus(taker)
             }
-            // Only the sound taken for good keeps the first player stopped.
-            val expected = if (gain == AudioManager.AUDIOFOCUS_GAIN) AudioManager.AUDIOFOCUS_LOSS else AudioManager.AUDIOFOCUS_GAIN
-            assertTrue("After gain $gain the other sound was told $heard", waitUntil { heard.lastOrNull() == expected })
+            val expected = if (gain == AudioManager.AUDIOFOCUS_GAIN) afterLossForGood else listOf(AudioManager.AUDIOFOCUS_GAIN)
+            assertTrue("After gain $gain the other sound was told $heard", waitUntil { heard.takeLast(expected.size) == expected })
         }
     }
+
+    /** What the preview does when headphones are pulled out: the other sound is stopped, not let back in. */
+    @Test
+    fun testAnotherAppsSoundStaysOutWhenThePreviewGivesItBackForGood() = withAnotherPlayer { heard ->
+        launchToMainScreen()
+        val platform = PreviewPlatform(context)
+        assertTrue("The preview did not get the sound", platform.requestFocus {})
+        assertTrue("The other sound did not pause: $heard", waitUntil { heard.lastOrNull() == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT })
+        platform.abandonFocusForGood()
+        assertTrue("The other sound was not stopped: $heard", waitUntil { AudioManager.AUDIOFOCUS_LOSS in heard })
+        SystemClock.sleep(1000)
+        assertEquals(listOf(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) + afterLossForGood, heard.toList())
+    }
+
+    /** Before Android 9 the system keeps a player it told to stop for good, and gives it the focus back later. */
+    private val afterLossForGood =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) listOf(AudioManager.AUDIOFOCUS_LOSS)
+        else listOf(AudioManager.AUDIOFOCUS_LOSS, AudioManager.AUDIOFOCUS_GAIN)
 
     /** Play pressed during a preview: the other sound is not let back in between, and stays stopped. */
     @Test

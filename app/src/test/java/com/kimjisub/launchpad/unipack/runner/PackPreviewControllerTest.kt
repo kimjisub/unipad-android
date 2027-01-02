@@ -19,6 +19,8 @@ class PackPreviewControllerTest {
 		var focusHeld = false
 		/** How often the focus was given back, which lets another app's music go on. */
 		var givenBack = 0
+		/** How often it was given back with that music left paused. */
+		var givenBackForGood = 0
 		override fun autoStartAllowed() = allowed
 		override fun requestFocus(onLoss: () -> Unit): Boolean {
 			focusLoss = onLoss
@@ -27,6 +29,10 @@ class PackPreviewControllerTest {
 		}
 		override fun abandonFocus() {
 			if (focusHeld) givenBack++
+			focusHeld = false
+		}
+		override fun abandonFocusForGood() {
+			if (focusHeld) givenBackForGood++
 			focusHeld = false
 		}
 		override fun watchUnplug(onUnplug: () -> Unit) { unplug = onUnplug }
@@ -234,6 +240,56 @@ class PackPreviewControllerTest {
 		controller.select("/a", hasAutoPlay = true, byTouch = true)
 		controller.handOver("/a")
 		assertTrue(!platform.focusHeld)
+	}
+
+	@Test
+	fun noPreviewStartsWhileThePlayScreenOpens() {
+		val presses = listOf<Pair<String, () -> Unit>>(
+			"the control" to { controller.toggle() },
+			"another row" to { controller.select("/b", hasAutoPlay = true, byTouch = true) },
+		)
+		for ((name, press) in presses) {
+			controller.select("/a", hasAutoPlay = true, byTouch = true)
+			controller.handOver("/a")
+			press()
+			assertEquals(name, State.STOPPED, controller.display.state)
+			controller.stop()
+			assertTrue(name, platform.focusHeld)
+			controller.endHandOver()
+			assertTrue(name, !platform.focusHeld)
+			// Back on the main screen it starts again.
+			controller.toggle()
+			assertEquals(name, State.PLAYING, controller.display.state)
+			controller.select(null, hasAutoPlay = false, byTouch = true)
+		}
+	}
+
+	/** Headphones pulled out: other music must not go on through the speaker, whatever the focus was for. */
+	@Test
+	fun pulledOutHeadphonesEndThePreviewAndLeaveOtherMusicPaused() {
+		val moments = listOf<Pair<String, () -> Unit>>(
+			"while the pack is read" to {},
+			"while it plays" to { finishReads() },
+			"while the next choice rests" to { controller.select("/b", hasAutoPlay = true, byTouch = false) },
+			"while the play screen opens" to { controller.handOver("/a") },
+		)
+		for ((name, moment) in moments) {
+			controller.select("/a", hasAutoPlay = true, byTouch = true)
+			moment()
+			val paused = platform.givenBackForGood
+			platform.unplug!!()
+			assertEquals(name, State.STOPPED, controller.display.state)
+			assertTrue(name, main.delayed.isEmpty())
+			assertTrue(name, !platform.focusHeld)
+			assertNull(name, platform.unplug)
+			assertEquals(name, paused + 1, platform.givenBackForGood)
+			controller.stop()
+			controller.endHandOver()
+			assertEquals(name, 0, platform.givenBack)
+			controller.select(null, hasAutoPlay = false, byTouch = true)
+		}
+		finishReads()
+		assertEquals("only the one that was playing", 1, players.size)
 	}
 
 	@Test

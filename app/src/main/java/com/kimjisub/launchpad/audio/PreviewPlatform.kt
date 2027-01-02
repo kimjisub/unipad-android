@@ -51,6 +51,11 @@ class PreviewPlatform(private val context: Context) : PackPreviewController.Plat
 		focus.abandon()
 	}
 
+	override fun abandonFocusForGood() {
+		onFocusLoss = null
+		focus.abandonForGood()
+	}
+
 	override fun watchUnplug(onUnplug: () -> Unit) {
 		unwatchUnplug()
 		val receiver = object : BroadcastReceiver() {

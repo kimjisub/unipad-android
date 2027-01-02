@@ -25,17 +25,18 @@ class AudioFocusController(
 	private val listener = AudioManager.OnAudioFocusChangeListener { onFocusChange(it) }
 
 	@delegate:RequiresApi(Build.VERSION_CODES.O)
-	private val focusRequest: AudioFocusRequest by lazy {
-		AudioFocusRequest.Builder(gain)
-			.setAudioAttributes(
-				AudioAttributes.Builder()
-					.setUsage(AudioAttributes.USAGE_GAME)
-					.setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-					.build()
-			)
-			.setOnAudioFocusChangeListener(listener, Handler(Looper.getMainLooper()))
-			.build()
-	}
+	private val focusRequest: AudioFocusRequest by lazy { buildRequest(gain) }
+
+	@RequiresApi(Build.VERSION_CODES.O)
+	private fun buildRequest(gain: Int): AudioFocusRequest = AudioFocusRequest.Builder(gain)
+		.setAudioAttributes(
+			AudioAttributes.Builder()
+				.setUsage(AudioAttributes.USAGE_GAME)
+				.setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+				.build()
+		)
+		.setOnAudioFocusChangeListener(listener, Handler(Looper.getMainLooper()))
+		.build()
 
 	/** Returns true when focus was granted; a gain granted here is also reported to [onFocusChange]. */
 	fun request(): Boolean {
@@ -57,5 +58,19 @@ class AudioFocusController(
 			@Suppress("DEPRECATION")
 			audioManager.abandonAudioFocus(listener)
 		}
+	}
+
+	/**
+	 * Gives the focus back so that the music another app paused for it stays paused: asked for with
+	 * [AudioManager.AUDIOFOCUS_GAIN] first, the focus of every other app is over before this one's is.
+	 */
+	fun abandonForGood() {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+			audioManager.requestAudioFocus(buildRequest(AudioManager.AUDIOFOCUS_GAIN))
+		} else {
+			@Suppress("DEPRECATION")
+			audioManager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+		}
+		abandon()
 	}
 }

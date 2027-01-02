@@ -17,7 +17,10 @@ import io.mockk.mockkObject
 import io.mockk.unmockkConstructor
 import io.mockk.unmockkObject
 import io.mockk.verify
+import io.mockk.verifyOrder
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -75,6 +78,25 @@ class AudioFocusKindTest {
 	@Test
 	fun thePlayScreenAsksForGoodSinceAndroid8() =
 		assertRequestBuiltWith(AudioManager.AUDIOFOCUS_GAIN, playFocus())
+
+	/** Headphones pulled out: the other app's focus is ended for good before the preview's is given back. */
+	@Suppress("DEPRECATION")
+	@Test
+	fun thePreviewCanGiveTheSoundBackWithOtherMusicLeftPausedOnAndroid7() {
+		var lost = false
+		val preview = preview()
+		assertTrue(preview.requestFocus { lost = true })
+		preview.abandonFocusForGood()
+		val listeners = mutableListOf<AudioManager.OnAudioFocusChangeListener>()
+		verifyOrder {
+			audioManager.requestAudioFocus(capture(listeners), AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+			audioManager.requestAudioFocus(capture(listeners), AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+			audioManager.abandonAudioFocus(capture(listeners))
+		}
+		// Another listener would be another holder of the focus to the system.
+		assertEquals(1, listeners.toSet().size)
+		assertFalse(lost)
+	}
 
 	private fun preview(): PreviewPlatform {
 		val context = mockk<Context>(relaxed = true)
