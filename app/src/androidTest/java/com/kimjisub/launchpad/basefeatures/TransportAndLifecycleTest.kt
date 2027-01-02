@@ -386,6 +386,13 @@ class TransportAndLifecycleTest : PlaybackScreenTest() {
         screen.device.wakeUp()
         screen.device.executeShellCommand("wm dismiss-keyguard")
         screen.await("Unlock did not return to play") { screen.onMain { vm.screenVisible } }
+        // While the display turns on, the system keeps its screen-off cover over every window and drops the
+        // touches under it, even after play has focus again. Read the input dispatcher's own window list.
+        screen.await("The system's screen-off cover stayed over play") {
+            val windows = screen.device.executeShellCommand("dumpsys input")
+            original.javaClass.name in windows && "ColorFade" !in windows
+        }
+        screen.awaitActivity(original.javaClass)
         assertEquals(process, Process.myPid())
         assertSame(vm, screen.vm())
         assertEquals(1, screen.onMain { vm.chain.value })

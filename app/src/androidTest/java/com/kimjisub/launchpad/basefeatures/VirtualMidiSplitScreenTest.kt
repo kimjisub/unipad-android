@@ -19,8 +19,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.kimjisub.launchpad.ActivityReadiness
 import com.kimjisub.launchpad.R
 import com.kimjisub.launchpad.activity.PlayActivity
 import com.kimjisub.launchpad.midi.MidiConnection
@@ -183,17 +185,14 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		val title = playNotifications().single().notification.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
 		// Some versions show action labels in capitals.
 		val stopLabel = Pattern.compile(Pattern.quote(screen.context.getString(R.string.background_play_stop)), Pattern.CASE_INSENSITIVE)
-		try {
-			assertTrue("The notification shade did not open", screen.device.openNotification())
-			val shown = whereATapReachesIt(By.text(title), "the pack's notification")
+		withNotificationShade {
+			whereATapReachesIt(By.text(title), "the pack's notification")
 			// A low-priority notification can be collapsed, hiding its action until it is expanded.
-			if (!screen.device.hasObject(By.text(stopLabel))) expandNotification(shown)
+			expandNotification(By.text(title), By.text(stopLabel))
 			val stop = whereATapReachesIt(By.text(stopLabel), "the notification's Stop")
 			screen.capture("background-play-notification")
 			stop.click()
 			assertBackgroundPlayEnded("tapping Stop in the notification shade")
-		} finally {
-			screen.device.executeShellCommand("cmd statusbar collapse")
 		}
 	}
 
@@ -438,7 +437,7 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 	 * starts past the shade's edge, where it cannot be found at all, or under the shade's footer
 	 * (Android 9 Samsung), where a tap lands on the footer. The list is then pushed up, slowly so it
 	 * scrolls rather than closing the shade, until [what] is clear or the list has reached its end,
-	 * where nothing lies under the footer.
+	 * where nothing lies under the footer. Rows move while the shade opens, so [what] must also stay put.
 	 */
 	private fun whereATapReachesIt(selector: BySelector, what: String): UiObject2 {
 		val height = screen.device.displayHeight
@@ -446,13 +445,16 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		var last: android.graphics.Rect? = null
 		screen.device.wait(Until.hasObject(selector), 5_000)
 		repeat(SHADE_PUSHES) {
-			val found = screen.device.findObject(selector)
-			val at = found?.let { runCatching { it.visibleBounds }.getOrNull() }
-			if (at != null && at.height() >= minHeight && (at.bottom <= height * 3 / 4 || at == last)) return found
+			val at = screen.device.findObject(selector)?.let { runCatching { it.visibleBounds }.getOrNull() }
+				?.takeIf { it.height() >= minHeight }
+			val clear = at != null && at.bottom <= height * 3 / 4
+			if (at != null && (clear || at == last)) stillAt(selector, at)?.let { return it }
 			last = at
-			val x = screen.device.displayWidth / 2
-			screen.device.swipe(x, height * 3 / 4, x, height * 9 / 20, 40)
-			screen.device.waitForIdle()
+			if (!clear) {
+				val x = screen.device.displayWidth / 2
+				drag(x, height * 3 / 4, x, height * 9 / 20)
+				screen.device.waitForIdle()
+			}
 		}
 		screen.capture("background-play-notification-out-of-reach")
 		throw AssertionError("The notification shade does not show $what where a tap reaches it " +
@@ -461,19 +463,88 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 				.mapNotNull { runCatching { it.text }.getOrNull() })
 	}
 
-	/** Expands the notification showing [title] by its expand button, or by pulling it down. */
-	private fun expandNotification(title: UiObject2) {
+	/** The object of [selector] if it is still at [bounds] a moment later. */
+	private fun stillAt(selector: BySelector, bounds: android.graphics.Rect): UiObject2? {
+		SystemClock.sleep(SHADE_STILL_MS)
+		return screen.device.findObject(selector)?.takeIf { runCatching { it.visibleBounds }.getOrNull() == bounds }
+	}
+
+	/**
+	 * Drags within the shade through the system's own `input` command. UiDevice.swipe waits for a display
+	 * frame at every step, and an app out of sight may get none: each step then takes 5 seconds, and a
+	 * run stopped meanwhile leaves its finger down for the whole phone, which refuses every later touch.
+	 */
+	private fun drag(fromX: Int, fromY: Int, toX: Int, toY: Int) {
+		screen.device.executeShellCommand("input swipe $fromX $fromY $toX $toY $SHADE_DRAG_MS")
+	}
+
+	/**
+	 * Expands the notification showing [title] until [action] shows, by its expand button or by pulling
+	 * it down. This is the system's screen, where a press can be lost while rows still move, so it is
+	 * pressed again; the app's own controls never are. A row still being laid out has no button yet, so
+	 * the pull waits for the later tries.
+	 */
+	private fun expandNotification(title: BySelector, action: BySelector) {
+		repeat(EXPAND_TRIES) { attempt ->
+			if (screen.device.hasObject(action)) return
+			val shown = whereATapReachesIt(title, "the pack's notification")
+			try {
+				val button = expandButton(shown)
+				Log.i(TAG, "Expanding the notification, try ${attempt + 1}: ${button?.visibleBounds ?: "no expand button"}")
+				if (button != null) button.click() else if (attempt >= EXPAND_TRIES / 2) {
+					// A tap on the notification would open it, so the pull is long and slow.
+					val at = shown.visibleCenter
+					drag(at.x, at.y, at.x, at.y + screen.device.displayHeight / 3)
+				}
+			} catch (_: StaleObjectException) {
+				// The row was laid out again; the next try reads it afresh.
+			}
+			if (screen.device.wait(Until.hasObject(action), EXPAND_WAIT_MS) == true) return
+		}
+	}
+
+	/** The expand button of the notification showing [title], never the one of another notification in the list. */
+	private fun expandButton(title: UiObject2): UiObject2? {
 		val expand = By.res("android", "expand_button")
 		var row: UiObject2? = title
-		while (row != null && !row.hasObject(expand)) row = row.parent
-		val button = row?.findObject(expand)
-		if (button != null) {
-			button.click()
-			return
+		while (row != null && row.resourceName != SHADE_LIST) {
+			val buttons = row.findObjects(expand)
+			if (buttons.isNotEmpty()) return buttons.singleOrNull()
+			row = row.parent
 		}
-		// A tap on the notification would open it, so the pull is long and slow.
-		val at = title.visibleCenter
-		screen.device.swipe(at.x, at.y, at.x, at.y + screen.device.displayHeight / 3, 40)
+		return null
+	}
+
+	/** Runs [block] with the notification shade open, and leaves it closed for the tests after this one. */
+	private fun withNotificationShade(block: () -> Unit) {
+		var failure: Throwable? = null
+		try {
+			assertTrue("The notification shade did not open", screen.device.openNotification())
+			block()
+		} catch (e: Throwable) {
+			failure = e
+			throw e
+		} finally {
+			try {
+				closeNotificationShade()
+			} catch (e: Throwable) {
+				failure?.addSuppressed(e) ?: throw e
+			}
+		}
+	}
+
+	private fun closeNotificationShade() {
+		screen.device.executeShellCommand("cmd statusbar collapse")
+		if (screen.within(SHADE_CLOSE_MS) { !shadeHasFocus() }) return
+		// A shade stuck half open ignores that command; turning the screen off and on closes it.
+		screen.device.sleep()
+		ActivityReadiness.wakeForTest(screen.device)
+		screen.await("The notification shade did not close") { !shadeHasFocus() }
+	}
+
+	/** Another system window, such as a charger notice, can hold focus too; only the shade has the list. */
+	private fun shadeHasFocus(): Boolean = screen.automation().windows.any { window ->
+		window.isFocused && window.root?.findAccessibilityNodeInfosByViewId(SHADE_LIST).orEmpty().isNotEmpty()
 	}
 
 	private fun serviceRunning(): Boolean = screen.onMain { BackgroundPlayService.isRunning }
@@ -788,8 +859,15 @@ class VirtualMidiSplitScreenTest : PlaybackScreenTest() {
 		const val PAD = "Fixture pad"
 		// Samsung's Android 12 hid the play screen about 1.3 s after Home; the margin covers a busy phone.
 		const val HOME_HIDE_MS = 5_000L
+		const val SHADE_LIST = "com.android.systemui:id/notification_stack_scroller"
 		// Each push moves the shade's list by about a third of the display.
 		const val SHADE_PUSHES = 12
+		// Slow enough that the list scrolls instead of flinging the shade closed.
+		const val SHADE_DRAG_MS = 700
+		const val SHADE_STILL_MS = 250L
+		const val SHADE_CLOSE_MS = 5_000L
+		const val EXPAND_TRIES = 4
+		const val EXPAND_WAIT_MS = 2_000L
 		// Fixed stack ids before Android 9 (ActivityManager.StackId).
 		const val FULL_SCREEN_STACK = 1
 		const val DOCKED_STACK = 3
