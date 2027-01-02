@@ -224,7 +224,8 @@ class UniPackDownloader(
 						// A scope of its own, so a screen that fails to show the progress fails the download.
 						coroutineScope {
 							// Back on screen, the progress is current at once, also while no more bytes arrive.
-							val returning = launch(Dispatchers.Main) {
+							// Listens before the first byte is asked for, so no return is missed; until then show() does nothing.
+							val returning = launch(Dispatchers.Main, start = CoroutineStart.UNDISPATCHED) {
 								appVisible.drop(1).collect { visible ->
 									if (visible) progress.show()
 								}
