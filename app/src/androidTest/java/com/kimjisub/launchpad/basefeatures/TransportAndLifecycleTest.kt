@@ -386,6 +386,8 @@ class TransportAndLifecycleTest : PlaybackScreenTest() {
         screen.device.wakeUp()
         screen.device.executeShellCommand("wm dismiss-keyguard")
         screen.await("Unlock did not return to play") { screen.onMain { vm.screenVisible } }
+        // The system can take longer to give the window its input back; a press before that reaches nothing.
+        screen.awaitActivity(original.javaClass)
         assertEquals(process, Process.myPid())
         assertSame(vm, screen.vm())
         assertEquals(1, screen.onMain { vm.chain.value })
