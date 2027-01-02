@@ -20,6 +20,7 @@ import io.mockk.mockkConstructor
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,9 +63,11 @@ import java.util.concurrent.ExecutionException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Runs [UniPackDownloader] and [UniPackImporter] on the JVM against a temporary workspace.
@@ -159,6 +162,20 @@ class PackInstallTestEnv {
 		mainExecutor.shutdownNow()
 		synchronized(openStreams) { openStreams.forEach { runCatching { it.close() } } }
 		root.deleteRecursively()
+	}
+
+	/** The [nth] piece of work sent to the main thread from now on starts late, and what was sent after it overtakes it. */
+	fun startLateOnMain(nth: Int) {
+		val sent = AtomicInteger()
+		Dispatchers.setMain(object : CoroutineDispatcher() {
+			override fun dispatch(context: CoroutineContext, block: Runnable) {
+				val late = sent.incrementAndGet() == nth
+				mainExecutor.execute {
+					if (late) Thread.sleep(LATE_MS)
+					block.run()
+				}
+			}
+		})
 	}
 
 	fun shown(notification: android.app.Notification): Shown = shown.getValue(notification)
@@ -415,6 +432,7 @@ class PackInstallTestEnv {
 
 		const val PACK_NAME = "pack"
 		private const val TIMEOUT_MS = 10_000L
+		private const val LATE_MS = 300L
 		private const val PROMISED_MORE_BYTES = 1_000L
 
 		/** For tests that do not look at usage events. */

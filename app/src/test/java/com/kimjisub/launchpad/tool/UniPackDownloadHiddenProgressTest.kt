@@ -212,20 +212,30 @@ class UniPackDownloadHiddenProgressTest {
 		}
 	}
 
-	@Test fun comingBackShowsWhatHasArrivedWithoutWaitingForMore() {
+	private fun assertComingBackShowsWhatHasArrived(url: String, message: String? = null) {
 		visible.value = false
 		val listener = Progress()
 		val received = ByteArray(3_000)
-		val (reading, fail) = env.gate(URL).openBlockedBody(received, cancelBreaksRead = false)
-		val scope = env.download(URL, listener, appVisible = visible)
+		val (reading, fail) = env.gate(url).openBlockedBody(received, cancelBreaksRead = false)
+		val scope = env.download(url, listener, appVisible = visible)
 		assertTrue(reading.await(10, TimeUnit.SECONDS))
 		assertEquals("shown while hidden", 0, listener.sizes.size)
 
 		visible.value = true
-		assertEquals(received.size.toLong(), listener.sizes.poll(10, TimeUnit.SECONDS))
+		val shown: Long? = listener.sizes.poll(10, TimeUnit.SECONDS)
 		scope.cancel()
 		fail.countDown()
 		env.finish(scope)
+		assertEquals(message, received.size.toLong(), shown)
+	}
+
+	@Test fun comingBackShowsWhatHasArrivedWithoutWaitingForMore() = assertComingBackShowsWhatHasArrived(URL)
+
+	@Test fun comingBackIsNoticedWhicheverWorkOnTheMainThreadStartsLate() {
+		for (late in 1..4) {
+			env.startLateOnMain(late)
+			assertComingBackShowsWhatHasArrived("$URL/$late", "work $late started late")
+		}
 	}
 
 	@Test fun aDownloadIsCountedUntilItWasInstalledFailedOrCancelled() {
