@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.view.accessibility.AccessibilityManager
 import androidx.arch.core.executor.ArchTaskExecutor
 import androidx.arch.core.executor.TaskExecutor
 import com.kimjisub.launchpad.activity.PlayActivity
@@ -78,6 +79,7 @@ class AudioFocusKindTest {
 	private fun preview(): PreviewPlatform {
 		val context = mockk<Context>(relaxed = true)
 		every { context.getSystemService(AudioManager::class.java) } returns audioManager
+		every { context.getSystemService(AccessibilityManager::class.java) } returns mockk(relaxed = true)
 		return PreviewPlatform(context)
 	}
 

@@ -155,7 +155,7 @@ class PackPreviewControllerTest {
 	@Test
 	fun everyWayOfEndingStopsThePlayerAndGivesBackFocus() {
 		val endings = listOf<Pair<String, () -> Unit>>(
-			"another pack" to { controller.select("/b", hasAutoPlay = true, byTouch = false) },
+			"another pack that stays silent" to { controller.select("/b", hasAutoPlay = true, byTouch = true, byApp = true) },
 			"choice cleared" to { controller.select(null, hasAutoPlay = false, byTouch = true) },
 			"control pressed" to { controller.toggle() },
 			"list dragged / screen hidden / pack deleted" to { controller.stop() },
@@ -253,6 +253,7 @@ class PackPreviewControllerTest {
 		assertEquals(State.PLAYING, controller.display.state)
 		controller.select("/c", hasAutoPlay = true, byTouch = false)
 		assertEquals(State.STOPPED, controller.display.state)
+		assertNull("the one before is silent", players.single().stoppedWith)
 		assertTrue("resting on the next row", platform.focusHeld)
 		main.runDelayed()
 		assertEquals(State.PLAYING, controller.display.state)
