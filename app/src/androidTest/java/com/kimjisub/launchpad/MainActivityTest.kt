@@ -392,6 +392,31 @@ class MainActivityTest : BaseUITest() {
         assertTrue("The other sound did not come back: $heard", waitUntil { heard.lastOrNull() == AudioManager.AUDIOFOCUS_GAIN })
     }
 
+    /** A sound taken for a moment, as by a call, or for good, as by a music app, ends a running preview. */
+    @Suppress("DEPRECATION")
+    @Test
+    fun testAnotherAppTakingTheSoundEndsAPreview() = withAnotherPlayer { heard ->
+        launchToMainScreen()
+        selectTestPack()
+        val audioManager = context.getSystemService(AudioManager::class.java)
+        for (gain in listOf(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, AudioManager.AUDIOFOCUS_GAIN)) {
+            startPreview()
+            val taker = AudioManager.OnAudioFocusChangeListener { }
+            try {
+                assertEquals(
+                    AudioManager.AUDIOFOCUS_REQUEST_GRANTED,
+                    audioManager.requestAudioFocus(taker, AudioManager.STREAM_MUSIC, gain)
+                )
+                assertTrue("The preview went on after gain $gain", waitForPreview(PackPreviewController.State.STOPPED, 3000L))
+            } finally {
+                audioManager.abandonAudioFocus(taker)
+            }
+            // Only the sound taken for good keeps the first player stopped.
+            val expected = if (gain == AudioManager.AUDIOFOCUS_GAIN) AudioManager.AUDIOFOCUS_LOSS else AudioManager.AUDIOFOCUS_GAIN
+            assertTrue("After gain $gain the other sound was told $heard", waitUntil { heard.lastOrNull() == expected })
+        }
+    }
+
     /** Play pressed during a preview: the other sound is not let back in between, and stays stopped. */
     @Test
     fun testAnotherAppsSoundStaysOutWhenPlayFollowsAPreview() = withAnotherPlayer { heard ->
